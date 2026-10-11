@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_results_clear_category">Cerca in tutte le categorie</string>
+    <string name="search_results_retry_one">Riprova la fonte non disponibile</string>
+    <string name="search_results_source_failed">La fonte non ha risposto.</string>
+</resources>

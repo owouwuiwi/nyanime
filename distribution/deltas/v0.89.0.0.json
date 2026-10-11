@@ -1,0 +1,8 @@
+{
+  "version": "0.87.2.0",
+  "testVersion": "0.87.1.2",
+  "checkpointVersion": "0.87.1.2",
+  "checkpointSha256": "c311f57ed628c58f69d637d0c0b51c818983db143f53392aa50a5dea0d9439cc",
+  "source": "557b87007bf52d697271cfda684ac94af8ef80ad",
+  "sha256": "af99846f27d161d766da529826a0785ae77cea6b0aafc61a94baf15f2113aa4b"
+}

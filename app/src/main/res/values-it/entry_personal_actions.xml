@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="entry_episode_edit_title">Modifica titolo episodio</string>
+    <string name="entry_episode_title">Titolo dell’episodio</string>
+    <string name="entry_episode_reset_title">Usa il titolo originale</string>
+    <string name="entry_episode_title_save_failed">Impossibile salvare il titolo. Riprova.</string>
+    <string name="entry_repeat_start_anime">Ricomincia a guardare</string>
+    <string name="entry_repeat_resume_anime">Continua a riguardare</string>
+    <string name="entry_repeat_start_manga">Ricomincia a leggere</string>
+    <string name="entry_repeat_resume_manga">Continua a rileggere</string>
+    <string name="entry_repeat_part_hidden">La prossima parte non è disponibile con questi filtri.</string>
+    <string name="entry_repeat_open_failed">Impossibile avviare o riprendere la sessione. Riprova.</string>
+</resources>

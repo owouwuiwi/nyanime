@@ -1,0 +1,14 @@
+Mozilla NSS certificate authority data | assets/cacert.pem
+
+The certificate data and its PEM conversion are covered by the Mozilla
+Public License, Version 2.0. Nyanime distributes the curl conversion dated
+2024-11-26 unchanged.
+
+Converted PEM: https://curl.se/ca/cacert-2024-11-26.pem
+SHA-256: bb1782d281fe60d4a2dcf41bc229abe3e46c280212597d4abcc25bddf667739b
+
+Corresponding Mozilla NSS 3.106 source:
+https://hg.mozilla.org/projects/nss/raw-file/NSS_3_106_RTM/lib/ckfw/builtins/certdata.txt
+SHA-256: 36105b01631f9fc03b1eca779b44a30a1a5890b9bf8dc07ccb001a07301e01cf
+
+Conversion and licensing information: https://curl.se/docs/caextract.html

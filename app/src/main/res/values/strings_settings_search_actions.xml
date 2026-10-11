@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_search_watch_offline_terms">Download upcoming episodes while watching so you can keep watching offline.</string>
+    <string name="settings_search_read_offline_terms">Download upcoming chapters while reading so you can keep reading offline.</string>
+    <string name="settings_search_manual_backup_terms">Save a copy of the library, progress and settings. Create a manual backup now, browse saved copies or restore a backup.</string>
+    <string name="settings_search_complete_backup_terms">Create a full backup with all available sections.</string>
+    <string name="settings_search_csv_terms">Export a list of library titles as a CSV spreadsheet.</string>
+    <string name="settings_search_incognito_terms">Watch or read privately. Pause history to hide what I watch or read from future history entries.</string>
+    <string name="settings_search_viewing_history_terms">View or clear the viewing and reading history of episodes, chapters and novels.</string>
+    <string name="settings_search_interests_terms">Personalize Home recommendations. Manage interests, favorite genres, hidden suggestions and local preferences.</string>
+    <string name="settings_search_lock_terms">Lock the app and require a fingerprint or other device authentication to open it.</string>
+    <string name="settings_search_private_notification_terms">Hide the content of notifications to keep their details private.</string>
+    <string name="settings_search_secure_screen_terms">Prevent screenshots and hide the screen preview in recent apps. Apply this protection always or in incognito mode.</string>
+    <string name="settings_search_directory_terms">Choose the storage folder for files, downloads and backups.</string>
+    <string name="settings_search_manage_storage_terms">Check storage usage and manage downloads to free up space on the device.</string>
+    <string name="settings_search_clear_cache_terms">Clear temporary chapter and episode files to free up space in the cache.</string>
+    <string name="settings_search_resume_terms">Remember the playback position when opening an episode already marked as watched.</string>
+    <string name="settings_search_background_audio_terms">Keep playing sound in the background with the screen off or while using another app.</string>
+    <string name="settings_search_player_start_terms">Choose how the player opens a video, on the title page or in full screen.</string>
+    <string name="settings_search_intro_terms">Show the option to skip the opening theme or intro of an episode.</string>
+    <string name="settings_search_pip_terms">Watch video in a small floating picture-in-picture window while using other apps.</string>
+    <string name="settings_search_external_player_terms">Use an external player to open videos in another application.</string>
+    <string name="settings_search_original_audio_terms">Prefer the original language audio track over dubbing when available.</string>
+</resources>

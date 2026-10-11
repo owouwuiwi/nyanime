@@ -1,0 +1,62 @@
+-- Positions, durations and history timestamps are stored in milliseconds.
+-- Start from favorites and actual history rather than every previously browsed title.
+-- CROSS JOIN fixes SQLite's loop order so it probes episode and title ids by primary key.
+recent:
+WITH activity AS (
+    SELECT _id AS entry_id, date_added AS favorite_at, 0 AS engaged_at, 0 AS finished
+    FROM animes
+    WHERE date_added <= :nowMs AND date_added > :afterMs AND favorite = 1 AND _id > 0
+    UNION ALL
+    SELECT e.anime_id AS entry_id, 0 AS favorite_at, CAST(h.last_seen AS INTEGER) AS engaged_at,
+           CASE WHEN e.seen = 1 THEN 1 ELSE 0 END AS finished
+    FROM animehistory h CROSS JOIN episodes e
+    WHERE e._id = h.episode_id AND CAST(h.last_seen AS INTEGER) <= :nowMs AND CAST(h.last_seen AS INTEGER) > :afterMs
+      AND e.anime_id > 0 AND e.last_second_seen BETWEEN 30000 AND 86400000
+      AND (e.total_seconds = 0 OR e.total_seconds >= e.last_second_seen)
+      AND (e.last_second_seen >= 90000
+           OR (e.total_seconds > 0 AND e.last_second_seen * 5 >= e.total_seconds))
+), events AS (
+    SELECT COALESCE(parent._id, title._id) AS work_id, title.source, title._id AS season_id,
+           CAST(CASE WHEN parent._id IS NULL THEN title.genre
+                     ELSE COALESCE(parent.genre, '') || ', ' || COALESCE(title.genre, '')
+                END AS TEXT) AS genres,
+           activity.favorite_at, activity.engaged_at, activity.finished
+    FROM activity
+    CROSS JOIN animes title
+    LEFT JOIN animes parent ON parent._id = title.parent_id AND parent._id > 0 AND parent.source = title.source
+    WHERE title._id = activity.entry_id AND title.source IN :visibleSources
+), ranked AS (
+    SELECT events.*,
+           ROW_NUMBER() OVER (
+               PARTITION BY work_id
+               ORDER BY MAX(favorite_at, engaged_at) DESC, season_id DESC, engaged_at DESC
+           ) AS position
+    FROM events
+), recent_titles AS (
+    -- The latest event may contribute its own labels. Older seasons can veto sensitive
+    -- content, but cannot lend a forgotten genre or completion bonus to a newer season.
+    SELECT work_id AS entry_id, source,
+           CAST(MAX(CASE WHEN position = 1 THEN genres END) AS TEXT) AS recent_genres,
+           CAST(GROUP_CONCAT(DISTINCT genres) AS TEXT) AS privacy_genres,
+           MAX(favorite_at) AS saved_at,
+           MAX(engaged_at) AS watched_at,
+           MAX(CASE WHEN finished = 1 THEN engaged_at ELSE 0 END) AS completed_at
+    FROM ranked
+    GROUP BY work_id
+    ORDER BY MAX(favorite_at + engaged_at) DESC, work_id DESC
+    LIMIT :maxRows
+)
+-- Older feeds could race on insertion. Look up equivalent ids only for the bounded
+-- result, using the URL index. No URL or title ever leaves the database.
+SELECT recent_titles.*,
+       COALESCE(CAST(GROUP_CONCAT(other._id) AS TEXT), '') AS also_known,
+       CAST(GROUP_CONCAT(other.genre) AS TEXT) AS other_genres
+FROM recent_titles
+CROSS JOIN animes current_title
+LEFT JOIN animes other ON other.url = current_title.url
+    AND current_title.url != '' AND other.source = current_title.source
+    AND COALESCE(other.parent_id, -1) = COALESCE(current_title.parent_id, -1)
+    AND other._id != current_title._id
+WHERE current_title._id = recent_titles.entry_id
+GROUP BY recent_titles.entry_id
+ORDER BY MAX(saved_at, watched_at) DESC, recent_titles.entry_id DESC;
