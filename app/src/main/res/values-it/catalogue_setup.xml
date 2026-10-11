@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="catalogue_setup_address_title">Inserisci il link del catalogo</string>
+    <string name="catalogue_setup_address_hint">Incolla il link di un catalogo o della cartella pubblica che lo contiene.</string>
+    <string name="catalogue_setup_check_link">Verifica catalogo</string>
+    <string name="catalogue_setup_edit_address">Modifica link</string>
+    <string name="catalogue_setup_add_hint">Dopo aver aggiunto il catalogo potrai scegliere le estensioni da usare.</string>
+    <string name="catalogue_setup_choose_type">Che tipo di catalogo è?</string>
+    <string name="catalogue_setup_anime">Catalogo anime</string>
+    <string name="catalogue_setup_manga">Catalogo manga</string>
+    <string name="catalogue_setup_publisher_conflict">Questo link o la sua firma è in conflitto con un catalogo configurato. Controlla la sezione Cataloghi.</string>
+    <string name="catalogue_setup_approval_settings">Opzioni di approvazione del catalogo</string>
+    <string name="store_catalogue_preapproved">Editore approvato</string>
+    <string name="store_catalogue_ask_each">Chiedi per ogni estensione</string>
+    <string name="store_catalogue_approval_label">Approva l’editore di %1$s</string>
+</resources>

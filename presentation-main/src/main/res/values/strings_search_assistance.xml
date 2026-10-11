@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_recovered">Also found using “%1$s”</string>
+    <string name="search_finding_titles">Looking for matching titles…</string>
+    <string name="search_exact_active">Exact search: spelling assistance is off for this query.</string>
+</resources>

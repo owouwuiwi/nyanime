@@ -1,0 +1,45 @@
+* text=auto
+* text eol=lf
+
+# Windows forced line-endings
+/.idea/* text eol=crlf
+
+# Gradle wrapper
+*.jar binary
+*.aar binary
+*.so binary
+vendor/maven/**/*.pom -text
+*.tflite binary
+*.task binary
+*.wasm binary
+
+# Images
+*.webp binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.gz binary
+# Preserve upstream mixed line endings and whitespace in the signed notice inventory.
+app/src/main/assets/licenses/native/litert-lm-NOTICE.txt binary
+*.zip binary
+*.7z binary
+*.ttf binary
+*.eot binary
+*.woff binary
+*.pyc binary
+*.swp binary
+
+# Exact original licence/model provenance and upstream UI snapshots.
+# core/libarchive verifies these upstream files byte for byte before extracting JNI.
+core/libarchive/src/main/** -text
+core/libarchive/LICENSE -text
+core/libarchive/NOTICE -text
+core/libarchive/proguard-rules.pro -text
+core/attention/src/main/assets/attention/** -text -whitespace
+presentation-player/third-party/** -text -whitespace
+app/src/main/assets/licenses/CameraX-LICENSE.txt -text -whitespace
+app/src/main/assets/licenses/Droid-Sans-Fallback-LICENSE.txt -text -whitespace
+app/src/main/assets/licenses/MPL-2.0.txt -text -whitespace
+docs/third-party-notices/** -text -whitespace

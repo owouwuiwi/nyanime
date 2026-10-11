@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="download_hub_title">Downloads</string>
+    <string name="download_hub_empty">The queue is empty</string>
+    <string name="download_hub_empty_hint">Download an episode or chapter from its details to follow it here.</string>
+    <string name="download_hub_storage">Downloads on this device</string>
+    <string name="download_hub_ultra">Ultra</string>
+    <string name="download_hub_ultra_empty">No Ultra jobs</string>
+    <string name="download_hub_ultra_hint">Open a downloaded episode to prepare an optimized copy.</string>
+    <string name="download_hub_media_count">%1$s · %2$d</string>
+    <string name="download_hub_status_count">%1$s · %2$s</string>
+    <string name="download_hub_open_details">Open title details</string>
+    <string name="download_hub_reorder">Drag to reorder</string>
+    <string name="download_hub_item_actions">Download actions</string>
+    <string name="download_hub_cancel_item">Cancel download</string>
+    <string name="download_hub_cancel_title">Cancel downloads for this title</string>
+    <string name="download_hub_keep_downloads">Keep downloads</string>
+    <string name="download_hub_in_progress">Downloading</string>
+    <string name="download_hub_queued">Queued</string>
+    <string name="download_hub_complete">Downloaded</string>
+    <string name="download_hub_waiting">Waiting</string>
+    <string name="download_hub_percent">%1$d%%</string>
+    <string name="download_hub_pages">%1$d of %2$d pages</string>
+    <string name="download_hub_bytes_of">%1$s of %2$s</string>
+    <string name="download_hub_rate">%1$s/s</string>
+    <string name="download_hub_eta">About %1$s left</string>
+    <plurals name="download_hub_count">
+        <item quantity="one">%d download in the queue</item>
+        <item quantity="other">%d downloads in the queue</item>
+    </plurals>
+    <plurals name="download_hub_cancel_message">
+        <item quantity="one">Remove %d download from the queue? Completed files are kept.</item>
+        <item quantity="other">Remove %d downloads from the queue? Completed files are kept.</item>
+    </plurals>
+</resources>
