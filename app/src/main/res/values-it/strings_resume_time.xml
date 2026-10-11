@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_resume_all_times">Tutti</string>
+    <string name="home_resume_time_limit">Entro %1$d min</string>
+    <string name="home_resume_time_remaining">Ancora %1$d min</string>
+    <string name="home_resume_time_filter">Episodi con al massimo %1$d minuti di video da vedere</string>
+</resources>

@@ -1,0 +1,254 @@
+diff --git a/libavformat/hls.c b/libavformat/hls.c
+--- a/libavformat/hls.c
++++ b/libavformat/hls.c
+@@ -38,6 +38,7 @@
+ #include "libavutil/mem.h"
+ #include "libavutil/opt.h"
+ #include "libavutil/dict.h"
++#include "libavutil/error.h"
+ #include "libavutil/time.h"
+ #include "avformat.h"
+ #include "demux.h"
+@@ -229,9 +230,27 @@
+     int http_multiple;
+     int http_seekable;
+     int seg_max_retry;
++    int vod_segment_error;
+     AVIOContext *playlist_pb;
+     HLSCryptoContext  crypto_ctx;
+ } HLSContext;
++
++static int ordered_vod_av(const struct playlist *pls)
++{
++    if (!pls->finished)
++        return 0;
++    for (int i = 0; i < pls->n_main_streams; i++) {
++        const AVStream *st = pls->main_streams[i];
++        if (st->discard < AVDISCARD_ALL &&
++            (st->codecpar->codec_type == AVMEDIA_TYPE_AUDIO ||
++             st->codecpar->codec_type == AVMEDIA_TYPE_VIDEO))
++            return 1;
++    }
++
++    // Before probing, use the type declared for an alternate rendition.
++    return !pls->n_main_streams &&
++           (!pls->n_renditions || pls->renditions[0]->type != AVMEDIA_TYPE_SUBTITLE);
++}
+ 
+ static void free_segment_dynarray(struct segment **segments, int n_segments)
+ {
+@@ -1303,7 +1322,8 @@
+     if (seg->key_type == KEY_AES_128 || seg->key_type == KEY_SAMPLE_AES) {
+         if (strcmp(seg->key, pls->key_url)) {
+             AVIOContext *pb = NULL;
+-            if (open_url(pls->parent, &pb, seg->key, &c->avio_opts, opts, NULL) == 0) {
++            ret = open_url(pls->parent, &pb, seg->key, &c->avio_opts, opts, NULL);
++            if (ret == 0) {
+                 ret = avio_read(pb, pls->key, sizeof(pls->key));
+                 if (ret != sizeof(pls->key)) {
+                     av_log(pls->parent, AV_LOG_ERROR, "Unable to read key file %s\n",
+@@ -1314,6 +1334,11 @@
+                 av_log(pls->parent, AV_LOG_ERROR, "Unable to open key file %s\n",
+                        seg->key);
+             }
++            if (ordered_vod_av(pls) && ret != sizeof(pls->key)) {
++                if (ret >= 0)
++                    ret = AVERROR_INVALIDDATA;
++                goto cleanup;
++            }
+             av_strlcpy(pls->key_url, seg->key, sizeof(pls->key_url));
+         }
+     }
+@@ -1329,6 +1354,8 @@
+ 
+         av_dict_set(&opts, "key", key, 0);
+         av_dict_set(&opts, "iv", iv, 0);
++        if (ordered_vod_av(pls))
++            av_dict_set(&opts, "crypto_propagate_read_error", "1", 0);
+ 
+         ret = open_url(pls->parent, in, url, &c->avio_opts, opts, &is_http);
+         if (ret < 0) {
+@@ -1369,7 +1396,7 @@
+     static const int max_init_section_size = 1024*1024;
+     HLSContext *c = pls->parent->priv_data;
+     int64_t sec_size;
+-    int64_t urlsize;
++    int64_t urlsize = -1;
+     int ret;
+ 
+     if (seg->init_section == pls->cur_init_section)
+@@ -1405,6 +1432,13 @@
+ 
+     ret = read_from_url(pls, seg->init_section, pls->init_sec_buf,
+                         pls->init_sec_buf_size);
++    if (ordered_vod_av(pls) && ret >= 0) {
++        if (pls->input->error < 0 && pls->input->error != AVERROR_EOF)
++            ret = pls->input->error;
++        else if (seg->init_section->key_type != KEY_AES_128 &&
++                 (seg->init_section->size >= 0 || urlsize >= 0) && ret < sec_size)
++            ret = AVERROR(EIO);
++    }
+     ff_format_io_close(pls->parent, &pls->input);
+ 
+     if (ret < 0)
+@@ -1474,6 +1508,18 @@
+     return 0;
+ }
+ 
++static int fail_vod_segment(HLSContext *c, struct playlist *pls, int error)
++{
++    if (error == AVERROR_EXIT || ff_check_interrupt(c->interrupt_callback))
++        return AVERROR_EXIT;
++
++    c->vod_segment_error = FFERRTAG('H', 'L', 'S', '!');
++    av_log(c->ctx, AV_LOG_ERROR,
++           "NYANIME_HLS_VOD_SEGMENT_FAILED playlist=%d sequence=%"PRId64": %s\n",
++           pls->index, pls->cur_seq_no, av_err2str(error));
++    return c->vod_segment_error;
++}
++
+ static int read_data(void *opaque, uint8_t *buf, int buf_size)
+ {
+     struct playlist *v = opaque;
+@@ -1485,6 +1531,8 @@
+     struct segment *seg;
+ 
+ restart:
++    if (c->vod_segment_error)
++        return c->vod_segment_error;
+     if (!v->needed)
+         return AVERROR_EOF;
+ 
+@@ -1556,8 +1604,16 @@
+ 
+         /* load/update Media Initialization Section, if any */
+         ret = update_init_section(v, seg);
+-        if (ret)
+-            return ret;
++        if (ret) {
++            if (!ordered_vod_av(v))
++                return ret;
++            if (ret == AVERROR_EXIT || ff_check_interrupt(c->interrupt_callback))
++                return AVERROR_EXIT;
++            if (segment_retries >= c->seg_max_retry)
++                return fail_vod_segment(c, v, ret);
++            segment_retries++;
++            goto reload;
++        }
+ 
+         if (c->http_multiple == 1 && v->input_next_requested) {
+             FFSWAP(AVIOContext *, v->input, v->input_next);
+@@ -1574,6 +1630,8 @@
+                    v->cur_seq_no,
+                    v->index);
+             if (segment_retries >= c->seg_max_retry) {
++                if (ordered_vod_av(v))
++                    return fail_vod_segment(c, v, ret);
+                 av_log(v->parent, AV_LOG_WARNING, "Segment %"PRId64" of playlist %d failed too many times, skipping\n",
+                        v->cur_seq_no,
+                        v->index);
+@@ -1628,9 +1686,16 @@
+              * to convey timestamps using them in the beginning of each segment. */
+             intercept_id3(v, buf, buf_size, &ret);
+         }
++        if (ordered_vod_av(v) && v->input->error < 0 && v->input->error != AVERROR_EOF)
++            return fail_vod_segment(c, v, v->input->error);
+ 
+         return ret;
+     }
++    if (ordered_vod_av(v) && ((ret < 0 && ret != AVERROR_EOF) || !v->cur_seg_offset ||
++                             (seg->size >= 0 && seg->key_type != KEY_AES_128 &&
++                              v->cur_seg_offset < seg->size)))
++        return fail_vod_segment(c, v, ret < 0 && ret != AVERROR_EOF ? ret : AVERROR(EIO));
++
+     if (c->http_persistent &&
+         seg->key_type == KEY_NONE && av_strstart(seg->url, "http", NULL)) {
+         v->input_read_done = 1;
+@@ -2300,6 +2365,9 @@
+     HLSContext *c = s->priv_data;
+     int ret, i, minplaylist = -1;
+ 
++    if (c->vod_segment_error)
++        return c->vod_segment_error;
++
+     recheck_discard_flags(s, c->first_packet);
+     c->first_packet = 0;
+ 
+@@ -2313,6 +2381,11 @@
+                 AVRational tb;
+                 struct segment *seg = NULL;
+                 ret = av_read_frame(pls->ctx, pls->pkt);
++                // A segment failure can otherwise be masked by the nested AVIO EOF.
++                if (c->vod_segment_error) {
++                    av_packet_unref(pls->pkt);
++                    return c->vod_segment_error;
++                }
+                 if (ret < 0) {
+                     if (!avio_feof(&pls->pb.pub) && ret != AVERROR_EOF)
+                         return ret;
+@@ -2503,6 +2576,8 @@
+         pls->input_next_requested = 0;
+         av_packet_unref(pls->pkt);
+         pb->eof_reached = 0;
++        if (c->vod_segment_error)
++            pb->error = 0;
+         /* Clear any buffered data */
+         pb->buf_end = pb->buf_ptr = pb->buffer;
+         /* Reset the pos, to let the mpegts demuxer know we've seeked. */
+@@ -2528,6 +2603,7 @@
+     }
+ 
+     c->cur_timestamp = seek_timestamp;
++    c->vod_segment_error = 0;
+ 
+     return 0;
+ }
+diff --git a/libavformat/crypto.c b/libavformat/crypto.c
+--- a/libavformat/crypto.c
++++ b/libavformat/crypto.c
+@@ -39,6 +39,7 @@
+     int64_t position;  // position in file - used in seek
+     int flags;
+     int eof;
++    int propagate_read_error;
+     uint8_t *key;
+     int keylen;
+     uint8_t *iv;
+@@ -63,6 +64,8 @@
+ #define D AV_OPT_FLAG_DECODING_PARAM
+ #define E AV_OPT_FLAG_ENCODING_PARAM
+ static const AVOption crypto_options[] = {
++    {"crypto_propagate_read_error", "Propagate underlying read errors",
++        OFFSET(propagate_read_error), AV_OPT_TYPE_BOOL, {.i64 = 0}, 0, 1, D},
+     {"key", "AES encryption/decryption key",                   OFFSET(key),         AV_OPT_TYPE_BINARY, .flags = D|E },
+     {"iv",  "AES encryption/decryption initialization vector", OFFSET(iv),          AV_OPT_TYPE_BINARY, .flags = D|E },
+     {"decryption_key", "AES decryption key",                   OFFSET(decrypt_key), AV_OPT_TYPE_BINARY, .flags = D },
+@@ -200,6 +203,8 @@
+         int n = ffurl_read(c->hd, c->inbuffer + c->indata,
+                            sizeof(c->inbuffer) - c->indata);
+         if (n <= 0) {
++            if (c->propagate_read_error && n < 0 && n != AVERROR_EOF)
++                return n;
+             c->eof = 1;
+             break;
+         }
+diff --git a/libavformat/http.c b/libavformat/http.c
+--- a/libavformat/http.c
++++ b/libavformat/http.c
+@@ -1747,6 +1747,7 @@
+     read_ret = http_buf_read(h, buf, size);
+     while (read_ret < 0) {
+         uint64_t target = h->is_streamed ? 0 : s->off;
++        uint64_t target_end = s->end_off ? s->end_off : s->filesize;
+ 
+         if (read_ret == AVERROR_EXIT)
+             break;
+@@ -1754,7 +1755,7 @@
+         if (h->is_streamed && !s->reconnect_streamed)
+             break;
+ 
+-        if (!(s->reconnect && s->filesize > 0 && s->off < s->filesize) &&
++        if (!(s->reconnect && target_end > 0 && s->off < target_end) &&
+             !(s->reconnect_at_eof && read_ret == AVERROR_EOF))
+             break;
+ 

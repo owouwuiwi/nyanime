@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="catalogue_setup_address_title">Enter a catalogue link</string>
+    <string name="catalogue_setup_address_hint">Paste a catalogue link or the link to a public folder that contains one.</string>
+    <string name="catalogue_setup_check_link">Review catalogue</string>
+    <string name="catalogue_setup_edit_address">Edit link</string>
+    <string name="catalogue_setup_add_hint">Choose which extensions to add after the catalogue is ready.</string>
+    <string name="catalogue_setup_choose_type">Which kind of catalogue is this?</string>
+    <string name="catalogue_setup_anime">Anime catalogue</string>
+    <string name="catalogue_setup_manga">Manga catalogue</string>
+    <string name="catalogue_setup_publisher_conflict">This link or signing key conflicts with a configured catalogue. Review it in Catalogues.</string>
+    <string name="catalogue_setup_approval_settings">Catalogue approval options</string>
+    <string name="store_catalogue_preapproved">Publisher approved</string>
+    <string name="store_catalogue_ask_each">Ask for each extension</string>
+    <string name="store_catalogue_approval_label">Approve publisher of %1$s</string>
+</resources>
