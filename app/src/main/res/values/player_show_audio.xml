@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_prefer_original_audio">Prefer original audio</string>
+    <string name="player_prefer_original_audio_summary">Uses audio identified as original. Audio chosen in the player is remembered for that show.</string>
+    <string name="player_show_audio_language">Audio language</string>
+    <string name="player_show_audio_use_default">Use player settings</string>
+    <string name="player_show_audio_original">Original audio</string>
+</resources>

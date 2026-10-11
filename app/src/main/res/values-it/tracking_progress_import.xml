@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tracking_import_progress_title">Importa i progressi dai tracker</string>
+    <string name="tracking_import_progress_hint">Aggiorna a mano una scheda per importare gli episodi visti e i capitoli letti dai tracker collegati.</string>
+</resources>

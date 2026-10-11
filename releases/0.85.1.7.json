@@ -1,0 +1,46 @@
+{
+  "schema": 4,
+  "versionName": "0.85.1.7",
+  "versionCode": 365,
+  "channel": "recommended",
+  "applicationId": "it.owouwuiwi.nyanime",
+  "assetPrefix": "Nyanime-Production",
+  "certificateSha256": "7DD368792C4D94D1186CC4B0E2AD6C2F34FCE5DD37F19C6A1BAB45106FFC136B",
+  "sha256": {
+    "Nyanime-Production-0.85.1.7-arm64-v8a.apk": "400b1837b490b83311e882a7243cceee70f95232fc5a3e36def22dbc2482bdc9",
+    "Nyanime-Production-0.85.1.7-armeabi-v7a.apk": "1eb38fa87971858f0fdcfb6c3ca46d98f20097741cd943a261df068fd24d5ead",
+    "Nyanime-Production-0.85.1.7-universal.apk": "ba9113a78f82e0b0e7d63871e3f0ec9b3a2b2e3475d1b9889273daecb91325a1",
+    "Nyanime-Production-0.85.1.7-x86.apk": "a76e8577e657b270547ce3c86705095e9a4aa461b8860147300edcaf1aef323b",
+    "Nyanime-Production-0.85.1.7-x86_64.apk": "13f3f2015059da90f8d828e31af8d55b0ae73a0fb6e1013d7720c584f1a39f5b"
+  },
+  "sourceRevision": "440e80e12f23002718438a7b72660cca0b05f222",
+  "sourceSha256": {
+    "Nyanime-Source-0.85.1.7.zip": "d7eac3005dd2a38af9cb689aac10962360319dc6c6d8bbd88fe495129771ded4",
+    "Nyanime-Native-Manifest-0.85.1.7.json": "bb54c89882f581adf7195fc82f041945f0be488d869b73553b9ea9dbf44acda1",
+    "Nyanime-Native-0.42.0.2-player.tar.gz": "ab16c22de3da24595a38a8e94f05ea3a5c112f63e63d4a0df12b46625737cd3b",
+    "Nyanime-Native-0.82.0.0-supplemental.tar.gz": "222f1cdfc569c04e5b456acc5a6efdb692868830612925c8a458cfe4b8f6454a",
+    "Nyanime-Native-0.47.0.2-webrtc.tar.gz": "1b3cb47f9c287b8b7b88eda45bb733c2f8c829410b146a25f42d80bd19900139",
+    "Nyanime-Native-0.49.0.0-camera-inference.tar.gz": "6c84f9c3cf5aa6e0f2ce434404f04520d51f606dfe1075fadb66b87cb195d3da",
+    "Nyanime-Native-0.55.0.0-reader-quality.tar.gz": "88364dbb888846bd238f44a210e14695421af77b0c5338fba2f4abdd486919bc",
+    "Nyanime-Native-0.83.0.2-hls.tar.gz": "2dcf605ff1e2aa16b0865ba459b2d57fb6b4c603f83eb8598430dc256a2958e1",
+    "Nyanime-Native-0.83.0.3-player-clock.tar.gz": "9b131b7f49d48133828fff60d78f3f6d050356fac0097960914854768bb22ab9",
+    "Nyanime-Native-0.84.0.0-sqlite.tar.gz": "607a91192ac1c8644c973bab7cc42e08489b920d1439e556f3cc40a26ceba450"
+  },
+  "nativeManifest": "Nyanime-Native-Manifest-0.85.1.7.json",
+  "deltaSha256": {
+    "Nyanime-Delta-4c83750af61ee8ce-0.85.1.7-arm64-v8a.vcdiff": "c83491ec1f7fc7875df0c0c3c680e813c54179be8da770f9aff1360be9d8665c",
+    "Nyanime-Delta-321ed26cbe0b5b07-0.85.1.7-armeabi-v7a.vcdiff": "6cfe5b63243e5cd7aac02275138de567673576a1d4b00b308bd2ef958db364e5",
+    "Nyanime-Delta-8b58c2a9823b6241-0.85.1.7-universal.vcdiff": "42c4ae0f891b2e383096105816357cd101b198735ecbf9e84da81a85dabf43b7",
+    "Nyanime-Delta-3038ec3ce9abb595-0.85.1.7-x86.vcdiff": "ffc424dada64fa07e0e448847a58ae300dc8ce61966fb9e1ec672c24a0ba3938",
+    "Nyanime-Delta-503a1d3769329938-0.85.1.7-x86_64.vcdiff": "5218ac30d4aa204ba3825779c64c1767d99cb7e7392b50fd5272b3220050aa88",
+    "Nyanime-Delta-be3aa2b92fa3b423-0.85.1.7-arm64-v8a.vcdiff": "c40b81ed8eb6b0dff88da25cbc8ff75735905fbd5e4b3291597d6020330533e7",
+    "Nyanime-Delta-45a060ad35606af7-0.85.1.7-armeabi-v7a.vcdiff": "089aa69dfd7b74b6fe950d27d604ab7e768dc6e306cd5f295eb14f749e67615d",
+    "Nyanime-Delta-c4e34d735d757807-0.85.1.7-universal.vcdiff": "d830739519596194beb4a6893282190f9d67dc17b47bfa3520f075ce6bf5abfd",
+    "Nyanime-Delta-a6364435989c5862-0.85.1.7-x86.vcdiff": "7bdb1938b056249293e15dc4cd04fa5ae87f5d7d710d986ec3401634af5fb098",
+    "Nyanime-Delta-b5d1ce64db223fc9-0.85.1.7-x86_64.vcdiff": "bb6f1d911200b6a34d1d1dad2b0a105b6cb07258895d671fdc398ad2266211d0"
+  },
+  "delivery": "patches",
+  "graphSha256": {
+    "Nyanime-Release-v3.json": "b496792ef5d8e4b6971d374d33ff707fdabeb9050b79579fed84e56ede0e5285"
+  }
+}
