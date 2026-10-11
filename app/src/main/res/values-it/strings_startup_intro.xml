@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="startup_intro_always">Mostra sempre l’animazione di avvio</string>
+    <string name="startup_intro_always_description">Per impostazione predefinita, l’animazione scompare dopo 19 visualizzazioni. Il movimento ridotto ha la precedenza.</string>
+</resources>

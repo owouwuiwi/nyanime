@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="entry_merge_title">Combined entries</string>
+    <string name="entry_merge_source_details">Source details</string>
+    <string name="entry_merge_edit">Choose entries to combine</string>
+    <string name="entry_merge_priority">Source priority</string>
+    <string name="entry_merge_metadata">Choose which entry supplies the title and cover.</string>
+    <string name="entry_merge_move_up">Move source up</string>
+    <string name="entry_merge_move_down">Move source down</string>
+    <string name="entry_merge_keep_all">Keep all parts</string>
+    <string name="entry_merge_by_number">Hide matching numbers</string>
+    <string name="entry_merge_by_title">Hide matching titles</string>
+    <string name="entry_merge_choose_library">Add another version to your library to combine it here.</string>
+    <string name="entry_merge_conflict">An entry already belongs to another group.</string>
+    <string name="entry_merge_unlink">Unlink entries</string>
+    <string name="entry_merge_unlink_description">Remove this group? The original entries and their progress are kept.</string>
+    <string name="entry_merge_unavailable">Some linked entries are unavailable.</string>
+    <string name="entry_merge_empty">Open the original entries to load their episodes or chapters.</string>
+    <string name="entry_merge_completed_part">Completed</string>
+    <string name="entry_merge_restore_skipped">A group of linked entries could not be restored.</string>
+    <string name="entry_merge_no_results">No matching library entries</string>
+</resources>
