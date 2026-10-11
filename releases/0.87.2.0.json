@@ -1,0 +1,34 @@
+{
+  "schema": 4,
+  "versionName": "0.87.2.0",
+  "versionCode": 384,
+  "channel": "preview",
+  "applicationId": "it.owouwuiwi.nyanime",
+  "assetPrefix": "Nyanime-Production",
+  "certificateSha256": "7DD368792C4D94D1186CC4B0E2AD6C2F34FCE5DD37F19C6A1BAB45106FFC136B",
+  "sha256": {
+    "Nyanime-Production-0.87.2.0-arm64-v8a.apk": "1acd39af8341da35fc728432182560b91c4d3e5c17ad400454c08eb7b7df87b7",
+    "Nyanime-Production-0.87.2.0-armeabi-v7a.apk": "66f7cb31ff23faf5e6d0302530b318887609f5782ebeaa2355c4c59e00096976",
+    "Nyanime-Production-0.87.2.0-universal.apk": "5ecf6ee9f99a41e30360d64412b2135fd6e7a5845826555e2c247c2f806cde0a",
+    "Nyanime-Production-0.87.2.0-x86.apk": "2b495b80cd7a01a64f8c202abbb8f4d65cd4459cdbd41ff15e1b60568124eb89",
+    "Nyanime-Production-0.87.2.0-x86_64.apk": "b51d7c10fcb194bccc661f469073517489fd354e303d708707ef1188136bfc53"
+  },
+  "sourceRevision": "557b87007bf52d697271cfda684ac94af8ef80ad",
+  "sourceSha256": {
+    "Nyanime-Source-0.87.2.0.zip": "132882766321e708b5147dfd438ea8190e9e511a0ca2562b2cca1e94108b31ba",
+    "Nyanime-Native-Manifest-0.87.2.0.json": "bb54c89882f581adf7195fc82f041945f0be488d869b73553b9ea9dbf44acda1",
+    "Nyanime-Native-0.42.0.2-player.tar.gz": "ab16c22de3da24595a38a8e94f05ea3a5c112f63e63d4a0df12b46625737cd3b",
+    "Nyanime-Native-0.82.0.0-supplemental.tar.gz": "222f1cdfc569c04e5b456acc5a6efdb692868830612925c8a458cfe4b8f6454a",
+    "Nyanime-Native-0.47.0.2-webrtc.tar.gz": "1b3cb47f9c287b8b7b88eda45bb733c2f8c829410b146a25f42d80bd19900139",
+    "Nyanime-Native-0.49.0.0-camera-inference.tar.gz": "6c84f9c3cf5aa6e0f2ce434404f04520d51f606dfe1075fadb66b87cb195d3da",
+    "Nyanime-Native-0.55.0.0-reader-quality.tar.gz": "88364dbb888846bd238f44a210e14695421af77b0c5338fba2f4abdd486919bc",
+    "Nyanime-Native-0.83.0.2-hls.tar.gz": "2dcf605ff1e2aa16b0865ba459b2d57fb6b4c603f83eb8598430dc256a2958e1",
+    "Nyanime-Native-0.83.0.3-player-clock.tar.gz": "9b131b7f49d48133828fff60d78f3f6d050356fac0097960914854768bb22ab9",
+    "Nyanime-Native-0.84.0.0-sqlite.tar.gz": "607a91192ac1c8644c973bab7cc42e08489b920d1439e556f3cc40a26ceba450"
+  },
+  "nativeManifest": "Nyanime-Native-Manifest-0.87.2.0.json",
+  "delivery": "full",
+  "graphSha256": {
+    "Nyanime-Release-v3.json": "af99846f27d161d766da529826a0785ae77cea6b0aafc61a94baf15f2113aa4b"
+  }
+}

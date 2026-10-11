@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="startup_intro_first">Nyanime does not promote piracy</string>
+    <string name="startup_intro_second">in any way or form.</string>
+    <string name="startup_intro_subtitle">Bring your own content. Respect creators and copyright.</string>
+    <string name="startup_intro_skip">Skip introduction</string>
+</resources>

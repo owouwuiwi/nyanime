@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_search_suggestions">Related settings</string>
+    <string name="settings_search_suggesting">Looking for related settings…</string>
+    <string name="settings_search_indexing">Preparing offline search on this device · %1$d%%</string>
+    <string name="settings_search_meaning_unavailable">Semantic search is unavailable. Try a keyword.</string>
+    <string name="settings_search_updates_terms">Update channel preview recommended check version download</string>
+    <string name="settings_search_about_terms">About version release notes changelog credits licenses</string>
+    <string name="settings_search_model_terms">AI semantic meaning model EmbeddingGemma</string>
+    <string name="settings_search_wifi_download_terms">Download only on Wi-Fi. Save mobile data.</string>
+    <string name="settings_search_theme_terms">Choose a light look for daylight, a dark appearance, or follow the system theme.</string>
+    <string name="settings_search_cbz_terms">Store the images from each downloaded manga chapter in one compressed ZIP or CBZ file.</string>
+    <string name="settings_search_concurrent_downloads_terms">Limit the number of transfers that can run at the same time.</string>
+    <string name="settings_search_delete_downloads_terms">Free storage by removing downloaded chapters or episodes after reading or watching.</string>
+    <string name="settings_search_backup_interval_terms">Choose how often the app automatically saves a copy of your library and progress.</string>
+    <string name="settings_meaning_privacy">Find settings by describing what you want to do. Searches are processed on this device.</string>
+    <string name="settings_meaning_text">Text only</string>
+    <string name="settings_meaning_gemma" translatable="false">EmbeddingGemma 2</string>
+    <string name="settings_meaning_unavailable">Unavailable on this device</string>
+    <string name="settings_meaning_ready">Ready for offline search</string>
+    <string name="settings_meaning_download">Download model</string>
+    <string name="settings_meaning_download_size">Download (%1$s)</string>
+    <string name="settings_meaning_download_summary">Download EmbeddingGemma 2 (%1$s, Apache 2.0) from Hugging Face and turn on semantic search in settings. Mobile data charges may apply.</string>
+    <string name="settings_meaning_queued">Waiting for connection…</string>
+    <string name="settings_meaning_progress">Downloading %1$d%%</string>
+    <string name="settings_meaning_verifying">Checking the downloaded file…</string>
+    <string name="settings_meaning_download_error">Could not download the model. Try again.</string>
+    <string name="settings_meaning_space_error">Free some space and try again.</string>
+    <string name="settings_meaning_integrity_error">The download is incomplete or damaged. Try again.</string>
+    <string name="settings_meaning_remove">Remove model</string>
+    <string name="settings_meaning_remove_summary">Free the space used by EmbeddingGemma. You can download it again from this screen.</string>
+    <string name="settings_meaning_remove_error">Could not remove the model. Try again.</string>
+</resources>
