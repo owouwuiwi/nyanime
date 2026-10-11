@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="startup_intro_always">Always show the startup animation</string>
+    <string name="startup_intro_always_description">By default, the animation stops after 19 views. Reduced motion takes priority.</string>
+</resources>

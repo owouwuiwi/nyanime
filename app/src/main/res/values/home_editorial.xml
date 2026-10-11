@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_editorial_details">Details</string>
+    <string name="home_browse_featured">Browse full screen</string>
+    <string name="home_close_featured">Close preview</string>
+    <string name="home_featured_library">My library</string>
+    <string name="home_featured_saved">In library</string>
+    <string name="home_featured_play">Play</string>
+    <string name="home_featured_resume">Resume</string>
+    <string name="home_featured_read">Read</string>
+    <string name="home_unavailable_title">Home unavailable</string>
+    <string name="home_editorial_source_archive">Source archive</string>
+    <string name="home_editorial_all_sources">All sources</string>
+    <string name="welcome_glass_summary">Use the translucent controls from Cinema Home throughout the app.</string>
+    <string name="home_empty_downloads">Open downloads</string>
+    <string name="home_source_count">Choose from %1$d sources</string>
+    <string name="home_position_label">Rank %1$d</string>
+    <string name="home_downloads_only">Downloads only · sources are offline</string>
+    <string name="home_source_update_hint">Update the extension to see its Home sections.</string>
+    <string name="home_filter_empty">No filters match your search.</string>
+</resources>

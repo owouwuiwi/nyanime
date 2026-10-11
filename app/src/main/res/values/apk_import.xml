@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="apk_import_load">Import APK</string>
+    <string name="apk_import_verifying">Checking APK and signature…</string>
+    <string name="apk_import_version">Version %1$s</string>
+    <string name="apk_import_previous_version">Installed version: %1$s</string>
+    <string name="apk_import_verified_signature">File signature verified · Publisher fingerprint</string>
+    <string name="apk_import_import_hint">Importing this APK lets the extension run with Nyanime’s permissions. Continue if you trust its publisher.</string>
+    <string name="apk_import_install">Trust and import APK</string>
+    <string name="apk_import_update">Update extension</string>
+    <string name="apk_import_import_done">The imported extension is available in the Store.</string>
+    <string name="apk_import_invalid">Choose a readable Nyanime extension APK with a valid signature.</string>
+    <string name="apk_import_incompatible">This extension requires a different Nyanime version. Update the app or choose a compatible APK.</string>
+    <string name="apk_import_legacy">The existing version remains available until the new extension has been verified.</string>
+    <string name="apk_import_changed">The extension could not be replaced. Check its publisher, version and source identities, then choose the file again. Your previous version is unchanged.</string>
+    <string name="apk_import_busy">Close playback, reading and active addons before updating an extension.</string>
+    <string name="catalogue_link_address">Catalogue link</string>
+</resources>

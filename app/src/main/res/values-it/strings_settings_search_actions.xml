@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_search_watch_offline_terms">Scarica in anticipo gli episodi successivi per continuare a guardare offline, anche senza internet.</string>
+    <string name="settings_search_read_offline_terms">Scarica in anticipo i capitoli successivi per continuare a leggere offline, anche senza internet.</string>
+    <string name="settings_search_manual_backup_terms">Salvare una copia della libreria, dei progressi e delle impostazioni. Crea un backup manuale, consulta le copie salvate o ripristina un backup.</string>
+    <string name="settings_search_complete_backup_terms">Crea un backup completo con tutte le sezioni disponibili.</string>
+    <string name="settings_search_csv_terms">Esporta l’elenco dei titoli della libreria in un foglio di calcolo CSV.</string>
+    <string name="settings_search_incognito_terms">Guarda o leggi in privato. Sospendi la cronologia per non salvare quello che guardo o leggo.</string>
+    <string name="settings_search_viewing_history_terms">Consulta o cancella la cronologia di visione e lettura di episodi, capitoli e romanzi.</string>
+    <string name="settings_search_interests_terms">Personalizza i consigli della Home. Gestisci interessi, generi preferiti, suggerimenti esclusi e preferenze locali.</string>
+    <string name="settings_search_lock_terms">Blocca l’app e richiedi l’impronta digitale o l’autenticazione del dispositivo per aprirla.</string>
+    <string name="settings_search_private_notification_terms">Nascondi il contenuto delle notifiche per mantenere privati i dettagli.</string>
+    <string name="settings_search_secure_screen_terms">Impedisci gli screenshot e nascondi l’anteprima nelle app recenti. Applica la protezione sempre o in modalità incognito.</string>
+    <string name="settings_search_directory_terms">Scegli la cartella di archiviazione per file, download e backup.</string>
+    <string name="settings_search_manage_storage_terms">Controlla lo spazio occupato e gestisci i download per liberare memoria sul dispositivo.</string>
+    <string name="settings_search_clear_cache_terms">Elimina i file temporanei di capitoli ed episodi per liberare spazio nella cache.</string>
+    <string name="settings_search_resume_terms">Ricorda la posizione del video per riprendere la visione di un episodio già visto.</string>
+    <string name="settings_search_background_audio_terms">Continua ad ascoltare l’audio in background a schermo spento o mentre usi un’altra app.</string>
+    <string name="settings_search_player_start_terms">Scegli come aprire il video nel lettore, nella scheda del titolo o a schermo intero.</string>
+    <string name="settings_search_intro_terms">Mostra il comando per saltare la sigla o l’introduzione di un episodio.</string>
+    <string name="settings_search_pip_terms">Guarda il video in una piccola finestra fluttuante Picture-in-Picture mentre usi altre app.</string>
+    <string name="settings_search_external_player_terms">Usa un lettore esterno per aprire i video in un’altra applicazione.</string>
+    <string name="settings_search_original_audio_terms">Preferisci la traccia audio in lingua originale al doppiaggio quando disponibile.</string>
+</resources>
