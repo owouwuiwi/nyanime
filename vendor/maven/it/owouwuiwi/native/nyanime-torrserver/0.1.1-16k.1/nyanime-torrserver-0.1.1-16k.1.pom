@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd" xmlns="http://maven.apache.org/POM/4.0.0"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <!-- Nyanime, December 2026. Rebuilt 64-bit Go bridge for 16 KiB page support. -->
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>it.owouwuiwi.native</groupId>
+  <artifactId>nyanime-torrserver</artifactId>
+  <version>0.1.1-16k.1</version>
+  <packaging>aar</packaging>
+  <name>TorrServer for Android (Nyanime 16 KiB build)</name>
+  <description>TorrServer 0.1.1 with the two 64-bit Go libraries rebuilt for Android 16 KiB pages</description>
+  <url>https://gitlab.com/Secozzi/torrserver/</url>
+  <inceptionYear>2026</inceptionYear>
+  <licenses>
+    <license>
+      <name>GNU General Public License, Version 3.0</name>
+      <url>https://www.gnu.org/licenses/gpl-3.0.html</url>
+      <distribution>repo</distribution>
+    </license>
+  </licenses>
+  <developers>
+    <developer>
+      <id>Secozzi</id>
+      <name>Secozzi</name>
+      <url>https://gitlab.com/Secozzi/</url>
+    </developer>
+  </developers>
+  <scm>
+    <connection>scm:git:git://gitlab.com/Secozzi/torrserver.git</connection>
+    <developerConnection>scm:git:ssh://git@gitlab.com:Secozzi/torrserver.git</developerConnection>
+    <url>https://gitlab.com/Secozzi/torrserver/</url>
+  </scm>
+  <dependencies>
+    <dependency>
+      <groupId>org.jetbrains.kotlin</groupId>
+      <artifactId>kotlin-stdlib</artifactId>
+      <version>2.3.0</version>
+      <scope>compile</scope>
+    </dependency>
+  </dependencies>
+</project>

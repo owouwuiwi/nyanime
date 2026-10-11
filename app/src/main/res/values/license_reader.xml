@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="licenses_catalog_search">Search components and licenses</string>
+    <string name="licenses_clear_search">Clear search</string>
+    <string name="licenses_bundled">Bundled components (%1$d)</string>
+    <string name="licenses_dependencies">Dependencies (%1$d)</string>
+    <string name="licenses_read_warning">Some offline notices could not be loaded.</string>
+    <string name="licenses_find">Find in text</string>
+    <string name="licenses_previous">Previous matching section</string>
+    <string name="licenses_next">Next matching section</string>
+    <string name="licenses_found">Matching section %1$d of %2$d</string>
+</resources>

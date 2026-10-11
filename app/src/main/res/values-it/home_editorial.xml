@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_editorial_details">Dettagli</string>
+    <string name="home_browse_featured">Sfoglia a schermo intero</string>
+    <string name="home_close_featured">Chiudi anteprima</string>
+    <string name="home_featured_library">Libreria</string>
+    <string name="home_featured_saved">In libreria</string>
+    <string name="home_featured_play">Riproduci</string>
+    <string name="home_featured_resume">Riprendi</string>
+    <string name="home_featured_read">Leggi</string>
+    <string name="home_unavailable_title">Home non disponibile</string>
+    <string name="home_editorial_source_archive">Archivio della fonte</string>
+    <string name="home_editorial_all_sources">Tutte le fonti</string>
+    <string name="welcome_glass_summary">Estendi i controlli traslucidi della Home Cinema al resto dell’app.</string>
+    <string name="home_empty_downloads">Apri download</string>
+    <string name="home_source_count">Scegli tra %1$d fonti</string>
+    <string name="home_position_label">Posizione %1$d</string>
+    <string name="home_downloads_only">Solo download · nessuna richiesta alle fonti</string>
+    <string name="home_source_update_hint">Aggiorna l’estensione per usare le sezioni della Home.</string>
+    <string name="home_filter_empty">Nessun filtro corrisponde alla ricerca.</string>
+</resources>

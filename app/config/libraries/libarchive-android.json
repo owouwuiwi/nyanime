@@ -1,0 +1,15 @@
+{
+  "uniqueId": "me.zhanghai.android.libarchive:library",
+  "artifactVersion": "1.1.7",
+  "name": "libarchive-android Library",
+  "description": "Android archive reader. Nyanime builds the unmodified Java sources for API 37.0 and uses the upstream JNI libraries.",
+  "website": "https://github.com/zhanghai/libarchive-android/tree/v1.1.7",
+  "developers": [
+    {
+      "name": "Hai Zhang"
+    }
+  ],
+  "licenses": [
+    "Apache-2.0"
+  ]
+}
