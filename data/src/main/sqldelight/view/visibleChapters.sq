@@ -1,0 +1,13 @@
+CREATE VIEW visibleChapters AS
+SELECT chapter.*
+FROM chapters AS chapter
+LEFT JOIN included_scanlators AS included
+ON chapter.manga_id = included.manga_id AND coalesce(chapter.scanlator, '') = included.scanlator
+LEFT JOIN excluded_scanlators AS excluded
+ON included.manga_id IS NULL AND chapter.manga_id = excluded.manga_id
+AND coalesce(chapter.scanlator, '') = excluded.scanlator
+WHERE included.manga_id IS NOT NULL
+OR (
+    chapter.manga_id NOT IN (SELECT manga_id FROM included_scanlators)
+    AND excluded.manga_id IS NULL
+);

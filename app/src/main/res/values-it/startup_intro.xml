@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="startup_intro_first">Nyanime non promuove la pirateria</string>
+    <string name="startup_intro_second">in alcuna forma.</string>
+    <string name="startup_intro_subtitle">Usa i tuoi contenuti. Rispetta gli autori e il diritto d’autore.</string>
+    <string name="startup_intro_skip">Salta introduzione</string>
+</resources>

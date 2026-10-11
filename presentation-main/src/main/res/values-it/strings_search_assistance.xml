@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_recovered">Trovati anche cercando “%1$s”</string>
+    <string name="search_finding_titles">Cerco titoli corrispondenti…</string>
+    <string name="search_exact_active">Ricerca esatta: aiuto disattivato per questo testo.</string>
+</resources>
