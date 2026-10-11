@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="animetail_entry_layout">AnimeTail title layout</string>
+    <string name="animetail_entry_layout_description">Use the AnimeTail layout for anime and manga details. Turn this off to restore the previous Nyanime layout.</string>
+    <string name="entry_panoramic_cover">Panoramic cover in title details</string>
+    <string name="entry_top_aligned_cover">Align title cover to the top</string>
+    <string name="entry_all_episode_groups">All groups</string>
+    <string name="entry_information">Information</string>
+    <string name="entry_related_manga">Related manga from this source</string>
+    <string name="entry_related_manga_hide">Hide related manga</string>
+    <string name="entry_related_manga_loading">Loading related manga…</string>
+    <string name="entry_related_manga_empty">This source has no related manga for this title.</string>
+    <string name="entry_related_manga_retry">Retry loading related manga</string>
+    <string name="entry_related_manga_open_failed">Could not open this manga.</string>
+</resources>
