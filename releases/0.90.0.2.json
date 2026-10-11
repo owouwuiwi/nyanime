@@ -1,0 +1,50 @@
+{
+  "schema": 4,
+  "versionName": "0.90.0.2",
+  "versionCode": 391,
+  "channel": "recommended",
+  "applicationId": "it.owouwuiwi.nyanime",
+  "assetPrefix": "Nyanime-Production",
+  "certificateSha256": "7DD368792C4D94D1186CC4B0E2AD6C2F34FCE5DD37F19C6A1BAB45106FFC136B",
+  "sha256": {
+    "Nyanime-Production-0.90.0.2-arm64-v8a.apk": "915a85ba231670332849245b162acb074b9786a73eae5399dd5021ffd49bc4a7",
+    "Nyanime-Production-0.90.0.2-armeabi-v7a.apk": "4dcb49968a6a901f7e8e0446c268a1724468f80228de7abd60945fb80a522278",
+    "Nyanime-Production-0.90.0.2-universal.apk": "61466dd4dbf1887a73f6e8f0016a52ad0bf0c5dffdc88ba5c82b5927ebef5413",
+    "Nyanime-Production-0.90.0.2-x86.apk": "d318b8f01e0ad8b1faa50ef86e134dbd8e192e65550d6f2fc53a318dbc37f0d8",
+    "Nyanime-Production-0.90.0.2-x86_64.apk": "516d739a79c9ca248ccf3d356b2572df0189f52e25e4c2791c9ab33c51a8839d"
+  },
+  "sourceRevision": "ed80cc587e170e6b8404196289d637d4824573ca",
+  "sourceSha256": {
+    "Nyanime-Source-0.90.0.2.zip": "f0f440d43422610a806b71b70c0799f108fd54470c9011261a46a613384a009f",
+    "Nyanime-Native-Manifest-0.90.0.2.json": "2f4ba33763770c8b39e245371e71583d0f5d3d8a6ffc1c1ef181ac43ec0533b4",
+    "Nyanime-Native-0.42.0.2-player.tar.gz": "ab16c22de3da24595a38a8e94f05ea3a5c112f63e63d4a0df12b46625737cd3b",
+    "Nyanime-Native-0.82.0.0-supplemental.tar.gz": "222f1cdfc569c04e5b456acc5a6efdb692868830612925c8a458cfe4b8f6454a",
+    "Nyanime-Native-0.47.0.2-webrtc.tar.gz": "1b3cb47f9c287b8b7b88eda45bb733c2f8c829410b146a25f42d80bd19900139",
+    "Nyanime-Native-0.49.0.0-camera-inference.tar.gz": "6c84f9c3cf5aa6e0f2ce434404f04520d51f606dfe1075fadb66b87cb195d3da",
+    "Nyanime-Native-0.55.0.0-reader-quality.tar.gz": "88364dbb888846bd238f44a210e14695421af77b0c5338fba2f4abdd486919bc",
+    "Nyanime-Native-0.83.0.2-hls.tar.gz": "2dcf605ff1e2aa16b0865ba459b2d57fb6b4c603f83eb8598430dc256a2958e1",
+    "Nyanime-Native-0.83.0.3-player-clock.tar.gz": "9b131b7f49d48133828fff60d78f3f6d050356fac0097960914854768bb22ab9",
+    "Nyanime-Native-0.84.0.0-sqlite.tar.gz": "607a91192ac1c8644c973bab7cc42e08489b920d1439e556f3cc40a26ceba450",
+    "Nyanime-Native-0.89.0.0-litert-lm.tar.gz": "544bfb52262004010568106005882c2b0d64d3477099503a9f5d4808ccaf61c8",
+    "Nyanime-Native-0.89.0.0-page16-libraries.tar.gz": "6f312edfb0f7360e346333dadf39958601872fe9a049889570bf5b966688d1fc",
+    "Nyanime-Native-0.89.0.0-torrserver-16k.tar.gz": "1f8e62e6e7d2d2da55852dbed4feffde04316ef4748f18fd1f1a4ecd688d9eaf",
+    "Nyanime-Native-0.89.0.0-conscrypt.tar.gz": "ac244d53cbe52df201370a797168305424ba4baaf70d6a122605551831b3b12c"
+  },
+  "nativeManifest": "Nyanime-Native-Manifest-0.90.0.2.json",
+  "deltaSha256": {
+    "Nyanime-Delta-7532efad6b062f5a-0.90.0.2-arm64-v8a.vcdiff": "efce4f6fcdf13d53200feb41dab721ea7a5fa2689f224fa6307ccabc7d699a94",
+    "Nyanime-Delta-8fe9ecf9291108c1-0.90.0.2-armeabi-v7a.vcdiff": "a6d8b884a451f4a525ce4c4fe501361fda836c9ad7f57af1ecbfcd95bce429d1",
+    "Nyanime-Delta-2f4b8b115193d0a8-0.90.0.2-universal.vcdiff": "a0c976ff9be5435d86a6c6c977c1bf8f662d23c349d939f990ff7db68837e670",
+    "Nyanime-Delta-f65cf2badfaea669-0.90.0.2-x86.vcdiff": "a9dc89202c9d22e73ce6d912b7ca36b6836c9280692f658cff75b912c7fbc76f",
+    "Nyanime-Delta-08922c0869ff5b19-0.90.0.2-x86_64.vcdiff": "9962a475334ad4b5bc61d5a9e8f403644a7b4e2527e9707940cf663ea15356e7",
+    "Nyanime-Delta-ad441d5fbbe15ee9-0.90.0.2-arm64-v8a.vcdiff": "fb6aa9a2d04d65bebdfb1702cd266fbf90c02ea66dc4fd072a00d06048ecb7b3",
+    "Nyanime-Delta-11e3bd082bbccad0-0.90.0.2-armeabi-v7a.vcdiff": "617313fb564e3321aad7de3e72d80d93cd6c3fb3b6cff555a378bada471a4043",
+    "Nyanime-Delta-2b1a5c21d6412d3f-0.90.0.2-universal.vcdiff": "89702336170e96c2a6be1d3680c12ec541d405e61756fbf14d3e2d14ac5275dc",
+    "Nyanime-Delta-43096fa26115fa41-0.90.0.2-x86.vcdiff": "ff263403cb5f649e0a8f08bd0c2203b36fd0e299121fa60e03acf24f197bd948",
+    "Nyanime-Delta-09377dea2f25c95d-0.90.0.2-x86_64.vcdiff": "ce7fae86c221ba306f9363a30ae01abbffbc2efaf888198d1b22ceb46d174be6"
+  },
+  "delivery": "patches",
+  "graphSha256": {
+    "Nyanime-Release-v3.json": "c314ab837cb212f927717198533009c92a4d2c01041a6ac7d865e08e764255d9"
+  }
+}
