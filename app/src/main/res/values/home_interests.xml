@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="interests_title">Interests and recommendations</string>
+    <string name="interests_subtitle">Turn on local recommendations, adjust your preferences or reset your interests.</string>
+    <string name="interests_toggle">Personalize Home</string>
+    <string name="interests_explanation">Recommendations use favorites, watching and reading on this device. Your profile stays here. It is never sent to sources or included in backups.</string>
+    <string name="interests_videos">Video</string>
+    <string name="interests_reading">Manga</string>
+    <string name="interests_genres">Genres</string>
+    <string name="interests_sources">Sources</string>
+    <string name="interests_from_source">From %1$s</string>
+    <string name="interests_source_label">Source</string>
+    <string name="interests_foryou">For you</string>
+    <string name="interests_explain">Why this title?</string>
+    <string name="interests_why_genre">Based on your interest in %1$s.</string>
+    <string name="interests_why_source">You have shown interest in titles from %1$s.</string>
+    <string name="interests_counts_video">Favorites %1$d  ·  Watched %2$d</string>
+    <string name="interests_counts_manga">Favorites %1$d  ·  Read %2$d</string>
+    <string name="interests_choice_auto">Automatic</string>
+    <string name="interests_choice_more">Suggest more often</string>
+    <string name="interests_choice_less">Suggest less often</string>
+    <string name="interests_choice_exclude">Exclude from recommendations</string>
+    <string name="interests_forget_one">Forget this interest</string>
+    <string name="interests_forget_one_note">This title stays available in its source. Changes affect recommendations only.</string>
+    <string name="interests_clear">Reset interests</string>
+    <string name="interests_clear_title">Reset all interests?</string>
+    <string name="interests_clear_message">Your genre and source preferences will be erased. If recommendations are on, they will use only new activity. Your library, history and progress will stay intact.</string>
+    <string name="interests_reset">Reset</string>
+    <string name="interests_cancel">Cancel</string>
+    <string name="interests_close">Close</string>
+    <string name="interests_back">Back</string>
+    <string name="interests_empty">Touch and hold a poster on Home to choose a genre or source. Your favorites, viewing and reading also help us find titles for you.</string>
+    <string name="interests_off">Recommendations are off. If you turn them on, Home will use your saved preferences and only activity from then on. Your profile stays on this device.</string>
+    <string name="interests_private">Interests are hidden and recommendations pause in incognito mode. Titles you add to the library stay saved and count when you leave incognito mode.</string>
+    <string name="interests_error">Could not read interests. Recommendations are paused.</string>
+    <string name="interests_save_error">Change not saved. Try again.</string>
+    <string name="interests_cleared">Interests reset</string>
+    <string name="interests_saved">Recommendations updated</string>
+    <string name="interests_search">Search interests</string>
+    <string name="interests_no_matches">No matching interests</string>
+    <string name="interests_first_choice">Choose how this interest should affect your recommendations.</string>
+    <string name="interests_manual">Manual choice</string>
+    <string name="interests_confidence">Relative interest %1$d%%</string>
+    <string name="interests_edit">Edit interests</string>
+</resources>

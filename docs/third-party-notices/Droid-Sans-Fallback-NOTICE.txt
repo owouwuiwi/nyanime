@@ -1,0 +1,16 @@
+Droid Sans Fallback 2.56 | assets/subfont.ttf
+
+Digitized data copyright Google Corporation © 2006.
+Designer credited in the font metadata: Ascender Corporation.
+Droid is a trademark of Google and may be registered in certain jurisdictions.
+The font is licensed under the Apache License, Version 2.0. The Android Open
+Source Project font notice and full license accompany this notice.
+
+mpv-android merged Droid Sans and additional Arabic, Devanagari, Hebrew,
+Tamil and Thai glyphs into Droid Sans Fallback with FontForge. The modification
+and generation recipe are documented at:
+https://github.com/mpv-android/mpv-android/commit/1faf835850c3453e05d26cbae50fe73f916ceaf0
+
+Nyanime distributes that modified font unchanged from the AniYomi player bridge:
+https://github.com/aniyomiorg/aniyomi-mpv-lib/blob/da7c885c18ae117ca27239c562ea7572fce3d4f5/app/src/main/assets/subfont.ttf
+SHA-256: 75048bc128cdaf5f840814717aef634c001a1e8613c3298415d295e30e132ca2

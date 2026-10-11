@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_group_experience">App and notifications</string>
+    <string name="settings_group_collection">Library and media</string>
+    <string name="settings_group_system">Data and privacy</string>
+    <string name="settings_group_controls">Player controls</string>
+    <string name="settings_group_playback">Video and audio</string>
+    <string name="settings_group_expert">Customisation and tools</string>
+</resources>

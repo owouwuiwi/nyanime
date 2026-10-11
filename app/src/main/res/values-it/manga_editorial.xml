@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="manga_editorial_archive">Archivio</string>
+    <string name="manga_editorial_explore">Esplora</string>
+    <string name="manga_editorial_rank">N. %1$d</string>
+    <string name="manga_editorial_browse_sources">Sfoglia fonti</string>
+    <string name="manga_editorial_sources_ready">Fonti manga installate</string>
+    <string name="manga_editorial_sources_hint">Scegli una fonte per sfogliarne il catalogo.</string>
+    <string name="manga_editorial_sources_empty">Al momento non ci sono fonti disponibili da sfogliare.</string>
+</resources>
