@@ -1,0 +1,172 @@
+--- a/player/core.h
++++ b/player/core.h
+@@ -194,6 +194,10 @@
+ 
+     bool out_eof;
+     double last_out_pts;
++    struct ao_clock_span *clock_spans;
++    int num_clock_spans;
++    double clock_output_end;
++    double clock_media_end;
+ 
+     double start_pts;
+     bool start_pts_known;
+@@ -495,6 +499,7 @@
+ int init_audio_decoder(struct MPContext *mpctx, struct track *track);
+ int reinit_audio_filters(struct MPContext *mpctx);
+ double playing_audio_pts(struct MPContext *mpctx);
++double audio_output_duration(struct MPContext *mpctx, double media_duration);
+ void fill_audio_out_buffers(struct MPContext *mpctx);
+ double written_audio_pts(struct MPContext *mpctx);
+ void clear_audio_output_buffers(struct MPContext *mpctx);
+--- a/player/audio.c
++++ b/player/audio.c
+@@ -48,6 +48,35 @@
+ 
+ static void ao_process(struct mp_filter *f);
+ 
++struct ao_clock_span {
++    double output_start;
++    double media_start;
++    double speed;
++};
++
++static void ao_clock_reset(struct ao_chain *ao_c)
++{
++    ao_c->num_clock_spans = 0;
++    ao_c->clock_output_end = 0;
++    ao_c->clock_media_end = 0;
++}
++
++static void ao_clock_push(struct ao_chain *ao_c, double duration, double speed)
++{
++    if (!ao_c->num_clock_spans ||
++        ao_c->clock_spans[ao_c->num_clock_spans - 1].speed != speed)
++    {
++        struct ao_clock_span span = {
++            .output_start = ao_c->clock_output_end,
++            .media_start = ao_c->clock_media_end,
++            .speed = speed,
++        };
++        MP_TARRAY_APPEND(ao_c, ao_c->clock_spans, ao_c->num_clock_spans, span);
++    }
++    ao_c->clock_output_end += duration;
++    ao_c->clock_media_end += duration * speed;
++}
++
+ static void update_speed_filters(struct MPContext *mpctx)
+ {
+     struct ao_chain *ao_c = mpctx->ao_chain;
+@@ -214,6 +243,7 @@
+ static void ao_chain_reset_state(struct ao_chain *ao_c)
+ {
+     ao_c->last_out_pts = MP_NOPTS_VALUE;
++    ao_clock_reset(ao_c);
+     ao_c->out_eof = false;
+     ao_c->start_pts_known = false;
+     ao_c->start_pts = MP_NOPTS_VALUE;
+@@ -239,6 +269,7 @@
+ {
+     struct ao_chain *ao_c = mpctx->ao_chain;
+     if (ao_c) {
++        ao_clock_reset(ao_c);
+         ao_c->ao_queue = NULL;
+         TA_FREEP(&ao_c->queue_filter);
+         ao_c->ao = NULL;
+@@ -614,14 +645,49 @@
+     return mpctx->ao_chain ? mpctx->ao_chain->last_out_pts : MP_NOPTS_VALUE;
+ }
+ 
+-// Return pts value corresponding to currently playing audio adjusted for AO delay
+-// and playback speed.
++// The hardware and software queues can still contain samples written at an
++// earlier speed. Convert their duration using the rates of those samples.
+ double playing_audio_pts(struct MPContext *mpctx)
+ {
+     double pts = written_audio_pts(mpctx);
+     if (pts == MP_NOPTS_VALUE || !mpctx->ao)
+         return pts;
+-    return pts - mpctx->audio_speed * ao_get_delay(mpctx->ao);
++
++    struct ao_chain *ao_c = mpctx->ao_chain;
++    double delay = ao_get_delay(mpctx->ao);
++    if (!ao_c->num_clock_spans)
++        return pts - mpctx->audio_speed * delay;
++
++    double head = ao_c->clock_output_end - delay;
++    int span = ao_c->num_clock_spans - 1;
++    while (span > 0 && ao_c->clock_spans[span].output_start > head)
++        span--;
++
++    struct ao_clock_span *clock = &ao_c->clock_spans[span];
++    double media_head = clock->media_start + (head - clock->output_start) * clock->speed;
++    // Retain one played span for frames late to the video output.
++    if (span > 1) {
++        ao_c->num_clock_spans -= span - 1;
++        memmove(ao_c->clock_spans, clock - 1,
++                ao_c->num_clock_spans * sizeof(*clock));
++    }
++    return pts - (ao_c->clock_media_end - media_head);
++}
++
++// Convert the distance from a video frame to the audio tail into device time.
++double audio_output_duration(struct MPContext *mpctx, double media_duration)
++{
++    struct ao_chain *ao_c = mpctx->ao_chain;
++    if (!ao_c->num_clock_spans)
++        return media_duration / mpctx->video_speed;
++
++    double frame = ao_c->clock_media_end - media_duration;
++    int span = ao_c->num_clock_spans - 1;
++    while (span > 0 && ao_c->clock_spans[span].media_start > frame)
++        span--;
++    const struct ao_clock_span *clock = &ao_c->clock_spans[span];
++    double output = clock->output_start + (frame - clock->media_start) / clock->speed;
++    return ao_c->clock_output_end - output;
+ }
+ 
+ // This garbage is needed for untimed AOs. These consume audio infinitely fast,
+@@ -726,9 +792,11 @@
+         }
+ 
+         mpctx->shown_aframes += samples;
+-        double real_samplerate = mp_aframe_get_rate(af) / mpctx->audio_speed;
++        double duration = samples / (double)mp_aframe_get_rate(af);
++        double speed = mp_aframe_get_speed(af);
++        ao_clock_push(ao_c, duration, speed);
+         if (mpctx->video_status != STATUS_EOF)
+-            mpctx->delay += samples / real_samplerate;
++            mpctx->delay += duration * speed;
+         ao_c->last_out_pts = mp_aframe_end_pts(af);
+         update_throttle(mpctx);
+ 
+@@ -987,4 +1055,6 @@
+ {
+     if (mpctx->ao)
+         ao_reset(mpctx->ao);
+-}
++    if (mpctx->ao_chain)
++        ao_clock_reset(mpctx->ao_chain);
++}
+--- a/player/video.c
++++ b/player/video.c
+@@ -602,8 +602,8 @@
+     {
+         double buffered_audio = ao_get_delay(mpctx->ao);
+ 
+-        double predicted = mpctx->delay / mpctx->video_speed +
+-                           mpctx->time_frame;
++        double frame_delay = audio_output_duration(mpctx, mpctx->delay);
++        double predicted = frame_delay + mpctx->time_frame;
+         double difference = buffered_audio - predicted;
+         MP_STATS(mpctx, "value %f audio-diff", difference);
+ 
+@@ -618,7 +618,7 @@
+             buffered_audio = predicted + difference / opts->autosync;
+         }
+ 
+-        mpctx->time_frame = buffered_audio - mpctx->delay / mpctx->video_speed;
++        mpctx->time_frame = buffered_audio - frame_delay;
+     } else {
+         /* If we're more than 200 ms behind the right playback
+          * position, don't try to speed up display of following
