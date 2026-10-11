@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_editorial_details">Apri scheda</string>
+    <string name="home_editorial_source_archive">Archivio della fonte</string>
+    <string name="home_editorial_all_sources">Tutte le fonti</string>
+</resources>
