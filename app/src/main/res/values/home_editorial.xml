@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_editorial_details">Open details</string>
+    <string name="home_editorial_source_archive">Source archive</string>
+    <string name="home_editorial_all_sources">All sources</string>
+</resources>
