@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="library_clear_quick_filter">Remove quick filter</string>
+    <string name="library_clear_query">Clear search</string>
+    <string name="library_close_search">Close search</string>
+    <string name="library_all_categories">All categories</string>
+    <string name="library_query_no_titles">No titles found</string>
+    <string name="library_continue_no_titles">Nothing to continue here</string>
+    <string name="library_news_no_titles">No new releases here</string>
+    <string name="library_empty_collection">This category is empty</string>
+    <string name="library_item_action">%1$s · %2$s</string>
+</resources>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="source_home_editorial_archive">Archivio</string>
+    <string name="source_home_editorial_play_episode">Guarda episodio</string>
+    <string name="source_home_editorial_play_episode_title">Guarda l’episodio di %1$s</string>
+    <string name="source_home_editorial_ranking">Classifica</string>
+    <string name="source_home_editorial_ranking_week">Settimana</string>
+    <string name="source_home_editorial_ranking_month">Mese</string>
+    <string name="source_home_editorial_ranking_all">Totale</string>
+</resources>

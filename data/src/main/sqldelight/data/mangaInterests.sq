@@ -1,0 +1,42 @@
+-- Only sustained reading with real page progress qualifies as engagement.
+-- CROSS JOIN fixes SQLite's loop order so it probes chapter and title ids by primary key.
+recent:
+WITH recent_titles AS (
+    SELECT title._id AS entry_id,
+           title.source,
+           CAST(title.genre AS TEXT) AS genres,
+           CAST(title.genre AS TEXT) AS privacy_genres,
+           MAX(activity.favorite_at) AS favorite_at,
+           MAX(activity.engaged_at) AS engaged_at,
+           MAX(CASE WHEN activity.finished = 1 THEN activity.engaged_at ELSE 0 END) AS completed_at
+    FROM (
+        SELECT _id AS entry_id, date_added AS favorite_at, 0 AS engaged_at, 0 AS finished
+        FROM mangas
+        WHERE date_added <= :nowMs AND date_added > :afterMs AND favorite = 1 AND _id > 0
+        UNION ALL
+        SELECT c.manga_id AS entry_id, 0 AS favorite_at, CAST(h.last_read AS INTEGER) AS engaged_at,
+               CASE WHEN c.read = 1 THEN 1 ELSE 0 END AS finished
+        FROM history h CROSS JOIN chapters c
+        WHERE c._id = h.chapter_id AND CAST(h.last_read AS INTEGER) <= :nowMs AND CAST(h.last_read AS INTEGER) > :afterMs
+          AND c.manga_id > 0 AND h.time_read >= 20000 AND c.last_page_read >= 0
+          AND (c.read = 1 OR c.last_page_read >= 2)
+    ) AS activity
+    CROSS JOIN mangas title
+    WHERE title._id = activity.entry_id AND title.source IN :visibleSources
+    GROUP BY title._id
+    ORDER BY MAX(activity.favorite_at + activity.engaged_at) DESC, entry_id DESC
+    LIMIT :maxRows
+)
+-- Older feeds could race on insertion. Look up equivalent ids only for the bounded
+-- result, using the URL index. No URL or title ever leaves the database.
+SELECT recent_titles.*,
+       COALESCE(CAST(GROUP_CONCAT(other._id) AS TEXT), '') AS also_known,
+       CAST(GROUP_CONCAT(other.genre) AS TEXT) AS other_genres
+FROM recent_titles
+CROSS JOIN mangas current_title
+LEFT JOIN mangas other ON other.url = current_title.url
+    AND current_title.url != '' AND other.source = current_title.source
+    AND other._id != current_title._id
+WHERE current_title._id = recent_titles.entry_id
+GROUP BY recent_titles.entry_id
+ORDER BY MAX(favorite_at, engaged_at) DESC, recent_titles.entry_id DESC;

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="saved_source_searches">Ricerche salvate</string>
+    <string name="saved_source_search_name">Nome della ricerca</string>
+    <string name="saved_source_search_save">Salva ricerca corrente</string>
+    <string name="saved_source_search_remove">Rimuovi %1$s</string>
+    <string name="saved_source_search_close">Chiudi</string>
+    <string name="saved_source_search_changed">I filtri della fonte sono cambiati. Applica i nuovi filtri e salva di nuovo la ricerca.</string>
+</resources>
