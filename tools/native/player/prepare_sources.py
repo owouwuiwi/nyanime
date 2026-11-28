@@ -160,6 +160,7 @@ def prepare(root, cache=None):
         (ffmpeg, "ffmpeg-force-mpegts.patch"),
         (ffmpeg, "ffmpeg-hls-ordered-vod.patch"),
         (player, "mpv-ordered-hls-failure.patch"),
+        (player, "mpv-audio-speed-clock.patch"),
     ):
         patch = RECIPE.parent / name
         run("git", "-C", str(path), "apply", "--check", str(patch))

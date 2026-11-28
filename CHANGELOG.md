@@ -9,6 +9,12 @@ Le vecchie revisioni `rNNNN` restano riconosciute dal sistema OTA. Gli hash qui 
 identificano modifiche nel repository, non garantiscono che ogni commit sia stato
 distribuito come APK.
 
+## 28 novembre 2026 — 0.83.0.3
+
+### Correzioni
+
+- Nel player, audio e video restano allineati quando cambi velocità, anche tornando a 1× dopo una riproduzione accelerata.
+
 ## 28 novembre 2026 — 0.83.0.2
 
 ### Correzioni

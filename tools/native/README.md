@@ -111,6 +111,11 @@ and the MPV patch in `mpv-android/buildscripts/deps/mpv`. The release updates
 `libavformat.so` and `libmpv.so` for each ABI and retains the remaining binaries
 from the base build.
 
+For the audio clock update, apply [the MPV speed clock change](mpv-audio-speed-clock.patch)
+after the MPV HLS patch. Rebuild `libmpv.so` for each ABI. The corresponding
+source archive includes the changed MPV files and the hash of the ordered HLS
+archive used as its baseline.
+
 ## Other native components
 
 The image decoder's original Gradle/CMake recipe and pinned codec trees are

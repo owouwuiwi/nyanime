@@ -8,8 +8,8 @@
   "allAbis": true,
   "artifacts": {
     "mpv": {
-      "file": "nyanime-mpv-1.0.1.aar",
-      "sha256": "4bafb1bb5edce3c2bce252a2b391e0cc970b9afb1f6def079ee9d83cbca57aed"
+      "file": "nyanime-mpv-1.0.2.aar",
+      "sha256": "d0e5a4184e96ae50884bb0c93ed9830819064f880157aa625bd40f8640eaba58"
     },
     "ffmpeg": {
       "file": "nyanime-ffmpeg-1.0.1.aar",
@@ -291,8 +291,8 @@
         "requiredExportedFunctions": []
       },
       "libmpv.so": {
-        "sha256": "0954066c83e20525b0fb959d33ec6f9ea10ef608e248adfb0d3f64bf905581cb",
-        "bytes": 2499336,
+        "sha256": "1483dfc40e43f8d067d4b16c819c278635757488cbbb2bd7a16ae324271f5465",
+        "bytes": 2500312,
         "needed": [
           "libass.so",
           "libavcodec.so",
@@ -742,8 +742,8 @@
         "requiredExportedFunctions": []
       },
       "libmpv.so": {
-        "sha256": "9a4f44a724505fe82edd53b1150fbf10394a30e5056c4df88373384896851b0b",
-        "bytes": 2151380,
+        "sha256": "ce2fee1d1470bdf3ff8a82b7eca58329bcc8d99336b6854b56ef1812d9a5189b",
+        "bytes": 2152340,
         "needed": [
           "libass.so",
           "libavcodec.so",
@@ -1193,8 +1193,8 @@
         "requiredExportedFunctions": []
       },
       "libmpv.so": {
-        "sha256": "b7dcdea36c8dc4d14c67d15bf4c0972fc672d8f8c539e8fcb77a2af4a6da5bb3",
-        "bytes": 2430200,
+        "sha256": "af6555df40dc1c495335fbd8214ed467ce623fab52025f730b7018d9443f75d7",
+        "bytes": 2431352,
         "needed": [
           "libass.so",
           "libavcodec.so",
@@ -1643,8 +1643,8 @@
         "requiredExportedFunctions": []
       },
       "libmpv.so": {
-        "sha256": "c2e7d3b9f7cbd1163ce081799e21760614ee506f8a0659e45ccf1a5d2338b89a",
-        "bytes": 2541136,
+        "sha256": "04c27a948a846107be1fe0d7618557a13dfc356839ac7aeb7ab3ef291de57d4c",
+        "bytes": 2542256,
         "needed": [
           "libass.so",
           "libavcodec.so",
