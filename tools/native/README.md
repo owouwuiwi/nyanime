@@ -99,6 +99,18 @@ payload fingerprint and discards **every original native entry**. All native
 entries must come from verified fresh builds. The bridge source snapshots are
 also in the supplemental archive if you wish to rebuild those APIs.
 
+### Rebuild the HLS update
+
+Nyanime 0.83.0.2 applies the [FFmpeg ordered VOD patch](ffmpeg-hls-ordered-vod.patch)
+and the [MPV playback error patch](mpv-ordered-hls-failure.patch) to the pinned
+player sources. The native manifest links the base archive and the corresponding
+source changes. For an offline rebuild, select the ABI from the base archive,
+apply the patches in the two upstream checkout directories, then run the same
+build recipe. Apply the FFmpeg patch in `mpv-android/buildscripts/deps/ffmpeg`
+and the MPV patch in `mpv-android/buildscripts/deps/mpv`. The release updates
+`libavformat.so` and `libmpv.so` for each ABI and retains the remaining binaries
+from the base build.
+
 ## Other native components
 
 The image decoder's original Gradle/CMake recipe and pinned codec trees are

@@ -809,7 +809,7 @@ class PlayerViewModel @JvmOverloads constructor(
     }
 
     fun retryPlayback() {
-        activity.changeEpisode(currentEpisode.value?.id)
+        activity.retryPlayback()
     }
 
     private fun updateEpisodeList(episodeList: List<Episode>) {
@@ -821,7 +821,7 @@ class PlayerViewModel @JvmOverloads constructor(
     }
 
     fun updateDecoder(decoder: Decoder) {
-        MPVLib.setPropertyString("hwdec", decoder.value)
+        activity.player.updateDecoder(decoder)
     }
 
     private var trackCatalog = PlaybackTrackCatalog()

@@ -688,6 +688,7 @@ class PlayerSession(
     private var fileLoadedJob: Job? = null
     private var videoLoadJob: Job? = null
     private var handledFailureGeneration = -1L
+    private var retryStartPositionMs: Long? = null
     internal val playbackGeneration: Long get() = viewModel.playbackLoadState.value.generation
     private var anime4kAppliedRoomRestriction: Boolean? = null
     private var anime4kRoomRestorePending = false
@@ -2433,7 +2434,12 @@ class PlayerSession(
      * @param episodeId id of the episode to switch the player to
      * @param autoPlay whether the episode is switching due to auto play
      */
-    internal fun changeEpisode(episodeId: Long?, autoPlay: Boolean = false, fromWatchRoom: Boolean = false) {
+    internal fun changeEpisode(
+        episodeId: Long?,
+        autoPlay: Boolean = false,
+        fromWatchRoom: Boolean = false,
+        startPositionMs: Long? = null,
+    ) {
         val animeId = viewModel.currentAnime.value?.id ?: return
         val selected = episodeId?.takeIf { it >= 0 } ?: return
         if (viewModel.watchTogether.active && !viewModel.watchTogether.state.value.host && !fromWatchRoom) {
@@ -2442,8 +2448,11 @@ class PlayerSession(
         }
         viewModel.showSheet(Sheets.None)
         viewModel.showPanel(Panels.None)
-        open(PlayerActivity.newIntent(this, animeId, selected))
+        open(PlayerActivity.newIntent(this, animeId, selected, startPositionMs = startPositionMs))
     }
+
+    internal fun retryPlayback() =
+        changeEpisode(viewModel.currentEpisode.value?.id, startPositionMs = retryStartPositionMs)
 
     fun setVideo(video: Video?, position: Long? = null) {
         viewModel.cancelPlaybackScrub(restorePlayback = false)
@@ -2467,6 +2476,7 @@ class PlayerSession(
         setHttpOptions(video)
         videoLoadJob?.cancel()
         viewModel.playbackLoad.begin()
+        retryStartPositionMs = null
         viewModel.isLoading.value = true
         playerObserver.clearError()
 
@@ -2630,6 +2640,10 @@ class PlayerSession(
         if (isDestroyed || isFinishing || live.value != null) return
         if (handledFailureGeneration == playbackGeneration) return
         handledFailureGeneration = playbackGeneration
+        val load = viewModel.playbackLoadState.value
+        retryStartPositionMs = sharedStart?.second ?: viewModel.pos.value
+            .takeIf { load.started && it.isFinite() && it >= 0f }
+            ?.let { (it.toDouble() * 1000).toLong() }
         replacementReady()
         fileLoadedJob?.cancel()
         videoLoadJob?.cancel()

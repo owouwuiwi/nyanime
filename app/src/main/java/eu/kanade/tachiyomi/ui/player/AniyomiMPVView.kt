@@ -143,15 +143,12 @@ class AniyomiMPVView(context: Context, attributes: AttributeSet) : BaseMPVView(c
         setVo(if (decoderPreferences.gpuNext().get()) "gpu-next" else "gpu")
         MPVLib.setPropertyBoolean("pause", true)
         MPVLib.setOptionString("profile", "fast")
-        MPVLib.setOptionString("hwdec", if (decoderPreferences.tryHWDecoding().get()) "auto" else "no")
-        when (decoderPreferences.videoDebanding().get()) {
-            Debanding.None -> {}
-            Debanding.CPU -> MPVLib.setOptionString("vf", "gradfun=radius=12")
-            Debanding.GPU -> MPVLib.setOptionString("deband", "yes")
-        }
-
-        if (decoderPreferences.useYUV420P().get()) {
-            MPVLib.setOptionString("vf", "format=yuv420p")
+        val filter = decoderPreferences.cpuVideoFilter()
+        val decoder = if (decoderPreferences.tryHWDecoding().get()) Decoder.Auto else Decoder.SW
+        MPVLib.setOptionString("hwdec", decoder.withVideoFilters(filter != null).value)
+        filter?.let { MPVLib.setOptionString("vf", it) }
+        if (decoderPreferences.videoDebanding().get() == Debanding.GPU) {
+            MPVLib.setOptionString("deband", "yes")
         }
         MPVLib.setOptionString("msg-level", "all=" + if (networkPreferences.verboseLogging().get()) "v" else "warn")
 

@@ -72,6 +72,7 @@ def source_entries(root):
     names = {"mpv-android", "ffmpeg-kit", "cpu-features", "sources.lock.json",
              "provenance.json", "patches", "verified-config", "rebuild-recipe"}
     names.update(path.name for path in root.glob("ffmpeg-*.patch"))
+    names.update(path.name for path in root.glob("mpv-*.patch"))
     names.update(path.name for path in root.glob("native-verification-*.json"))
     return [root / name for name in sorted(names) if (root / name).exists()]
 
@@ -80,8 +81,9 @@ def bundle(root):
     lock = verify_build_recipe(root)
     recipe_target = root / "rebuild-recipe"
     shutil.copytree(RECIPE, recipe_target, dirs_exist_ok=True, ignore=shutil.ignore_patterns("__pycache__"))
-    for patch in RECIPE.parent.glob("ffmpeg-*.patch"):
-        shutil.copyfile(patch, root / patch.name)
+    for pattern in ("ffmpeg-*.patch", "mpv-*.patch"):
+        for patch in RECIPE.parent.glob(pattern):
+            shutil.copyfile(patch, root / patch.name)
     diffs = root / "patches"
     for index, item in enumerate(lock["gitSources"]):
         path = root / item["path"]

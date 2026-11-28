@@ -12,6 +12,12 @@ class DecoderPreferences(
     fun videoDebanding() = preferenceStore.getEnum("pref_video_debanding", Debanding.None)
     fun useYUV420P() = preferenceStore.getBoolean("use_yuv420p", true)
 
+    internal fun cpuVideoFilter(): String? = when {
+        useYUV420P().get() -> "format=yuv420p"
+        videoDebanding().get() == Debanding.CPU -> "gradfun=radius=12"
+        else -> null
+    }
+
     // Non-preferences
 
     fun brightnessFilter() = preferenceStore.getInt("pref_player_filter_brightness")

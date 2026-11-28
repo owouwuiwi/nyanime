@@ -92,6 +92,14 @@ enum class Decoder(val title: String, val value: String) {
     SW("SW", "no"),
     HW("HW", "mediacodec-copy"),
     HWPlus("HW+", "mediacodec"),
+    ;
+
+    internal fun withVideoFilters(requiresCpuFrames: Boolean): Decoder = when {
+        !requiresCpuFrames -> this
+        this == Auto -> AutoCopy
+        this == HWPlus -> HW
+        else -> this
+    }
 }
 
 fun getDecoderFromValue(value: String): Decoder {

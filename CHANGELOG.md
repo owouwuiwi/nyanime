@@ -9,6 +9,13 @@ Le vecchie revisioni `rNNNN` restano riconosciute dal sistema OTA. Gli hash qui 
 identificano modifiche nel repository, non garantiscono che ogni commit sia stato
 distribuito come APK.
 
+## 28 novembre 2026 — 0.83.0.2
+
+### Correzioni
+
+- Nei video HLS su richiesta, Nyanime riprova il segmento che non riesce a scaricare. Se resta indisponibile, ferma insieme immagine e audio al punto del problema. Riprova riapre il video da quel punto.
+- Con i filtri video elaborati dalla CPU, il player usa una modalità di decodifica che può fornire i fotogrammi al filtro. Questo evita i blocchi dovuti alla combinazione con la modalità diretta HW+.
+
 ## 28 novembre 2026 — 0.83.0.1
 
 ### Correzioni

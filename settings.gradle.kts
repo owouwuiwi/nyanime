@@ -36,8 +36,8 @@ dependencyResolutionManagement {
         maven(url = uri("vendor/maven")) {
             content {
                 includeVersion("com.github.arkon.FlexibleAdapter", "flexible-adapter", "c8013533")
-                includeVersion("it.owouwuiwi.native", "nyanime-ffmpeg", "1.0.0")
-                includeVersion("it.owouwuiwi.native", "nyanime-mpv", "1.0.0")
+                includeVersion("it.owouwuiwi.native", "nyanime-ffmpeg", "1.0.1")
+                includeVersion("it.owouwuiwi.native", "nyanime-mpv", "1.0.1")
             }
         }
         mavenCentral()

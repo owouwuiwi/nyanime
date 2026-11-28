@@ -21,23 +21,28 @@
     "Nyanime-Native-0.55.0.0-reader-quality.tar.gz": {
       "sha256": "88364dbb888846bd238f44a210e14695421af77b0c5338fba2f4abdd486919bc",
       "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.55.0.0/Nyanime-Native-0.55.0.0-reader-quality.tar.gz"
+    },
+    "Nyanime-Native-0.83.0.2-hls.tar.gz": {
+      "sha256": "2dcf605ff1e2aa16b0865ba459b2d57fb6b4c603f83eb8598430dc256a2958e1",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.83.0.2/Nyanime-Native-0.83.0.2-hls.tar.gz"
     }
   },
   "components": {
     "player": {
       "license": "GPL-3.0-or-later combined player; compatible upstream bridge and dependency licenses",
-      "sourceIdentity": "tools/native/player/sources.lock.json and all-architectures.json; immutable commits for complete native closure",
+      "sourceIdentity": "tools/native/player/sources.lock.json and all-architectures.json; immutable commits for complete native closure; ordered HLS source changes for 0.83.0.2",
       "buildRecipe": "tools/native/player/build-linux.sh; NDK 28.2.13676358",
       "sourcePackages": [
         "Nyanime-Native-0.42.0.2-player.tar.gz",
-        "Nyanime-Native-0.82.0.0-supplemental.tar.gz"
+        "Nyanime-Native-0.82.0.0-supplemental.tar.gz",
+        "Nyanime-Native-0.83.0.2-hls.tar.gz"
       ],
       "libraries": {
         "lib/arm64-v8a/libass.so": "0bfcfd080b4662ce994974cd3134e3adde64005f0c15eb27ea7e20c3feea90e1",
         "lib/arm64-v8a/libavcodec.so": "774cf5df494469473ebe4fd2c6c839d3a81a3a455006c149414bad4ca206b429",
         "lib/arm64-v8a/libavdevice.so": "839d10a1dac2a5ad3509922856550f2f8e7029e5d86e689167198d377b4f89ab",
         "lib/arm64-v8a/libavfilter.so": "a981db7b0416f05e8e6aa30aa6c5af066178e13026ca519b9b6b5249e562565c",
-        "lib/arm64-v8a/libavformat.so": "9976b10c35cf0062450673c4fbbb0c3e01426d7ff730147f65dbee3885bda4b9",
+        "lib/arm64-v8a/libavformat.so": "37b0909147a282b21887f472a51554b02d6d492af38c7854a9b060476ba185da",
         "lib/arm64-v8a/libavutil.so": "9a0467847163cad6409ef828b06793756bcc36761b5152007027cc4d687d9e86",
         "lib/arm64-v8a/libc++_shared.so": "cd61762848882a16c8244c964a6f396c0caa0b440588a210ce9cc4ab0e6d9f0c",
         "lib/arm64-v8a/libdav1d.so": "ca795fbc2c9266c20289d56334da64f0d2e9c11d20ab7a90050a542b55d3e902",
@@ -47,7 +52,7 @@
         "lib/arm64-v8a/libfribidi.so": "be63d5ae8d20ada5d7b6c244784fe9d6ec7402b3b511cd6b56c52c5e248d4ac0",
         "lib/arm64-v8a/libharfbuzz-subset.so": "5a327b82793c6edc7ed0ba5e3649aa77d5e6eddc3107344de546da7ff1019da5",
         "lib/arm64-v8a/libharfbuzz.so": "e8a4259cf7d0d180b6d03b7ae9de78e95167d35a1107421b00aa9a62ab93e148",
-        "lib/arm64-v8a/libmpv.so": "16e23f5b6709d9bdaa2b3b3a89988454f4307743d52c6647dc303d20e8fdd563",
+        "lib/arm64-v8a/libmpv.so": "0954066c83e20525b0fb959d33ec6f9ea10ef608e248adfb0d3f64bf905581cb",
         "lib/arm64-v8a/libplacebo.so": "9a65f4a3e314f4e1a51c5b3628fb69650006ee4dc3a3ec136bb47f4c47620ab7",
         "lib/arm64-v8a/libplayer.so": "10ba1e25d3bc0dc878e3fb40b44ca594bb20be301b3b2b4018ab4cd96bb3a7fa",
         "lib/arm64-v8a/libpostproc.so": "3f1f908aa4523fdddd4e05cbda77b15c92e0fb5cdde7e3e1112e19061ffbe354",
@@ -58,7 +63,7 @@
         "lib/armeabi-v7a/libavcodec.so": "353a188461bd99fa1edbfc2087519a5146823a92a8ed3fe6413a0fc174f96de2",
         "lib/armeabi-v7a/libavdevice.so": "d33d5e84e79981fcf2e8c95f2a324cd3e94bad790637eb660022f4c206991b75",
         "lib/armeabi-v7a/libavfilter.so": "866597f103ae6fa449360e60b1027b857aa580b39ea4fc0682b9b7842f426a42",
-        "lib/armeabi-v7a/libavformat.so": "7333e562cf50545ef08a85efebc3244ba9290b183d41525cd308706c54f7326f",
+        "lib/armeabi-v7a/libavformat.so": "5ba03d54c76c79f05ab17e43bd3a23dcad8606c46916eb8753fd60a6eed28b36",
         "lib/armeabi-v7a/libavutil.so": "8dd8e936044709d9985c56b9fb302aa4767d8a43afeedbd34767d67d5cff5d3c",
         "lib/armeabi-v7a/libc++_shared.so": "e7e20f6e0f3f181e853cea50373ecee2ccfe95c668dce72d0999b2469c92d0e1",
         "lib/armeabi-v7a/libdav1d.so": "516b66cd9751d5be2c36433f3da477fdff659be338ed0afce7f048246f0e8d02",
@@ -68,7 +73,7 @@
         "lib/armeabi-v7a/libfribidi.so": "496c60347120c7682eea91f0c2d4ae00b3613b223bdee1edb5a894a4bcdae669",
         "lib/armeabi-v7a/libharfbuzz-subset.so": "ff055000c4a14bc4d2401590b07ba7d2c3ce3fad65c3ea2c765ae69ad69ac228",
         "lib/armeabi-v7a/libharfbuzz.so": "27a1f6546be667ecb1684c616584f614bce5a5b1020ae1c4bc212b4597559ac2",
-        "lib/armeabi-v7a/libmpv.so": "44b7dc66fc2995520627d6417c0bb6da05b2c57f5e2033569d9de7a936645783",
+        "lib/armeabi-v7a/libmpv.so": "9a4f44a724505fe82edd53b1150fbf10394a30e5056c4df88373384896851b0b",
         "lib/armeabi-v7a/libplacebo.so": "2ff553dd450ffce6096a67fc7eb43f24f30f8a83c2dc2c39f02cc13a10f88b22",
         "lib/armeabi-v7a/libplayer.so": "f72410d593f9805c6187bd8dbb1cd4fe419b9f12fd56e5996272271df60b9e9d",
         "lib/armeabi-v7a/libpostproc.so": "95c8b02a50ba35f65c33d8989b145f922f77a61355cb21cfe7b5f7194a204402",
@@ -79,7 +84,7 @@
         "lib/x86/libavcodec.so": "794c89fb46d10dd7a25a6bdbc31c8e6e810a08a017f79ee34a754904f6d33b32",
         "lib/x86/libavdevice.so": "d309881e035e0b5989b7622e5baa2abd5d29a54c3c8bbe1ff64b528c9de0b597",
         "lib/x86/libavfilter.so": "97c6a0c082c22f160e3deb6e7a7c5a1a693172536667d23e1c48b9a2c227cf96",
-        "lib/x86/libavformat.so": "bd9ce5618ec9f74bd1947f049d4f76b74fbedf5ad7296322d803541bbba25c6a",
+        "lib/x86/libavformat.so": "273c187cf4262a54a8be68114ef6442da078c4dbeb156487c79478e25286dba4",
         "lib/x86/libavutil.so": "c53f594fd615fb49f8cfb8341ae7fbd4d6ed7ec1eb5c249a697c84ee8cb54f3e",
         "lib/x86/libc++_shared.so": "23ff3b208a61693deda577e381a7da775b104b6c5e997465802037ab8952d9f1",
         "lib/x86/libdav1d.so": "d827e4e36530f357c35a3f7809118666fe6daa2974c564292f9dd9e3b86ed69a",
@@ -89,7 +94,7 @@
         "lib/x86/libfribidi.so": "27170be051441f49780e5db869e8a8b3bd28e6f0f4abb578be4b519a9480ba5f",
         "lib/x86/libharfbuzz-subset.so": "13c69e287018f2870415d51523c710f05ecde7ed4f40e29c83f98735c652c43b",
         "lib/x86/libharfbuzz.so": "1a1b4a2593bab61e1f587bd4d6674f9f019b5f5ceaf39938494a46273f584c04",
-        "lib/x86/libmpv.so": "6d9089a8d9c4e6c953c5e5cdad48ab05020c5b94e7e50e9631e9757e38c6e237",
+        "lib/x86/libmpv.so": "b7dcdea36c8dc4d14c67d15bf4c0972fc672d8f8c539e8fcb77a2af4a6da5bb3",
         "lib/x86/libplacebo.so": "1df557958fd2214cd89104cf6eb9a41dadb4c52fd7fe73d61a56d33556faa80c",
         "lib/x86/libplayer.so": "e4f193610c5a96d26152625f9c73083de2ee9aa76f001fe1d653dcd18c262bff",
         "lib/x86/libpostproc.so": "37bc29f712198579447a11e913a016de0f80cf5fe759858f4a77391b1981ee05",
@@ -100,7 +105,7 @@
         "lib/x86_64/libavcodec.so": "af359adf4427ea77bc5378f3fe3b18786535bce81893f9e13441ad4e7af24e3d",
         "lib/x86_64/libavdevice.so": "c1fa80d880864f54fc7f5a2d3f533dab37685dd9540a23ec29ce642f8c3dcc43",
         "lib/x86_64/libavfilter.so": "4bd847bae831ba38fb16083c86463d3ec5dad8e06ea7a040fd3c266a51d85cec",
-        "lib/x86_64/libavformat.so": "7dce37a005799a6497b0a6cedc815b2d127fb80c489a0356e4c9465752a4c747",
+        "lib/x86_64/libavformat.so": "bef40d9f09b0246beeeea2470838dfbb0ea104afd04623c2511c6456a5ea0be8",
         "lib/x86_64/libavutil.so": "aeceeaf1a7b5c6db522c82ba25a24679e15ae4c32f5db4a0e87340cbbcfeed14",
         "lib/x86_64/libc++_shared.so": "2e855857f80819737d25a663109fedf816a5e996a85423166806014a06593256",
         "lib/x86_64/libdav1d.so": "98b0a9efddb06d8f602a728d2957d359f5661cdd3b6a715de7df6a8271b5b496",
@@ -110,7 +115,7 @@
         "lib/x86_64/libfribidi.so": "71a17bd47250002209e43fed179e6a0599b8207fcb1d01f50a42a7769efe13d3",
         "lib/x86_64/libharfbuzz-subset.so": "ea9c685c987c7cd67cc52aeb4dd95c1b3b5aef4f455d12f45f7d53747d3b2f10",
         "lib/x86_64/libharfbuzz.so": "a65032e511cca985665676720bbf7ab9a703aa9dfa1b9ab63f90000227d1767a",
-        "lib/x86_64/libmpv.so": "8233e34c9827b574c22ad1d8248656547afa73fa13069eee68f75bd25fe7fced",
+        "lib/x86_64/libmpv.so": "c2e7d3b9f7cbd1163ce081799e21760614ee506f8a0659e45ccf1a5d2338b89a",
         "lib/x86_64/libplacebo.so": "f1506e7cd89d015baaecb0fa30ef1c028a247893337505b21e6e2e1fe595d3f6",
         "lib/x86_64/libplayer.so": "9ee947146ffc8f22fc49591e715178770ebf2359f9d06957478b408c28548de4",
         "lib/x86_64/libpostproc.so": "8c32aec09b017366fc0a4b96ae57fcbb25de53a4db1322d917cf0038510d7c9b",

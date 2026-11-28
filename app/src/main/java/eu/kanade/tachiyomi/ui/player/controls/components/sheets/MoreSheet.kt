@@ -325,6 +325,7 @@ fun MoreSheet(
                 items(Decoder.entries.minus(Decoder.Auto)) { decoder ->
                     FilterChip(
                         selected = decoder == selectedDecoder,
+                        enabled = decoder != Decoder.HWPlus || !session.player.requiresCpuVideoFrames,
                         onClick = { onSelectDecoder(decoder) },
                         label = { Text(text = decoder.title) },
                     )

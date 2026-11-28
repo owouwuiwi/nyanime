@@ -26,6 +26,7 @@ import android.view.Surface
 import eu.kanade.tachiyomi.network.NetworkPreferences
 import eu.kanade.tachiyomi.ui.player.Anime4KTelemetry
 import eu.kanade.tachiyomi.ui.player.Debanding
+import eu.kanade.tachiyomi.ui.player.Decoder
 import eu.kanade.tachiyomi.ui.player.PlayerActivity
 import eu.kanade.tachiyomi.ui.player.VideoFilters
 import eu.kanade.tachiyomi.ui.player.controls.components.panels.toColorHexString
@@ -51,6 +52,8 @@ class MpvPlaybackEngine(private val context: Context) {
     var height: Int = 0
         private set
     private var voInUse = "gpu"
+    internal var requiresCpuVideoFrames = false
+        private set
     var isExiting = true
         internal set
 
@@ -200,20 +203,22 @@ class MpvPlaybackEngine(private val context: Context) {
     var secondarySid: Int by TrackDelegate("secondary-sid")
     var aid: Int by TrackDelegate("aid")
 
+    internal fun updateDecoder(decoder: Decoder) {
+        MPVLib.setPropertyString("hwdec", decoder.withVideoFilters(requiresCpuVideoFrames).value)
+    }
+
     private fun initOptions() {
         voInUse = if (decoderPreferences.gpuNext().get()) "gpu-next" else "gpu"
         MPVLib.setOptionString("vo", voInUse)
         MPVLib.setPropertyBoolean("pause", true)
         MPVLib.setOptionString("profile", "fast")
-        MPVLib.setOptionString("hwdec", if (decoderPreferences.tryHWDecoding().get()) "auto" else "no")
-        when (decoderPreferences.videoDebanding().get()) {
-            Debanding.None -> {}
-            Debanding.CPU -> MPVLib.setOptionString("vf", "gradfun=radius=12")
-            Debanding.GPU -> MPVLib.setOptionString("deband", "yes")
-        }
-
-        if (decoderPreferences.useYUV420P().get()) {
-            MPVLib.setOptionString("vf", "format=yuv420p")
+        val filter = decoderPreferences.cpuVideoFilter()
+        requiresCpuVideoFrames = filter != null
+        val decoder = if (decoderPreferences.tryHWDecoding().get()) Decoder.Auto else Decoder.SW
+        MPVLib.setOptionString("hwdec", decoder.withVideoFilters(requiresCpuVideoFrames).value)
+        filter?.let { MPVLib.setOptionString("vf", it) }
+        if (decoderPreferences.videoDebanding().get() == Debanding.GPU) {
+            MPVLib.setOptionString("deband", "yes")
         }
         MPVLib.setOptionString("msg-level", "all=" + if (networkPreferences.verboseLogging().get()) "v" else "warn")
 
@@ -224,8 +229,10 @@ class MpvPlaybackEngine(private val context: Context) {
         MPVLib.setOptionString("tls-verify", "yes")
         MPVLib.setOptionString("tls-ca-file", "${context.filesDir.path}/${PlayerActivity.MPV_DIR}/cacert.pem")
 
-        // Apply mpv's direct HTTP resume policy to nested requests, including HLS segments.
-        MPVLib.setOptionString("stream-lavf-o", "reconnect=1,reconnect_delay_max=7")
+        // Retry failed TCP/TLS connections as well as interrupted transfers.
+        MPVLib.setOptionString("stream-lavf-o", "reconnect=1,reconnect_on_network_error=1,reconnect_delay_max=7")
+        // FFmpeg otherwise skips an HLS segment after its first failed open.
+        MPVLib.setOptionString("demuxer-lavf-o", "seg_max_retry=2")
 
         // Limit demuxer cache since the defaults are too high for mobile devices
         val cacheMegs = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) 64 else 32

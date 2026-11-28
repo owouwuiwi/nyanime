@@ -154,15 +154,21 @@ def prepare(root, cache=None):
     ffmpeg = scripts / "deps/ffmpeg"
     provenance["ffmpegKitProtocols"] = enable_ffmpegkit_protocols(ffmpeg, root / "ffmpeg-kit")
     provenance["patches"] = []
-    for name in ("ffmpeg-7359.patch", "ffmpeg-force-mpegts.patch"):
+    player = scripts / "deps/mpv"
+    for path, name in (
+        (ffmpeg, "ffmpeg-7359.patch"),
+        (ffmpeg, "ffmpeg-force-mpegts.patch"),
+        (ffmpeg, "ffmpeg-hls-ordered-vod.patch"),
+        (player, "mpv-ordered-hls-failure.patch"),
+    ):
         patch = RECIPE.parent / name
-        run("git", "-C", str(ffmpeg), "apply", "--check", str(patch))
-        run("git", "-C", str(ffmpeg), "apply", str(patch))
+        run("git", "-C", str(path), "apply", "--check", str(patch))
+        run("git", "-C", str(path), "apply", str(patch))
         provenance["patches"].append({"file": name, "sha256": hashlib.sha256(patch.read_bytes()).hexdigest()})
     # Save exact changes for corresponding-source delivery.
     diffs = root / "patches"
     diffs.mkdir()
-    for name, path in (("mpv-android", wrapper), ("ffmpeg", ffmpeg)):
+    for name, path in (("mpv-android", wrapper), ("ffmpeg", ffmpeg), ("mpv", player)):
         (diffs / f"{name}.diff").write_text(run("git", "diff", cwd=path) + "\n", encoding="utf-8")
     (root / "provenance.json").write_text(json.dumps(provenance, indent=2) + "\n", encoding="utf-8")
     (root / "sources.lock.json").write_bytes(LOCK.read_bytes())
