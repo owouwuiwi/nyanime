@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tracking_import_progress_title">Import tracker progress</string>
+    <string name="tracking_import_progress_hint">Mark episodes watched and chapters read from linked trackers when you refresh a title manually.</string>
+</resources>
