@@ -1,0 +1,183 @@
+diff --git a/demux/demux.c b/demux/demux.c
+index eb79c32..bd06a13 100644
+--- a/demux/demux.c
++++ b/demux/demux.c
+@@ -297,6 +297,7 @@ struct demux_cached_range {
+ 
+     bool is_bof;            // set if the file begins with this range
+     bool is_eof;            // set if the file ends with this range
++    bool hls_segment_failed;
+ 
+     struct timed_metadata **metadata;
+     int num_metadata;
+@@ -756,6 +757,7 @@ static void clear_cached_range(struct demux_internal *in,
+     for (int n = 0; n < range->num_metadata; n++)
+         talloc_free(range->metadata[n]);
+     range->num_metadata = 0;
++    range->hls_segment_failed = false;
+ 
+     update_seek_ranges(range);
+ }
+@@ -1802,6 +1804,7 @@ static void attempt_range_joining(struct demux_internal *in)
+                          next->metadata[n]);
+     }
+     next->num_metadata = 0;
++    current->hls_segment_failed = next->hls_segment_failed;
+ 
+     update_seek_ranges(current);
+ 
+@@ -2262,6 +2265,7 @@ static bool read_packet(struct demux_internal *in)
+     struct demux_packet *pkt = NULL;
+ 
+     bool eof = true;
++    demux->hls_segment_read_failed = false;
+     if (demux->desc->read_packet && !demux_cancel_test(demux))
+         eof = !demux->desc->read_packet(demux, &pkt);
+ 
+@@ -2274,6 +2278,8 @@ static bool read_packet(struct demux_internal *in)
+     }
+ 
+     if (!in->seeking) {
++        in->current_range->hls_segment_failed =
++            eof && demux->hls_segment_read_failed && !demux_cancel_test(demux);
+         if (eof) {
+             for (int n = 0; n < in->num_streams; n++)
+                 mark_stream_eof(in->streams[n]->ds);
+@@ -3667,7 +3673,7 @@ static struct demux_cached_range *find_cache_seek_range(struct demux_internal *i
+                        n, r->seek_start, r->seek_end, r->is_bof, r->is_eof);
+ 
+             if ((pts >= r->seek_start || r->is_bof) &&
+-                (pts <= r->seek_end || r->is_eof))
++                (pts <= r->seek_end || (r->is_eof && !r->hls_segment_failed)))
+             {
+                 MP_VERBOSE(in, "...using this range for in-cache seek.\n");
+                 res = r;
+@@ -4505,6 +4511,19 @@ void demux_get_bitrate_stats(struct demuxer *demuxer, double *rates)
+     mp_mutex_unlock(&in->lock);
+ }
+ 
++bool demux_has_hls_segment_failure(struct demuxer *demuxer)
++{
++    struct demux_internal *in = demuxer->in;
++    assert(demuxer == in->d_user);
++
++    mp_mutex_lock(&in->lock);
++    bool failed = in->eof && !in->seeking &&
++                  in->current_range->hls_segment_failed &&
++                  !demux_cancel_test(demuxer);
++    mp_mutex_unlock(&in->lock);
++    return failed;
++}
++
+ void demux_get_reader_state(struct demuxer *demuxer, struct demux_reader_state *r)
+ {
+     struct demux_internal *in = demuxer->in;
+diff --git a/demux/demux.h b/demux/demux.h
+index e0a3e55..be9f759 100644
+--- a/demux/demux.h
++++ b/demux/demux.h
+@@ -239,6 +239,9 @@ typedef struct demuxer {
+     int stream_origin; // any STREAM_ORIGIN_* (set from source stream)
+     bool access_references; // allow opening other files/URLs
+ 
++    // Set by the demux implementation for the current packet read only.
++    bool hls_segment_read_failed;
++
+     struct demux_opts *opts;
+     struct m_config_cache *opts_cache;
+ 
+@@ -315,6 +318,7 @@ void demux_set_wakeup_cb(struct demuxer *demuxer, void (*cb)(void *ctx), void *c
+ void demux_start_prefetch(struct demuxer *demuxer);
+ 
+ bool demux_cancel_test(struct demuxer *demuxer);
++bool demux_has_hls_segment_failure(struct demuxer *demuxer);
+ 
+ void demux_flush(struct demuxer *demuxer);
+ int demux_seek(struct demuxer *demuxer, double rel_seek_secs, int flags);
+diff --git a/demux/demux_lavf.c b/demux/demux_lavf.c
+index 747fa19..d20849c 100644
+--- a/demux/demux_lavf.c
++++ b/demux/demux_lavf.c
+@@ -1192,6 +1192,10 @@ static bool demux_lavf_read_packet(struct demuxer *demux,
+         av_packet_unref(pkt);
+         if (r == AVERROR_EOF)
+             return false;
++        if (r == FFERRTAG('H', 'L', 'S', '!')) {
++            demux->hls_segment_read_failed = true;
++            return false;
++        }
+         MP_WARN(demux, "error reading packet: %s.\n", av_err2str(r));
+         if (priv->retry_counter >= 10) {
+             MP_ERR(demux, "...treating it as fatal error.\n");
+diff --git a/libmpv/client.h b/libmpv/client.h
+index 85cff63..ab9b039 100644
+--- a/libmpv/client.h
++++ b/libmpv/client.h
+@@ -376,7 +376,9 @@ typedef enum mpv_error {
+     /**
+      * Unspecified error.
+      */
+-    MPV_ERROR_GENERIC           = -20
++    MPV_ERROR_GENERIC           = -20,
++    /** A selected HLS audio or video segment could not be loaded in order. */
++    MPV_ERROR_HLS_SEGMENT       = -21
+ } mpv_error;
+ 
+ /**
+diff --git a/player/client.c b/player/client.c
+index b5112d1..8187d86 100644
+--- a/player/client.c
++++ b/player/client.c
+@@ -2081,6 +2081,7 @@ static const char *const err_table[] = {
+     [-MPV_ERROR_UNSUPPORTED] = "not supported",
+     [-MPV_ERROR_NOT_IMPLEMENTED] = "operation not implemented",
+     [-MPV_ERROR_GENERIC] = "something happened",
++    [-MPV_ERROR_HLS_SEGMENT] = "HLS network segment failed",
+ };
+ 
+ const char *mpv_error_string(int error)
+diff --git a/player/playloop.c b/player/playloop.c
+index 9d2656a..8ca682c 100644
+--- a/player/playloop.c
++++ b/player/playloop.c
+@@ -1189,6 +1189,28 @@ static void handle_playback_restart(struct MPContext *mpctx)
+     }
+ }
+ 
++static bool handle_hls_segment_failure(struct MPContext *mpctx)
++{
++    if (mpctx->stop_play || mpctx->seek.type)
++        return false;
++
++    struct track *audio = mpctx->ao_chain ? mpctx->ao_chain->track : NULL;
++    struct track *video = mpctx->vo_chain ? mpctx->vo_chain->track : NULL;
++
++    // Let buffered output drain; stop at the first failed selected rendition.
++    if ((audio && audio->demuxer && mpctx->audio_status == STATUS_EOF &&
++         demux_has_hls_segment_failure(audio->demuxer)) ||
++        (video && video->demuxer && !mpctx->vo_chain->is_sparse &&
++         mpctx->video_status == STATUS_EOF &&
++         demux_has_hls_segment_failure(video->demuxer)))
++    {
++        mpctx->error_playing = MPV_ERROR_HLS_SEGMENT;
++        mpctx->stop_play = PT_ERROR;
++        return true;
++    }
++    return false;
++}
++
+ static void handle_eof(struct MPContext *mpctx)
+ {
+     if (mpctx->seek.type)
+@@ -1236,7 +1258,11 @@ void run_playloop(struct MPContext *mpctx)
+         mpctx->stop_play = AT_END_OF_FILE;
+ 
+     fill_audio_out_buffers(mpctx);
++    if (handle_hls_segment_failure(mpctx))
++        return;
+     write_video(mpctx);
++    if (handle_hls_segment_failure(mpctx))
++        return;
+ 
+     handle_playback_restart(mpctx);
+ 

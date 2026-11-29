@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_prefer_original_audio">Preferisci l’audio originale</string>
+    <string name="player_prefer_original_audio_summary">Usa l’audio indicato come originale. La traccia scelta nel player viene ricordata per quell’anime.</string>
+    <string name="player_show_audio_language">Lingua audio</string>
+    <string name="player_show_audio_use_default">Usa le impostazioni del player</string>
+    <string name="player_show_audio_original">Audio originale</string>
+</resources>
