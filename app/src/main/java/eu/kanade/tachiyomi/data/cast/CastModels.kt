@@ -15,6 +15,7 @@ data class CastRequest(
     val durationMs: Long,
     val playlist: List<Long>,
     val autoPlay: Boolean,
+    val repeatSessionId: String? = null,
 )
 
 enum class CastProtocol(val label: String) {
@@ -69,6 +70,7 @@ data class CastMedia(
     val live: TvCastContent? = null,
     val audio: Boolean = false,
     val artworkUrl: String? = null,
+    val repeatSessionId: String? = null,
 )
 
 data class CastPlayback(

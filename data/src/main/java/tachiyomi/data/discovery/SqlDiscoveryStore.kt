@@ -29,11 +29,11 @@ class SqlDiscoveryStore(private val database: DiscoveryDatabase) : AnimeCatalogC
         }
     }
 
-    override suspend fun save(link: AnimeSourceLink) = withContext(Dispatchers.IO) {
+    override suspend fun save(link: AnimeSourceLink) = withContext<Unit>(Dispatchers.IO) {
         database.discoveryQueries.putLink(link.catalogId.provider, link.catalogId.value, link.sourceId, link.sourceUrl)
     }
 
-    override suspend fun remove(id: CatalogId) = withContext(Dispatchers.IO) {
+    override suspend fun remove(id: CatalogId) = withContext<Unit>(Dispatchers.IO) {
         database.discoveryQueries.removeLink(id.provider, id.value)
     }
 }

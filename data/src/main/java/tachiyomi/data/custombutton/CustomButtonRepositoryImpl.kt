@@ -1,6 +1,6 @@
 package tachiyomi.data.custombutton
 
-import android.database.sqlite.SQLiteException
+import android.database.SQLException
 import kotlinx.coroutines.flow.Flow
 import tachiyomi.data.handlers.anime.AnimeDatabaseHandler
 import tachiyomi.domain.custombuttons.exception.SaveCustomButtonException
@@ -29,21 +29,21 @@ class CustomButtonRepositoryImpl(
     ) {
         try {
             handler.await { custom_buttonsQueries.insert(name, false, sortIndex, content, longPressContent, onStartup) }
-        } catch (ex: SQLiteException) {
+        } catch (ex: SQLException) {
             throw SaveCustomButtonException(ex)
         }
     }
 
     override suspend fun updatePartialCustomButton(update: CustomButtonUpdate) {
         handler.await {
-            updatePartialBlocking(update)
+            updatePartial(update)
         }
     }
 
     override suspend fun updatePartialCustomButtons(updates: List<CustomButtonUpdate>) {
         handler.await(inTransaction = true) {
             for (update in updates) {
-                updatePartialBlocking(update)
+                updatePartial(update)
             }
         }
     }
@@ -52,7 +52,7 @@ class CustomButtonRepositoryImpl(
         return handler.await { custom_buttonsQueries.delete(customButtonId) }
     }
 
-    private fun AnimeDatabase.updatePartialBlocking(update: CustomButtonUpdate) {
+    private suspend fun AnimeDatabase.updatePartial(update: CustomButtonUpdate) {
         custom_buttonsQueries.update(
             name = update.name,
             isFavorite = update.isFavorite,

@@ -55,8 +55,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
-import cafe.adriel.voyager.navigator.LocalNavigator
-import cafe.adriel.voyager.navigator.currentOrThrow
+import eu.kanade.presentation.navigation.LocalNavigator
+import eu.kanade.presentation.navigation.currentOrThrow
 import eu.kanade.presentation.util.Screen
 import it.lorelore.nyanime.attention.core.AttentionMode
 import it.lorelore.nyanime.attention.core.R

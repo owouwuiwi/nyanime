@@ -48,8 +48,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
-import cafe.adriel.voyager.navigator.LocalNavigator
-import cafe.adriel.voyager.navigator.currentOrThrow
+import eu.kanade.presentation.navigation.LocalNavigator
+import eu.kanade.presentation.navigation.currentOrThrow
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.presentation.more.settings.screen.browse.AnimeExtensionStoresScreen
 import eu.kanade.presentation.more.settings.screen.browse.ExtensionCatalogueScreen
@@ -57,7 +57,7 @@ import eu.kanade.presentation.more.settings.screen.browse.MangaExtensionReposScr
 import eu.kanade.presentation.more.settings.screen.browse.components.CatalogueLinkHelpDialog
 import eu.kanade.presentation.theme.LocalDarkTheme
 import eu.kanade.tachiyomi.R
-import eu.kanade.tachiyomi.data.addon.RinAddonRuntime
+import eu.kanade.tachiyomi.data.addon.ImportedAddonRuntime
 import eu.kanade.tachiyomi.data.extensionstore.ExtensionStoreRepository
 import eu.kanade.tachiyomi.data.extensionstore.StoreAction
 import eu.kanade.tachiyomi.data.extensionstore.StoreActivation
@@ -72,7 +72,7 @@ import eu.kanade.tachiyomi.data.extensionstore.StorePresentation
 import eu.kanade.tachiyomi.data.extensionstore.StoreShelf
 import eu.kanade.tachiyomi.data.extensionstore.SystemMangaMigration
 import eu.kanade.tachiyomi.data.layer.MangaLayerRegistry
-import eu.kanade.tachiyomi.data.rin.RinSessions
+import eu.kanade.tachiyomi.data.imported.ExtensionUsageSessions
 import eu.kanade.tachiyomi.extension.InstallStep
 import eu.kanade.tachiyomi.extension.anime.AnimeExtensionManager
 import eu.kanade.tachiyomi.extension.anime.model.AnimeExtension
@@ -136,9 +136,9 @@ fun ExtensionStoreScreen(medium: StoreMedium, onMedium: (StoreMedium) -> Unit, o
     val repository = remember { ExtensionStoreRepository.get(context) }
     val systemMigration = remember { SystemMangaMigration.get(context) }
     val migrations by systemMigration.sessions.collectAsState()
-    val migrationLayerRecords by repository.rin.activeMangaLayers.collectAsState()
-    val mediaBusy by RinSessions.busy.collectAsState()
-    val addonBusy by RinAddonRuntime.busy.collectAsState()
+    val migrationLayerRecords by repository.imported.activeMangaLayers.collectAsState()
+    val mediaBusy by ExtensionUsageSessions.busy.collectAsState()
+    val addonBusy by ImportedAddonRuntime.busy.collectAsState()
     val migrationBusy = mediaBusy || addonBusy
     val entries by repository.entries.collectAsState()
     val steps by repository.steps.collectAsState()
@@ -176,14 +176,14 @@ fun ExtensionStoreScreen(medium: StoreMedium, onMedium: (StoreMedium) -> Unit, o
     val snackbar = remember { SnackbarHostState() }
     val navigator = LocalNavigator.currentOrThrow
     val apkFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        uri?.let { navigator.push(RinImportScreen(it.toString())) }
+        uri?.let { navigator.push(ApkImportScreen(it.toString())) }
     }
     var migratePackage by rememberSaveable { mutableStateOf<String?>(null) }
     var rollbackPackage by remember { mutableStateOf<StoreEntry?>(null) }
     val mangaMigrationFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         val name = migratePackage
         migratePackage = null
-        if (uri != null && name != null) navigator.push(RinImportScreen(uri.toString(), name))
+        if (uri != null && name != null) navigator.push(ApkImportScreen(uri.toString(), name))
     }
     val scheme = MaterialTheme.colorScheme
     val dark = LocalDarkTheme.current
@@ -253,13 +253,13 @@ fun ExtensionStoreScreen(medium: StoreMedium, onMedium: (StoreMedium) -> Unit, o
         scope.launch { snackbar.showSnackbar(context.getString(resource)) }
     }
     val toggle: (StoreEntry) -> Unit = { entry ->
-        if (RinSessions.busy.value) {
+        if (ExtensionUsageSessions.busy.value) {
             report(R.string.store_session_busy)
         } else if (entry.packageName !in changing) {
             changing = changing + entry.packageName
             scope.launch {
                 try {
-                    repository.rin.setEnabled(entry.packageName, !entry.enabled)
+                    repository.imported.setEnabled(entry.packageName, !entry.enabled)
                 } catch (cancel: CancellationException) {
                     throw cancel
                 } catch (_: Exception) {
@@ -282,8 +282,8 @@ fun ExtensionStoreScreen(medium: StoreMedium, onMedium: (StoreMedium) -> Unit, o
                 StoreMedium.NOVEL -> it.lorelore.nyanime.novel.source.NovelSourceSettingsScreen(entry.packageName)
                 StoreMedium.TV -> eu.kanade.tachiyomi.ui.tv.TvExtensionScreen(entry.packageName)
                 StoreMedium.GUIDE -> eu.kanade.presentation.episodeguide.GuideExtensionScreen(entry.packageName)
-                StoreMedium.ADDON -> if (entry.isRin) {
-                    eu.kanade.tachiyomi.ui.addon.RinAddonSettingsScreen(entry.packageName)
+                StoreMedium.ADDON -> if (entry.hasPackageDeclaration) {
+                    eu.kanade.tachiyomi.ui.addon.ImportedAddonSettingsScreen(entry.packageName)
                 } else {
                     eu.kanade.tachiyomi.ui.addon.AddonSettingsScreen(entry.packageName)
                 }
@@ -314,7 +314,7 @@ fun ExtensionStoreScreen(medium: StoreMedium, onMedium: (StoreMedium) -> Unit, o
                 androidRequired[entry.packageName]?.matches(entry) == true -> detail = entry
             !entry.installed && entry.action == StoreAction.INSTALL &&
                 steps[entry.packageName] == InstallStep.Error -> detail = entry
-            entry.rinRecord != null && !entry.enabled && entry.action != StoreAction.TRUST &&
+            entry.importedRecord != null && !entry.enabled && entry.action != StoreAction.TRUST &&
                 !entry.requiresBridgeScopeReview -> toggle(entry)
             entry.action in setOf(StoreAction.INSTALL, StoreAction.UPDATE) -> {
                 val mode = repository.preferredMode(entry)
@@ -354,15 +354,9 @@ fun ExtensionStoreScreen(medium: StoreMedium, onMedium: (StoreMedium) -> Unit, o
                         StoreMedium.NOVEL,
                         StoreMedium.MANGA_LAYER,
                     ) -> manage(entry)
-                    entry.rinRecord?.manifest?.addon?.isExploreFeed == true -> {
-                        detail = null
-                        scope.launch {
-                            eu.kanade.tachiyomi.ui.home.HomeScreen.openTab(eu.kanade.tachiyomi.ui.home.HomeScreen.Tab.Explore)
-                        }
-                    }
                     entry.medium == eu.kanade.tachiyomi.data.extensionstore.StoreMedium.ADDON &&
-                        entry.rinRecord != null ->
-                        eu.kanade.tachiyomi.data.addon.RinAddonRuntime.open(context, entry.packageName)
+                        entry.importedRecord != null ->
+                        eu.kanade.tachiyomi.data.addon.ImportedAddonRuntime.open(context, entry.packageName)
                     entry.addon != null ->
                         scope.launch { repository.addons.open(entry.packageName, context) }
                     a.size == 1 -> {
@@ -560,8 +554,8 @@ fun ExtensionStoreScreen(medium: StoreMedium, onMedium: (StoreMedium) -> Unit, o
                         }
                     },
                     onAssociateOrigin = { associateOrigin = current },
-                    onMigratePublisher = current.rinRecord?.takeIf {
-                        !migrationBusy && repository.rin.canMigrateMangaPublisher(it)
+                    onMigratePublisher = current.importedRecord?.takeIf {
+                        !migrationBusy && repository.imported.canMigrateMangaPublisher(it)
                     }?.let {
                         {
                             migratePackage = current.packageName
@@ -581,7 +575,7 @@ fun ExtensionStoreScreen(medium: StoreMedium, onMedium: (StoreMedium) -> Unit, o
                     } else {
                         null
                     },
-                    onRollbackPublisher = current.rinRecord?.publisherRollback?.takeUnless { migrationBusy }
+                    onRollbackPublisher = current.importedRecord?.publisherRollback?.takeUnless { migrationBusy }
                         ?.let { { rollbackPackage = current } },
                     onAutomaticUpdates = { enabled -> scope.launch { repository.automaticUpdates(current, enabled) } },
                     androidRequired = androidRequired[current.packageName]?.matches(current) == true,
@@ -604,7 +598,7 @@ fun ExtensionStoreScreen(medium: StoreMedium, onMedium: (StoreMedium) -> Unit, o
                         rollbackPackage = null
                         scope.launch {
                             try {
-                                repository.rin.rollbackMangaPublisher(entry.packageName)
+                                repository.imported.rollbackMangaPublisher(entry.packageName)
                             } catch (cancel: CancellationException) {
                                 throw cancel
                             } catch (_: Exception) {
@@ -650,8 +644,8 @@ fun ExtensionStoreScreen(medium: StoreMedium, onMedium: (StoreMedium) -> Unit, o
             }
         }
         bridgeScopeReview?.let { entry ->
-            val candidate = requireNotNull(entry.rinCandidate)
-            val installed = requireNotNull(entry.rinRecord)
+            val candidate = requireNotNull(entry.packageCandidate)
+            val installed = requireNotNull(entry.importedRecord)
             val requested = requireNotNull(candidate.manifest.mangaLayer)
             val additions = candidate.manifest.addedLayerCapabilities(installed.manifest)
             AlertDialog(
@@ -740,7 +734,7 @@ fun ExtensionStoreScreen(medium: StoreMedium, onMedium: (StoreMedium) -> Unit, o
                                 )
                             }
                         }
-                        entry.rinCandidate?.manifest?.mangaLayer?.let {
+                        entry.packageCandidate?.manifest?.mangaLayer?.let {
                             LayerPresentationBlock(it)
                             MangaLayerScope(it)
                         }
@@ -748,7 +742,7 @@ fun ExtensionStoreScreen(medium: StoreMedium, onMedium: (StoreMedium) -> Unit, o
                         bridges.forEach { bridge ->
                             HorizontalDivider()
                             Text(bridge.name, style = MaterialTheme.typography.titleSmall)
-                            bridge.rinCandidate?.manifest?.mangaLayer?.let {
+                            bridge.packageCandidate?.manifest?.mangaLayer?.let {
                                 LayerPresentationBlock(it)
                                 MangaLayerScope(it)
                             }
@@ -783,7 +777,7 @@ fun ExtensionStoreScreen(medium: StoreMedium, onMedium: (StoreMedium) -> Unit, o
                 (entry.anime as? AnimeExtension.Untrusted)?.signatureHash
                     ?: (entry.manga as? MangaExtension.Untrusted)?.signatureHash
                     ?: entry.addon?.metadata?.signers?.joinToString("\n")
-                    ?: entry.rinRecord?.publisherSigners?.joinToString("\n").orEmpty()
+                    ?: entry.importedRecord?.publisherSigners?.joinToString("\n").orEmpty()
             AlertDialog(
                 onDismissRequest = { trust = null },
                 title = { Text(stringResource(R.string.store_trust_title)) },
@@ -818,8 +812,8 @@ fun ExtensionStoreScreen(medium: StoreMedium, onMedium: (StoreMedium) -> Unit, o
                     TextButton(
                         onClick = {
                             when {
-                                RinSessions.busy.value -> report(R.string.store_session_busy)
-                                entry.rinRecord != null && !entry.rinRecord.isShared -> repository.rin.remove(
+                                ExtensionUsageSessions.busy.value -> report(R.string.store_session_busy)
+                                entry.importedRecord != null && !entry.importedRecord.isShared -> repository.imported.remove(
                                     entry.packageName,
                                 )
                                 entry.anime != null ->

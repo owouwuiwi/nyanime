@@ -28,17 +28,17 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
-import cafe.adriel.voyager.navigator.LocalNavigator
-import cafe.adriel.voyager.navigator.currentOrThrow
+import eu.kanade.presentation.navigation.LocalNavigator
+import eu.kanade.presentation.navigation.currentOrThrow
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.util.Screen
 import eu.kanade.tachiyomi.R
-import eu.kanade.tachiyomi.data.addon.RinAddonRuntime
+import eu.kanade.tachiyomi.data.addon.ImportedAddonRuntime
 import eu.kanade.tachiyomi.data.extensionstore.ExtensionStoreRepository
 import eu.kanade.tachiyomi.data.extensionstore.SystemMangaMigration
 import eu.kanade.tachiyomi.data.extensionstore.SystemMangaMigration.Position
 import eu.kanade.tachiyomi.data.extensionstore.SystemMangaMigration.Side
-import eu.kanade.tachiyomi.data.rin.RinSessions
+import eu.kanade.tachiyomi.data.imported.ExtensionUsageSessions
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import tachiyomi.presentation.core.components.material.Scaffold
@@ -51,8 +51,8 @@ internal class SystemMangaMigrationScreen(private val packageName: String? = nul
         val migration = remember { SystemMangaMigration.get(context) }
         val scope = rememberCoroutineScope()
         val sessions by migration.sessions.collectAsState()
-        val mediaBusy by RinSessions.busy.collectAsState()
-        val addonBusy by RinAddonRuntime.busy.collectAsState()
+        val mediaBusy by ExtensionUsageSessions.busy.collectAsState()
+        val addonBusy by ImportedAddonRuntime.busy.collectAsState()
         var snapshot by remember { mutableStateOf<SystemMangaMigration.Snapshot?>(null) }
         var loaded by remember { mutableStateOf(false) }
         var working by remember { mutableStateOf(false) }

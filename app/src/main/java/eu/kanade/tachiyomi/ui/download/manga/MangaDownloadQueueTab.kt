@@ -7,10 +7,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import cafe.adriel.voyager.core.model.rememberScreenModel
-import cafe.adriel.voyager.core.screen.Screen
-import cafe.adriel.voyager.navigator.LocalNavigator
-import cafe.adriel.voyager.navigator.currentOrThrow
+import eu.kanade.presentation.navigation.rememberScreenModel
+import eu.kanade.presentation.navigation.Screen
+import eu.kanade.presentation.navigation.LocalNavigator
+import eu.kanade.presentation.navigation.currentOrThrow
 import eu.kanade.presentation.components.TabContent
 import tachiyomi.i18n.aniyomi.AYMR
 

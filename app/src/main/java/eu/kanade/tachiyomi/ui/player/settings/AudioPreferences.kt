@@ -1,6 +1,9 @@
 package eu.kanade.tachiyomi.ui.player.settings
 
 import dev.icerock.moko.resources.StringResource
+import okio.ByteString.Companion.encodeUtf8
+import tachiyomi.domain.entries.anime.interactor.GetAnime
+import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.core.common.preference.PreferenceStore
 import tachiyomi.core.common.preference.getEnum
 import tachiyomi.i18n.aniyomi.AYMR
@@ -11,6 +14,12 @@ class AudioPreferences(
     fun headphoneCinema() = preferenceStore.getBoolean("player_headphone_cinema", false)
 
     fun preferredAudioLanguages() = preferenceStore.getString("pref_audio_lang", "")
+    fun preferOriginalAudio() = preferenceStore.getBoolean("pref_player_prefer_original_audio", false)
+
+    fun showAudioLanguage(anime: Anime) = preferenceStore.getString(
+        "pref_player_show_audio_" + "${anime.source}:${anime.url}".encodeUtf8().sha256().hex(),
+        "",
+    )
     fun enablePitchCorrection() = preferenceStore.getBoolean("pref_audio_pitch_correction", true)
     fun audioChannels() = preferenceStore.getEnum("pref_audio_config", AudioChannels.AutoSafe)
     fun volumeBoostCap() = preferenceStore.getInt("pref_audio_volume_boost_cap", 100)
@@ -19,6 +28,9 @@ class AudioPreferences(
 
     fun audioDelay() = preferenceStore.getInt("pref_audio_delay", 0)
 }
+
+internal suspend fun GetAnime.audioPreferenceEntry(anime: Anime): Anime =
+    anime.parentId?.let { await(it) }?.takeIf { it.source == anime.source && it.url.isNotBlank() } ?: anime
 
 enum class AudioChannels(val titleRes: StringResource, val property: String, val value: String) {
     Auto(AYMR.strings.pref_player_audio_channels_auto, "audio-channels", "auto"),

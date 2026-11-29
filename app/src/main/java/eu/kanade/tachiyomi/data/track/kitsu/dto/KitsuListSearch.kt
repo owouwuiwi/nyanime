@@ -19,7 +19,8 @@ data class KitsuListSearchResult(
 
         val userData = data[0]
         val userDataAttrs = userData.attributes
-        val manga = included[0].attributes
+        val media = included[0]
+        val manga = media.attributes
 
         return MangaTrackSearch.create(TrackerManager.KITSU).apply {
             remote_id = userData.id
@@ -27,7 +28,7 @@ data class KitsuListSearchResult(
             total_chapters = manga.chapterCount ?: 0
             cover_url = manga.posterImage?.original ?: ""
             summary = manga.synopsis ?: ""
-            tracking_url = KitsuApi.mangaUrl(remote_id)
+            tracking_url = KitsuApi.mangaUrl(media.id)
             publishing_status = manga.status
             publishing_type = manga.mangaType ?: ""
             start_date = userDataAttrs.startedAt ?: ""
@@ -49,11 +50,12 @@ data class KitsuListSearchResult(
 
     fun firstToAnimeTrack(): AnimeTrackSearch {
         require(data.isNotEmpty()) { "Missing User data from Kitsu" }
-        require(included.isNotEmpty()) { "Missing Manga data from Kitsu" }
+        require(included.isNotEmpty()) { "Missing Anime data from Kitsu" }
 
         val userData = data[0]
         val userDataAttrs = userData.attributes
-        val anime = included[0].attributes
+        val media = included[0]
+        val anime = media.attributes
 
         return AnimeTrackSearch.create(TrackerManager.KITSU).apply {
             remote_id = userData.id
@@ -61,7 +63,7 @@ data class KitsuListSearchResult(
             total_episodes = anime.episodeCount ?: 0
             cover_url = anime.posterImage?.original ?: ""
             summary = anime.synopsis ?: ""
-            tracking_url = KitsuApi.animeUrl(remote_id)
+            tracking_url = KitsuApi.animeUrl(media.id)
             publishing_status = anime.status
             publishing_type = anime.showType ?: ""
             start_date = userDataAttrs.startedAt ?: ""

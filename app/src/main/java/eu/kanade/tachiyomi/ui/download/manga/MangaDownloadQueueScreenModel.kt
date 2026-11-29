@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.ui.download.manga
 
 import android.view.MenuItem
-import cafe.adriel.voyager.core.model.ScreenModel
-import cafe.adriel.voyager.core.model.screenModelScope
+import eu.kanade.presentation.navigation.ScreenModel
+import eu.kanade.presentation.navigation.screenModelScope
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.download.manga.MangaDownloadManager
 import eu.kanade.tachiyomi.data.download.manga.model.MangaDownload
@@ -26,7 +26,7 @@ import uy.kohesive.injekt.api.get
 
 class MangaDownloadQueueScreenModel(
     private val downloadManager: MangaDownloadManager = Injekt.get(),
-) : ScreenModel {
+) : ScreenModel() {
 
     private val _state = MutableStateFlow(emptyList<MangaDownloadHeaderItem>())
     val state = _state.asStateFlow()

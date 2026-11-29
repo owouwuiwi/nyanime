@@ -16,6 +16,13 @@ version code and publication channel. Every published APK has an immutable versi
 | Z | Substantial improvements to existing functionality | 0.19.1.0 |
 | W | Fixes and smaller refinements | 0.19.0.1 |
 
+Classify the changes since the last public release across either channel. Look at
+the behavior in the final diff and use commit subjects as context. Pick the
+highest applicable level across the changes. For example, a new calendar flow,
+new entry layouts and local episode import together earn a feature release.
+Improving the existing calendar filters can earn an improvement release. A fix
+for a missing event in that calendar belongs in a fix release.
+
 Increasing a component resets every component to its right. Comparisons are numeric
 and stop at the first difference: 0.20.0.0 is newer than 0.19.99.999.
 Android `versionCode` increases separately for every publication, including previews.

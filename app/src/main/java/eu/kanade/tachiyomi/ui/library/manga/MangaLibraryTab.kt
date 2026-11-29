@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.ui.library.manga
 
+import eu.kanade.tachiyomi.ui.entries.merge.toGroupScreen
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.graphics.ExperimentalAnimationGraphicsApi
 import androidx.compose.animation.graphics.res.animatedVectorResource
@@ -24,12 +25,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.util.fastAll
-import cafe.adriel.voyager.core.model.rememberScreenModel
-import cafe.adriel.voyager.navigator.LocalNavigator
-import cafe.adriel.voyager.navigator.Navigator
-import cafe.adriel.voyager.navigator.currentOrThrow
-import cafe.adriel.voyager.navigator.tab.LocalTabNavigator
-import cafe.adriel.voyager.navigator.tab.TabOptions
+import eu.kanade.presentation.navigation.rememberScreenModel
+import eu.kanade.presentation.navigation.LocalNavigator
+import eu.kanade.presentation.navigation.Navigator
+import eu.kanade.presentation.navigation.currentOrThrow
+import eu.kanade.presentation.navigation.LocalTabNavigator
+import eu.kanade.presentation.navigation.TabOptions
 import eu.kanade.domain.ui.model.NavStyle
 import eu.kanade.presentation.category.components.ChangeCategoryDialog
 import eu.kanade.presentation.entries.components.LibraryBottomActionMenu
@@ -171,7 +172,7 @@ data object MangaLibraryTab : Tab {
                         scope.launch {
                             val randomItem = screenModel.getRandomLibraryItemForCurrentCategory()
                             if (randomItem != null) {
-                                navigator.push(MangaScreen(randomItem.libraryManga.manga.id))
+                                navigator.push(randomItem.linkedGroup?.toGroupScreen() ?: MangaScreen(randomItem.libraryManga.id))
                             } else {
                                 snackbarHostState.showSnackbar(
                                     context.stringResource(MR.strings.information_no_entries_found),
@@ -218,7 +219,11 @@ data object MangaLibraryTab : Tab {
                     )
                 }
                 else -> {
-                    val continueReading: (LibraryManga) -> Unit = { item ->
+                    val continueReading: (LibraryManga) -> Unit = reading@{ item ->
+                        state.findLinkedGroup(item.id)?.let {
+                            navigator.push(it.toGroupScreen())
+                            return@reading
+                        }
                         scope.launchIO {
                             val chapter = screenModel.getNextUnreadChapter(item.manga)
                             if (chapter != null) {
@@ -240,7 +245,7 @@ data object MangaLibraryTab : Tab {
                         hasActiveFilters = state.hasActiveFilters,
                         showPageTabs = state.showCategoryTabs || !state.searchQuery.isNullOrEmpty(),
                         onChangeCurrentPage = { screenModel.activeCategoryIndex = it },
-                        onMangaClicked = { navigator.push(MangaScreen(it)) },
+                        onMangaClicked = { navigator.push(state.findLinkedGroup(it)?.toGroupScreen() ?: MangaScreen(it)) },
                         onContinueReadingClicked = continueReading.takeIf { state.showMangaContinueButton },
                         onShelfContinueReading = continueReading,
                         onShelfDownload = { item ->
@@ -261,7 +266,7 @@ data object MangaLibraryTab : Tab {
                             scope.launch {
                                 val randomItem = screenModel.getRandomLibraryItemForCurrentCategory()
                                 if (randomItem != null) {
-                                    navigator.push(MangaScreen(randomItem.libraryManga.manga.id))
+                                    navigator.push(randomItem.linkedGroup?.toGroupScreen() ?: MangaScreen(randomItem.libraryManga.id))
                                 } else {
                                     snackbarHostState.showSnackbar(
                                         context.stringResource(MR.strings.information_no_entries_found),

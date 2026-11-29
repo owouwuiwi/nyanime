@@ -1,11 +1,12 @@
 package eu.kanade.tachiyomi.ui.category.anime
 
 import androidx.compose.runtime.Immutable
-import cafe.adriel.voyager.core.model.StateScreenModel
-import cafe.adriel.voyager.core.model.screenModelScope
+import eu.kanade.presentation.navigation.StateScreenModel
+import eu.kanade.presentation.navigation.screenModelScope
 import dev.icerock.moko.resources.StringResource
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -18,7 +19,10 @@ import tachiyomi.domain.category.anime.interactor.GetVisibleAnimeCategories
 import tachiyomi.domain.category.anime.interactor.HideAnimeCategory
 import tachiyomi.domain.category.anime.interactor.RenameAnimeCategory
 import tachiyomi.domain.category.anime.interactor.ReorderAnimeCategory
+import tachiyomi.domain.category.anime.repository.AnimeCategoryRepository
 import tachiyomi.domain.category.model.Category
+import tachiyomi.domain.category.model.CategoryParentChange
+import tachiyomi.domain.category.model.CategoryTree
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.i18n.MR
 import uy.kohesive.injekt.Injekt
@@ -33,6 +37,7 @@ class AnimeCategoryScreenModel(
     private val reorderCategory: ReorderAnimeCategory = Injekt.get(),
     private val renameCategory: RenameAnimeCategory = Injekt.get(),
     private val libraryPreferences: LibraryPreferences = Injekt.get(),
+    private val categoryRepository: AnimeCategoryRepository = Injekt.get(),
 ) : StateScreenModel<AnimeCategoryScreenState>(AnimeCategoryScreenState.Loading) {
 
     private val _events: Channel<AnimeCategoryEvent> = Channel()
@@ -49,9 +54,10 @@ class AnimeCategoryScreenModel(
             allCategories.collectLatest { categories ->
                 mutableState.update {
                     AnimeCategoryScreenState.Success(
-                        categories = categories
+                        categories = CategoryTree(categories).inHierarchyOrder()
                             .filterNot(Category::isSystemCategory)
                             .toImmutableList(),
+                        dialog = (it as? AnimeCategoryScreenState.Success)?.dialog,
                     )
                 }
             }
@@ -92,9 +98,9 @@ class AnimeCategoryScreenModel(
         }
     }
 
-    fun changeOrder(category: Category, newIndex: Int) {
+    fun changeOrder(category: Category, target: Category) {
         screenModelScope.launch {
-            when (reorderCategory.await(category, newIndex)) {
+            when (reorderCategory.await(category, target)) {
                 is ReorderAnimeCategory.Result.InternalError -> _events.send(
                     AnimeCategoryEvent.InternalError,
                 )
@@ -110,6 +116,18 @@ class AnimeCategoryScreenModel(
                     AnimeCategoryEvent.InternalError,
                 )
                 else -> {}
+            }
+        }
+    }
+
+    fun changeParent(category: Category, parent: Category?) {
+        screenModelScope.launch {
+            try {
+                val changedAt = maxOf(System.currentTimeMillis(), category.parentUpdatedAt)
+                categoryRepository.updateAnimeCategoryParents(mapOf(category.id to CategoryParentChange(parent?.id, changedAt)))
+            } catch (error: Exception) {
+                if (error is CancellationException) throw error
+                _events.send(AnimeCategoryEvent.InternalError)
             }
         }
     }
@@ -137,6 +155,7 @@ sealed interface AnimeCategoryDialog {
     data object Create : AnimeCategoryDialog
     data class Rename(val category: Category) : AnimeCategoryDialog
     data class Delete(val category: Category) : AnimeCategoryDialog
+    data class Move(val category: Category) : AnimeCategoryDialog
 }
 
 sealed interface AnimeCategoryEvent {

@@ -1,5 +1,7 @@
 package eu.kanade.tachiyomi.data.releases
 
+import app.cash.sqldelight.async.coroutines.awaitAsList
+import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.tachiyomi.data.backup.models.BackupReleaseSubscription
 import it.lorelore.nyanime.notifications.ReleaseAlertPolicy
@@ -228,9 +230,9 @@ class ReleaseStore(
         var verifiedComplete = completed
         if (medium == ReleaseMedium.ANIME) {
             anime.await {
-                val catalog = airingQueries.getCache(id).executeAsOneOrNull()
-                val numbers = episodesQueries.getEpisodesByAnimeId(id).executeAsList().map { it.episode_number }.toSet()
-                val absent = airingQueries.getEntryEvents(id).executeAsList().firstOrNull {
+                val catalog = airingQueries.getCache(id).awaitAsOneOrNull()
+                val numbers = episodesQueries.getEpisodesByAnimeId(id).awaitAsList().map { it.episode_number }.toSet()
+                val absent = airingQueries.getEntryEvents(id).awaitAsList().firstOrNull {
                     it.airing_at >= now - 2 * ReleasePolicy.DAY && it.episode.toDouble() !in numbers
                 }
                 announced = airingAt ?: absent?.airing_at

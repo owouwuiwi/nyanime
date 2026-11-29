@@ -23,7 +23,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
-import cafe.adriel.voyager.navigator.LocalNavigator
+import eu.kanade.presentation.navigation.LocalNavigator
 import eu.kanade.tachiyomi.R
 import it.lorelore.nyanime.novel.NovelDownloadSummary
 import it.lorelore.nyanime.novel.NovelLibrary

@@ -3,7 +3,7 @@ package eu.kanade.tachiyomi.ui.main
 import android.app.SearchManager
 import android.content.Context
 import android.content.Intent
-import cafe.adriel.voyager.navigator.Navigator
+import eu.kanade.presentation.navigation.Navigator
 import eu.kanade.presentation.more.settings.screen.browse.AnimeExtensionStoresScreen
 import eu.kanade.presentation.more.settings.screen.browse.ExtensionCatalogueScreen
 import eu.kanade.presentation.more.settings.screen.browse.MangaExtensionReposScreen
@@ -37,7 +37,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
-/** Translates Android intents into navigation actions for the current Voyager host. */
+/** Translates Android intents into actions on the Navigation 3 stack. */
 internal class MainIntentNavigator(
     private val applicationContext: Context,
     private val scope: CoroutineScope,

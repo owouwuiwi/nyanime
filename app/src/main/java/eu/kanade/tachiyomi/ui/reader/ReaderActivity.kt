@@ -123,12 +123,20 @@ class ReaderActivity : BaseActivity() {
 
     companion object {
         private const val SHARED_PAGE = "nyanime.shared.page"
+        private const val REPEAT_SESSION = "nyanime.reader.repeat_session"
 
-        fun newIntent(context: Context, mangaId: Long?, chapterId: Long?, startPage: Int? = null): Intent {
+        fun newIntent(
+            context: Context,
+            mangaId: Long?,
+            chapterId: Long?,
+            startPage: Int? = null,
+            repeatSessionId: String? = null,
+        ): Intent {
             return Intent(context, ReaderActivity::class.java).apply {
                 putExtra("manga", mangaId)
                 putExtra("chapter", chapterId)
                 startPage?.let { putExtra(SHARED_PAGE, it) }
+                repeatSessionId?.let { putExtra(REPEAT_SESSION, it) }
                 addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
             }
         }
@@ -136,8 +144,8 @@ class ReaderActivity : BaseActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        if (intent.hasExtra(SHARED_PAGE)) {
-            // singleTask retains the old reader ViewModel. A shared target needs a fresh title/chapter loader.
+        if (intent.hasExtra(SHARED_PAGE) || intent.hasExtra(REPEAT_SESSION)) {
+            // An explicit shared target or repeat needs a fresh title/chapter loader.
             finish()
             startActivity(Intent(intent))
         }
@@ -238,6 +246,7 @@ class ReaderActivity : BaseActivity() {
                     manga,
                     chapter,
                     intent.getIntExtra(SHARED_PAGE, -1).takeIf { it >= 1 },
+                    intent.getStringExtra(REPEAT_SESSION),
                 )
                 if (isFinishing || isDestroyed) return@launchIO
                 if (initResult.getOrDefault(false)) intent.removeExtra(SHARED_PAGE)

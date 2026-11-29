@@ -39,6 +39,13 @@ object PlayerSettingsAudioScreen : SearchableSettings {
                 title = androidx.compose.ui.res.stringResource(eu.kanade.tachiyomi.R.string.cinema_title),
                 subtitle = androidx.compose.ui.res.stringResource(eu.kanade.tachiyomi.R.string.cinema_preference),
             ),
+            Preference.PreferenceItem.SwitchPreference(
+                preference = audioPreferences.preferOriginalAudio(),
+                title = androidx.compose.ui.res.stringResource(eu.kanade.tachiyomi.R.string.player_prefer_original_audio),
+                subtitle = androidx.compose.ui.res.stringResource(
+                    eu.kanade.tachiyomi.R.string.player_prefer_original_audio_summary,
+                ),
+            ),
             Preference.PreferenceItem.EditTextInfoPreference(
                 preference = prefLangs,
                 dialogSubtitle = stringResource(AYMR.strings.pref_player_audio_lang_info),

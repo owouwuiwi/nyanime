@@ -11,8 +11,8 @@ import androidx.paging.PagingConfig
 import androidx.paging.cachedIn
 import androidx.paging.filter
 import androidx.paging.map
-import cafe.adriel.voyager.core.model.StateScreenModel
-import cafe.adriel.voyager.core.model.screenModelScope
+import eu.kanade.presentation.navigation.StateScreenModel
+import eu.kanade.presentation.navigation.screenModelScope
 import eu.kanade.core.preference.asState
 import eu.kanade.domain.entries.anime.interactor.UpdateAnime
 import eu.kanade.domain.entries.anime.model.toDomainAnime
@@ -23,6 +23,10 @@ import eu.kanade.presentation.util.ioCoroutineScope
 import eu.kanade.tachiyomi.animesource.model.AnimeFilterList
 import eu.kanade.tachiyomi.data.cache.AnimeBackgroundCache
 import eu.kanade.tachiyomi.data.cache.AnimeCoverCache
+import eu.kanade.tachiyomi.data.discovery.SavedSourceSearch
+import eu.kanade.tachiyomi.data.discovery.SavedSourceSearches
+import eu.kanade.tachiyomi.data.discovery.restoreSearch
+import eu.kanade.tachiyomi.data.discovery.snapshotForSearch
 import eu.kanade.tachiyomi.util.removeBackgrounds
 import eu.kanade.tachiyomi.util.removeCovers
 import kotlinx.collections.immutable.ImmutableList
@@ -30,6 +34,7 @@ import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filterNotNull
@@ -91,6 +96,12 @@ class BrowseAnimeSourceScreenModel(
     var displayMode by sourcePreferences.sourceDisplayMode().asState(screenModelScope)
 
     val source = sourceManager.getOrStub(sourceId)
+    private val canUseSavedSearches get() = !getIncognitoState.await(source.id)
+    private val sourceSearches = SavedSourceSearches(sourcePreferences.savedSourceSearches(sourceId, anime = true))
+    internal val showSavedSearches = getIncognitoState.subscribe(source.id).map { !it }
+    internal val savedSearches = combine(showSavedSearches, sourceSearches.changes) { visible, searches ->
+        if (visible) searches else emptyList()
+    }
 
     init {
         mutableState.update {
@@ -135,7 +146,7 @@ class BrowseAnimeSourceScreenModel(
             )
         }
 
-        if (!getIncognitoState.await(source.id)) {
+        if (canUseSavedSearches) {
             sourcePreferences.lastUsedAnimeSource().set(source.id)
         }
     }
@@ -199,7 +210,40 @@ class BrowseAnimeSourceScreenModel(
     }
 
     fun setListing(listing: Listing) {
-        mutableState.update { it.copy(listing = listing, toolbarQuery = null) }
+        mutableState.update { it.copy(listing = listing, toolbarQuery = null, activeSavedSearch = null) }
+    }
+
+    internal fun saveSearch(name: String) {
+        if (!canUseSavedSearches) return
+        val search = state.value.listing as? Listing.Search ?: return
+        if (search.query.isNullOrBlank() && search.filters.isEmpty()) return
+        val title = name.trim()
+        if (title.isEmpty()) return
+        sourceSearches.save(SavedSourceSearch(title, search.query, search.exact, search.filters.snapshotForSearch()))
+        mutableState.update { it.copy(activeSavedSearch = title) }
+    }
+
+    internal fun useSavedSearch(saved: SavedSourceSearch): Boolean {
+        if (!canUseSavedSearches) return false
+        val filters = source.layerFilters()
+        val displayFilters = source.layerFilters()
+        if (!filters.restoreSearch(saved.filters) || !displayFilters.restoreSearch(saved.filters)) return false
+        searchDebounce?.cancel()
+        mutableState.update {
+            it.copy(
+                listing = Listing.Search(saved.query, filters, saved.exact),
+                toolbarQuery = saved.query,
+                filters = displayFilters,
+                activeSavedSearch = saved.name,
+            )
+        }
+        return true
+    }
+
+    internal fun removeSavedSearch(saved: SavedSourceSearch) {
+        if (!canUseSavedSearches) return
+        sourceSearches.remove(saved)
+        mutableState.update { if (it.activeSavedSearch == saved.name) it.copy(activeSavedSearch = null) else it }
     }
 
     fun setFilters(filters: AnimeFilterList) {
@@ -223,6 +267,7 @@ class BrowseAnimeSourceScreenModel(
                     filters = filters ?: input.filters,
                 ),
                 toolbarQuery = query ?: input.query,
+                activeSavedSearch = null,
             )
         }
     }
@@ -265,6 +310,7 @@ class BrowseAnimeSourceScreenModel(
                 filters = defaultFilters,
                 listing = listing,
                 toolbarQuery = listing.query,
+                activeSavedSearch = null,
             )
         }
     }
@@ -382,7 +428,7 @@ class BrowseAnimeSourceScreenModel(
         searchDebounce?.cancel()
         mutableState.update { current ->
             val listing = current.listing as? Listing.Search ?: return@update current
-            current.copy(listing = listing.copy(exact = !listing.exact))
+            current.copy(listing = listing.copy(exact = !listing.exact), activeSavedSearch = null)
         }
     }
 
@@ -434,7 +480,9 @@ class BrowseAnimeSourceScreenModel(
         val initialFilterError: Boolean = false,
         val assistance: SearchAssistance = SearchAssistance(),
         val dialog: Dialog? = null,
+        val activeSavedSearch: String? = null,
     ) {
         val isUserQuery get() = listing is Listing.Search && !listing.query.isNullOrEmpty()
+        val canSaveSearch get() = listing is Listing.Search && (isUserQuery || listing.filters.isNotEmpty())
     }
 }

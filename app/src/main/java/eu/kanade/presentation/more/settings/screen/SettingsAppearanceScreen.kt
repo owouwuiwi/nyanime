@@ -15,8 +15,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
-import cafe.adriel.voyager.navigator.LocalNavigator
-import cafe.adriel.voyager.navigator.currentOrThrow
+import eu.kanade.presentation.navigation.LocalNavigator
+import eu.kanade.presentation.navigation.currentOrThrow
 import eu.kanade.domain.ui.NyanimeIdentity
 import eu.kanade.domain.ui.ThemeController
 import eu.kanade.domain.ui.ThemeSettingsRepository
@@ -127,6 +127,8 @@ object SettingsAppearanceScreen : SearchableSettings {
         val navigator = LocalNavigator.currentOrThrow
 
         val now = remember { LocalDate.now() }
+        val useAnimetailLayout by uiPreferences.useAnimetailEntryLayout().collectAsState()
+        val panoramicEntryCover by uiPreferences.panoramicEntryCover().collectAsState()
 
         val dateFormat by uiPreferences.dateFormat().collectAsState()
         val formattedNow = remember(dateFormat) {
@@ -136,6 +138,21 @@ object SettingsAppearanceScreen : SearchableSettings {
         return Preference.PreferenceGroup(
             title = stringResource(MR.strings.pref_category_display),
             preferenceItems = persistentListOf(
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = uiPreferences.useAnimetailEntryLayout(),
+                    title = androidStringResource(R.string.animetail_entry_layout),
+                    subtitle = androidStringResource(R.string.animetail_entry_layout_description),
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = uiPreferences.panoramicEntryCover(),
+                    title = androidStringResource(R.string.entry_panoramic_cover),
+                    enabled = useAnimetailLayout,
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = uiPreferences.topAlignEntryCover(),
+                    title = androidStringResource(R.string.entry_top_aligned_cover),
+                    enabled = useAnimetailLayout && !panoramicEntryCover,
+                ),
                 Preference.PreferenceItem.TextPreference(
                     title = androidStringResource(R.string.work_info_title),
                     subtitle = androidStringResource(R.string.work_info_setting_hint),

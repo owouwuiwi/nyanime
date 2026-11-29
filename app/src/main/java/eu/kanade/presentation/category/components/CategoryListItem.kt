@@ -8,6 +8,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DragHandle
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.ElevatedCard
@@ -18,22 +19,30 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import eu.kanade.tachiyomi.R
 import sh.calvin.reorderable.ReorderableCollectionItemScope
 import tachiyomi.domain.category.model.Category
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
+import androidx.compose.ui.res.stringResource as androidStringResource
+
+private const val MAXIMUM_CATEGORY_INDENT = 3
 
 @Composable
 fun ReorderableCollectionItemScope.CategoryListItem(
     category: Category,
+    depth: Int,
     onRename: () -> Unit,
     onHide: () -> Unit,
     onDelete: () -> Unit,
+    onMove: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    ElevatedCard(modifier = modifier) {
+    ElevatedCard(
+        modifier = modifier.padding(start = MaterialTheme.padding.small * depth.coerceIn(0, MAXIMUM_CATEGORY_INDENT)),
+    ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -60,6 +69,12 @@ fun ReorderableCollectionItemScope.CategoryListItem(
                 Icon(
                     imageVector = Icons.Outlined.Edit,
                     contentDescription = stringResource(MR.strings.action_rename_category),
+                )
+            }
+            IconButton(onClick = onMove) {
+                Icon(
+                    imageVector = Icons.Outlined.Folder,
+                    contentDescription = androidStringResource(R.string.category_move),
                 )
             }
             IconButton(

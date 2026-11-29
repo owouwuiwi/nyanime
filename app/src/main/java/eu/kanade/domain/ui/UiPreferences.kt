@@ -47,6 +47,9 @@ class UiPreferences(
     fun lastSeenMangaUpdateNotice() = preferenceStore.getLong("nyanime_last_seen_manga_update_notice")
 
     fun modernUi() = preferenceStore.getBoolean("nyanime_modern_ui", true)
+    fun useAnimetailEntryLayout() = preferenceStore.getBoolean("nyanime_animetail_entry_layout", true)
+    fun panoramicEntryCover() = preferenceStore.getBoolean("use_panorama_cover_manga_info", false)
+    fun topAlignEntryCover() = preferenceStore.getBoolean("top_align_cover", false)
 
     fun legacyAppTheme() = preferenceStore.getEnum("nyanime_legacy_app_theme", legacyMangaTheme().get())
 

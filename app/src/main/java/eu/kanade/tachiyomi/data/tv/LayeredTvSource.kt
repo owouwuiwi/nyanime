@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.data.tv
 
-import eu.kanade.tachiyomi.data.rin.RinArchive
+import eu.kanade.tachiyomi.data.imported.ExtensionPackageMetadata
 import nyanime.tv.api.TvCacheEntry
 import nyanime.tv.api.TvCatalogueRequest
 import nyanime.tv.api.TvChannelRef
@@ -64,6 +64,6 @@ internal class TvLayerCache(private val cache: TvSourceCache, private val namesp
 
     private fun cacheKey(key: String): String {
         require(key.isNotEmpty() && key.length <= 2048)
-        return "layer:" + RinArchive.sha256("$namespace:$key".toByteArray())
+        return "layer:" + ExtensionPackageMetadata.sha256("$namespace:$key".toByteArray())
     }
 }

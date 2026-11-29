@@ -1,5 +1,8 @@
 package eu.kanade.tachiyomi.data.backup.models
 
+import eu.kanade.tachiyomi.data.track.repeat.RepeatEntry
+import eu.kanade.tachiyomi.data.track.repeat.RepeatKind
+import eu.kanade.tachiyomi.data.track.repeat.RepeatSnapshot
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.protobuf.ProtoNumber
 
@@ -69,4 +72,11 @@ data class Backup(
     // 514 is reserved for Studio state in older backups.
     @ProtoNumber(515) val personalTracking: List<it.lorelore.nyanime.tracking.PersonalTrackingRecord> = emptyList(),
     @ProtoNumber(516) val novelMetadata: String? = null,
+    @ProtoNumber(517) val backupEntryMerges: List<BackupEntryMerge> = emptyList(),
+    @ProtoNumber(518) val repeatSessions: List<RepeatSnapshot> = emptyList(),
 )
+
+internal fun repeatEntries(anime: List<BackupAnime>, manga: List<BackupManga>): Set<RepeatEntry> = buildSet {
+    anime.forEach { add(RepeatEntry(RepeatKind.Anime, it.source, it.url)) }
+    manga.forEach { add(RepeatEntry(RepeatKind.Manga, it.source, it.url)) }
+}

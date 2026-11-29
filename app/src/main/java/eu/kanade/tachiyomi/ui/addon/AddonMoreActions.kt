@@ -39,8 +39,8 @@ fun AddonMoreActions() {
     val context = LocalContext.current
     val repository = remember(context) { AddonRepository.get(context) }
     val installed by repository.registry.state.collectAsState()
-    val rin = remember(context) { eu.kanade.tachiyomi.data.rin.RinRepository.get(context) }
-    val bundles by rin.installed.collectAsState()
+    val imported = remember(context) { eu.kanade.tachiyomi.data.imported.ImportedApkRepository.get(context) }
+    val bundles by imported.installed.collectAsState()
     val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
     val scope = rememberCoroutineScope()
     LifecycleResumeEffect(repository) {
@@ -52,15 +52,15 @@ fun AddonMoreActions() {
             it.enabled &&
                 it.trusted &&
                 it.manifest.medium == "addon" &&
-                it.manifest.addon?.let { declaration -> !declaration.isLogoHold && !declaration.isExploreFeed } == true &&
-                eu.kanade.tachiyomi.data.rin.RinRepository.compatible(it.manifest)
+                it.manifest.addon?.isLogoHold != true &&
+                eu.kanade.tachiyomi.data.imported.ImportedApkRepository.compatible(it.manifest)
         }.forEach { record ->
             key(record.sha256) {
                 val declaration = requireNotNull(record.manifest.addon)
                 val icon by produceState<ImageBitmap?>(null, record.sha256) {
                     value =
                         withContext(Dispatchers.IO) {
-                            eu.kanade.tachiyomi.data.rin.RinLoader.icon(
+                            eu.kanade.tachiyomi.data.imported.ImportedApkLoader.icon(
                                 context,
                                 record,
                             )?.toBitmap(72, 72)?.asImageBitmap()
@@ -68,7 +68,7 @@ fun AddonMoreActions() {
                 }
                 Row(
                     Modifier.fillMaxWidth().clickable {
-                        eu.kanade.tachiyomi.data.addon.RinAddonRuntime.open(context, record.manifest.packageName)
+                        eu.kanade.tachiyomi.data.addon.ImportedAddonRuntime.open(context, record.manifest.packageName)
                     }
                         .heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,

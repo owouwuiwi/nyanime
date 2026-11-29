@@ -29,10 +29,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import cafe.adriel.voyager.navigator.LocalNavigator
+import eu.kanade.presentation.navigation.LocalNavigator
 import eu.kanade.presentation.util.Screen
 import eu.kanade.tachiyomi.R
-import eu.kanade.tachiyomi.data.rin.RinRepository
+import eu.kanade.tachiyomi.data.imported.ImportedApkRepository
 import it.lorelore.nyanime.novel.ui.NovelBrowseSourceScreen
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -42,7 +42,7 @@ class NovelSourceSettingsScreen(private val packageName: String) : Screen() {
     @Composable
     override fun Content() {
         val context = LocalContext.current
-        val repository = remember { RinRepository.get(context) }
+        val repository = remember { ImportedApkRepository.get(context) }
         val records by repository.installed.collectAsState()
         val record = records.singleOrNull {
             it.manifest.packageName == packageName && it.manifest.medium == "novel"
@@ -88,7 +88,7 @@ class NovelSourceSettingsScreen(private val packageName: String) : Screen() {
                                     onClick = { navigator?.push(NovelBrowseSourceScreen(source.id)) },
                                     enabled = current.enabled &&
                                         !changing &&
-                                        RinRepository.compatible(current.manifest, current.format),
+                                        ImportedApkRepository.compatible(current.manifest, current.format),
                                 ) { Text(stringResource(R.string.reading_home_explore)) }
                             }
                         }
@@ -115,7 +115,7 @@ class NovelSourceSettingsScreen(private val packageName: String) : Screen() {
                             },
                         )
                     }
-                    if (!RinRepository.compatible(current.manifest, current.format)) {
+                    if (!ImportedApkRepository.compatible(current.manifest, current.format)) {
                         Text(
                             stringResource(R.string.novel_source_incompatible),
                             color = MaterialTheme.colorScheme.error,

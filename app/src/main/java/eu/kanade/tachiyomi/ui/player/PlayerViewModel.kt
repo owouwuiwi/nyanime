@@ -66,6 +66,11 @@ import eu.kanade.tachiyomi.data.cast.CastController
 import eu.kanade.tachiyomi.data.database.models.anime.Episode
 import eu.kanade.tachiyomi.data.database.models.anime.isRecognizedNumber
 import eu.kanade.tachiyomi.data.database.models.anime.toDomainEpisode
+import eu.kanade.tachiyomi.data.track.repeat.RepeatEntry
+import eu.kanade.tachiyomi.data.track.repeat.RepeatKind
+import eu.kanade.tachiyomi.data.track.repeat.RepeatPartProgress
+import eu.kanade.tachiyomi.data.track.repeat.RepeatSession
+import eu.kanade.tachiyomi.data.track.repeat.RepeatSessions
 import eu.kanade.tachiyomi.data.discovery.EpisodeEndingCue
 import eu.kanade.tachiyomi.data.discovery.EpisodeEndingCueStore
 import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadManager
@@ -91,11 +96,16 @@ import eu.kanade.tachiyomi.ui.player.controls.components.sheets.HosterState
 import eu.kanade.tachiyomi.ui.player.controls.components.sheets.getChangedAt
 import eu.kanade.tachiyomi.ui.player.loader.EpisodeLoader
 import eu.kanade.tachiyomi.ui.player.loader.HosterLoader
+import eu.kanade.tachiyomi.ui.player.settings.AudioPreferences
+import eu.kanade.tachiyomi.ui.player.settings.audioPreferenceEntry
 import eu.kanade.tachiyomi.ui.player.settings.GesturePreferences
 import eu.kanade.tachiyomi.ui.player.settings.PlayerPreferences
 import eu.kanade.tachiyomi.ui.player.utils.AniSkipApi
 import eu.kanade.tachiyomi.ui.player.utils.ChapterUtils
 import eu.kanade.tachiyomi.ui.player.utils.ChapterUtils.Companion.getStringRes
+import eu.kanade.tachiyomi.ui.player.utils.preferredShowAudio
+import eu.kanade.tachiyomi.ui.player.utils.rememberedAudioChoice
+import eu.kanade.tachiyomi.ui.player.utils.SubtitlesForAudio
 import eu.kanade.tachiyomi.ui.player.utils.TrackSelect
 import eu.kanade.tachiyomi.ui.reader.SaveImageNotifier
 import eu.kanade.tachiyomi.util.editBackground
@@ -164,6 +174,7 @@ import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.source.local.entries.anime.isLocal
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
+import uy.kohesive.injekt.injectLazy
 import java.io.File
 import java.io.InputStream
 import java.util.Date
@@ -202,6 +213,7 @@ class PlayerViewModel @JvmOverloads constructor(
     private val basePreferences: BasePreferences = Injekt.get(),
     private val getCustomButtons: GetCustomButtons = Injekt.get(),
     private val trackSelect: TrackSelect = Injekt.get(),
+    private val audioPreferences: AudioPreferences = Injekt.get(),
     private val getIncognitoState: GetAnimeIncognitoState = Injekt.get(),
     private val libraryPreferences: LibraryPreferences = Injekt.get(),
     uiPreferences: UiPreferences = Injekt.get(),
@@ -234,6 +246,9 @@ class PlayerViewModel @JvmOverloads constructor(
     }
 
     private fun nextGuidedEpisode(): Pair<Episode?, Int> {
+        if (repeatSession != null) {
+            return currentPlaylist.value.getOrNull(getCurrentEpisodeIndex() + 1) to 0
+        }
         val anime = currentAnime.value
         val skip =
             anime != null &&
@@ -813,7 +828,13 @@ class PlayerViewModel @JvmOverloads constructor(
     }
 
     private fun updateEpisodeList(episodeList: List<Episode>) {
-        _currentPlaylist.update { _ -> filterEpisodeList(episodeList) }
+        val repeat = repeatSession
+        _currentPlaylist.value = if (repeat == null) {
+            filterEpisodeList(episodeList)
+        } else {
+            val byUrl = episodeList.associateBy { it.url }
+            repeat.snapshot.orderedParts.mapNotNull(byUrl::get)
+        }
     }
 
     fun getDecoder() {
@@ -892,7 +913,13 @@ class PlayerViewModel @JvmOverloads constructor(
         }
         if (!tracksCurrent(generation)) return
         publishTracks(snapshot)
-        val preferredAudio = trackSelect.getPreferredTrackIndex(audioTracks.value, subtitle = false)
+        val show = currentAnime.value?.takeIf { it.id >= 0 && it.url.isNotBlank() }?.let { getAnime.audioPreferenceEntry(it) }
+        if (!tracksCurrent(generation)) return
+        val preferredAudio = preferredShowAudio(
+            audioTracks.value,
+            choice = show?.let { audioPreferences.showAudioLanguage(it).get() }.orEmpty(),
+            originalByDefault = audioPreferences.preferOriginalAudio().get(),
+        ) ?: trackSelect.getPreferredTrackIndex(audioTracks.value, subtitle = false)
             ?: audioTracks.value.firstOrNull { it.id != -1 }
         if (preferredAudio != null) {
             val id = resolveTrack(PlaybackTrackKind.Audio, preferredAudio.id, generation)
@@ -907,8 +934,14 @@ class PlayerViewModel @JvmOverloads constructor(
                 if (activity.player.aid != id) activity.player.aid = id
             }
         }
-        val preferredSubtitle = trackSelect.getPreferredTrackIndex(subtitleTracks.value)
+        val initialSubtitle = trackSelect.getPreferredTrackIndex(subtitleTracks.value)
             ?: subtitleTracks.value.firstOrNull()
+        val currentAudio = audioTracks.value.firstOrNull { it.id != -1 && it.id == activity.player.aid }
+        val preferredSubtitle = if (initialSubtitle != null && currentAudio != null) {
+            SubtitlesForAudio.subtitleFor(subtitleTracks.value, initialSubtitle.id, currentAudio) ?: initialSubtitle
+        } else {
+            initialSubtitle
+        }
         if (preferredSubtitle != null && subtitleVersion == subtitleSelectionVersion) {
             val id = resolveTrack(PlaybackTrackKind.Subtitle, preferredSubtitle.id, generation)
             currentCoroutineContext().ensureActive()
@@ -993,6 +1026,8 @@ class PlayerViewModel @JvmOverloads constructor(
 
     fun selectAudio(id: Int) {
         val generation = activity.playbackGeneration
+        val initialSubtitle = activity.player.sid
+        val subtitleVersion = subtitleSelectionVersion
         val version = ++audioSelectionVersion
         audioSelectionJob?.cancel()
         audioSelectionJob = viewModelScope.launch {
@@ -1004,6 +1039,29 @@ class PlayerViewModel @JvmOverloads constructor(
             }
             if (!tracksCurrent(generation) || version != audioSelectionVersion) return@launch
             if (activity.player.aid != nativeId) activity.player.aid = nativeId
+            val audio = audioTracks.value.firstOrNull { it.id != -1 && (it.id == nativeId || it.id == id) } ?: return@launch
+            rememberShowAudio(generation, version, audio)
+            if (subtitleSelectionJob?.isActive == true || subtitleVersion != subtitleSelectionVersion) return@launch
+            val paired = SubtitlesForAudio.subtitleFor(subtitleTracks.value, initialSubtitle, audio) ?: return@launch
+            val subtitle = resolveTrack(PlaybackTrackKind.Subtitle, paired.id, generation) ?: return@launch
+            if (tracksCurrent(generation) && version == audioSelectionVersion &&
+                subtitleVersion == subtitleSelectionVersion && activity.player.sid == initialSubtitle &&
+                activity.player.secondarySid != subtitle
+            ) {
+                activity.player.sid = subtitle
+            }
+        }
+    }
+
+    private fun rememberShowAudio(generation: Long, version: Long, audio: VideoTrack) {
+        val choice = audio.rememberedAudioChoice() ?: return
+        val anime = currentAnime.value?.takeIf { it.id >= 0 && it.url.isNotBlank() } ?: return
+        if (getIncognitoState.await(anime.source)) return
+        viewModelScope.launch {
+            val show = getAnime.audioPreferenceEntry(anime)
+            if (tracksCurrent(generation) && version == audioSelectionVersion) {
+                audioPreferences.showAudioLanguage(show).set(choice)
+            }
         }
     }
 
@@ -1781,6 +1839,12 @@ class PlayerViewModel @JvmOverloads constructor(
     internal val relativeTime = uiPreferences.relativeTime().get()
     internal val dateFormat = UiPreferences.dateFormat(uiPreferences.dateFormat().get())
 
+    private val repeatSessions: RepeatSessions by injectLazy()
+    private var repeatSession: RepeatSession? = null
+    internal val repeatSessionId: String? get() = repeatSession?.id
+    private var repeatProgress: RepeatPartProgress? = null
+    private val repeatSaveIntervalMs = 5_000L
+
     /**
      * The position in the current video. Used to restore from process kill.
      */
@@ -1889,6 +1953,10 @@ class PlayerViewModel @JvmOverloads constructor(
      */
     fun onSaveInstanceStateNonConfigurationChange() {
         val currentEpisode = currentEpisode.value ?: return
+        if (repeatSession != null) {
+            saveWatchingProgress(currentEpisode)
+            return
+        }
         viewModelScope.launchNonCancellable {
             saveEpisodeProgress(currentEpisode)
         }
@@ -1929,6 +1997,7 @@ class PlayerViewModel @JvmOverloads constructor(
         val states: List<HosterState>,
         val selected: Pair<Int, Int>,
         val video: Video,
+        val repeat: RepeatSession?,
     )
 
     /** No playback state or native property is changed during network preparation. */
@@ -1938,16 +2007,24 @@ class PlayerViewModel @JvmOverloads constructor(
         hostList: String,
         hostIndex: Int,
         vidIndex: Int,
+        repeatSessionId: String?,
     ): PreparedSelection = withContext(Dispatchers.IO) {
         sourceManager.isInitialized.first { it }
         val anime = getAnime.await(animeId)
             ?: throw ExceptionWithStringResource("Title unavailable", AYMR.strings.no_episode_loaded)
-        val playlist = getEpisodesByAnimeId.await(anime.id)
+        val available = getEpisodesByAnimeId.await(anime.id)
             .sortedWith(getEpisodeSort(anime, sortDescending = false))
             .run { if (basePreferences.downloadedOnly().get()) filterDownloadedEpisodes(anime) else this }
             .map { it.toDbEpisode() }
-        val episode = playlist.firstOrNull { it.id == requestedEpisodeId }
+        val episode = available.firstOrNull { it.id == requestedEpisodeId }
             ?: throw ExceptionWithStringResource("Episode unavailable", AYMR.strings.no_episode_loaded)
+        val repeat = repeatSessionId?.let { token ->
+            val entry = RepeatEntry(RepeatKind.Anime, anime.source, anime.url)
+            repeatSessions.find(entry, token)
+                ?.takeUnless { getIncognitoState.await(anime.source) }
+                ?.takeIf { episode.url in it.snapshot.orderedParts }
+                ?: throw ExceptionWithStringResource("Repeat session unavailable", AYMR.strings.no_episode_loaded)
+        }
         val source = sourceManager.getOrStub(anime.source)
         val supplied = hostList.takeIf(String::isNotBlank)?.toHosterList()
         val restored = supplied?.let(source::layerRestoreHosters)
@@ -1959,7 +2036,7 @@ class PlayerViewModel @JvmOverloads constructor(
         val resolved = resolvePreparedHosters(
             source, hosters, if (staleChoice) -1 else hostIndex, if (staleChoice) -1 else vidIndex,
         )
-        PreparedSelection(anime, episode, playlist, source, hosters, resolved.first, resolved.second, resolved.third)
+        PreparedSelection(anime, episode, available, source, hosters, resolved.first, resolved.second, resolved.third, repeat)
     }
 
     private suspend fun resolvePreparedHosters(
@@ -2020,9 +2097,11 @@ class PlayerViewModel @JvmOverloads constructor(
 
     /** Commit on the service dispatcher only after all required preparation has succeeded. */
     internal fun commitSelection(selection: PreparedSelection) {
-        val (anime, episode, playlist, source, hosters, states, selected, video) = selection
+        val (anime, episode, playlist, source, hosters, states, selected, video, repeat) = selection
         episodeId = requireNotNull(episode.id)
         episodePosition = null
+        repeatSession = repeat
+        repeatProgress = null
         _currentAnime.value = anime
         animeTitle.value = anime.title
         _currentSource.value = source
@@ -2410,13 +2489,27 @@ class PlayerViewModel @JvmOverloads constructor(
 
         val seconds = position * 1000L
         val totalSeconds = duration * 1000L
+        val progress = playerPreferences.progressPreference().get()
+        repeatSession?.let { session ->
+            val previous = repeatProgress
+            if (previous?.completed != true) {
+                val item = RepeatPartProgress(currentEp.url, seconds, seconds >= totalSeconds * progress)
+                repeatProgress = item
+                if (
+                    previous == null || item.completed ||
+                    seconds / repeatSaveIntervalMs != previous.position / repeatSaveIntervalMs
+                ) {
+                    saveRepeatProgress(session, item)
+                }
+            }
+            return
+        }
         // Save last second seen and mark as seen if needed
         currentEp.last_second_seen = seconds
         currentEp.total_seconds = totalSeconds
 
         episodePosition = seconds
 
-        val progress = playerPreferences.progressPreference().get()
         val shouldTrack = !incognitoMode || hasTrackers
         if (seconds >= totalSeconds * progress && shouldTrack) {
             viewModelScope.launchNonCancellable {
@@ -2525,10 +2618,34 @@ class PlayerViewModel @JvmOverloads constructor(
     private fun saveWatchingProgress(episode: Episode) {
         val cast = CastController.get(activity.applicationContext).state.value
         if (remoteProgressOwned || cast.active || cast.connecting) return
+        repeatSession?.takeIf { episode.url in it.snapshot.orderedParts }?.let { session ->
+            repeatProgress?.takeIf { it.url == episode.url }?.let { saveRepeatProgress(session, it) }
+            return
+        }
         viewModelScope.launchNonCancellable {
             saveEpisodeProgress(episode)
             saveEpisodeHistory(episode)
         }
+    }
+
+    private fun saveRepeatProgress(session: RepeatSession, progress: RepeatPartProgress) {
+        viewModelScope.launchNonCancellable {
+            try {
+                repeatSessions.record(session, progress.url, progress.position, progress.completed)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                logcat(LogPriority.WARN, error) { "Unable to save repeat playback progress" }
+            }
+        }
+    }
+
+    internal fun repeatResumePosition(episode: Episode): Long? {
+        val session = repeatSession ?: return null
+        if (episode.url !in session.snapshot.orderedParts) return null
+        return repeatProgress?.takeIf { it.url == episode.url }?.position
+            ?: session.snapshot.position(episode.url)
+            ?: 0L
     }
 
     /**

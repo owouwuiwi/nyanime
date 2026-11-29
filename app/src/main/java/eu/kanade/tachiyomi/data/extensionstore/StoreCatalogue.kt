@@ -42,50 +42,50 @@ data class StoreEntry(
     val newsCandidate: NewsExtensionCatalogue.Entry? = null,
     val animeCandidate: AnimeExtension.Available? = null,
     val mangaCandidate: MangaExtension.Available? = null,
-    val rinCandidate: eu.kanade.tachiyomi.data.rin.RinEntry? = null,
+    val packageCandidate: eu.kanade.tachiyomi.data.imported.ApkCatalogueEntry? = null,
     val automaticUpdatePending: Boolean = false,
-    val rinRecord: eu.kanade.tachiyomi.data.rin.RinRecord? = null,
+    val importedRecord: eu.kanade.tachiyomi.data.imported.ImportedApkRecord? = null,
 ) {
     val requiresBridgeScopeReview: Boolean
         get() {
-            val candidate = rinCandidate ?: return false
-            val installed = rinRecord ?: return false
+            val candidate = packageCandidate ?: return false
+            val installed = importedRecord ?: return false
             return action == StoreAction.UPDATE &&
-                eu.kanade.tachiyomi.data.rin.RinUpdatePolicy.requiresScopeReview(candidate, installed)
+                eu.kanade.tachiyomi.data.imported.ApkRevisionPolicy.requiresScopeReview(candidate, installed)
         }
 
     val addonHostCompatible get() = (
         addonCandidate?.hostVersions ?: addon?.hostVersions
-            ?: (rinRecord?.manifest ?: rinCandidate?.manifest)?.takeIf {
+            ?: (importedRecord?.manifest ?: packageCandidate?.manifest)?.takeIf {
                 it.medium in setOf("addon", "guide", "tv", "novel")
             }?.hostVersions
         )
         ?.supports(eu.kanade.tachiyomi.BuildConfig.VERSION_CODE.toLong()) != false
-    val isRin get() = rinRecord != null || rinCandidate != null
+    val hasPackageDeclaration get() = importedRecord != null || packageCandidate != null
     val privateOnly get() = medium == StoreMedium.MANGA_LAYER
-    val enabled get() = rinRecord?.enabled ?: addon?.enabled ?: true
+    val enabled get() = importedRecord?.enabled ?: addon?.enabled ?: true
     val canImport get() = when {
-        rinRecord != null -> true // Stored records were already verified as component-free.
+        importedRecord != null -> true // Stored records were already verified as component-free.
         addonCandidate != null -> !addonCandidate.requiresAndroid
         addon != null -> false // Legacy Android addon declarations require registered components.
-        else -> rinCandidate?.requiresAndroid != true
+        else -> packageCandidate?.requiresAndroid != true
     }
-    val installedVersion get() = rinRecord?.manifest?.versionCode ?: (anime as? AnimeExtension.Installed)?.versionCode
+    val installedVersion get() = importedRecord?.manifest?.versionCode ?: (anime as? AnimeExtension.Installed)?.versionCode
         ?: (manga as? MangaExtension.Installed)?.versionCode ?: news?.versionCode ?: addon?.versionCode
     val installedMetadata get() = (anime as? AnimeExtension.Installed)?.metadata
         ?: (manga as? MangaExtension.Installed)?.metadata ?: news?.metadata ?: addon?.metadata
-        ?: rinRecord?.let {
+        ?: importedRecord?.let {
             eu.kanade.domain.extension.ExtensionPackageMetadata(
                 signers = it.publisherSigners,
                 signerHistory = it.publisherHistory,
             )
         }
-    val imported get() = rinRecord?.isShared == false || privatelyInstalled
-    val automaticUpdates get() = rinRecord?.automaticUpdates ?: true
+    val imported get() = importedRecord?.isShared == false || privatelyInstalled
+    val automaticUpdates get() = importedRecord?.automaticUpdates ?: true
     private val searchTerms = buildList {
         add(name)
         add(packageName)
-        val manifest = rinRecord?.manifest ?: rinCandidate?.manifest
+        val manifest = importedRecord?.manifest ?: packageCandidate?.manifest
         manifest?.mangaLayer?.targets?.forEach { add(it.packageName) }
         manifest?.sources?.forEach {
             add(it.name)
@@ -122,23 +122,23 @@ data class StoreEntry(
             languages.any { it in enabled } ||
             (medium == StoreMedium.TV && "all" in languages && enabled.isNotEmpty())
 
-    val candidateUrl get() = rinCandidate?.url ?: animeCandidate?.apkUrl ?: mangaCandidate?.apkUrl
+    val candidateUrl get() = packageCandidate?.url ?: animeCandidate?.apkUrl ?: mangaCandidate?.apkUrl
         ?: newsCandidate?.resources?.apkUrl
         ?: addonCandidate?.resources?.apkUrl
-    val candidateVersion get() = rinCandidate?.manifest?.versionCode ?: animeCandidate?.versionCode
+    val candidateVersion get() = packageCandidate?.manifest?.versionCode ?: animeCandidate?.versionCode
         ?: mangaCandidate?.versionCode
         ?: newsCandidate?.versionCode ?: addonCandidate?.versionCode
-    val candidateSigner get() = rinCandidate?.signer ?: animeCandidate?.let { it.expectedSigner ?: it.store.signingKey }
+    val candidateSigner get() = packageCandidate?.signer ?: animeCandidate?.let { it.expectedSigner ?: it.store.signingKey }
         ?: mangaCandidate?.expectedSigner ?: newsCandidate?.signer ?: addonCandidate?.signer
     val candidateDistribution get() = animeCandidate?.distributionId ?: mangaCandidate?.distributionId
         ?: newsCandidate?.nyanimeDistributionId ?: addonCandidate?.nyanimeDistributionId
-    val candidateHash get() = rinCandidate?.sha256 ?: animeCandidate?.apkSha256 ?: mangaCandidate?.apkSha256
+    val candidateHash get() = packageCandidate?.sha256 ?: animeCandidate?.apkSha256 ?: mangaCandidate?.apkSha256
         ?: newsCandidate?.sha256
         ?: addonCandidate?.sha256
-    val candidateApi get() = rinCandidate?.manifest?.extensionLib ?: animeCandidate?.libVersion
+    val candidateApi get() = packageCandidate?.manifest?.extensionLib ?: animeCandidate?.libVersion
         ?: mangaCandidate?.libVersion
         ?: newsCandidate?.extensionLib?.toDoubleOrNull() ?: addonCandidate?.extensionLib?.toDoubleOrNull()
-    val candidateVersionName get() = rinCandidate?.manifest?.versionName ?: animeCandidate?.versionName
+    val candidateVersionName get() = packageCandidate?.manifest?.versionName ?: animeCandidate?.versionName
         ?: mangaCandidate?.versionName
         ?: newsCandidate?.versionName ?: addonCandidate?.versionName
     val privatelyInstalled get() = (anime as? AnimeExtension.Installed)?.isShared == false ||

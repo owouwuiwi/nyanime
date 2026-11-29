@@ -6,6 +6,7 @@ import eu.kanade.tachiyomi.data.backup.models.BackupAnimeHistory
 import eu.kanade.tachiyomi.data.backup.models.BackupEpisode
 import eu.kanade.tachiyomi.data.backup.models.backupAnimeTrackMapper
 import eu.kanade.tachiyomi.data.backup.models.backupEpisodeMapper
+import eu.kanade.tachiyomi.data.backup.models.toBackupAnimeViewerFlags
 import eu.kanade.tachiyomi.data.discovery.EpisodeEndingCueStore
 import tachiyomi.data.MemoColumnAdapter
 import tachiyomi.data.handlers.anime.AnimeDatabaseHandler
@@ -98,7 +99,7 @@ private fun Anime.toBackupAnime() =
         favorite = this.favorite,
         source = this.source,
         dateAdded = this.dateAdded,
-        viewer_flags = this.viewerFlags.toInt(),
+        viewer_flags = this.viewerFlags.toBackupAnimeViewerFlags(),
         episodeFlags = this.episodeFlags.toInt(),
         updateStrategy = this.updateStrategy,
         lastModifiedAt = this.lastModifiedAt,

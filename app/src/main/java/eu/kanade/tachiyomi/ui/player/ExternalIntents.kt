@@ -24,6 +24,7 @@ import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.ui.player.loader.EpisodeLoader
 import eu.kanade.tachiyomi.ui.player.loader.HosterLoader
 import eu.kanade.tachiyomi.ui.player.settings.PlayerPreferences
+import eu.kanade.tachiyomi.ui.player.utils.externalHeaderPairs
 import eu.kanade.tachiyomi.util.system.LocaleHelper
 import eu.kanade.tachiyomi.util.system.isOnline
 import eu.kanade.tachiyomi.util.system.toast
@@ -58,16 +59,7 @@ import java.util.Date
 
 class ExternalIntents {
 
-    /**
-     * The common variables
-     * Used to dictate what video is sent an external player.
-     */
-    lateinit var anime: Anime
-    lateinit var source: AnimeSource
-    lateinit var episode: Episode
-
-    var animeId: Long? = null
-    var episodeId: Long? = null
+    private data class EpisodePlayback(val anime: Anime, val episode: Episode, val source: AnimeSource)
 
     /**
      * Returns the [Intent] to be sent to an external player.
@@ -82,94 +74,65 @@ class ExternalIntents {
         episodeId: Long,
         chosenVideo: Video?,
     ): Intent? {
-        if (!initAnime(animeId, episodeId)) return null
-        val hosters = EpisodeLoader.getHosters(episode, anime, source)
-
-        val video = chosenVideo
-            ?: HosterLoader.getBestVideo(source, hosters)
+        val anime = getAnime.await(animeId) ?: return null
+        val source = sourceManager.get(anime.source) ?: return null
+        val episode = getEpisodesByAnimeId.await(anime.id).firstOrNull { it.id == episodeId } ?: return null
+        val playback = EpisodePlayback(anime, episode, source)
+        val offered = chosenVideo
+            ?: HosterLoader.getBestVideo(source, EpisodeLoader.getHosters(episode, anime, source))
             ?: throw Exception("Video list is empty")
+        val resolved = HosterLoader.getResolvedVideo(source, offered)
+        if (resolved == null || resolved.videoUrl.isEmpty()) {
+            makeErrorToast(context, Exception("Video URL is empty."))
+            return null
+        }
 
-        var videoUrl = getVideoUrl(source, context, video) ?: return null
-
-        if (video.usesHttpServer()) {
+        val video = if (resolved.usesHttpServer()) {
             val (success, port) = HttpServerService.start(context, source.id)
             if (!success) {
-                launchUI {
-                    context.toast(AYMR.strings.http_server_start_failure)
-                }
+                launchUI { context.toast(AYMR.strings.http_server_start_failure) }
                 return null
             }
-
-            videoUrl = getVideoUrl(source, context, video.copyHttpServer(port)) ?: return null
+            resolved.copyHttpServer(port)
+        } else {
+            resolved
         }
+        val videoUrl = playback.externalVideoUri(context, video) ?: return null
 
         val pkgName = playerPreferences.externalPlayerPreference().get()
 
         return if (pkgName.isEmpty()) {
             Intent(Intent.ACTION_VIEW).apply {
                 setDataAndTypeAndNormalize(videoUrl, getMime(videoUrl))
-                addExtrasAndFlags(false, this)
-                addVideoHeaders(false, video, this)
+                playback.addExtrasAndFlags(false, this)
+                playback.addVideoHeaders(false, video, this)
             }
         } else {
-            getIntentForPackage(pkgName, context, videoUrl, video)
+            playback.getIntentForPackage(pkgName, context, videoUrl, video)
         }
     }
 
-    suspend fun initAnime(animeId: Long, episodeId: Long): Boolean {
-        anime = getAnime.await(animeId) ?: return false
-        source = sourceManager.get(anime.source) ?: return false
-        episode = getEpisodesByAnimeId.await(anime.id).find { it.id == episodeId } ?: return false
+    private fun EpisodePlayback.externalVideoUri(context: Context, video: Video): Uri? {
+        val uri = video.videoUrl.toUri()
+        if (uri.scheme != null && uri.scheme != "file") return uri
+        val onDevice = anime.source == LocalAnimeSource.ID ||
+            downloadManager.isEpisodeDownloaded(
+                episodeName = episode.name,
+                episodeScanlator = episode.scanlator,
+                animeTitle = anime.title,
+                sourceId = anime.source,
+                skipCache = true,
+            )
+        if (!onDevice) return uri
 
-        this.animeId = animeId
-        this.episodeId = episodeId
-
-        return true
-    }
-
-    /**
-     * Returns the [Uri] of the given video.
-     *
-     * @param context the application context.
-     * @param video the video being sent to the external player.
-     */
-    private suspend fun getVideoUrl(source: AnimeSource, context: Context, video: Video): Uri? {
-        val resolvedVideo = HosterLoader.getResolvedVideo(source, video)
-
-        if (resolvedVideo == null || resolvedVideo.videoUrl.isEmpty()) {
-            makeErrorToast(context, Exception("Video URL is empty."))
-            return null
-        } else {
-            val uri = resolvedVideo.videoUrl.toUri()
-
-            val isOnDevice = if (anime.source == LocalAnimeSource.ID) {
-                true
-            } else {
-                downloadManager.isEpisodeDownloaded(
-                    episodeName = episode.name,
-                    episodeScanlator = episode.scanlator,
-                    animeTitle = anime.title,
-                    sourceId = anime.source,
-                    skipCache = true,
-                )
-            }
-
-            return if (isOnDevice && uri.scheme != "content") {
-                FileProvider.getUriForFile(
-                    context,
-                    context.applicationContext.packageName + ".provider",
-                    File(uri.path!!),
-                )
-            } else {
-                uri
-            }
-        }
+        val path = uri.path ?: return null
+        return FileProvider.getUriForFile(context, context.packageName + ".provider", File(path))
     }
 
     /**
      * Returns the second to start the external player at.
      */
-    private fun getLastSecondSeen(): Long {
+    private fun EpisodePlayback.getLastSecondSeen(): Long {
         val preserveWatchPos = playerPreferences.preserveWatchingPosition().get()
         val isEpisodeWatched = episode.lastSecondSeen == episode.totalSeconds
 
@@ -198,23 +161,21 @@ class ExternalIntents {
      * @param uri the path data of the video.
      * @param video the video being sent to the external player.
      */
-    private fun getIntentForPackage(pkgName: String, context: Context, uri: Uri, video: Video): Intent {
+    private fun EpisodePlayback.getIntentForPackage(pkgName: String, context: Context, uri: Uri, video: Video): Intent {
         return when (pkgName) {
             WEB_VIDEO_CASTER -> webVideoCasterIntent(pkgName, context, uri, video)
             else -> standardIntentForPackage(pkgName, context, uri, video)
         }
     }
 
-    private fun webVideoCasterIntent(pkgName: String, context: Context, uri: Uri, video: Video): Intent {
+    private fun EpisodePlayback.webVideoCasterIntent(pkgName: String, context: Context, uri: Uri, video: Video): Intent {
         return Intent(Intent.ACTION_VIEW).apply {
             setDataAndType(uri, "video/*")
             if (isPackageInstalled(pkgName, context.packageManager)) setPackage(WEB_VIDEO_CASTER)
             addExtrasAndFlags(true, this)
 
             val headers = Bundle()
-            video.headers?.forEach {
-                headers.putString(it.first, it.second)
-            }
+            videoHeaderPairs(video).forEach { (name, value) -> headers.putString(name, value) }
 
             val localLangName = LocaleHelper.getSimpleLocaleDisplayName()
             video.subtitleTracks.firstOrNull {
@@ -226,7 +187,6 @@ class ExternalIntents {
             }
 
             putExtra("android.media.intent.extra.HTTP_HEADERS", headers)
-            putExtra("secure_uri", true)
         }
     }
 
@@ -238,7 +198,7 @@ class ExternalIntents {
      * @param uri the path data of the video.
      * @param video the video being sent to the external player.
      */
-    private fun standardIntentForPackage(pkgName: String, context: Context, uri: Uri, video: Video): Intent {
+    private fun EpisodePlayback.standardIntentForPackage(pkgName: String, context: Context, uri: Uri, video: Video): Intent {
         return Intent(Intent.ACTION_VIEW).apply {
             if (isPackageInstalled(pkgName, context.packageManager)) {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && pkgName.contains("vlc")) {
@@ -276,13 +236,13 @@ class ExternalIntents {
      * @param isSupportedPlayer is it a supported external player.
      * @param intent the [Intent] that the extras and flags are added to.
      */
-    private fun addExtrasAndFlags(isSupportedPlayer: Boolean, intent: Intent): Intent {
+    private fun EpisodePlayback.addExtrasAndFlags(isSupportedPlayer: Boolean, intent: Intent): Intent {
         return intent.apply {
             putExtra("title", anime.title + " - " + episode.name)
             putExtra("position", getLastSecondSeen().toInt())
             putExtra("return_result", true)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            if (isSupportedPlayer) putExtra("secure_uri", true)
+            if (isSupportedPlayer && data?.scheme == "content") putExtra("secure_uri", true)
         }
     }
 
@@ -293,20 +253,19 @@ class ExternalIntents {
      * @param video the [Video] to get the headers from.
      * @param intent the [Intent] that the headers are added to.
      */
-    private fun addVideoHeaders(isSupportedPlayer: Boolean, video: Video, intent: Intent): Intent {
+    private fun EpisodePlayback.addVideoHeaders(isSupportedPlayer: Boolean, video: Video, intent: Intent): Intent {
         return intent.apply {
-            val headers = video.headers ?: (source as? AnimeHttpSource)?.headers
-            if (headers != null) {
-                var headersArray = arrayOf<String>()
-                for (header in headers) {
-                    headersArray += arrayOf(header.first, header.second)
-                }
-                putExtra("headers", headersArray)
-                val headersString = headersArray.drop(2).joinToString(": ")
-                if (!isSupportedPlayer) putExtra("http-header-fields", headersString)
+            val headers = videoHeaderPairs(video)
+            if (headers.isEmpty()) return@apply
+            putExtra("headers", headers.flatMap { (name, value) -> listOf(name, value) }.toTypedArray())
+            if (!isSupportedPlayer) {
+                putExtra("http-header-fields", headers.joinToString(",") { (name, value) -> "$name: $value" })
             }
         }
     }
+
+    private fun EpisodePlayback.videoHeaderPairs(video: Video) =
+        (video.headers ?: (source as? AnimeHttpSource)?.headers)?.externalHeaderPairs().orEmpty()
 
     /**
      * Returns the MIME type based on the video's extension.
@@ -367,12 +326,8 @@ class ExternalIntents {
      */
     @OptIn(DelicateCoroutinesApi::class)
     @Suppress("DEPRECATION")
-    fun onActivityResult(intent: Intent?) {
-        val data = intent ?: return
-        if (animeId == null || episodeId == null) return
-
-        val anime = anime
-        val currentExtEpisode = episode
+    fun onActivityResult(animeId: Long, episodeId: Long, data: Intent?) {
+        if (data == null) return
         val currentPosition: Long
         val duration: Long
         val cause = data.getStringExtra("end_by") ?: ""
@@ -402,8 +357,11 @@ class ExternalIntents {
         }
 
         // Update the episode's progress and history
+        if (cause != "playback_completion" && (currentPosition < 0L || duration <= 0L)) return
         launchIO {
-            if (cause == "playback_completion" || (currentPosition == duration && duration == 0L)) {
+            val anime = getAnime.await(animeId) ?: return@launchIO
+            val currentExtEpisode = getEpisodesByAnimeId.await(anime.id).firstOrNull { it.id == episodeId } ?: return@launchIO
+            if (cause == "playback_completion") {
                 saveEpisodeProgress(
                     currentExtEpisode,
                     anime,

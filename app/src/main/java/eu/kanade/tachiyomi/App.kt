@@ -22,11 +22,6 @@ import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.allowRgb565
 import coil3.request.crossfade
 import coil3.util.DebugLogger
-import dev.mihon.injekt.patchInjekt
-import eu.kanade.domain.DomainModule
-import eu.kanade.domain.SYDomainModule
-import eu.kanade.domain.base.BasePreferences
-import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.tachiyomi.crash.CrashActivity
 import eu.kanade.tachiyomi.crash.GlobalExceptionHandler
 import eu.kanade.tachiyomi.data.coil.AnimeCoverKeyer
@@ -41,10 +36,8 @@ import eu.kanade.tachiyomi.data.library.anime.AnimeLibraryUpdateJob
 import eu.kanade.tachiyomi.data.notification.Notifications
 import eu.kanade.tachiyomi.data.track.LibraryAutoTracking
 import eu.kanade.tachiyomi.data.track.RetroactiveTracking
-import eu.kanade.tachiyomi.di.AppModule
-import eu.kanade.tachiyomi.di.PreferenceModule
-import eu.kanade.tachiyomi.network.NetworkHelper
-import eu.kanade.tachiyomi.network.NetworkPreferences
+import eu.kanade.tachiyomi.di.NyanimeAppGraph
+import eu.kanade.tachiyomi.di.initializeNyanimeGraph
 import eu.kanade.tachiyomi.ui.base.delegate.SecureActivityDelegate
 import eu.kanade.tachiyomi.util.system.DeviceUtil
 import eu.kanade.tachiyomi.util.system.GLUtil
@@ -52,19 +45,21 @@ import eu.kanade.tachiyomi.util.system.WebViewUtil
 import eu.kanade.tachiyomi.util.system.animatorDurationScale
 import eu.kanade.tachiyomi.util.system.cancelNotification
 import eu.kanade.tachiyomi.util.system.notify
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import logcat.AndroidLogcatLogger
 import logcat.LogPriority
 import logcat.LogcatLogger
+import mihon.core.metro.GraphProvider
 import mihon.core.migration.Migrator
 import mihon.core.migration.migrations.migrations
 import org.conscrypt.Conscrypt
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.preference.Preference
-import tachiyomi.core.common.preference.PreferenceStore
 import tachiyomi.core.common.util.system.ImageUtil
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.i18n.MR
@@ -72,14 +67,16 @@ import tachiyomi.presentation.widget.entries.anime.AnimeWidgetManager
 import tachiyomi.presentation.widget.entries.manga.MangaWidgetManager
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
-import uy.kohesive.injekt.injectLazy
 import java.io.File
 import java.security.Security
 
-class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factory {
+internal class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factory, GraphProvider<NyanimeAppGraph> {
 
-    private val basePreferences: BasePreferences by injectLazy()
-    private val networkPreferences: NetworkPreferences by injectLazy()
+    override lateinit var graph: NyanimeAppGraph
+        private set
+
+    private val basePreferences get() = graph.basePreferences
+    private val networkPreferences get() = graph.networkPreferences
 
     private val disableIncognitoReceiver = DisableIncognitoReceiver()
     private var uiDependenciesInitialized = false
@@ -107,7 +104,6 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
         }
         if (recoveryProcess?.startsWith("$packageName:panels") == true) return
         if (recoveryProcess == packageName) eu.kanade.tachiyomi.data.recovery.RecoveryJournal.record(this, "starting")
-        patchInjekt()
 
         val mainProcess = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             getProcessName() == packageName
@@ -129,18 +125,12 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
             if (packageName != process) WebView.setDataDirectorySuffix(process)
         }
 
-        Injekt.importModule(PreferenceModule(this))
-        Injekt.importModule(AppModule(this))
-        Injekt.importModule(DomainModule())
-        Injekt.importModule(eu.kanade.tachiyomi.data.discovery.DiscoveryModule(this))
-        // SY -->
-        Injekt.importModule(SYDomainModule())
+        graph = initializeNyanimeGraph(this)
         uiDependenciesInitialized = true
         // The crash screen runs in a separate process without the main-process startup providers.
         // It needs UI dependencies, but must never start extension loading or background workers.
         if (!mainProcess) return
-        eu.kanade.tachiyomi.data.rin.RinSessions.start(this)
-        // SY <--
+        eu.kanade.tachiyomi.data.imported.ExtensionUsageSessions.start(this)
 
         setupNotificationChannels()
 
@@ -148,6 +138,18 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
         ProcessLifecycleOwner.get().lifecycle.addObserver(eu.kanade.tachiyomi.data.recovery.RecoveryHealthMonitor(this))
 
         val scope = ProcessLifecycleOwner.get().lifecycleScope
+        val libraryReady = scope.async(Dispatchers.IO) {
+            try {
+                graph.databases.awaitReady()
+                Result.success(Unit)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                logcat(LogPriority.WARN, error) { "Unable to open the library databases" }
+                Result.failure(error)
+            }
+        }
+        initializeMigrator { libraryReady.await().getOrThrow() }
         scope.launch(Dispatchers.IO) {
             try {
                 Injekt.get<eu.kanade.tachiyomi.data.news.NewsRepository>().initialize()
@@ -157,6 +159,7 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
         }
         scope.launch(Dispatchers.IO) {
             try {
+                if (libraryReady.await().isFailure) return@launch
                 AnimeLibraryUpdateJob.retireHomeRefresh(this@App)
                 eu.kanade.tachiyomi.data.releases.ReleaseMonitor.initialize(this@App)
             } catch (error: Exception) {
@@ -164,18 +167,19 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
             }
         }
         scope.launch(Dispatchers.IO) {
-            eu.kanade.tachiyomi.data.backup.BackupPreferencePolicy.removeRetired(Injekt.get<PreferenceStore>())
+            eu.kanade.tachiyomi.data.backup.BackupPreferencePolicy.removeRetired(graph.preferenceStore)
             runCatching {
                 eu.kanade.tachiyomi.data.backup.RetiredPreviewData.cleanArtworkCache(cacheDir)
             }.onFailure { logcat(LogPriority.WARN, it) { "Unable to clean retired preview data" } }
             removeRetiredTranslationData()
-            eu.kanade.tachiyomi.data.rin.RetiredDocumentData.cleanFiles(this@App)
+            eu.kanade.tachiyomi.data.imported.RetiredDocumentData.cleanFiles(this@App)
         }
         scope.launch(Dispatchers.IO) {
             eu.kanade.tachiyomi.data.cleanup.RetiredProfileCleanup.run(this@App, Injekt.get())
         }
         scope.launch(Dispatchers.IO) {
             try {
+                if (libraryReady.await().isFailure) return@launch
                 eu.kanade.tachiyomi.data.download.anime.ultra.UltraDownloads.refreshPolicy(this@App)
             } catch (error: Exception) {
                 logcat(LogPriority.WARN, error) { "Unable to refresh pending Ultra work" }
@@ -185,7 +189,10 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
         // Show notification to disable Incognito Mode when it's enabled
         basePreferences.incognitoMode().changes()
             .onEach { enabled ->
-                scope.launch(Dispatchers.IO) { eu.kanade.tachiyomi.data.releases.ReleaseAgendaWidget.refresh(this@App) }
+                scope.launch(Dispatchers.IO) {
+                    if (libraryReady.await().isFailure) return@launch
+                    eu.kanade.tachiyomi.data.releases.ReleaseAgendaWidget.refresh(this@App)
+                }
                 if (enabled) {
                     disableIncognitoReceiver.register()
                     notify(
@@ -220,18 +227,15 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
             .onEach { ImageUtil.hardwareBitmapThreshold = it }
             .launchIn(scope)
 
-        Injekt.get<UiPreferences>().let {
+        graph.uiPreferences.let {
             it.installNyanimeThemeOnce()
             Injekt.get<eu.kanade.domain.ui.ThemeController>().restore()
         }
 
-        // Updates widget update
-        with(MangaWidgetManager(Injekt.get(), Injekt.get())) {
-            init(ProcessLifecycleOwner.get().lifecycleScope)
-        }
-
-        with(AnimeWidgetManager(Injekt.get(), Injekt.get())) {
-            init(ProcessLifecycleOwner.get().lifecycleScope)
+        scope.launch {
+            if (libraryReady.await().isFailure) return@launch
+            with(MangaWidgetManager(Injekt.get(), Injekt.get())) { this@App.init(scope) }
+            with(AnimeWidgetManager(Injekt.get(), Injekt.get())) { this@App.init(scope) }
         }
 
         if (!LogcatLogger.isInstalled) {
@@ -242,8 +246,6 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
             }
             LogcatLogger.install(AndroidLogcatLogger(minimumPriority))
         }
-
-        initializeMigrator()
     }
 
     /** Removes optional model downloads from earlier previews without touching manga or reading progress. */
@@ -258,15 +260,15 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
                 if (directory.exists()) check(directory.deleteRecursively())
             }.onFailure { logcat(LogPriority.WARN, it) { "Unable to remove retired reader data" } }
         }
-        Injekt.get<PreferenceStore>().apply {
+        graph.preferenceStore.apply {
             getBoolean("manga_translator_enabled").delete()
             getString("manga_translator_glossary_v1").delete()
             getBoolean("manga_translator_show_in_reader").delete()
         }
     }
 
-    private fun initializeMigrator() {
-        val preferenceStore = Injekt.get<PreferenceStore>()
+    private fun initializeMigrator(beforeMigration: suspend () -> Unit) {
+        val preferenceStore = graph.preferenceStore
         val preference = preferenceStore.getInt(Preference.appStateKey("last_version_code"), 0)
         eu.kanade.tachiyomi.ui.player.settings.preserveSmartAutoStartOnUpgrade(preferenceStore, preference.get())
         eu.kanade.tachiyomi.ui.search.UnifiedSearchUpgradeNotice(preferenceStore).initialize(preference.get())
@@ -275,6 +277,7 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
             old = preference.get(),
             new = BuildConfig.VERSION_CODE,
             migrations = migrations,
+            beforeMigration = beforeMigration,
             onMigrationComplete = {
                 logcat { "Updating last version to ${BuildConfig.VERSION_CODE}" }
                 preference.set(BuildConfig.VERSION_CODE)
@@ -284,7 +287,7 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
 
     override fun newImageLoader(context: Context): ImageLoader {
         return ImageLoader.Builder(this).apply {
-            val callFactoryLazy = lazy { Injekt.get<NetworkHelper>().client }
+            val callFactoryLazy = lazy { graph.networkHelper.client }
             components {
                 add(it.lorelore.nyanime.novel.ui.NovelCoverMapper())
                 add(it.lorelore.nyanime.novel.ui.NovelSourceCoverKeyer())

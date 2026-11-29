@@ -17,9 +17,14 @@ import eu.kanade.tachiyomi.data.notification.Notifications
 import eu.kanade.tachiyomi.network.NetworkPreferences
 import eu.kanade.tachiyomi.util.system.cancelNotification
 import eu.kanade.tachiyomi.util.system.notificationBuilder
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import logcat.LogPriority
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.system.logcat
@@ -38,8 +43,14 @@ class TorrentServerService : Service() {
     private val torrentPreferences = Injekt.get<TorrentPreferences>()
     private val torrentServerUtils = Injekt.get<TorrentServerUtils>()
     private val api = Injekt.get<TorrentServerApi>()
+    private var startup: Job? = null
 
     override fun onBind(p0: Intent?): IBinder? = null
+
+    override fun onDestroy() {
+        serviceScope.cancel()
+        super.onDestroy()
+    }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         intent?.let {
@@ -61,8 +72,10 @@ class TorrentServerService : Service() {
     }
 
     private fun startServer() {
-        serviceScope.launch {
-            if (api.echo() == "") {
+        if (startup?.isActive == true) return
+        startup = serviceScope.launch {
+            try {
+                if (api.echo().isNotEmpty()) return@launch
                 if (networkPreferences.verboseLogging().get()) {
                     TorrServer.registerLogCallback()
                 }
@@ -74,18 +87,23 @@ class TorrentServerService : Service() {
                     proxyMode = proxyMode.value,
                     proxyUrl = if (proxyMode == ProxyMode.None) "" else torrentPreferences.torrServerProxyUrl().get(),
                 )
-                if (port != -1) {
+                if (port > 0) {
                     api.setPort(port)
-                    wait(10)
-                    torrentServerUtils.setTrackersList()
+                    if (awaitReady()) torrentServerUtils.setTrackersList()
                 }
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                logcat(LogPriority.ERROR, e) { "Failed to start torrent server" }
             }
         }
     }
 
     private fun stopServer() {
+        val runningStartup = startup
         serviceScope.launch {
+            runningStartup?.cancelAndJoin()
             TorrServer.stopServer()
+            api.setPort(0)
             applicationContext.cancelNotification(Notifications.ID_TORRENT_SERVER)
             stopSelf()
         }
@@ -140,20 +158,22 @@ class TorrentServerService : Service() {
     companion object {
         const val ACTION_START = "start_torrent_server"
         const val ACTION_STOP = "stop_torrent_server"
+        private val START_TIMEOUT = 10.seconds
         val applicationContext = Injekt.get<Application>()
         val api = Injekt.get<TorrentServerApi>()
 
-        suspend fun start() {
-            try {
+        suspend fun start(): Boolean {
+            return try {
                 val intent =
                     Intent(applicationContext, TorrentServerService::class.java).apply {
                         action = ACTION_START
                     }
                 applicationContext.startService(intent)
-                wait(10)
+                awaitReady()
             } catch (e: Exception) {
+                if (e is CancellationException) throw e
                 logcat(LogPriority.DEBUG, e) { "Failed to start torrent service" }
-                e.printStackTrace()
+                false
             }
         }
 
@@ -170,19 +190,12 @@ class TorrentServerService : Service() {
             }
         }
 
-        suspend fun wait(timeout: Int = -1): Boolean {
-            var count = 0
-            if (timeout < 0) {
-                count = -20
-            }
-            while (api.echo() == "") {
-                delay(1.seconds)
-                count++
-                if (count > timeout) {
-                    return false
+        private suspend fun awaitReady(): Boolean =
+            withTimeoutOrNull(START_TIMEOUT) {
+                while (api.echo().isEmpty()) {
+                    delay(1.seconds)
                 }
-            }
-            return true
-        }
+                true
+            } ?: false
     }
 }

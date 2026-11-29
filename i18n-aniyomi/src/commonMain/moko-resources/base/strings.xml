@@ -420,6 +420,7 @@
     <!-- Torrent Service -->
     <string name="torrserver_disabled">TorrServer is not running</string>
     <string name="torrentserver_is_running">Torrent Server is running</string>
+    <string name="torrentserver_start_failure">Could not start Torrent Server. Try again.</string>
     <string name="pref_category_torrentserver">Torrent Server Preferences</string>
     <!-- Http Server Service -->
     <string name="pref_http_server_name">Http server</string>

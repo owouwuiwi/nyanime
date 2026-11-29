@@ -8,6 +8,9 @@ import tachiyomi.domain.items.episode.repository.EpisodeRepository
 class UpdateEpisode(
     private val episodeRepository: EpisodeRepository,
 ) {
+    suspend fun customTitle(episodeId: Long, title: String?) {
+        episodeRepository.updateCustomTitle(episodeId, title?.trim()?.takeIf(String::isNotEmpty))
+    }
 
     suspend fun await(episodeUpdate: EpisodeUpdate) {
         try {

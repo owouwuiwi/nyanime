@@ -60,8 +60,7 @@ internal class PosterNavigationState<Artwork> {
 
 /**
  * A navigation destination that can display the clicked poster while its real data loads.
- * Screen implementations must use computed getters for visual shapes: Voyager serializes screens
- * when another Activity opens, and Compose shapes are not serializable navigation state.
+ * Screen implementations use computed getters for visual shapes so route state can be saved.
  */
 interface PosterDetailsScreen {
     val posterDestinationShape: Shape get() = RectangleShape

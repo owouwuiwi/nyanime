@@ -34,11 +34,12 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalUriHandler
-import cafe.adriel.voyager.core.model.rememberScreenModel
-import cafe.adriel.voyager.navigator.LocalNavigator
-import cafe.adriel.voyager.navigator.currentOrThrow
+import eu.kanade.presentation.navigation.rememberScreenModel
+import eu.kanade.presentation.navigation.LocalNavigator
+import eu.kanade.presentation.navigation.currentOrThrow
 import eu.kanade.core.util.ifMangaSourcesLoaded
 import eu.kanade.presentation.browse.RemoveEntryDialog
+import eu.kanade.presentation.browse.SavedSourceSearchChips
 import eu.kanade.presentation.browse.manga.BrowseSourceContent
 import eu.kanade.presentation.browse.manga.MissingSourceScreen
 import eu.kanade.presentation.browse.manga.components.BrowseMangaSourceToolbar
@@ -48,6 +49,7 @@ import eu.kanade.presentation.privacy.privacyRegion
 import eu.kanade.presentation.theme.LegacyMangaTheme
 import eu.kanade.presentation.util.AssistContentScreen
 import eu.kanade.presentation.util.Screen
+import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.core.common.Constants
 import eu.kanade.tachiyomi.source.CatalogueSource
 import eu.kanade.tachiyomi.source.online.HttpSource
@@ -62,6 +64,7 @@ import eu.kanade.tachiyomi.ui.webview.WebViewScreen
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.launch
 import mihon.presentation.core.util.collectAsLazyPagingItems
 import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.domain.source.manga.model.StubMangaSource
@@ -70,6 +73,7 @@ import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.screens.LoadingScreen
+import androidx.compose.ui.res.stringResource as androidStringResource
 import tachiyomi.source.local.entries.manga.LocalMangaSource
 
 data class BrowseMangaSourceScreen(
@@ -98,6 +102,9 @@ data class BrowseMangaSourceScreen(
             BrowseMangaSourceScreenModel(sourceId, listingQuery, initialSelections = initialSelections)
         }
         val state by screenModel.state.collectAsState()
+        val savedSearches by screenModel.savedSearches.collectAsState(initial = emptyList())
+        val showSavedSearches by screenModel.showSavedSearches.collectAsState(initial = false)
+        val savedSearchChanged = androidStringResource(R.string.saved_source_search_changed)
 
         val navigator = LocalNavigator.currentOrThrow
         val navigateUp: () -> Unit = {
@@ -212,6 +219,20 @@ data class BrowseMangaSourceScreen(
                                 label = {
                                     Text(text = stringResource(MR.strings.latest))
                                 },
+                            )
+                        }
+                        if (showSavedSearches) {
+                            SavedSourceSearchChips(
+                                searches = savedSearches,
+                                active = state.activeSavedSearch,
+                                canSave = state.canSaveSearch,
+                                onSelect = { search ->
+                                    if (!screenModel.useSavedSearch(search)) {
+                                        scope.launch { snackbarHostState.showSnackbar(savedSearchChanged) }
+                                    }
+                                },
+                                onSave = screenModel::saveSearch,
+                                onRemove = screenModel::removeSavedSearch,
                             )
                         }
                         if (state.filters.isNotEmpty()) {

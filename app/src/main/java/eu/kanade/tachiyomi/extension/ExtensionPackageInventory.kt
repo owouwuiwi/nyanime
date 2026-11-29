@@ -1,15 +1,15 @@
 package eu.kanade.tachiyomi.extension
 
 import android.content.Context
-import eu.kanade.tachiyomi.data.rin.RinRecord
-import eu.kanade.tachiyomi.data.rin.RinStorage
+import eu.kanade.tachiyomi.data.imported.ImportedApkRecord
+import eu.kanade.tachiyomi.data.imported.ImportedApkStorage
 import uy.kohesive.injekt.api.get
 import java.io.File
 
 /** Installed component-free APKs use the same hosted TV/guide/addon runtime as imported packages. */
 object ExtensionPackageInventory {
-    fun hosted(context: Context, storage: RinStorage): List<RinRecord> {
-        val private = storage.records()
+    fun hosted(context: Context, storage: ImportedApkStorage): List<ImportedApkRecord> {
+        val private = storage.records().filterNot { it.manifest.isRetiredExploreFeed }
         val system = ExtensionPackageDiscovery.candidates(
             context,
             ExtensionPackageArchive.FLAGS,
@@ -71,7 +71,7 @@ object ExtensionPackageInventory {
                         it.manifest.versionCode,
                         it.publisherSigners,
                         it.publisherHistory,
-                        eu.kanade.tachiyomi.data.rin.RinRepository.compatible(it.manifest, it.format),
+                        eu.kanade.tachiyomi.data.imported.ImportedApkRepository.compatible(it.manifest, it.format),
                     )
                 },
                 old.file + ":" + old.isShared,
@@ -88,13 +88,13 @@ object ExtensionPackageInventory {
                         selected.manifest.preservesSourceIds(current.manifest.knownSourceIds)
                     )
             ) {
-                if (eu.kanade.tachiyomi.data.rin.RinSessions.busy.value ||
-                    eu.kanade.tachiyomi.data.addon.RinAddonRuntime.busy.value
+                if (eu.kanade.tachiyomi.data.imported.ExtensionUsageSessions.busy.value ||
+                    eu.kanade.tachiyomi.data.addon.ImportedAddonRuntime.busy.value
                 ) {
                     return@mapNotNull current ?: selected.copy(enabled = false)
                 }
                 try {
-                    eu.kanade.tachiyomi.data.rin.RinLoader.instantiate(context, selected)
+                    eu.kanade.tachiyomi.data.imported.ImportedApkLoader.instantiate(context, selected)
                     storage.activate(selected)
                 } catch (cancel: kotlinx.coroutines.CancellationException) {
                     throw cancel

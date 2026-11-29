@@ -27,10 +27,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Brush
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.HourglassEmpty
-import androidx.compose.material.icons.filled.PersonOutline
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.outlined.AttachMoney
@@ -87,6 +85,8 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import eu.kanade.presentation.components.DropdownMenu
 import eu.kanade.presentation.components.releases.ReleaseFollowAction
+import eu.kanade.presentation.entries.components.AnimetailTitleHeader
+import eu.kanade.presentation.entries.components.EntryInformationButton
 import eu.kanade.presentation.entries.components.DotSeparatorText
 import eu.kanade.presentation.entries.components.ItemCover
 import eu.kanade.presentation.motion.PosterDetailHero
@@ -118,23 +118,23 @@ private val whitespaceLineRegex = Regex("[\\r\\n]{2,}", setOf(RegexOption.MULTIL
 
 @Composable
 fun AnimeInfoBox(
+    animetailLayout: Boolean,
     isTabletUi: Boolean,
     appBarPadding: Dp,
     anime: Anime,
     sourceName: String,
-    nextAiringAtMillis: Long?,
     isStubSource: Boolean,
     onCoverClick: () -> Unit,
     doSearch: (query: String, global: Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    if (!LocalNyanimeStyle.current) {
+    if (animetailLayout || !LocalNyanimeStyle.current) {
         return LegacyAnimeInfoBox(
+            animetailLayout,
             isTabletUi,
             appBarPadding,
             anime,
             sourceName,
-            nextAiringAtMillis,
             isStubSource,
             onCoverClick,
             doSearch,
@@ -164,11 +164,8 @@ fun AnimeInfoBox(
         ) {
             AnimeContentInfo(
                 title = anime.title,
-                author = anime.author,
-                artist = anime.artist,
                 status = anime.status,
                 sourceName = sourceName,
-                nextAiringAtMillis = nextAiringAtMillis,
                 isStubSource = isStubSource,
                 doSearch = doSearch,
             )
@@ -178,11 +175,11 @@ fun AnimeInfoBox(
 
 @Composable
 private fun LegacyAnimeInfoBox(
+    animetailLayout: Boolean,
     isTabletUi: Boolean,
     appBarPadding: Dp,
     anime: Anime,
     sourceName: String,
-    nextAiringAtMillis: Long?,
     isStubSource: Boolean,
     onCoverClick: () -> Unit,
     doSearch: (query: String, global: Boolean) -> Unit,
@@ -216,12 +213,23 @@ private fun LegacyAnimeInfoBox(
 
         // Anime & source info
         CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
-            if (!isTabletUi) {
+            if (animetailLayout) {
+                AnimetailTitleHeader(anime, isTabletUi, appBarPadding, onCoverClick) { textAlign ->
+                    AnimeContentInfo(
+                        title = anime.title,
+                        status = anime.status,
+                        sourceName = sourceName,
+                        isStubSource = isStubSource,
+                        doSearch = doSearch,
+                        textAlign = textAlign,
+                        posterTitle = false,
+                    )
+                }
+            } else if (!isTabletUi) {
                 AnimeAndSourceTitlesSmall(
                     appBarPadding = appBarPadding,
                     anime = anime,
                     sourceName = sourceName,
-                    nextAiringAtMillis = nextAiringAtMillis,
                     isStubSource = isStubSource,
                     onCoverClick = onCoverClick,
                     doSearch = doSearch,
@@ -231,7 +239,6 @@ private fun LegacyAnimeInfoBox(
                     appBarPadding = appBarPadding,
                     anime = anime,
                     sourceName = sourceName,
-                    nextAiringAtMillis = nextAiringAtMillis,
                     isStubSource = isStubSource,
                     onCoverClick = onCoverClick,
                     doSearch = doSearch,
@@ -274,6 +281,7 @@ fun AnimeActionRow(
     onWebViewClicked: (() -> Unit)?,
     onWebViewLongClicked: (() -> Unit)?,
     onTrackingClicked: (() -> Unit)?,
+    onInformationClicked: () -> Unit,
     onEditIntervalClicked: (() -> Unit)?,
     onEditCategory: (() -> Unit)?,
     modifier: Modifier = Modifier,
@@ -324,6 +332,7 @@ fun AnimeActionRow(
             )
         }
 
+        EntryInformationButton(onInformationClicked, Modifier.align(Alignment.CenterVertically))
         if (onWebViewClicked != null) {
             AnimeActionButton(
                 title = stringResource(MR.strings.action_web_view),
@@ -448,7 +457,6 @@ private fun AnimeAndSourceTitlesLarge(
     appBarPadding: Dp,
     anime: Anime,
     sourceName: String,
-    nextAiringAtMillis: Long?,
     isStubSource: Boolean,
     onCoverClick: () -> Unit,
     doSearch: (query: String, global: Boolean) -> Unit,
@@ -471,11 +479,8 @@ private fun AnimeAndSourceTitlesLarge(
         Spacer(modifier = Modifier.height(16.dp))
         AnimeContentInfo(
             title = anime.title,
-            author = anime.author,
-            artist = anime.artist,
             status = anime.status,
             sourceName = sourceName,
-            nextAiringAtMillis = nextAiringAtMillis,
             isStubSource = isStubSource,
             doSearch = doSearch,
             textAlign = TextAlign.Center,
@@ -488,7 +493,6 @@ private fun AnimeAndSourceTitlesSmall(
     appBarPadding: Dp,
     anime: Anime,
     sourceName: String,
-    nextAiringAtMillis: Long?,
     isStubSource: Boolean,
     onCoverClick: () -> Unit,
     doSearch: (query: String, global: Boolean) -> Unit,
@@ -516,11 +520,8 @@ private fun AnimeAndSourceTitlesSmall(
         ) {
             AnimeContentInfo(
                 title = anime.title,
-                author = anime.author,
-                artist = anime.artist,
                 status = anime.status,
                 sourceName = sourceName,
-                nextAiringAtMillis = nextAiringAtMillis,
                 isStubSource = isStubSource,
                 doSearch = doSearch,
             )
@@ -531,14 +532,12 @@ private fun AnimeAndSourceTitlesSmall(
 @Composable
 private fun ColumnScope.AnimeContentInfo(
     title: String,
-    author: String?,
-    artist: String?,
     status: Long,
     sourceName: String,
-    nextAiringAtMillis: Long?,
     isStubSource: Boolean,
     doSearch: (query: String, global: Boolean) -> Unit,
     textAlign: TextAlign? = LocalTextStyle.current.textAlign,
+    posterTitle: Boolean = LocalNyanimeStyle.current,
 ) {
     val context = LocalContext.current
     val titleModifier = Modifier.clickableNoIndication(
@@ -552,7 +551,7 @@ private fun ColumnScope.AnimeContentInfo(
         },
         onClick = { if (title.isNotBlank()) doSearch(title, true) },
     )
-    if (LocalNyanimeStyle.current) {
+    if (posterTitle) {
         PosterDetailTitle(title, titleModifier, textAlign = textAlign)
     } else {
         Text(
@@ -561,87 +560,6 @@ private fun ColumnScope.AnimeContentInfo(
             modifier = titleModifier,
             textAlign = textAlign,
         )
-    }
-
-    Spacer(modifier = Modifier.height(2.dp))
-
-    Row(
-        modifier = Modifier.secondaryItemAlpha(),
-        horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.extraSmall),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            imageVector = Icons.Filled.PersonOutline,
-            contentDescription = null,
-            modifier = Modifier.size(16.dp),
-        )
-        Text(
-            text = author?.takeIf { it.isNotBlank() }
-                ?: stringResource(MR.strings.unknown_author),
-            style = MaterialTheme.typography.titleSmall,
-            modifier = Modifier
-                .clickableNoIndication(
-                    onLongClick = {
-                        if (!author.isNullOrBlank()) {
-                            context.copyToClipboard(
-                                author,
-                                author,
-                            )
-                        }
-                    },
-                    onClick = { if (!author.isNullOrBlank()) doSearch(author, true) },
-                ),
-            textAlign = textAlign,
-        )
-    }
-
-    if (!artist.isNullOrBlank() && author != artist) {
-        Row(
-            modifier = Modifier.secondaryItemAlpha(),
-            horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.extraSmall),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                imageVector = Icons.Filled.Brush,
-                contentDescription = null,
-                modifier = Modifier.size(16.dp),
-            )
-            Text(
-                text = artist,
-                style = MaterialTheme.typography.titleSmall,
-                modifier = Modifier
-                    .clickableNoIndication(
-                        onLongClick = { context.copyToClipboard(artist, artist) },
-                        onClick = { doSearch(artist, true) },
-                    ),
-                textAlign = textAlign,
-            )
-        }
-    }
-
-    if (nextAiringAtMillis != null) {
-        val duration = upcomingAiringDuration(nextAiringAtMillis)
-        if (duration != null) {
-            Spacer(modifier = Modifier.height(6.dp))
-            Row(
-                modifier = Modifier.secondaryItemAlpha(),
-                horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.extraSmall),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.Schedule,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp),
-                )
-                Text(
-                    text = stringResource(AYMR.strings.next_episode_airing_summary, duration),
-                    style = MaterialTheme.typography.bodySmall,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = textAlign,
-                )
-            }
-        }
     }
 
     Spacer(modifier = Modifier.height(2.dp))

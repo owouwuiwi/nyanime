@@ -583,6 +583,7 @@
     <string name="player_error_source_page">Il server ha restituito una pagina web al posto del video. Apri la fonte per verificare eventuali controlli o episodi non disponibili.</string>
     <string name="player_error_timeout">La riproduzione non è partita o ripresa in tempo. Riprova per aggiornare il collegamento: il punto salvato viene conservato.</string>
     <string name="player_error_unknown">Riproduzione non riuscita. Riprova o apri la fonte per verificare l’episodio.</string>
+    <string name="torrentserver_start_failure">Impossibile avviare il server Torrent. Riprova.</string>
     <string name="player_open_source">Apri fonte</string>
     <string name="ready_update_title">Aggiornamento scaricato</string>
     <string name="ready_update_summary">È pronto da installare. Lo ritrovi anche in Altro.</string>

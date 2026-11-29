@@ -5,10 +5,11 @@ import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.Composable
-import cafe.adriel.voyager.core.screen.Screen
-import cafe.adriel.voyager.navigator.CurrentScreen
-import cafe.adriel.voyager.navigator.Navigator
+import androidx.compose.runtime.LaunchedEffect
+import eu.kanade.presentation.navigation.Navigator
+import eu.kanade.presentation.navigation.Screen
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
+import eu.kanade.presentation.util.DefaultNavigatorScreenTransition
 import eu.kanade.tachiyomi.data.updater.AppUpdateDownloadJob
 import eu.kanade.tachiyomi.ui.more.NewUpdateScreen
 import kotlinx.coroutines.flow.first
@@ -36,9 +37,12 @@ object UpdatePageProbeHost {
     fun show(activity: Activity, version: String, url: String, dark: Boolean) {
         (activity as ComponentActivity).setContent {
             TachiyomiPreviewTheme(darkTheme = dark) {
-                Navigator(listOf(ProbeRoot, NewUpdateScreen(version, NOTES, "https://example.invalid/release", url))) {
-                    currentNavigator = it
-                    CurrentScreen()
+                Navigator(ProbeRoot) { navigator ->
+                    LaunchedEffect(navigator, version, url) {
+                        currentNavigator = navigator
+                        navigator.push(NewUpdateScreen(version, NOTES, "https://example.invalid/release", url))
+                    }
+                    DefaultNavigatorScreenTransition(navigator)
                 }
             }
         }

@@ -8,9 +8,8 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.util.fastAny
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.flowWithLifecycle
-import cafe.adriel.voyager.core.model.StateScreenModel
-import cafe.adriel.voyager.core.model.screenModelScope
+import eu.kanade.presentation.navigation.LifecycleScreenModel
+import eu.kanade.presentation.navigation.screenModelScope
 import eu.kanade.core.preference.asState
 import eu.kanade.core.util.addOrRemove
 import eu.kanade.core.util.insertSeparators
@@ -20,6 +19,7 @@ import eu.kanade.domain.entries.manga.interactor.SetExcludedScanlators
 import eu.kanade.domain.entries.manga.interactor.UpdateManga
 import eu.kanade.domain.entries.manga.model.chaptersFiltered
 import eu.kanade.domain.entries.manga.model.downloadedFilter
+import eu.kanade.domain.entries.manga.model.toDomainManga
 import eu.kanade.domain.entries.manga.model.toSManga
 import eu.kanade.domain.items.chapter.interactor.GetAvailableScanlators
 import eu.kanade.domain.items.chapter.interactor.SetReadStatus
@@ -42,6 +42,7 @@ import eu.kanade.tachiyomi.data.track.EnhancedMangaTracker
 import eu.kanade.tachiyomi.data.track.MangaAnimeContinuity
 import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.network.HttpException
+import eu.kanade.tachiyomi.source.CatalogueSource
 import eu.kanade.tachiyomi.source.MangaSource
 import eu.kanade.tachiyomi.source.MangaSourceUpdateGate
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
@@ -65,6 +66,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import logcat.LogPriority
+import nyanime.extension.internal.layerRelated
 import mihon.domain.items.chapter.interactor.FilterChaptersForDownload
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.preference.CheckboxState
@@ -103,7 +105,7 @@ import kotlin.math.floor
 
 class MangaScreenModel(
     private val context: Context,
-    private val lifecycle: Lifecycle,
+    lifecycle: Lifecycle,
     private val mangaId: Long,
     private val isFromSource: Boolean,
     private val libraryPreferences: LibraryPreferences = Injekt.get(),
@@ -132,7 +134,7 @@ class MangaScreenModel(
     private val filterChaptersForDownload: FilterChaptersForDownload = Injekt.get(),
     private val animeContinuity: MangaAnimeContinuity = Injekt.get(),
     val snackbarHostState: SnackbarHostState = SnackbarHostState(),
-) : StateScreenModel<MangaScreenModel.State>(State.Loading) {
+) : LifecycleScreenModel<MangaScreenModel.State>(State.Loading, lifecycle) {
 
     private val successState: State.Success?
         get() = state.value as? State.Success
@@ -242,7 +244,7 @@ class MangaScreenModel(
                 downloadCache.changes,
                 downloadManager.queueState,
             ) { mangaAndChapters, _, _ -> mangaAndChapters }
-                .flowWithLifecycle(lifecycle)
+                .whileStarted()
                 .collectLatest { (manga, chapters) ->
                     updateSuccessState {
                         it.copy(
@@ -255,7 +257,7 @@ class MangaScreenModel(
 
         screenModelScope.launchIO {
             getExcludedScanlators.subscribe(mangaId)
-                .flowWithLifecycle(lifecycle)
+                .whileStarted()
                 .distinctUntilChanged()
                 .collectLatest { excludedScanlators ->
                     updateSuccessState {
@@ -266,7 +268,7 @@ class MangaScreenModel(
 
         screenModelScope.launchIO {
             getAvailableScanlators.subscribe(mangaId)
-                .flowWithLifecycle(lifecycle)
+                .whileStarted()
                 .distinctUntilChanged()
                 .collectLatest { availableScanlators ->
                     updateSuccessState {
@@ -318,8 +320,38 @@ class MangaScreenModel(
     fun fetchAllFromSource(manualFetch: Boolean = true) {
         screenModelScope.launch {
             updateSuccessState { it.copy(isRefreshingData = true) }
-            refreshOpenedDetails(force = true, manualFetch = manualFetch)
-            updateSuccessState { it.copy(isRefreshingData = false) }
+            try {
+                refreshOpenedDetails(force = true, manualFetch = manualFetch)
+                if (manualFetch) withIOContext { refreshTrackers(standardProgressOnly = true) }
+            } finally {
+                updateSuccessState { it.copy(isRefreshingData = false) }
+            }
+        }
+    }
+
+    fun fetchSourceRelatedManga() {
+        val current = successState ?: return
+        val source = current.source as? CatalogueSource ?: return
+        if (!current.canFetchSourceRelatedManga || current.isLoadingSourceRelatedManga) return
+
+        updateSuccessState { it.copy(isLoadingSourceRelatedManga = true, sourceRelatedMangaFailed = false) }
+        screenModelScope.launchIO {
+            try {
+                val items = source.layerRelated(current.manga.toSManga())
+                    .filter { it.url.isNotBlank() && it.title.isNotBlank() && it.url != current.manga.url }
+                    .distinctBy { it.url }
+                    .map { it.toDomainManga(source.id) }
+                updateSuccessState {
+                    if (it.source === source) it.copy(sourceRelatedManga = items) else it
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                logcat(LogPriority.WARN, error) { "Related titles from the manga source are unavailable" }
+                updateSuccessState { it.copy(sourceRelatedMangaFailed = true) }
+            } finally {
+                updateSuccessState { it.copy(isLoadingSourceRelatedManga = false) }
+            }
         }
     }
 
@@ -333,7 +365,13 @@ class MangaScreenModel(
                 if (kotlinx.coroutines.withTimeoutOrNull(15_000) { manager.isInitialized.first { it } } != true) return
                 val source = manager.get(state.manga.source) ?: return
                 val revision = LoadedSourceRevisions.registry.capture("manga", source.id, source) ?: return
-                updateSuccessState { it.copy(source = source) }
+                updateSuccessState {
+                    it.copy(
+                        source = source,
+                        sourceRelatedManga = if (it.source === source) it.sourceRelatedManga else null,
+                        sourceRelatedMangaFailed = if (it.source === source) it.sourceRelatedMangaFailed else false,
+                    )
+                }
                 DetailRefreshes.get(context).refresh(
                     key = DetailRefreshes.key("manga", mangaId, source.id, state.manga.url),
                     sourceKey = "manga:${source.id}",
@@ -630,7 +668,7 @@ class MangaScreenModel(
             downloadManager.statusFlow()
                 .filter { it.manga.id == successState?.manga?.id }
                 .catch { error -> logcat(LogPriority.ERROR, error) }
-                .flowWithLifecycle(lifecycle)
+                .whileStarted()
                 .collect {
                     withUIContext {
                         updateDownloadState(it)
@@ -642,7 +680,7 @@ class MangaScreenModel(
             downloadManager.progressFlow()
                 .filter { it.manga.id == successState?.manga?.id }
                 .catch { error -> logcat(LogPriority.ERROR, error) }
-                .flowWithLifecycle(lifecycle)
+                .whileStarted()
                 .collect {
                     withUIContext {
                         updateDownloadState(it)
@@ -899,8 +937,9 @@ class MangaScreenModel(
 
     private suspend fun refreshTrackers(
         refreshTracks: RefreshMangaTracks = Injekt.get(),
+        standardProgressOnly: Boolean = false,
     ) {
-        refreshTracks.await(mangaId)
+        refreshTracks.await(mangaId, standardProgressOnly)
             .filter { it.first != null }
             .forEach { (track, e) ->
                 logcat(LogPriority.ERROR, e) {
@@ -1179,7 +1218,7 @@ class MangaScreenModel(
                 val supportedTrackerTracks = mangaTracks.filter { it.trackerId in supportedTrackerIds }
                 Triple(supportedTrackerTracks.size, supportedTrackers.isNotEmpty(), mangaTracks)
             }
-                .flowWithLifecycle(lifecycle)
+                .whileStarted()
                 .distinctUntilChanged()
                 .collectLatest { (trackingCount, hasLoggedInTrackers, tracks) ->
                     updateSuccessState {
@@ -1264,10 +1303,16 @@ class MangaScreenModel(
             val trackedMalId: Long? = null,
             val sourceWorkIdentity: eu.kanade.tachiyomi.data.workinfo.WorkIdentity? = null,
             val animeContinuity: MangaAnimeContinuity.Result? = null,
+            val sourceRelatedManga: List<Manga>? = null,
+            val isLoadingSourceRelatedManga: Boolean = false,
+            val sourceRelatedMangaFailed: Boolean = false,
             val isRefreshingData: Boolean = false,
             val dialog: Dialog? = null,
             val hasPromptedToAddBefore: Boolean = false,
         ) : State {
+            val canFetchSourceRelatedManga: Boolean
+                get() = (source as? CatalogueSource)?.let { it.supportsRelatedMangas && !it.disableRelatedMangas } == true
+
             val processedChapters by lazy {
                 chapters.applyFilters(manga).toList()
             }

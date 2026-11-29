@@ -99,7 +99,7 @@
 # Loaded by the Google Cast framework from manifest metadata.
 -keep class eu.kanade.tachiyomi.data.cast.GoogleCastOptions { *; }
 
-# Public ABI used by authenticated external RIN addon views/lifecycle. Their Compose engine stays in the RIN.
+# Public ABI used by authenticated imported add-on views and lifecycle. Compose stays in the add-on.
 -keep class nyanime.addon.api.** { *; }
 -keep class nyanime.extension.api.** { *; }
 -keep class androidx.activity.** { *; }

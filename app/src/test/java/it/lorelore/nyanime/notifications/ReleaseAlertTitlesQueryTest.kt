@@ -1,5 +1,6 @@
 package it.lorelore.nyanime.notifications
 
+import app.cash.sqldelight.async.coroutines.synchronous
 import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -13,7 +14,8 @@ class ReleaseAlertTitlesQueryTest {
     fun `settings retain muted titles and include library started and inherited seasons`() {
         for (anime in listOf(false, true)) {
             JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY).use { db ->
-                if (anime) AnimeDatabase.Schema.create(db) else Database.Schema.create(db)
+                val schema = if (anime) AnimeDatabase.Schema else Database.Schema
+                schema.synchronous().create(db)
                 val entries = if (anime) "animes" else "mangas"
                 val items = if (anime) "episodes" else "chapters"
                 val owner = if (anime) "anime_id" else "manga_id"

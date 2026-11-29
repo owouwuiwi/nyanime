@@ -1,6 +1,6 @@
 # Guide episodi
 
-Le **Guide** sono una categoria di estensioni RIN distinta dalle fonti video,
+Le **Guide** sono una categoria di estensioni APK distinta dalle fonti video,
 manga, notizie e dagli addon. L'installazione è facoltativa. Non registrano
 fonti riproducibili, attività Android o servizi permanenti.
 
@@ -27,11 +27,11 @@ stessa regola del player.
 
 ## Contratto generico
 
-Il manifest RIN usa `medium: "guide"`, schema 2, nessun elemento in `sources`,
+La dichiarazione APK usa `medium: "guide"`, schema 2, nessun elemento in `sources`,
 un entry point e una dichiarazione `guide` con API 1, capacità versionate,
 descrizioni localizzate e limiti di versione host. La capacità iniziale è
 `episode-guides.v1`. Il modulo API condiviso contiene
-`RinEpisodeGuideProvider`, indipendente dal contratto addon:
+`EpisodeGuideProvider`, indipendente dal contratto addon:
 
 ```java
 String search(Context context, String requestId, String identityJson);
@@ -49,9 +49,8 @@ Tipi non riconosciuti rimangono `UNKNOWN`.
 
 Domini, ricerca remota, parsing, classificazioni specifiche del sito e campioni
 reali appartengono esclusivamente al repository privato del provider.
-Nyanime carica solo bundle verificati, compatibili e abilitati. I vecchi client
-ignorano la nuova sezione `rinGuides` del catalogo; non la interpretano come
-fonte manga o addon.
+Nyanime carica APK verificati, compatibili e abilitati. La guida si dichiara
+nella sezione `packageList` del catalogo con `format: "apk"`.
 
 ## Dati e limiti
 

@@ -7,9 +7,9 @@ import eu.kanade.tachiyomi.animesource.AnimeSource
 import eu.kanade.tachiyomi.data.discovery.ExtensionHomeManifest
 import eu.kanade.tachiyomi.data.news.NewsExtensionRegistry
 import eu.kanade.tachiyomi.data.news.NewsLayerBinding
-import eu.kanade.tachiyomi.data.rin.RinLoading
-import eu.kanade.tachiyomi.data.rin.RinRecord
-import eu.kanade.tachiyomi.data.rin.RinRepository
+import eu.kanade.tachiyomi.data.imported.ImportedExtensionLoading
+import eu.kanade.tachiyomi.data.imported.ImportedApkRecord
+import eu.kanade.tachiyomi.data.imported.ImportedApkRepository
 import eu.kanade.tachiyomi.data.tv.TvLayerBinding
 import eu.kanade.tachiyomi.data.tv.TvServices
 import eu.kanade.tachiyomi.extension.ExtensionPackageInspector
@@ -63,7 +63,7 @@ class MangaLayerRegistry(
     private val news: NewsExtensionRegistry,
     private val tv: TvServices,
 ) {
-    private val repository = RinRepository.get(context)
+    private val repository = ImportedApkRepository.get(context)
     private val preferences = context.getSharedPreferences("manga-layer-choices-v1", Context.MODE_PRIVATE)
     private val rebuild = MutableStateFlow(0L)
     private val _choices = MutableStateFlow(emptyList<MangaLayerChoice>())
@@ -129,7 +129,7 @@ class MangaLayerRegistry(
         rebuild.update { it + 1 }
     }
 
-    private suspend fun rebuild(bases: List<Base>, layers: List<RinRecord>) {
+    private suspend fun rebuild(bases: List<Base>, layers: List<ImportedApkRecord>) {
         val bindings = IdentityHashMap<MangaSource, Map<String, MangaLayerDispatch.Binding>>()
         val animeBindings = IdentityHashMap<AnimeSource, Map<String, AnimeLayerDispatch.Binding>>()
         val newsBindings = IdentityHashMap<NewsSource, Map<String, NewsLayerBinding>>()
@@ -261,7 +261,7 @@ class MangaLayerRegistry(
         _revision.update { it + 1 }
     }
 
-    private fun attach(record: RinRecord, base: Base): Any? {
+    private fun attach(record: ImportedApkRecord, base: Base): Any? {
         val source = base.source
         val entryPoint = record.manifest.entryPoints.singleOrNull() ?: return null
         return attachments.getOrPut(AttachmentKey(record.sha256, base.versionCode, source)) {
@@ -269,7 +269,7 @@ class MangaLayerRegistry(
                 val file = requireNotNull(repository.verifiedMangaLayerFile(record))
                 ChildFirstPathClassLoader(file.absolutePath, null, context.classLoader)
             }
-            RinLoading.guard {
+            ImportedExtensionLoading.guard {
                 val type = Class.forName(entryPoint, false, loader)
                 when (source) {
                     is CatalogueSource -> {

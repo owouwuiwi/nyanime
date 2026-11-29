@@ -5,7 +5,6 @@ import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.extension.ExtensionCatalogueLink
 import eu.kanade.domain.extension.ImportExtensionCatalogue
 import eu.kanade.domain.extension.UnifiedExtensionCatalogue
-import eu.kanade.tachiyomi.data.rin.RinEntry
 import eu.kanade.tachiyomi.data.updater.GITHUB_REPO
 import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.network.awaitSuccess
@@ -22,21 +21,18 @@ import uy.kohesive.injekt.api.get
 private const val DESCRIPTOR_MAX_BYTES = 4096
 
 @Serializable
-internal data class DefaultCatalogueDescriptor(val url: String, val signer: String, val exploreApkSha256: String) {
+internal data class DefaultCatalogueDescriptor(val url: String, val signer: String) {
     init {
         require(UnifiedExtensionCatalogue.validUrl(url))
-        require(signer.matches(sha256) && exploreApkSha256.matches(sha256))
+        require(signer.matches(sha256))
     }
-
-    fun permits(entry: RinEntry) = entry.repository == url && entry.signer == signer &&
-        entry.sha256 == exploreApkSha256 && entry.format == "apk" && !entry.requiresAndroid &&
-        entry.manifest.medium == "addon" && entry.manifest.addon?.isExploreFeed == true
 
     companion object {
         private val sha256 = Regex("[a-f0-9]{64}")
+        private val json = Json { ignoreUnknownKeys = true }
         fun parse(text: String): DefaultCatalogueDescriptor {
             require(text.length <= DESCRIPTOR_MAX_BYTES)
-            return Json.decodeFromString<DefaultCatalogueDescriptor>(text)
+            return json.decodeFromString<DefaultCatalogueDescriptor>(text)
         }
     }
 }
@@ -49,14 +45,6 @@ internal object DefaultExtensionCatalogue {
     private val lock = Mutex()
 
     private fun state(context: Context) = context.getSharedPreferences(STATE, Context.MODE_PRIVATE)
-
-    fun permitsExplore(context: Context, entry: RinEntry): Boolean {
-        val prefs = state(context)
-        if (!prefs.getBoolean(DONE, false)) return false
-        return prefs.getString(PIN, null)?.let {
-            runCatching { DefaultCatalogueDescriptor.parse(it).permits(entry) }.getOrDefault(false)
-        } == true
-    }
 
     suspend fun addOnce(context: Context): Boolean = lock.withLock {
         val prefs = state(context)

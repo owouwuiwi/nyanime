@@ -383,7 +383,7 @@ private fun StoreListHeading(label: String, modifier: Modifier = Modifier) {
 internal fun StoreIcon(entry: StoreEntry, modifier: Modifier) {
     Box(modifier.clip(RoundedCornerShape(13.dp)), contentAlignment = Alignment.Center) {
         when {
-            entry.isRin -> RinStoreIcon(entry, Modifier.fillMaxSize())
+            entry.hasPackageDeclaration -> ImportedApkIcon(entry, Modifier.fillMaxSize())
             entry.anime != null -> AnimeExtensionIcon(entry.anime, Modifier.fillMaxSize())
             entry.manga != null -> MangaExtensionIcon(entry.manga, Modifier.fillMaxSize())
             else -> NewsStoreIcon(entry, Modifier.fillMaxSize())
@@ -426,7 +426,7 @@ internal fun EntryButton(
             installing -> R.string.store_installing
             entry.requiresBridgeScopeReview -> R.string.store_bridge_scope_review
             step == InstallStep.Error -> R.string.store_retry
-            entry.rinRecord != null && !entry.enabled -> R.string.store_activate
+            entry.importedRecord != null && !entry.enabled -> R.string.store_activate
             else -> entry.action.label()
         }
     StoreButton(

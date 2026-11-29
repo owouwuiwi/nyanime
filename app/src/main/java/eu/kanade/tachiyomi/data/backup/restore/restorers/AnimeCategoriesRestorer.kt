@@ -1,8 +1,10 @@
 package eu.kanade.tachiyomi.data.backup.restore.restorers
 
 import eu.kanade.tachiyomi.data.backup.models.BackupCategory
+import eu.kanade.tachiyomi.data.backup.models.resolveCategoryParents
 import tachiyomi.data.handlers.anime.AnimeDatabaseHandler
 import tachiyomi.domain.category.anime.interactor.GetAnimeCategories
+import tachiyomi.domain.category.anime.repository.AnimeCategoryRepository
 import tachiyomi.domain.library.service.LibraryPreferences
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
@@ -11,6 +13,7 @@ class AnimeCategoriesRestorer(
     private val animeHandler: AnimeDatabaseHandler = Injekt.get(),
     private val getAnimeCategories: GetAnimeCategories = Injekt.get(),
     private val libraryPreferences: LibraryPreferences = Injekt.get(),
+    private val categoryRepository: AnimeCategoryRepository = Injekt.get(),
 ) {
 
     suspend operator fun invoke(backupCategories: List<BackupCategory>) {
@@ -21,6 +24,7 @@ class AnimeCategoriesRestorer(
 
             val categories = backupCategories
                 .sortedBy { it.order }
+                .distinctBy { it.name }
                 .map {
                     val dbCategory = dbCategoriesByName[it.name]
                     if (dbCategory != null) return@map dbCategory
@@ -31,6 +35,10 @@ class AnimeCategoriesRestorer(
                     }
                         .let { id -> it.toCategory(id).copy(order = order) }
                 }
+
+            categoryRepository.updateAnimeCategoryParents(
+                backupCategories.resolveCategoryParents(getAnimeCategories.await()),
+            )
 
             libraryPreferences.categorizedDisplaySettings().set(
                 (dbCategories + categories)

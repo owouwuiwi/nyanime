@@ -2,6 +2,7 @@ package tachiyomi.domain.category.anime.repository
 
 import kotlinx.coroutines.flow.Flow
 import tachiyomi.domain.category.model.Category
+import tachiyomi.domain.category.model.CategoryParentChange
 import tachiyomi.domain.category.model.CategoryUpdate
 
 interface AnimeCategoryRepository {
@@ -25,6 +26,8 @@ interface AnimeCategoryRepository {
     fun getVisibleCategoriesByAnimeIdAsFlow(animeId: Long): Flow<List<Category>>
 
     suspend fun insertAnimeCategory(category: Category)
+
+    suspend fun updateAnimeCategoryParents(parents: Map<Long, CategoryParentChange>)
 
     suspend fun updatePartialAnimeCategory(update: CategoryUpdate)
 

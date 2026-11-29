@@ -9,12 +9,12 @@ import android.net.Uri
 import android.util.AtomicFile
 import androidx.core.content.pm.PackageInfoCompat
 import eu.kanade.domain.extension.ExtensionExecutionTrust
-import eu.kanade.tachiyomi.data.addon.RinAddonRuntime
-import eu.kanade.tachiyomi.data.rin.RinArchive
-import eu.kanade.tachiyomi.data.rin.RinLoading
-import eu.kanade.tachiyomi.data.rin.RinRecord
-import eu.kanade.tachiyomi.data.rin.RinRepository
-import eu.kanade.tachiyomi.data.rin.RinSessions
+import eu.kanade.tachiyomi.data.addon.ImportedAddonRuntime
+import eu.kanade.tachiyomi.data.imported.ExtensionPackageMetadata
+import eu.kanade.tachiyomi.data.imported.ImportedExtensionLoading
+import eu.kanade.tachiyomi.data.imported.ImportedApkRecord
+import eu.kanade.tachiyomi.data.imported.ImportedApkRepository
+import eu.kanade.tachiyomi.data.imported.ExtensionUsageSessions
 import eu.kanade.tachiyomi.extension.ExtensionPackageArchive
 import eu.kanade.tachiyomi.extension.ExtensionPackageInspector
 import eu.kanade.tachiyomi.extension.manga.MangaExtensionManager
@@ -41,7 +41,7 @@ import java.io.InputStream
 internal class SystemMangaMigration private constructor(private val context: Context) {
     private val root = File(context.filesDir, "system-manga-migrations")
     private val mutex = Mutex()
-    private val rin = RinRepository.get(context)
+    private val imported = ImportedApkRepository.get(context)
     private val mutableSessions = MutableStateFlow<List<Session>>(emptyList())
     val sessions = mutableSessions.asStateFlow()
 
@@ -69,9 +69,9 @@ internal class SystemMangaMigration private constructor(private val context: Con
 
     class SplitPackage : IllegalStateException()
 
-    fun canStart(entry: StoreEntry, layers: List<RinRecord>): Boolean {
+    fun canStart(entry: StoreEntry, layers: List<ImportedApkRecord>): Boolean {
         val base = entry.manga as? MangaExtension.Installed ?: return false
-        return base.isShared && !entry.imported && entry.rinRecord == null && base.sources.isNotEmpty() &&
+        return base.isShared && !entry.imported && entry.importedRecord == null && base.sources.isNotEmpty() &&
             layers.any { layer ->
                 layer.manifest.mangaLayer?.targets.orEmpty().any { target ->
                     target.medium == "manga" && target.packageName == base.pkgName &&
@@ -89,7 +89,7 @@ internal class SystemMangaMigration private constructor(private val context: Con
         val installed = requireNotNull(Injekt.get<MangaExtensionManager>().installedExtensionsFlow.value.singleOrNull {
             it.pkgName == packageName && it.isShared && it.sources.isNotEmpty()
         })
-        require(rin.storage.record(packageName) == null)
+        require(imported.storage.record(packageName) == null)
         val expectedIds = installed.sources.map { it.id }
         require(expectedIds.none { it == 0L } && expectedIds.size == expectedIds.distinct().size)
         val info = requireNotNull(installedInfo(packageName))
@@ -160,7 +160,7 @@ internal class SystemMangaMigration private constructor(private val context: Con
                 matchingRepository(session.original)
             }
             ExtensionExecutionTrust(Injekt.get()).approve(packageName, ExtensionPackageInspector.inspect(info) { 0 }, repository)
-            rin.reloadInstalled()
+            imported.reloadInstalled()
             write(session.copy(awaitingInstall = null))
         }
         Snapshot(requireNotNull(read(packageName)), installed)
@@ -224,7 +224,7 @@ internal class SystemMangaMigration private constructor(private val context: Con
     }
 
     private fun checkTarget(packageName: String, apk: Apk, ids: Set<Long>): Boolean {
-        val covered = rin.activeMangaLayers.value.asSequence().filter { rin.verifiedMangaLayerFile(it) != null }
+        val covered = imported.activeMangaLayers.value.asSequence().filter { imported.verifiedMangaLayerFile(it) != null }
             .flatMap { it.manifest.mangaLayer?.targets.orEmpty().asSequence() }
             .filter { it.medium == "manga" && it.packageName == packageName && it.signer in apk.signers && it.supports(apk.versionCode) }
             .map { it.sourceId }.toSet()
@@ -239,7 +239,7 @@ internal class SystemMangaMigration private constructor(private val context: Con
         )
     }
 
-    private fun stagedSources(session: Session, side: Side): List<CatalogueSource> = RinLoading.guard {
+    private fun stagedSources(session: Session, side: Side): List<CatalogueSource> = ImportedExtensionLoading.guard {
         val archive = checkStaged(session, side)
         val loader = ChildFirstPathClassLoader(staged(session.packageName, side).absolutePath, null, context.classLoader)
         archive.manifest.entryPoints.flatMap { name ->
@@ -258,7 +258,7 @@ internal class SystemMangaMigration private constructor(private val context: Con
 
     private fun checkedIdentity(archive: ExtensionPackageArchive.Inspected, file: File, packageName: String): Apk {
         require(archive.manifest.packageName == packageName && archive.manifest.medium == "manga")
-        require(RinRepository.compatible(archive.manifest, "apk"))
+        require(ImportedApkRepository.compatible(archive.manifest, "apk"))
         require(archive.manifest.entryPoints.isNotEmpty())
         require(archive.info.splitNames.isNullOrEmpty())
         return identity(archive.info, file)
@@ -328,14 +328,14 @@ internal class SystemMangaMigration private constructor(private val context: Con
         if (!record.baseFile.exists()) return null
         val raw = record.readFully()
         require(raw.size <= 64 * 1024)
-        return RinArchive.json.decodeFromString<Session>(raw.decodeToString()).also { require(it.packageName == packageName) }
+        return ExtensionPackageMetadata.json.decodeFromString<Session>(raw.decodeToString()).also { require(it.packageName == packageName) }
     }
 
     private fun write(session: Session) {
         val record = journal(session.packageName)
         val output = record.startWrite()
         try {
-            output.write(RinArchive.json.encodeToString(Session.serializer(), session).encodeToByteArray())
+            output.write(ExtensionPackageMetadata.json.encodeToString(Session.serializer(), session).encodeToByteArray())
             record.finishWrite(output)
         } catch (e: Exception) {
             record.failWrite(output)
@@ -353,7 +353,7 @@ internal class SystemMangaMigration private constructor(private val context: Con
 
     private fun requireIdle() = check(!busy())
 
-    private fun busy() = RinSessions.busy.value || RinAddonRuntime.busy.value
+    private fun busy() = ExtensionUsageSessions.busy.value || ImportedAddonRuntime.busy.value
 
     private suspend fun <T> locked(block: suspend () -> T): T = withContext(Dispatchers.IO) {
         mutex.withLock { block() }

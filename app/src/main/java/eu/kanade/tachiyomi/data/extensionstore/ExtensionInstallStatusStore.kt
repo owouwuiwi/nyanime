@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.data.extensionstore
 
 import android.content.Context
-import eu.kanade.tachiyomi.data.rin.RinArchive
-import eu.kanade.tachiyomi.data.rin.RinEntry
+import eu.kanade.tachiyomi.data.imported.ExtensionPackageMetadata
+import eu.kanade.tachiyomi.data.imported.ApkCatalogueEntry
 import eu.kanade.tachiyomi.extension.InstallStep
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -44,7 +44,7 @@ internal data class ApprovedBridgeInstall(
     val version: Long,
     val signer: String,
     val mode: StoreInstallMode,
-    val bridges: List<RinEntry>,
+    val bridges: List<ApkCatalogueEntry>,
     val createdAt: Long,
 ) {
     fun matches(base: StoreEntry): Boolean = base.installed && base.enabled &&
@@ -54,7 +54,7 @@ internal data class ApprovedBridgeInstall(
 
     fun compatibleBridges(base: StoreEntry, current: List<StoreEntry>): List<StoreEntry> {
         if (!matches(base)) return emptyList()
-        val approved = current.filter { it.rinCandidate in bridges && !it.installed }
+        val approved = current.filter { it.packageCandidate in bridges && !it.installed }
         val related = StoreBridges.bySource(listOf(base) + approved, emptyList(), adult = true)
         return StoreBridges.forInstallation(related[base.id].orEmpty())
     }
@@ -65,13 +65,13 @@ internal class ExtensionInstallStatusStore(context: Context) {
     private val preferences = context.getSharedPreferences("extension_install_status_v1", Context.MODE_PRIVATE)
     private val mutableBridgeInstalls = MutableStateFlow(
         preferences.all.filterKeys { it.startsWith(BRIDGE_PREFIX) }.mapNotNull { (_, raw) ->
-            runCatching { RinArchive.json.decodeFromString<ApprovedBridgeInstall>(raw as String) }.getOrNull()
+            runCatching { ExtensionPackageMetadata.json.decodeFromString<ApprovedBridgeInstall>(raw as String) }.getOrNull()
         }.associateBy { it.basePackage },
     )
     val bridgeInstalls = mutableBridgeInstalls.asStateFlow()
     private val mutableAndroidRequired = MutableStateFlow(
         preferences.all.filterKeys { it.startsWith(ANDROID_REQUIRED_PREFIX) }.mapNotNull { (_, raw) ->
-            runCatching { RinArchive.json.decodeFromString<StoreApkRevision>(raw as String) }.getOrNull()
+            runCatching { ExtensionPackageMetadata.json.decodeFromString<StoreApkRevision>(raw as String) }.getOrNull()
         }.associateBy { it.packageName },
     )
     val androidRequired = mutableAndroidRequired.asStateFlow()
@@ -86,7 +86,7 @@ internal class ExtensionInstallStatusStore(context: Context) {
             for ((key, payload) in outdated) {
                 editor.remove(key)
                 val revision = runCatching {
-                    RinArchive.json.decodeFromString<StoreApkRevision>(payload as String)
+                    ExtensionPackageMetadata.json.decodeFromString<StoreApkRevision>(payload as String)
                 }.getOrNull() ?: continue
                 if (key != ANDROID_REQUIREMENT_RECORD_PREFIX + revision.packageName) continue
                 val status = runCatching {
@@ -149,13 +149,13 @@ internal class ExtensionInstallStatusStore(context: Context) {
         val revision = StoreApkRevision.from(entry) ?: return
         preferences.edit().putString(
             ANDROID_REQUIRED_PREFIX + revision.packageName,
-            RinArchive.json.encodeToString(revision),
+            ExtensionPackageMetadata.json.encodeToString(revision),
         ).apply()
         mutableAndroidRequired.update { it + (revision.packageName to revision) }
     }
 
     @Synchronized fun approveBridges(plan: ApprovedBridgeInstall) {
-        val payload = RinArchive.json.encodeToString(plan)
+        val payload = ExtensionPackageMetadata.json.encodeToString(plan)
         check(preferences.edit().putString(BRIDGE_PREFIX + plan.basePackage, payload).commit())
         mutableBridgeInstalls.update { it + (plan.basePackage to plan) }
     }

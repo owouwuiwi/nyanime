@@ -1,9 +1,14 @@
-# Primo piano: title details and item management
+# Schede anime e manga
 
-The Android anime and manga detail screens use the approved Primo piano design:
-fixed compact header, rounded artwork, reading/viewing progress, one resume action,
-library/release/room shortcuts, and the complete lazy episode/chapter list. Details
-remain a separate tab; Manage is for batch operations. Android TV is not changed.
+Le schede Android usano il layout Animetail con i colori di Nyanime. La copertina,
+la ripresa e le azioni della libreria precedono l'elenco completo degli episodi o dei
+capitoli. In **Altro > Impostazioni > Aspetto** puoi tornare alla **Grafica Nyanime precedente**.
+
+In entrambe le grafiche i filtri dei gruppi sono nella testata della lista.
+Le azioni collettive usano l'elenco filtrato. La ⓘ accanto al tracking apre gli
+approfondimenti con trama, autore, cast, opere collegate e sigle quando disponibili.
+Il pulsante porta alla sezione Dettagli nella grafica precedente. Cast e opere
+collegate usano l'impostazione e la cache di Informazioni sulle opere.
 
 ## Shared Home styling
 

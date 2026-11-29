@@ -20,6 +20,8 @@ import eu.kanade.tachiyomi.ui.category.anime.AnimeCategoryScreenState
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import tachiyomi.domain.category.model.Category
+import tachiyomi.domain.category.model.CategoryTree
+import tachiyomi.domain.category.model.moveCategoryAmongSiblings
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.components.material.padding
@@ -32,7 +34,8 @@ fun AnimeCategoryScreen(
     onClickRename: (Category) -> Unit,
     onClickHide: (Category) -> Unit,
     onClickDelete: (Category) -> Unit,
-    onChangeOrder: (Category, Int) -> Unit,
+    onClickMove: (Category) -> Unit,
+    onChangeOrder: (Category, Category) -> Unit,
 ) {
     val lazyListState = rememberLazyListState()
     Scaffold(
@@ -58,6 +61,7 @@ fun AnimeCategoryScreen(
             onClickRename = onClickRename,
             onClickHide = onClickHide,
             onClickDelete = onClickDelete,
+            onClickMove = onClickMove,
             onChangeOrder = onChangeOrder,
         )
     }
@@ -71,14 +75,21 @@ private fun CategoryContent(
     onClickRename: (Category) -> Unit,
     onClickHide: (Category) -> Unit,
     onClickDelete: (Category) -> Unit,
-    onChangeOrder: (Category, Int) -> Unit,
+    onClickMove: (Category) -> Unit,
+    onChangeOrder: (Category, Category) -> Unit,
 ) {
     val categoriesState = remember { categories.toMutableStateList() }
     val reorderableState = rememberReorderableLazyListState(lazyListState, paddingValues) { from, to ->
-        val item = categoriesState.removeAt(from.index)
-        categoriesState.add(to.index, item)
-        onChangeOrder(item, to.index)
+        val item = categoriesState.getOrNull(from.index) ?: return@rememberReorderableLazyListState
+        val target = categoriesState.getOrNull(to.index) ?: return@rememberReorderableLazyListState
+        val updated = categoriesState.moveCategoryAmongSiblings(item.id, target.id)
+        if (updated !== categoriesState) {
+            categoriesState.clear()
+            categoriesState.addAll(CategoryTree(updated).inHierarchyOrder())
+            onChangeOrder(item, target)
+        }
     }
+    val structure = remember(categories) { CategoryTree(categories) }
 
     LaunchedEffect(categories) {
         if (!reorderableState.isAnyItemDragging) {
@@ -101,9 +112,11 @@ private fun CategoryContent(
                 CategoryListItem(
                     modifier = Modifier.animateItem(),
                     category = category,
+                    depth = structure.pathTo(category.id).size - 1,
                     onRename = { onClickRename(category) },
                     onHide = { onClickHide(category) },
                     onDelete = { onClickDelete(category) },
+                    onMove = { onClickMove(category) },
                 )
             }
         }

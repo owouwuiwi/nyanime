@@ -64,14 +64,14 @@ class NewsExtensionRegistry(private val context: Context, private val http: News
             val flags = PackageManager.GET_CONFIGURATIONS or PackageManager.GET_META_DATA or
                 PackageManager.GET_SIGNATURES or
                 if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else 0
-            val private = eu.kanade.tachiyomi.data.rin.RinStorage(context).records().filter {
+            val private = eu.kanade.tachiyomi.data.imported.ImportedApkStorage(context).records().filter {
                 it.format == "apk" && it.manifest.medium == "news"
             }.associateBy { it.manifest.packageName }
             val imported = private.values.mapNotNull { record ->
                 runCatching {
                     eu.kanade.tachiyomi.extension.ExtensionPackageArchive.inspect(
                         context,
-                        eu.kanade.tachiyomi.data.rin.RinStorage(context).file(record),
+                        eu.kanade.tachiyomi.data.imported.ImportedApkStorage(context).file(record),
                     ).info
                 }.getOrNull()
             }
@@ -90,7 +90,7 @@ class NewsExtensionRegistry(private val context: Context, private val http: News
                         )
                     }
                     val active = private[versions.first().packageName]?.let {
-                        eu.kanade.tachiyomi.data.rin.RinStorage(context).file(it).absolutePath
+                        eu.kanade.tachiyomi.data.imported.ImportedApkStorage(context).file(it).absolutePath
                     }
                     val selected = eu.kanade.tachiyomi.extension.ExtensionPackageChoice.select(
                         candidates,
@@ -108,7 +108,7 @@ class NewsExtensionRegistry(private val context: Context, private val http: News
                 val compatible = api == 1 && !factory.isNullOrBlank() && !metadata.invalidDistribution
                 val config = settings[info.packageName]
                 val privateRecord = private[info.packageName]?.takeIf {
-                    eu.kanade.tachiyomi.data.rin.RinStorage(context).file(it).absolutePath == apk.sourceDir
+                    eu.kanade.tachiyomi.data.imported.ImportedApkStorage(context).file(it).absolutePath == apk.sourceDir
                 }
                 val execution = eu.kanade.domain.extension.ExtensionExecutionTrust(uy.kohesive.injekt.Injekt.get())
                 val trusted =
@@ -164,7 +164,7 @@ class NewsExtensionRegistry(private val context: Context, private val http: News
         }
     }
 
-    fun preflight(info: PackageInfo): NewsSource = eu.kanade.tachiyomi.data.rin.RinLoading.guard {
+    fun preflight(info: PackageInfo): NewsSource = eu.kanade.tachiyomi.data.imported.ImportedExtensionLoading.guard {
         instantiate(info, requireNotNull(info.applicationInfo?.metaData?.getString(FACTORY)))
     }
 

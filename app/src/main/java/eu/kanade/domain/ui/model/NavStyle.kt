@@ -12,12 +12,12 @@ import dev.icerock.moko.resources.StringResource
 import eu.kanade.presentation.util.Tab
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.ui.browse.BrowseTab
-import eu.kanade.tachiyomi.ui.explore.ExploreTab
 import eu.kanade.tachiyomi.ui.history.HistoriesTab
 import eu.kanade.tachiyomi.ui.library.LibrariesTab
 import eu.kanade.tachiyomi.ui.library.anime.AnimeLibraryTab
 import eu.kanade.tachiyomi.ui.library.manga.MangaLibraryTab
 import eu.kanade.tachiyomi.ui.more.MoreTab
+import eu.kanade.tachiyomi.ui.releases.ReleasesTab
 import eu.kanade.tachiyomi.ui.updates.UpdatesTab
 import tachiyomi.i18n.aniyomi.AYMR
 
@@ -63,10 +63,10 @@ enum class NavStyle(
         get() {
             if (this == DISCOVERY) {
                 return listOf(
-                    ExploreTab,
                     eu.kanade.tachiyomi.ui.discovery.DiscoveryTab,
                     LibrariesTab,
                     eu.kanade.tachiyomi.ui.search.UnifiedSearchTab,
+                    ReleasesTab,
                     MoreTab,
                 )
             }
@@ -81,7 +81,7 @@ enum class NavStyle(
                 remove(this@NavStyle.moreTab)
                 remove(HistoriesTab)
                 if (size == 5) remove(UpdatesTab)
-                add(1, eu.kanade.tachiyomi.ui.releases.ReleasesTab)
+                add(1, ReleasesTab)
             }
         }
 }

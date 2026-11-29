@@ -46,7 +46,7 @@ fun ExtensionDetailsScreenshot() = TachiyomiPreviewTheme {
             ExtensionPackageMetadata(home = ExtensionHomeSupport.NONE),
             ExtensionUpdateStatus.DIFFERENT_DISTRIBUTION,
             "Example catalogue",
-            isRin = true,
+            hasPackageDeclaration = true,
         )
     }
 }

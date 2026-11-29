@@ -113,8 +113,8 @@ class MangaExtensionManager(
             ?: return null
 
         return iconMap[pkgName] ?: iconMap.getOrPut(pkgName) {
-            val rin = eu.kanade.tachiyomi.data.rin.RinStorage(context).record(pkgName)
-            rin?.let { eu.kanade.tachiyomi.data.rin.RinLoader.icon(context, it) }
+            val imported = eu.kanade.tachiyomi.data.imported.ImportedApkStorage(context).record(pkgName)
+            imported?.let { eu.kanade.tachiyomi.data.imported.ImportedApkLoader.icon(context, it) }
                 ?: MangaExtensionLoader.getMangaExtensionPackageInfoFromPkgName(context, pkgName)?.applicationInfo
                     ?.loadIcon(context.packageManager) ?: return null
         }
@@ -359,9 +359,9 @@ class MangaExtensionManager(
      * @param extension The extension to uninstall.
      */
     fun uninstallExtension(extension: MangaExtension) {
-        val rin = eu.kanade.tachiyomi.data.rin.RinRepository.get(context)
-        if (rin.storage.record(extension.pkgName) != null) {
-            rin.remove(extension.pkgName)
+        val imported = eu.kanade.tachiyomi.data.imported.ImportedApkRepository.get(context)
+        if (imported.storage.record(extension.pkgName) != null) {
+            imported.remove(extension.pkgName)
         } else {
             installer.uninstallApk(extension.pkgName)
         }
@@ -439,7 +439,7 @@ class MangaExtensionManager(
         override fun onPackageUninstalled(pkgName: String) {
             scope.launch {
                 // An Android removal does not remove an independently imported copy.
-                eu.kanade.tachiyomi.data.rin.RinRepository.get(context).reloadInstalled()
+                eu.kanade.tachiyomi.data.imported.ImportedApkRepository.get(context).reloadInstalled()
                 when (val remaining = MangaExtensionLoader.loadMangaExtensionFromPkgName(context, pkgName)) {
                     is MangaLoadResult.Success -> onExtensionUpdated(remaining.extension)
                     is MangaLoadResult.Untrusted -> onExtensionUntrusted(remaining.extension)

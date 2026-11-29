@@ -18,6 +18,10 @@ class SourcePreferences(
     fun rememberUnifiedSearch() = preferenceStore.getBoolean("remember_atlas_search", false)
     fun unifiedSearchKeyboardOnOpen() = preferenceStore.getBoolean("atlas_keyboard_on_open", false)
     fun liveUnifiedSearch() = preferenceStore.getBoolean("live_atlas_search", true)
+    internal fun savedSourceSearches(sourceId: Long, anime: Boolean) = preferenceStore.getString(
+        Preference.appStateKey("saved_source_searches_${if (anime) "anime" else "manga"}_$sourceId"),
+        "[]",
+    )
     fun lastUnifiedSearchQuery() = preferenceStore.getString(Preference.appStateKey("last_atlas_query"), "")
     fun lastUnifiedSearchCategory() = preferenceStore.getString(Preference.appStateKey("last_atlas_category"), "")
     fun lastUnifiedSearchGenres() = preferenceStore.getStringSet(

@@ -1,5 +1,6 @@
 package tachiyomi.data.track.manga
 
+import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import kotlinx.coroutines.flow.Flow
 import tachiyomi.data.handlers.manga.MangaDatabaseHandler
 import tachiyomi.domain.track.manga.model.MangaTrack
@@ -47,7 +48,7 @@ class MangaTrackRepositoryImpl(
     override suspend fun updateIfUnchanged(expected: MangaTrack, updated: MangaTrack): Boolean = handler.await(
         inTransaction = true,
     ) {
-        val current = manga_syncQueries.getTrackById(expected.id, MangaTrackMapper::mapTrack).executeAsOneOrNull()
+        val current = manga_syncQueries.getTrackById(expected.id, MangaTrackMapper::mapTrack).awaitAsOneOrNull()
         if (current != expected ||
             updated.id != expected.id ||
             updated.remoteId != expected.remoteId ||

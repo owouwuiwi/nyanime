@@ -7,7 +7,6 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import java.util.concurrent.RejectedExecutionException
-import java.util.concurrent.atomic.AtomicInteger
 import kotlin.coroutines.ContinuationInterceptor
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
@@ -36,22 +35,21 @@ internal suspend fun AndroidAnimeDatabaseHandler.getCurrentAnimeDatabaseContext(
  * The dispatcher used to execute the given [block] will utilize threads from SQLDelight's query executor.
  */
 internal suspend fun <T> AndroidAnimeDatabaseHandler.withAnimeTransaction(block: suspend () -> T): T {
-    // Use inherited transaction context if available, this allows nested suspending transactions.
-    val transactionContext =
-        coroutineContext[AnimeTransactionElement]?.transactionDispatcher ?: createTransactionContext()
-    return withContext(transactionContext) {
-        val transactionElement = coroutineContext[AnimeTransactionElement]!!
-        val transactionScope = coroutineContext
-        transactionElement.acquire()
-        try {
-            db.transactionWithResult {
-                runBlocking(transactionScope) {
-                    block()
-                }
-            }
-        } finally {
-            transactionElement.release()
+    val inheritedDispatcher = coroutineContext[AnimeTransactionElement]?.transactionDispatcher
+    if (inheritedDispatcher != null) {
+        return withContext(inheritedDispatcher) {
+            db.transactionWithResult { block() }
         }
+    }
+
+    val controlJob = Job()
+    try {
+        return withContext(createTransactionContext(controlJob)) {
+            db.transactionWithResult { block() }
+        }
+    } finally {
+        // The owning coroutine releases the pinned thread even if cancelled before entering it.
+        controlJob.cancel()
     }
 }
 
@@ -74,14 +72,9 @@ internal suspend fun <T> AndroidAnimeDatabaseHandler.withAnimeTransaction(block:
  * this value, for now all we care is if its present or not.
  */
 
-private suspend fun AndroidAnimeDatabaseHandler.createTransactionContext(): CoroutineContext {
-    val controlJob = Job(coroutineContext[Job])
-    // make sure to tie the control job to this context to avoid blocking the transaction if
-    // context get cancelled before we can even start using this job. Otherwise, the acquired
-    // transaction thread will forever wait for the controlJob to be cancelled.
-    // see b/148181325
+private suspend fun AndroidAnimeDatabaseHandler.createTransactionContext(controlJob: Job): CoroutineContext {
     val dispatcher = transactionDispatcher.acquireTransactionThread(controlJob)
-    val transactionElement = AnimeTransactionElement(controlJob, dispatcher)
+    val transactionElement = AnimeTransactionElement(dispatcher)
     val threadLocalElement =
         suspendingTransactionId.asContextElement(System.identityHashCode(controlJob))
     return dispatcher + transactionElement + threadLocalElement
@@ -126,7 +119,6 @@ private suspend fun CoroutineDispatcher.acquireTransactionThread(
  * A [CoroutineContext.Element] that indicates there is an on-going database transaction.
  */
 private class AnimeTransactionElement(
-    private val transactionThreadControlJob: Job,
     val transactionDispatcher: ContinuationInterceptor,
 ) : CoroutineContext.Element {
 
@@ -134,26 +126,4 @@ private class AnimeTransactionElement(
 
     override val key: CoroutineContext.Key<AnimeTransactionElement>
         get() = AnimeTransactionElement
-
-    /**
-     * Number of transactions (including nested ones) started with this element.
-     * Call [acquire] to increase the count and [release] to decrease it. If the count reaches zero
-     * when [release] is invoked then the transaction job is cancelled and the transaction thread
-     * is released.
-     */
-    private val referenceCount = AtomicInteger(0)
-
-    fun acquire() {
-        referenceCount.incrementAndGet()
-    }
-
-    fun release() {
-        val count = referenceCount.decrementAndGet()
-        if (count < 0) {
-            throw IllegalStateException("Transaction was never started or was already released")
-        } else if (count == 0) {
-            // Cancel the job that controls the transaction thread, causing it to be released.
-            transactionThreadControlJob.cancel()
-        }
-    }
 }

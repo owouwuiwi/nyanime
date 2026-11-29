@@ -6,14 +6,14 @@ they do not change a component's license or the dependency selected by Gradle.
 
 Some POMs describe a license by name/URL instead of its SPDX identifier. The
 collector then assigns a hash as its license ID. An SPDX-only definition does
-not automatically supply the text for that different ID. The checked aliases
-`native-gpl.json` and `webrtc-bsd.json` retain those exact IDs and supply full
+not automatically supply the text for that different ID. The checked aliases below retain those exact IDs and supply full
 texts from the component's already-bundled original licenses:
 
 | Definition | Canonical text and provenance |
 | --- | --- |
 | `native-gpl.json` | `app/src/main/assets/licenses/GPL-3.0.txt`; applies to the GPL native build declared by the two player artifacts. Original Android bridge MIT/LGPL notices remain separate. |
 | `webrtc-bsd.json` | `core/room-voice/src/main/assets/licenses/WebRTC-LICENSE.txt`; pinned WebRTC revision `30d5e63ae91da483e06577b5c35ee91cc5e5c3db`. The Android binding's MIT license, patents and third-party notices are also retained. |
+| `readium-bsd.json` | `core/novel-reader/src/main/assets/novel/licenses/Readium-BSD-3-Clause.txt`; pinned Readium Kotlin Toolkit 3.4.0 for navigator, shared and streamer. |
 
 When updating a dependency, inspect the selected version and its original
 license, then collect the inventory again. Do not guess a license from a similar

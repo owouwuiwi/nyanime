@@ -12,6 +12,8 @@ interface EpisodeRepository {
 
     suspend fun updateAllEpisodes(episodeUpdates: List<EpisodeUpdate>)
 
+    suspend fun updateCustomTitle(episodeId: Long, title: String?)
+
     suspend fun removeEpisodesWithIds(episodeIds: List<Long>)
 
     suspend fun getEpisodeByAnimeId(animeId: Long): List<Episode>

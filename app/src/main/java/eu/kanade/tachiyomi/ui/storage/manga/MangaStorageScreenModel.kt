@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.ui.storage.manga
 
-import cafe.adriel.voyager.core.model.screenModelScope
+import eu.kanade.presentation.navigation.screenModelScope
 import eu.kanade.tachiyomi.data.download.manga.MangaDownloadCache
 import eu.kanade.tachiyomi.data.download.manga.MangaDownloadManager
 import eu.kanade.tachiyomi.ui.storage.CommonStorageScreenModel

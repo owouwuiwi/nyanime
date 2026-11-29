@@ -5,9 +5,9 @@ import dev.icerock.moko.resources.StringResource
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.database.models.anime.AnimeTrack
 import eu.kanade.tachiyomi.data.database.models.manga.MangaTrack
-import eu.kanade.tachiyomi.data.track.AnimeTracker
+import eu.kanade.tachiyomi.data.track.AnimeTrackProgressReader
 import eu.kanade.tachiyomi.data.track.BaseTracker
-import eu.kanade.tachiyomi.data.track.MangaTracker
+import eu.kanade.tachiyomi.data.track.MangaTrackProgressReader
 import eu.kanade.tachiyomi.data.track.bangumi.dto.BGMOAuth
 import eu.kanade.tachiyomi.data.track.model.AnimeTrackSearch
 import eu.kanade.tachiyomi.data.track.model.MangaTrackSearch
@@ -21,7 +21,7 @@ import uy.kohesive.injekt.injectLazy
 import tachiyomi.domain.track.anime.model.AnimeTrack as DomainAnimeTrack
 import tachiyomi.domain.track.manga.model.MangaTrack as DomainMangaTrack
 
-class Bangumi(id: Long) : BaseTracker(id, "Bangumi"), MangaTracker, AnimeTracker {
+class Bangumi(id: Long) : BaseTracker(id, "Bangumi"), MangaTrackProgressReader, AnimeTrackProgressReader {
 
     private val json: Json by injectLazy()
 
@@ -133,14 +133,14 @@ class Bangumi(id: Long) : BaseTracker(id, "Bangumi"), MangaTracker, AnimeTracker
         return api.searchAnime(query)
     }
 
-    override suspend fun refresh(track: MangaTrack): MangaTrack {
-        val remoteStatusTrack = api.statusLibManga(track, getUsername()) ?: throw Exception("Could not find manga")
+    override suspend fun fetchTrackProgress(track: MangaTrack): MangaTrack? {
+        val remoteStatusTrack = api.statusLibManga(track, getUsername()) ?: return null
         track.copyPersonalFrom(remoteStatusTrack)
         return track
     }
 
-    override suspend fun refresh(track: AnimeTrack): AnimeTrack {
-        val remoteStatusTrack = api.statusLibAnime(track, getUsername()) ?: throw Exception("Could not find anime")
+    override suspend fun fetchTrackProgress(track: AnimeTrack): AnimeTrack? {
+        val remoteStatusTrack = api.statusLibAnime(track, getUsername()) ?: return null
         track.copyPersonalFrom(remoteStatusTrack)
         return track
     }

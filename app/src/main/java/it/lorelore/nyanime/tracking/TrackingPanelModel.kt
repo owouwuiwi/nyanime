@@ -2,8 +2,8 @@ package it.lorelore.nyanime.tracking
 
 import android.app.Application
 import android.content.Context
-import cafe.adriel.voyager.core.model.StateScreenModel
-import cafe.adriel.voyager.core.model.screenModelScope
+import eu.kanade.presentation.navigation.StateScreenModel
+import eu.kanade.presentation.navigation.screenModelScope
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.entries.manga.model.toSManga
 import eu.kanade.tachiyomi.R

@@ -22,8 +22,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.core.net.toUri
-import cafe.adriel.voyager.navigator.LocalNavigator
-import cafe.adriel.voyager.navigator.currentOrThrow
+import eu.kanade.presentation.navigation.LocalNavigator
+import eu.kanade.presentation.navigation.currentOrThrow
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.extension.anime.interactor.TrustAnimeExtension
 import eu.kanade.domain.extension.manga.interactor.TrustMangaExtension
@@ -472,7 +472,7 @@ object SettingsAdvancedScreen : SearchableSettings {
                         eu.kanade.domain.extension.ExtensionExecutionTrust(Injekt.get()).revokeAll()
                         val catalogues = eu.kanade.domain.extension.ExtensionCatalogueTrust(Injekt.get())
                         catalogues.get().forEach { catalogues.remove(it.url) }
-                        val packages = eu.kanade.tachiyomi.data.rin.RinStorage(context)
+                        val packages = eu.kanade.tachiyomi.data.imported.ImportedApkStorage(context)
                         packages.revokeTrust()
                         context.toast(MR.strings.requires_app_restart)
                     },

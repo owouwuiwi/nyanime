@@ -1,17 +1,25 @@
 [versions]
 aboutlib_version = "11.6.3"
+androidx-lifecycle = "2.11.1"
+androidx-navigation3 = "1.2.2"
 leakcanary = "2.14"
+metro = "1.6.0"
 moko = "0.24.5"
 okhttp_version = "5.4.0"
 richtext = "0.20.0"
 shizuku_version = "13.1.0"
-sqldelight = "2.0.2"
+sqldelight = "2.4.1"
+sqldelight-androidx-driver = "0.2.2"
 sqlite = "2.4.0"
-voyager = "2.2.21-1.10.3"
+sqlite-bundled = "2.7.1"
 spotless = "7.0.2"
 ktlint-core = "1.7.0"
 
 [libraries]
+androidx-lifecycle-viewmodelCompose = { module = "androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "androidx-lifecycle" }
+androidx-lifecycle-viewmodelNavigation3 = { module = "androidx.lifecycle:lifecycle-viewmodel-navigation3", version.ref = "androidx-lifecycle" }
+androidx-navigation3-runtime = { module = "androidx.navigation3:navigation3-runtime", version.ref = "androidx-navigation3" }
+androidx-navigation3-ui = { module = "androidx.navigation3:navigation3-ui", version.ref = "androidx-navigation3" }
 androidx-webkit = "androidx.webkit:webkit:1.17.1"
 watch-qr = "com.google.zxing:core:3.5.3"
 zxing-core = "com.google.zxing:core:3.5.3"
@@ -43,11 +51,12 @@ libarchive = "me.zhanghai.android.libarchive:library:1.1.4"
 
 sqlite-framework = { module = "androidx.sqlite:sqlite-framework", version.ref = "sqlite" }
 sqlite-ktx = { module = "androidx.sqlite:sqlite-ktx", version.ref = "sqlite" }
-sqlite-android = "com.github.requery:sqlite-android:3.45.0"
+sqlite-bundled = { module = "androidx.sqlite:sqlite-bundled", version.ref = "sqlite-bundled" }
 
 preferencektx = "androidx.preference:preference-ktx:1.2.1"
 
-injekt = "com.github.mihonapp:injekt:91edab2317"
+injekt = "uy.kohesive.injekt:injekt-core:1.16.1"
+metro-runtime = { module = "dev.zacsweers.metro:runtime", version.ref = "metro" }
 
 coil-bom = { module = "io.coil-kt.coil3:coil-bom", version = "3.1.0" }
 coil-core = { module = "io.coil-kt.coil3:coil" }
@@ -93,6 +102,8 @@ leakcanary-android = { module = "com.squareup.leakcanary:leakcanary-android", ve
 leakcanary-plumber = { module = "com.squareup.leakcanary:plumber-android", version.ref = "leakcanary" }
 
 sqldelight-android-driver = { module = "app.cash.sqldelight:android-driver", version.ref = "sqldelight" }
+sqldelight-androidx-driver = { module = "com.eygraber:sqldelight-androidx-driver", version.ref = "sqldelight-androidx-driver" }
+sqldelight-async = { module = "app.cash.sqldelight:async-extensions", version.ref = "sqldelight" }
 sqldelight-jvm-driver = { module = "app.cash.sqldelight:sqlite-driver", version.ref = "sqldelight" }
 sqldelight-coroutines = { module = "app.cash.sqldelight:coroutines-extensions-jvm", version.ref = "sqldelight" }
 sqldelight-android-paging = { module = "app.cash.sqldelight:androidx-paging3-extensions", version.ref = "sqldelight" }
@@ -103,26 +114,23 @@ junit-launcher = "org.junit.platform:junit-platform-launcher:1.11.4"
 kotest-assertions = "io.kotest:kotest-assertions-core:5.9.1"
 mockk = "io.mockk:mockk:1.13.17"
 
-voyager-navigator = { module = "cafe.adriel.voyager:voyager-navigator", version.ref = "voyager" }
-voyager-screenmodel = { module = "cafe.adriel.voyager:voyager-screenmodel", version.ref = "voyager" }
-voyager-tab-navigator = { module = "cafe.adriel.voyager:voyager-tab-navigator", version.ref = "voyager" }
-voyager-transitions = { module = "cafe.adriel.voyager:voyager-transitions", version.ref = "voyager" }
 
 spotless-gradle = { group = "com.diffplug.spotless", name = "spotless-plugin-gradle", version.ref = "spotless" }
 ktlint-core = { module = "com.pinterest.ktlint:ktlint-cli", version.ref = "ktlint-core" }
 
 [plugins]
 aboutLibraries = { id = "com.mikepenz.aboutlibraries.plugin", version.ref = "aboutlib_version" }
+metro = { id = "dev.zacsweers.metro", version.ref = "metro" }
 sqldelight = { id = "app.cash.sqldelight", version.ref = "sqldelight" }
 moko = { id = "dev.icerock.mobile.multiplatform-resources", version.ref = "moko" }
 
 [bundles]
+androidx-navigation3 = ["androidx-navigation3-runtime", "androidx-navigation3-ui"]
 okhttp = ["okhttp-core", "okhttp-logging", "okhttp-brotli", "okhttp-dnsoverhttps", "okhttp-zstd"]
 js-engine = ["quickjs-android"]
-sqlite = ["sqlite-framework", "sqlite-ktx", "sqlite-android"]
+sqlite = ["sqlite-framework", "sqlite-ktx"]
 coil = ["coil-core", "coil-gif", "coil-svg", "coil-compose", "coil-network-okhttp"]
 shizuku = ["shizuku-api", "shizuku-provider"]
 sqldelight = ["sqldelight-android-driver", "sqldelight-coroutines", "sqldelight-android-paging"]
-voyager = ["voyager-navigator", "voyager-screenmodel", "voyager-tab-navigator", "voyager-transitions"]
 richtext = ["richtext-commonmark", "richtext-m3"]
 test = ["junit", "kotest-assertions", "mockk"]

@@ -36,6 +36,7 @@ fun PlaybackErrorControls(failure: PlaybackFailure, retry: () -> Unit, openSourc
                     PlaybackFailure.Network -> AYMR.strings.player_error_network
                     PlaybackFailure.SourcePage -> AYMR.strings.player_error_source_page
                     PlaybackFailure.Timeout -> AYMR.strings.player_error_timeout
+                    PlaybackFailure.TorrentServer -> AYMR.strings.torrentserver_start_failure
                     PlaybackFailure.Unknown -> AYMR.strings.player_error_unknown
                 },
             ),

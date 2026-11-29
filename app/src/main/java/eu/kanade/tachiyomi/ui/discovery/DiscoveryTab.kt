@@ -42,11 +42,11 @@ import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
-import cafe.adriel.voyager.core.model.rememberScreenModel
-import cafe.adriel.voyager.navigator.LocalNavigator
-import cafe.adriel.voyager.navigator.Navigator
-import cafe.adriel.voyager.navigator.currentOrThrow
-import cafe.adriel.voyager.navigator.tab.TabOptions
+import eu.kanade.presentation.navigation.rememberScreenModel
+import eu.kanade.presentation.navigation.LocalNavigator
+import eu.kanade.presentation.navigation.Navigator
+import eu.kanade.presentation.navigation.currentOrThrow
+import eu.kanade.presentation.navigation.TabOptions
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.discovery.CatalogRow
 import eu.kanade.presentation.discovery.ContinueWatchingRow

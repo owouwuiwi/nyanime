@@ -1,9 +1,12 @@
 package tachiyomi.data.category.anime
 
+import app.cash.sqldelight.async.coroutines.awaitAsList
 import kotlinx.coroutines.flow.Flow
 import tachiyomi.data.handlers.anime.AnimeDatabaseHandler
 import tachiyomi.domain.category.anime.repository.AnimeCategoryRepository
 import tachiyomi.domain.category.model.Category
+import tachiyomi.domain.category.model.CategoryParentChange
+import tachiyomi.domain.category.model.CategoryTree
 import tachiyomi.domain.category.model.CategoryUpdate
 import tachiyomi.mi.data.AnimeDatabase
 
@@ -55,6 +58,16 @@ class AnimeCategoryRepositoryImpl(
         }
     }
 
+    override suspend fun updateAnimeCategoryParents(parents: Map<Long, CategoryParentChange>) {
+        if (parents.isEmpty()) return
+        handler.await(inTransaction = true) {
+            val categories = categoriesQueries.getCategories(::mapCategory).awaitAsList()
+            CategoryTree(categories).validParentChanges(parents).forEach { (id, change) ->
+                categoriesQueries.updateParent(parentId = change.parentId, updatedAt = change.updatedAt, categoryId = id)
+            }
+        }
+    }
+
     override suspend fun insertAnimeCategory(category: Category) {
         handler.await {
             categoriesQueries.insert(
@@ -67,19 +80,19 @@ class AnimeCategoryRepositoryImpl(
 
     override suspend fun updatePartialAnimeCategory(update: CategoryUpdate) {
         handler.await {
-            updatePartialBlocking(update)
+            updatePartial(update)
         }
     }
 
     override suspend fun updatePartialAnimeCategories(updates: List<CategoryUpdate>) {
         handler.await(inTransaction = true) {
             for (update in updates) {
-                updatePartialBlocking(update)
+                updatePartial(update)
             }
         }
     }
 
-    private fun AnimeDatabase.updatePartialBlocking(update: CategoryUpdate) {
+    private suspend fun AnimeDatabase.updatePartial(update: CategoryUpdate) {
         categoriesQueries.update(
             name = update.name,
             order = update.order,
@@ -109,6 +122,8 @@ class AnimeCategoryRepositoryImpl(
         order: Long,
         flags: Long,
         hidden: Long,
+        parentId: Long?,
+        parentUpdatedAt: Long,
     ): Category {
         return Category(
             id = id,
@@ -116,6 +131,8 @@ class AnimeCategoryRepositoryImpl(
             order = order,
             flags = flags,
             hidden = hidden == 1L,
+            parentId = parentId,
+            parentUpdatedAt = parentUpdatedAt,
         )
     }
 }

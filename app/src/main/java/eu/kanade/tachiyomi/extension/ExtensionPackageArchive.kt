@@ -6,13 +6,13 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.content.pm.PackageInfoCompat
 import com.android.apksig.ApkVerifier
-import eu.kanade.tachiyomi.data.rin.RinArchive
-import eu.kanade.tachiyomi.data.rin.RinManifest
-import eu.kanade.tachiyomi.data.rin.RinRecord
+import eu.kanade.tachiyomi.data.imported.ExtensionPackageMetadata
+import eu.kanade.tachiyomi.data.imported.ExtensionPackageManifest
+import eu.kanade.tachiyomi.data.imported.ImportedApkRecord
 import java.io.File
 import java.util.zip.ZipFile
 
-/** Inspect authenticated Android packages without loading extension code. Legacy RIN is read-only compatibility. */
+/** Inspect authenticated Android packages without loading extension code. */
 object ExtensionPackageArchive {
     const val MANGA_LAYER_FEATURE = "nyanime.mangalayer"
     const val LAYER_FEATURE = "nyanime.layer"
@@ -35,11 +35,11 @@ object ExtensionPackageArchive {
         PackageManager.GET_PROVIDERS or PackageManager.GET_RECEIVERS or PackageManager.MATCH_DISABLED_COMPONENTS or
         (if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else 0)
 
-    data class Inspected(val info: PackageInfo, val manifest: RinManifest, val requiresAndroid: Boolean)
+    data class Inspected(val info: PackageInfo, val manifest: ExtensionPackageManifest, val requiresAndroid: Boolean)
 
     fun isApk(file: File): Boolean = ZipFile(file).use {
         it.getEntry("AndroidManifest.xml") != null &&
-            it.getEntry("META-INF/rin.sig") == null
+            it.getEntry("META-INF/imported.sig") == null
     }
 
     fun inspect(context: Context, file: File): Inspected {
@@ -56,8 +56,8 @@ object ExtensionPackageArchive {
         val features = info.reqFeatures.orEmpty().map { it.name }.toSet()
         val layerFeature = when {
             LAYER_FEATURE in features && MANGA_LAYER_FEATURE in features -> error("Conflicting layer declarations")
-            LAYER_FEATURE in features -> RinManifest.LAYER
-            MANGA_LAYER_FEATURE in features -> RinManifest.MANGA_LAYER
+            LAYER_FEATURE in features -> ExtensionPackageManifest.LAYER
+            MANGA_LAYER_FEATURE in features -> ExtensionPackageManifest.MANGA_LAYER
             else -> null
         }
         val isLayer = layerFeature != null
@@ -99,7 +99,7 @@ object ExtensionPackageArchive {
         val declared = declaration(file)
         require(!isLayer || declared?.validMangaLayer() == true) { "Missing or invalid manga layer declaration" }
         require(isLayer || declared?.mangaLayer == null)
-        val manifest = declared ?: RinManifest(
+        val manifest = declared ?: ExtensionPackageManifest(
             if (medium in setOf("anime", "manga")) 1 else 2,
             info.packageName,
             app.metaData?.getString("aniyomix.name")
@@ -150,6 +150,7 @@ object ExtensionPackageArchive {
                 },
         )
         require(manifest.name.length in 1..200 && manifest.versionCode > 0 && manifest.hostVersions.valid)
+        require(!manifest.isRetiredExploreFeed) { "The Explore feed add-on is no longer supported" }
         require(
             manifest.sources.isEmpty() &&
                 medium in setOf("anime", "manga") ||
@@ -190,7 +191,7 @@ object ExtensionPackageArchive {
         return Inspected(info, manifest, requiresAndroid)
     }
 
-    fun verify(context: Context, file: File, record: RinRecord): RinManifest {
+    fun verify(context: Context, file: File, record: ImportedApkRecord): ExtensionPackageManifest {
         require(record.format == "apk")
         require(sha256(file) == record.sha256)
         val inspected = inspect(context, file)
@@ -220,12 +221,12 @@ object ExtensionPackageArchive {
         return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
-    internal fun declaration(file: File): RinManifest? {
+    internal fun declaration(file: File): ExtensionPackageManifest? {
         val present = ZipFile(file).use { it.getEntry(ASSET) != null }
         if (!present) return null
         val raw = requireNotNull(ExtensionPackageInspector.readAsset(file.absolutePath, ASSET)) {
             "Invalid extension package declaration"
         }
-        return RinArchive.json.decodeFromString<RinManifest>(raw)
+        return ExtensionPackageMetadata.json.decodeFromString<ExtensionPackageManifest>(raw)
     }
 }

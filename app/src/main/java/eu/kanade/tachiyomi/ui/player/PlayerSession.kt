@@ -64,6 +64,7 @@ import androidx.media.AudioManagerCompat
 import aniyomi.core.common.torrent.TorrentPreferences
 import aniyomi.core.common.torrent.TorrentServerApi
 import aniyomi.core.common.torrent.TorrentServerUtils
+import aniyomi.core.common.torrent.isTorrentPlaybackUrl
 import com.hippo.unifile.UniFile
 import eu.kanade.domain.items.episode.model.toSEpisode
 import eu.kanade.presentation.share.ContentShareDialog
@@ -622,8 +623,8 @@ class PlayerSession(
             CastHandoffPolicy.startPosition(
                 remotePositionMs = media?.let { castController.state.value.playback.positionMs },
                 loadingEpisode = viewModel.isLoadingEpisode.value,
-                savedPositionMs = episode.last_second_seen,
-                seen = episode.seen,
+                savedPositionMs = viewModel.repeatResumePosition(episode) ?: episode.last_second_seen,
+                seen = episode.seen && viewModel.repeatSessionId == null,
                 preserveSeenPosition = playerPreferences.preserveWatchingPosition().get(),
                 localPositionMs = (viewModel.pos.value * 1000).toLong(),
             ),
@@ -634,13 +635,14 @@ class PlayerSession(
             },
             viewModel.currentPlaylist.value.mapNotNull { it.id },
             playerPreferences.autoplayEnabled().get(),
+            repeatSessionId = viewModel.repeatSessionId,
         )
     }
 
     fun resumeAfterCast() {
         val anime = viewModel.currentAnime.value ?: return
         val episode = viewModel.currentEpisode.value ?: return
-        open(PlayerActivity.newIntent(this, anime.id, episode.id))
+        open(PlayerActivity.newIntent(this, anime.id, episode.id, repeatSessionId = viewModel.repeatSessionId))
     }
     internal fun openWatchVideo(animeId: Long, episodeId: Long) {
         open(PlayerActivity.newIntent(this, animeId, episodeId))
@@ -874,6 +876,7 @@ class PlayerSession(
                     intent.getStringExtra("hostList").orEmpty(),
                     intent.getIntExtra("hostIndex", -1),
                     intent.getIntExtra("vidIndex", -1),
+                    intent.getStringExtra(PlayerActivity.REPEAT_SESSION),
                 )
                 currentCoroutineContext().ensureActive()
                 if (closing || generation != selectionGeneration) return@launch
@@ -921,7 +924,7 @@ class PlayerSession(
         setIntent(initialIntent)
         if (!PlayerLifecycle.acquire(this, ::close) { closing || isDestroyed }) return
         nativeOwned = true
-        eu.kanade.tachiyomi.data.rin.RinSessions.enterPlayback(this)
+        eu.kanade.tachiyomi.data.imported.ExtensionUsageSessions.enterPlayback(this)
         UltraPlaybackGuard.enterPlayer()
         DownloadPlaybackGate.enter()
         try {
@@ -973,6 +976,10 @@ class PlayerSession(
     override fun close() {
         if (closing || isDestroyed) return
         closing = true
+        runOnUiThread {
+            latestPlayerToast?.cancel()
+            latestPlayerToast = null
+        }
         host.get()?.let(::detachHost)
         eu.kanade.tachiyomi.ui.player.session.PlaybackSessions.clear(this)
         if (nativeReady && !player.isExiting) player.paused = true
@@ -1031,7 +1038,7 @@ class PlayerSession(
                 UltraPlaybackGuard.leavePlayer()
                 DownloadPlaybackGate.leave()
                 PlayerLifecycle.release(this@PlayerSession)
-                eu.kanade.tachiyomi.data.rin.RinSessions.leavePlayback(this@PlayerSession)
+                eu.kanade.tachiyomi.data.imported.ExtensionUsageSessions.leavePlayback(this@PlayerSession)
             }
             onClosed(this@PlayerSession)
         }
@@ -1962,8 +1969,14 @@ class PlayerSession(
         publishSnapshot()
     }
 
+    private var latestPlayerToast: android.widget.Toast? = null
+
     fun showToast(message: String) {
-        runOnUiThread { toast(message) }
+        runOnUiThread {
+            if (closing) return@runOnUiThread
+            latestPlayerToast?.cancel()
+            latestPlayerToast = toast(message)
+        }
     }
 
     // A bunch of observers
@@ -2448,7 +2461,15 @@ class PlayerSession(
         }
         viewModel.showSheet(Sheets.None)
         viewModel.showPanel(Panels.None)
-        open(PlayerActivity.newIntent(this, animeId, selected, startPositionMs = startPositionMs))
+        open(
+            PlayerActivity.newIntent(
+                this,
+                animeId,
+                selected,
+                startPositionMs = startPositionMs,
+                repeatSessionId = viewModel.repeatSessionId,
+            ),
+        )
     }
 
     internal fun retryPlayback() =
@@ -2485,6 +2506,7 @@ class PlayerSession(
                 val preservePos = playerPreferences.preserveWatchingPosition().get()
                 val resumePosition = sharedStart?.takeIf { it.first == episode.id }?.second
                     ?: castController.takePhoneResume(episode.id ?: -1) ?: position
+                    ?: viewModel.repeatResumePosition(episode)
                     ?: if (episode.seen && !preservePos) {
                         0L
                     } else {
@@ -2501,14 +2523,10 @@ class PlayerSession(
         }
 
         if (torrentPreferences.torrServerEnable().get() &&
-            (
-                video.videoUrl.startsWith(torrentServerApi.hostUrl) ||
-                    video.videoUrl.startsWith("magnet") ||
-                    video.videoUrl.endsWith("torrent")
-                )
+            isTorrentPlaybackUrl(video.videoUrl, torrentServerApi.hostUrl)
         ) {
             videoLoadJob = launchVideoLoad {
-                TorrentServerService.start()
+                if (!TorrentServerService.start()) throw TorrentServerUnavailable()
                 torrentLinkHandler(video.videoUrl, video.videoTitle, videoOptions)
             }
         } else {
@@ -2587,7 +2605,7 @@ class PlayerSession(
         }
 
         // check if link is from magnet, in that check if index is present
-        if (videoUrl.startsWith("magnet")) {
+        if (videoUrl.startsWith("magnet:", ignoreCase = true)) {
             if (videoUrl.contains("index=")) {
                 index = try {
                     videoUrl.substringAfter("index=").substringBefore("&").toInt()
@@ -2653,6 +2671,8 @@ class PlayerSession(
         MPVLib.command(arrayOf("stop"))
     }
 
+    private class TorrentServerUnavailable : IOException()
+
     private fun launchVideoLoad(block: suspend () -> Unit): Job {
         val generation = playbackGeneration
         return lifecycleScope.launchIO {
@@ -2663,7 +2683,12 @@ class PlayerSession(
             } catch (e: Exception) {
                 withContext(Dispatchers.Main.immediate) {
                     if (playbackGeneration == generation) {
-                        onPlaybackFailure(PlaybackFailure.fromNative(e.message.orEmpty()))
+                        val reason = if (e is TorrentServerUnavailable) {
+                            PlaybackFailure.TorrentServer
+                        } else {
+                            PlaybackFailure.fromNative(e.message.orEmpty())
+                        }
+                        onPlaybackFailure(reason)
                     }
                 }
             }

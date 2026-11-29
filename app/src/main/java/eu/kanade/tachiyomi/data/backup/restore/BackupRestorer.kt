@@ -2,8 +2,10 @@ package eu.kanade.tachiyomi.data.backup.restore
 
 import android.content.Context
 import android.net.Uri
+import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.backup.BackupDecoder
 import eu.kanade.tachiyomi.data.backup.BackupNotifier
+import eu.kanade.tachiyomi.data.backup.EntryMergeBackup
 import eu.kanade.tachiyomi.data.backup.models.BackupAnime
 import eu.kanade.tachiyomi.data.backup.models.BackupCategory
 import eu.kanade.tachiyomi.data.backup.models.BackupCustomButtons
@@ -23,6 +25,8 @@ import eu.kanade.tachiyomi.data.backup.restore.restorers.MangaCategoriesRestorer
 import eu.kanade.tachiyomi.data.backup.restore.restorers.MangaExtensionRepoRestorer
 import eu.kanade.tachiyomi.data.backup.restore.restorers.MangaRestorer
 import eu.kanade.tachiyomi.data.backup.restore.restorers.PreferenceRestorer
+import eu.kanade.tachiyomi.data.backup.models.repeatEntries
+import eu.kanade.tachiyomi.data.track.repeat.RepeatSessions
 import eu.kanade.tachiyomi.util.system.createFileInCacheDir
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -33,6 +37,7 @@ import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.PreferenceStore
 import tachiyomi.domain.entries.anime.repository.AnimeRepository
+import tachiyomi.domain.entries.merge.model.MergeEntryRef
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
 import uy.kohesive.injekt.Injekt
@@ -168,6 +173,27 @@ class BackupRestorer(
                     if (options.categories) backup.backupCategories else emptyList(),
                 )
                     .join()
+                if (backup.repeatSessions.isNotEmpty()) {
+                    val entries = repeatEntries(backup.backupAnime, backup.backupManga)
+                    Injekt.get<RepeatSessions>().restore(backup.repeatSessions.filter { it.entry in entries })
+                }
+                if (backup.backupEntryMerges.isNotEmpty()) {
+                    val linkedEntries = EntryMergeBackup()
+                    val anime = backup.backupAnime.filter { it.url.isNotBlank() }
+                        .mapTo(hashSetOf()) { MergeEntryRef(it.source, it.url) }
+                    val manga = backup.backupManga.filter { it.url.isNotBlank() }
+                        .mapTo(hashSetOf()) { MergeEntryRef(it.source, it.url) }
+                    backup.backupEntryMerges.forEach { entry ->
+                        val restored = try {
+                            linkedEntries.restore(entry, anime, manga)
+                        } catch (error: CancellationException) {
+                            throw error
+                        } catch (_: Exception) {
+                            false
+                        }
+                        if (!restored) errors += Date() to context.getString(R.string.entry_merge_restore_skipped)
+                    }
+                }
                 val personalTitles =
                     backup.backupAnime
                         .map { entry ->

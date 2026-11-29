@@ -99,7 +99,11 @@ internal fun MangaLibraryShelf(
                 },
                 onLongClick = { selectedItem, libraryManga ->
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    if (selection.isEmpty()) menuItem = selectedItem else onSelect(libraryManga)
+                    when {
+                        !selection.isEmpty() -> onSelect(libraryManga)
+                        selectedItem.linkedGroup != null -> open(selectedItem)
+                        else -> menuItem = selectedItem
+                    }
                 },
             )
         }
@@ -223,8 +227,8 @@ private fun MangaShelfRow(
         position = position,
         onClick = { onClick(libraryManga) },
         onLongClick = { onLongClick(item, libraryManga) },
-        onContinue = { onContinue(libraryManga) }.takeIf { libraryManga.unreadCount > 0 },
-        onDownload = { onDownload(libraryManga) }.takeIf { libraryManga.unreadCount > 0 },
+        onContinue = { onContinue(libraryManga) }.takeIf { libraryManga.unreadCount > 0 && item.linkedGroup == null },
+        onDownload = { onDownload(libraryManga) }.takeIf { libraryManga.unreadCount > 0 && item.linkedGroup == null },
         contentLabels = libraryManga.manga.genre,
     )
 }

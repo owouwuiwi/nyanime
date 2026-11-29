@@ -1,15 +1,10 @@
 package eu.kanade.presentation.motion
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedVisibilityScope
-import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.ExperimentalSharedTransitionApi
-import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.Transition
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -38,7 +33,10 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
-import cafe.adriel.voyager.navigator.LocalNavigator
+import androidx.navigation3.ui.LocalNavAnimatedContentScope
+import eu.kanade.presentation.navigation.LocalNavigator
+import eu.kanade.presentation.navigation.Navigator
+import eu.kanade.presentation.navigation.Screen
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import eu.kanade.presentation.discovery.LocalHomeContinuity
@@ -67,68 +65,35 @@ internal data class PosterScene(
 // invalidating every descendant, including lists and the fixed Home header that do not use it.
 internal val LocalPosterScene = compositionLocalOf<PosterScene?> { null }
 
-/** Uses the navigator's real transition so interruption, pop and screen disposal have one owner. */
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
-internal fun <T> PosterNavigationTransition(
-    navigation: Transition<T>,
-    routeKey: (T) -> String,
-    retainedRoutes: Set<String>,
+internal fun PosterNavigationEntry(
+    navigator: Navigator,
+    screen: Screen,
+    state: PosterNavigationState<Painter>,
+    shared: SharedTransitionScope,
     enabled: Boolean,
-    transitionSpec: AnimatedContentTransitionScope<T>.() -> ContentTransform,
-    modifier: Modifier = Modifier,
-    state: PosterNavigationState<Painter> = remember { PosterNavigationState() },
-    content: @Composable AnimatedVisibilityScope.(T) -> Unit,
+    content: @Composable () -> Unit,
 ) {
-    val currentKey = routeKey(navigation.currentState)
-    val targetKey = routeKey(navigation.targetState)
-    val active = state.between(currentKey, targetKey).takeIf { enabled }
-    val moving = currentKey != targetKey || navigation.isRunning
-    LaunchedEffect(retainedRoutes, moving, enabled) {
+    val key = screen.key
+    val currentKey = navigator.lastItem.key
+    val visibility = LocalNavAnimatedContentScope.current
+    val transition = visibility.transition
+    val moving = transition.isRunning || transition.currentState != transition.targetState
+    val active = navigator.previousScreen?.let { state.between(currentKey, it.key) }.takeIf { moving && enabled }
+    LaunchedEffect(currentKey, moving, enabled) {
         if (!enabled) {
             state.clear()
-        } else if (!moving) {
-            state.retain(retainedRoutes)
+        } else if (key == currentKey && !moving && transition.currentState == EnterExitState.Visible) {
+            state.retain(navigator.items.mapTo(mutableSetOf()) { it.key })
         }
     }
-    SharedTransitionLayout(modifier) {
-        val shared = this
-        navigation.AnimatedContent(
-            transitionSpec = {
-                if (enabled && state.between(routeKey(initialState), routeKey(targetState)) != null) {
-                    ModernMotion.transform(true, POSTER_TRANSITION_MILLIS).using(null)
-                } else {
-                    transitionSpec()
-                }
-            },
-            contentKey = routeKey,
-        ) { screen ->
-            val key = routeKey(screen)
-            // Loading and resolved detail screens own different composition branches. Keep
-            // their primary artwork and caption in one slot so neither restarts mid-flight.
-            val destinationContent = remember(key) {
-                movableContentOf<@Composable () -> Unit> { child -> child() }
-            }
-            val detailsContent = remember(key) {
-                movableContentOf<@Composable () -> Unit> { child -> child() }
-            }
-            CompositionLocalProvider(
-                LocalPosterScene provides PosterScene(
-                    state,
-                    shared,
-                    this,
-                    key,
-                    active,
-                    running = moving,
-                    enabled = enabled,
-                    destinationContent = destinationContent,
-                    detailsContent = detailsContent,
-                ),
-            ) {
-                content(screen)
-            }
-        }
-    }
+    val destination = remember(key) { movableContentOf<@Composable () -> Unit> { it() } }
+    val details = remember(key) { movableContentOf<@Composable () -> Unit> { it() } }
+    CompositionLocalProvider(
+        LocalPosterScene provides PosterScene(state, shared, visibility, key, active, moving, enabled, destination, details),
+        content = content,
+    )
 }
 
 @Composable

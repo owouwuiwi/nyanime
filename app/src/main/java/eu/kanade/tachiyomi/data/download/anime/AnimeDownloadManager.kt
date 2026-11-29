@@ -1,12 +1,21 @@
 package eu.kanade.tachiyomi.data.download.anime
 
 import android.content.Context
+import android.net.Uri
+import android.provider.OpenableColumns
 import eu.kanade.tachiyomi.animesource.AnimeSource
 import eu.kanade.tachiyomi.animesource.model.Video
+import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import eu.kanade.tachiyomi.data.download.anime.model.AnimeDownload
 import eu.kanade.tachiyomi.data.download.anime.ultra.UltraFiles
 import eu.kanade.tachiyomi.data.download.transfer.TransferWait
 import eu.kanade.tachiyomi.util.size
+import eu.kanade.tachiyomi.util.storage.DiskUtil
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.asFlow
 import kotlinx.coroutines.flow.drop
@@ -16,6 +25,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import logcat.LogPriority
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.lang.launchIO
@@ -23,6 +33,7 @@ import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.category.anime.interactor.GetAnimeCategories
 import tachiyomi.domain.download.service.DownloadPreferences
 import tachiyomi.domain.entries.anime.model.Anime
+import tachiyomi.domain.items.episode.interactor.GetEpisode
 import tachiyomi.domain.items.episode.model.Episode
 import tachiyomi.domain.source.anime.service.AnimeSourceManager
 import tachiyomi.domain.storage.service.StorageManager
@@ -32,6 +43,9 @@ import tachiyomi.source.local.io.ArchiveAnime
 import tachiyomi.source.local.io.anime.LocalAnimeSourceFileSystem
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
+import java.util.UUID
+
+private const val IMPORT_PROBE_SIZE = 64
 
 /**
  * This class is used to manage episode downloads in the application. It must be instantiated once
@@ -113,6 +127,117 @@ class AnimeDownloadManager(
      */
     fun getQueuedDownloadOrNull(episodeId: Long): AnimeDownload? {
         return queueState.value.find { it.episode.id == episodeId }
+    }
+
+    internal suspend fun previewEpisodeImports(
+        anime: Anime,
+        episodes: List<Episode>,
+        files: List<Uri>,
+    ): List<EpisodeImportCandidate> = withContext(Dispatchers.IO) {
+        val source = sourceManager.get(anime.source) as? AnimeHttpSource ?: return@withContext emptyList()
+        val resolver = context.contentResolver
+        val uris = files.distinct()
+        val names = uris.map { uri ->
+            runCatching {
+                resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                    if (cursor.moveToFirst()) cursor.getString(0) else null
+                }
+            }.getOrNull() ?: uri.lastPathSegment.orEmpty().substringAfterLast('/')
+        }
+        val matches = matchEpisodeImports(names, episodes.filter { it.animeId == anime.id })
+        val existing = provider.findAnimeDir(anime.title, source)?.listFiles().orEmpty().mapNotNull { it.name }.toSet()
+        uris.indices.map { index ->
+            val episode = matches[index]
+            val status = when {
+                names[index].episodeImportFormat() == null -> EpisodeImportStatus.Unsupported
+                episode == null -> EpisodeImportStatus.Unmatched
+                provider.getValidEpisodeDirNames(episode.name, episode.scanlator).any(existing::contains) ->
+                    EpisodeImportStatus.Exists
+                else -> EpisodeImportStatus.Ready
+            }
+            EpisodeImportCandidate(uris[index], names[index], episode, status)
+        }
+    }
+
+    internal suspend fun importEpisode(anime: Anime, candidate: EpisodeImportCandidate): Boolean =
+        withContext(Dispatchers.IO) {
+            if (candidate.status != EpisodeImportStatus.Ready) return@withContext false
+            val expected = candidate.episode ?: return@withContext false
+            val format = candidate.fileName.episodeImportFormat() ?: return@withContext false
+            val source = sourceManager.get(anime.source) as? AnimeHttpSource ?: return@withContext false
+            awaitReady()
+            downloader.withEpisodeFiles(expected.id) {
+                val episode = Injekt.get<GetEpisode>().await(expected.id)
+                    ?.takeIf {
+                        it.animeId == anime.id && it.url == expected.url && it.name == expected.name &&
+                            it.scanlator == expected.scanlator
+                    }
+                    ?: return@withEpisodeFiles false
+                if (getQueuedDownloadOrNull(episode.id) != null) return@withEpisodeFiles false
+                try {
+                    persistEpisodeImport(anime, episode, source, candidate.uri, format)
+                } catch (error: Exception) {
+                    if (error is CancellationException) throw error
+                    logcat(LogPriority.WARN, error) { "Could not import the selected episode" }
+                    false
+                }
+            }
+        }
+
+    private suspend fun persistEpisodeImport(
+        anime: Anime,
+        episode: Episode,
+        source: AnimeHttpSource,
+        uri: Uri,
+        format: VideoTransferFormat,
+    ): Boolean {
+        val animeDir = provider.getAnimeDir(anime.title, source)
+        val alternatives = provider.getValidEpisodeDirNames(episode.name, episode.scanlator)
+        if (alternatives.any { animeDir.findFile(it) != null }) return false
+
+        val finalName = provider.getEpisodeDirName(episode.name, episode.scanlator)
+        val stageName = "episode-import-${UUID.randomUUID()}${AnimeDownloader.TMP_DIR_SUFFIX}"
+        val stage = animeDir.createDirectory(stageName) ?: return false
+        try {
+            val opened = context.contentResolver.openInputStream(uri) ?: return false
+            opened.buffered().use { input ->
+                input.mark(IMPORT_PROBE_SIZE)
+                val prefix = ByteArray(IMPORT_PROBE_SIZE)
+                var filled = 0
+                while (filled < prefix.size) {
+                    val count = input.read(prefix, filled, prefix.size - filled)
+                    if (count < 0) break
+                    filled += count
+                }
+                input.reset()
+                if (VideoTransferFormat.fromBytes(prefix.copyOf(filled), context.contentResolver.getType(uri)) != format) {
+                    return false
+                }
+
+                val output = stage.createFile("video.${format.extension}") ?: return false
+                output.openOutputStream().use { stream ->
+                    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                    while (true) {
+                        currentCoroutineContext().ensureActive()
+                        val read = input.read(buffer)
+                        if (read < 0) break
+                        stream.write(buffer, 0, read)
+                    }
+                }
+            }
+            DiskUtil.createNoMediaFile(stage, context)
+            currentCoroutineContext().ensureActive()
+            return withContext(NonCancellable) {
+                if (getQueuedDownloadOrNull(episode.id) != null || alternatives.any { animeDir.findFile(it) != null }) {
+                    return@withContext false
+                }
+                if (!stage.renameTo(finalName)) return@withContext false
+                runCatching { cache.addEpisode(finalName, animeDir, anime) }.onFailure { cache.invalidateCache() }
+                true
+            }
+        } finally {
+            animeDir.findFile(stageName)?.delete()
+        }
     }
 
     fun startDownloadNow(episodeId: Long) {

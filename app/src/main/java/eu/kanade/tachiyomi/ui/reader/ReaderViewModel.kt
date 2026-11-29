@@ -47,6 +47,10 @@ import eu.kanade.tachiyomi.util.lang.byteSize
 import eu.kanade.tachiyomi.util.lang.takeBytes
 import eu.kanade.tachiyomi.util.storage.DiskUtil
 import eu.kanade.tachiyomi.util.storage.cacheImageDir
+import eu.kanade.tachiyomi.data.track.repeat.RepeatEntry
+import eu.kanade.tachiyomi.data.track.repeat.RepeatKind
+import eu.kanade.tachiyomi.data.track.repeat.RepeatSession
+import eu.kanade.tachiyomi.data.track.repeat.RepeatSessions
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -164,6 +168,8 @@ class ReaderViewModel @JvmOverloads constructor(
     private var autoTrackAttemptedMangaId: Long? = null
     private var autoTrackAttemptedAt: Long = 0L
     private var autoTrackJob: Job? = null
+    private val repeatSessions: RepeatSessions by lazy { Injekt.get() }
+    private var repeatSession: RepeatSession? = null
 
     /**
      * Chapter list for the active manga. It's retrieved lazily and should be accessed for the first
@@ -175,6 +181,17 @@ class ReaderViewModel @JvmOverloads constructor(
 
         val selectedChapter = chapters.find { it.id == chapterId }
             ?: error("Requested chapter of id $chapterId not found in chapter list")
+        val repeat = repeatSession
+        if (repeat != null) {
+            check(selectedChapter.url in repeat.snapshot.orderedParts) { "Chapter unavailable in this repeat session" }
+            val byUrl = chapters.associateBy { it.url }
+            return@lazy repeat.snapshot.orderedParts.mapNotNull(byUrl::get)
+                .run {
+                    if (basePreferences.downloadedOnly().get()) filterDownloadedChapters(manga) else this
+                }
+                .map { it.toDbChapter() }
+                .map(::ReaderChapter)
+        }
 
         val chaptersForReader = when {
             (readerPreferences.skipRead().get() || readerPreferences.skipFiltered().get()) -> {
@@ -249,9 +266,13 @@ class ReaderViewModel @JvmOverloads constructor(
             .distinctUntilChanged()
             .filterNotNull()
             .onEach { currentChapter ->
+                val repeat = repeatSession
                 if (chapterPageIndex >= 0) {
                     // Restore from SavedState
                     currentChapter.requestedPage = chapterPageIndex
+                } else if (repeat != null) {
+                    currentChapter.requestedPage = repeat.snapshot.position(currentChapter.chapter.url)
+                        ?.coerceAtMost(Int.MAX_VALUE.toLong())?.toInt() ?: 0
                 } else if (!currentChapter.chapter.read) {
                     currentChapter.requestedPage = currentChapter.chapter.last_page_read
                 }
@@ -289,7 +310,12 @@ class ReaderViewModel @JvmOverloads constructor(
      * Initializes this presenter with the given [mangaId] and [initialChapterId]. This method will
      * fetch the manga from the database and initialize the initial chapter.
      */
-    suspend fun init(mangaId: Long, initialChapterId: Long, startPage: Int? = null): Result<Boolean> {
+    suspend fun init(
+        mangaId: Long,
+        initialChapterId: Long,
+        startPage: Int? = null,
+        repeatSessionId: String? = null,
+    ): Result<Boolean> {
         if (!needsInit()) return Result.success(true)
         return withIOContext {
             try {
@@ -305,6 +331,11 @@ class ReaderViewModel @JvmOverloads constructor(
                 }
                 if (manga != null) {
                     sourceManager.isInitialized.first { it }
+                    repeatSession = repeatSessionId?.let { token ->
+                        val entry = RepeatEntry(RepeatKind.Manga, manga.source, manga.url)
+                        repeatSessions.find(entry, token)?.takeUnless { getIncognitoState.await(manga.source) }
+                            ?: error("Repeat session unavailable")
+                    }
                     mutableState.update { it.copy(manga = manga) }
                     if (chapterId == -1L) {
                         chapterId = initialChapterId
@@ -631,6 +662,21 @@ class ReaderViewModel @JvmOverloads constructor(
         }
 
         if (!incognitoMode && page.status != Page.State.ERROR) {
+            repeatSession?.let { repeat ->
+                try {
+                    repeatSessions.record(
+                        repeat,
+                        readerChapter.chapter.url,
+                        pageIndex.toLong(),
+                        allowComplete && readerChapter.pages?.lastIndex == pageIndex,
+                    )?.let { repeatSession = it }
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    logcat(LogPriority.WARN, error) { "Unable to save repeat reading progress" }
+                }
+                return
+            }
             startAutoTracking()
             readerChapter.chapter.last_page_read = pageIndex
 
@@ -728,7 +774,7 @@ class ReaderViewModel @JvmOverloads constructor(
      * Saves the chapter last read history if incognito mode isn't on.
      */
     private suspend fun updateHistory(readerChapter: ReaderChapter) {
-        if (incognitoMode) return
+        if (incognitoMode || repeatSession != null) return
 
         val chapterId = readerChapter.chapter.id!!
         val readAt = Date()

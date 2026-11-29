@@ -19,7 +19,7 @@ nemmeno una credenziale applicativa del progetto.
 
 TMDB non viene contattato: la distribuzione non include né richiede una sua chiave.
 
-Le informazioni compaiono nei Dettagli delle schede esistenti. Non cambiano
+Per leggere le informazioni, tocca la ⓘ accanto al tracking nella scheda anime o manga. Non cambiano
 copertine, sfondi, dati originali, progressi, tracking, uscite, download o
 notifiche. I dati della fonte hanno la precedenza; un testo del catalogo
 completa soltanto una descrizione assente, con provenienza e lingua visibili.

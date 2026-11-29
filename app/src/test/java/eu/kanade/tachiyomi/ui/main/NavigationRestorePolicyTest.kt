@@ -16,6 +16,11 @@ class NavigationRestorePolicyTest {
     }
 
     @Test
+    fun voyagerSnapshotsAreNotRestoredIntoNavigationThree() {
+        assertFalse(NavigationRestorePolicy.canRestore(2))
+    }
+
+    @Test
     fun oldOrUnknownWorkspaceStacksDoNotEnterTheDeserializer() {
         assertFalse(NavigationRestorePolicy.canRestore(null))
         assertFalse(NavigationRestorePolicy.canRestore(0))

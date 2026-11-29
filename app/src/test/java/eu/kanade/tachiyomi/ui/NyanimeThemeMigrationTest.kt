@@ -19,6 +19,21 @@ import tachiyomi.core.common.preference.InMemoryPreferenceStore.InMemoryPreferen
 import tachiyomi.core.common.preference.PreferenceStore
 
 class NyanimeThemeMigrationTest {
+    @Test
+    fun animeTailDetailsAreTheDefaultAndTheLegacyChoiceSurvivesAnUpgrade() {
+        val store = store()
+        val initial = UiPreferences(store)
+        assertTrue(initial.useAnimetailEntryLayout().get())
+        initial.useAnimetailEntryLayout().set(false)
+        initial.panoramicEntryCover().set(true)
+
+        val recreated = UiPreferences(store)
+        recreated.installNyanimeThemeOnce()
+        assertFalse(recreated.useAnimetailEntryLayout().get())
+        assertTrue(recreated.panoramicEntryCover().get())
+        assertEquals(AppTheme.NYANIME, recreated.activeAppTheme())
+    }
+
     @Test fun modernUiIsAlwaysActiveAfterMigrationWhileOldThemeChoicesRemainStored() {
         val store = store()
         val preferences = UiPreferences(store)

@@ -527,8 +527,8 @@
 
         <provider android:name=".data.addon.AddonAppearanceProvider"
             android:authorities="${applicationId}.addons.appearance" android:exported="true" />
-        <activity android:name=".data.addon.RinAddonActivity" android:exported="false" />
-        <service android:name=".data.addon.RinAddonForegroundService" android:exported="false" android:foregroundServiceType="dataSync" />
+        <activity android:name=".data.addon.ImportedAddonActivity" android:exported="false" />
+        <service android:name=".data.addon.ImportedAddonForegroundService" android:exported="false" android:foregroundServiceType="dataSync" />
         <receiver android:name="it.lorelore.nyanime.novel.download.NovelDownloadCancelReceiver" android:exported="false" />
     </application>
 

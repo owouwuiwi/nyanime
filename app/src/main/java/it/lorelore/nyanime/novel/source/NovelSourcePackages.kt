@@ -1,6 +1,6 @@
 package it.lorelore.nyanime.novel.source
 
-import eu.kanade.tachiyomi.data.rin.RinManifest
+import eu.kanade.tachiyomi.data.imported.ExtensionPackageManifest
 import it.lorelore.nyanime.source.novel.NovelSource
 
 /** A versioned optional family, independent of the retired publication runtime. */
@@ -10,7 +10,7 @@ internal object NovelSourcePackages {
     const val FACTORY = "nyanime.novel.factory"
     const val MIN_HOST_VERSION = 289L
 
-    fun compatible(manifest: RinManifest): Boolean =
+    fun compatible(manifest: ExtensionPackageManifest): Boolean =
         manifest.medium == "novel" &&
             manifest.schema == 2 &&
             manifest.extensionLib == 1.0 &&
@@ -19,7 +19,7 @@ internal object NovelSourcePackages {
             manifest.entryPoints.size in 1..32 &&
             manifest.optionalFactories.isEmpty()
 
-    fun verify(manifest: RinManifest, sources: List<NovelSource>): List<NovelSource> {
+    fun verify(manifest: ExtensionPackageManifest, sources: List<NovelSource>): List<NovelSource> {
         require(compatible(manifest)) { "Unsupported novel source contract" }
         require(sources.size in 1..128 && sources.map { it.id }.distinct().size == sources.size)
         val declared = manifest.sources.associateBy { it.id }

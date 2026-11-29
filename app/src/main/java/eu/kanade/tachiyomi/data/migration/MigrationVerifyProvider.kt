@@ -46,7 +46,7 @@ class MigrationVerifyProvider : ContentProvider() {
                     ).backup(Uri.fromFile(verification), BackupOptions.complete())
                     val before = BackupDecoder(context).decode(Uri.fromFile(File(stage, "portable/complete.nyabk")))
                     val after = BackupDecoder(context).decode(Uri.fromFile(verification))
-                    RecoveryBackupIntegrity.verify(before, after)
+                    RecoveryBackupIntegrity.verify(before, after, context.cacheDir)
                     check(
                         before.newsState == after.newsState &&
                             before.guidedReading == after.guidedReading &&

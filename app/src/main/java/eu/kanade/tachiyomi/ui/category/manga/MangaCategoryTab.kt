@@ -4,13 +4,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.util.fastMap
-import cafe.adriel.voyager.core.model.rememberScreenModel
-import cafe.adriel.voyager.core.screen.Screen
-import cafe.adriel.voyager.navigator.LocalNavigator
-import cafe.adriel.voyager.navigator.currentOrThrow
+import eu.kanade.presentation.navigation.rememberScreenModel
+import eu.kanade.presentation.navigation.Screen
+import eu.kanade.presentation.navigation.LocalNavigator
+import eu.kanade.presentation.navigation.currentOrThrow
 import eu.kanade.presentation.category.MangaCategoryScreen
 import eu.kanade.presentation.category.components.CategoryCreateDialog
 import eu.kanade.presentation.category.components.CategoryDeleteDialog
+import eu.kanade.presentation.category.components.CategoryParentDialog
 import eu.kanade.presentation.category.components.CategoryRenameDialog
 import eu.kanade.presentation.components.TabContent
 import kotlinx.collections.immutable.toImmutableList
@@ -40,6 +41,7 @@ fun Screen.mangaCategoryTab(): TabContent {
                     onClickRename = { screenModel.showDialog(MangaCategoryDialog.Rename(it)) },
                     onClickHide = screenModel::hideCategory,
                     onClickDelete = { screenModel.showDialog(MangaCategoryDialog.Delete(it)) },
+                    onClickMove = { screenModel.showDialog(MangaCategoryDialog.Move(it)) },
                     onChangeOrder = screenModel::changeOrder,
                 )
 
@@ -65,6 +67,14 @@ fun Screen.mangaCategoryTab(): TabContent {
                             onDismissRequest = screenModel::dismissDialog,
                             onDelete = { screenModel.deleteCategory(dialog.category.id) },
                             category = dialog.category.name,
+                        )
+                    }
+                    is MangaCategoryDialog.Move -> {
+                        CategoryParentDialog(
+                            category = dialog.category,
+                            categories = successState.categories,
+                            onDismiss = screenModel::dismissDialog,
+                            onMove = { screenModel.changeParent(dialog.category, it) },
                         )
                     }
                 }

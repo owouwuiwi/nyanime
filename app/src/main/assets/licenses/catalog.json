@@ -7,6 +7,12 @@
     "notice": "licenses/Nyanime-NOTICE.txt"
   },
   {
+    "name": "SQLDelight AndroidX Driver 0.2.2 — Eliezer Graber",
+    "website": "https://github.com/eygraber/sqldelight-androidx-driver/tree/0.2.2",
+    "licenseName": "MIT",
+    "asset": "licenses/eygraber-sqldelight-androidx-LICENSE.txt"
+  },
+  {
     "name": "FFmpeg — native media libraries",
     "website": "https://github.com/owouwuiwi/nyanime/tree/main/tools/native",
     "licenseName": "GPL-3.0-or-later",

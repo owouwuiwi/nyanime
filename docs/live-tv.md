@@ -89,9 +89,8 @@ opaco e nome di anteprima. Non contengono URL video, header, cookie o credenzial
 
 Il modulo `tv-api` definisce factory, client HTTP, cache privata, cataloghi,
 facce dei filtri, feed, programmi UTC, stream alternativi, tracce e capacità live.
-RIN schema 2 usa `medium: "tv"`, API 1, una factory e un intervallo di versioni
-host. Il catalogo facoltativo `rinTv` è separato da `rinList`: i client precedenti
-possono continuare a leggere il loro catalogo senza incontrare un medium sconosciuto.
+La dichiarazione APK schema 2 usa `medium: "tv"`, API 1, una factory e un
+intervallo di versioni host. La voce sta in `packageList` con `format: "apk"`.
 
 Identità, parsing, palinsesti e scelta degli stream appartengono all’estensione.
 Il motore non deduce capacità o associazioni dal nome della fonte. I test dell’app

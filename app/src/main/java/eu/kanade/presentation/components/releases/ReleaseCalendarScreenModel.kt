@@ -3,8 +3,8 @@ package eu.kanade.presentation.components.releases
 import android.app.Application
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
-import cafe.adriel.voyager.core.model.StateScreenModel
-import cafe.adriel.voyager.core.model.screenModelScope
+import eu.kanade.presentation.navigation.StateScreenModel
+import eu.kanade.presentation.navigation.screenModelScope
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.releases.AiringIssue
 import eu.kanade.tachiyomi.data.releases.FollowMode

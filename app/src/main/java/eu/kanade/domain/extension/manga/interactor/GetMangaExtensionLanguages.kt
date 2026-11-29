@@ -14,15 +14,15 @@ class GetMangaExtensionLanguages(
         return combine(
             preferences.enabledLanguages().changes(),
             extensionManager.availableExtensionsFlow,
-        ) { enabledLanguage, availableExtensions ->
-            availableExtensions
-                .flatMap { ext ->
-                    if (ext.sources.isEmpty()) {
-                        listOf(ext.lang)
-                    } else {
-                        ext.sources.map { it.lang }
-                    }
-                }
+            extensionManager.installedExtensionsFlow,
+        ) { enabledLanguage, availableExtensions, installedExtensions ->
+            val availableLanguages = availableExtensions.flatMap { ext ->
+                ext.sources.map { it.lang }.ifEmpty { listOf(ext.lang) }
+            }
+            val installedLanguages = installedExtensions.flatMap { ext ->
+                ext.sources.map { it.lang }.ifEmpty { listOf(ext.lang) }
+            }
+            (availableLanguages + installedLanguages)
                 .distinct()
                 .sortedWith(
                     compareBy<String> { it !in enabledLanguage }.then(LocaleHelper.comparator),

@@ -2,10 +2,10 @@ package eu.kanade.tachiyomi.data.extensionstore
 
 import eu.kanade.tachiyomi.data.layer.MangaLayerDeclaration
 import eu.kanade.tachiyomi.data.layer.MangaLayerTarget
-import eu.kanade.tachiyomi.data.rin.RinEntry
-import eu.kanade.tachiyomi.data.rin.RinManifest
-import eu.kanade.tachiyomi.data.rin.RinRecord
-import eu.kanade.tachiyomi.data.rin.RinSource
+import eu.kanade.tachiyomi.data.imported.ApkCatalogueEntry
+import eu.kanade.tachiyomi.data.imported.ExtensionPackageManifest
+import eu.kanade.tachiyomi.data.imported.ImportedApkRecord
+import eu.kanade.tachiyomi.data.imported.ExtensionPackageSource
 import eu.kanade.tachiyomi.extension.anime.model.AnimeExtension
 import mihon.domain.extension.anime.model.AnimeExtensionStore
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -19,37 +19,37 @@ class ImportedExtensionUpdatesTest {
     private val otherSigner = "b".repeat(64)
     private val origin = "https://example.invalid/index.json"
     private val mirror = "https://mirror.invalid/index.json"
-    private val manifest = RinManifest(
+    private val manifest = ExtensionPackageManifest(
         1, "test.extension.anime", "Test anime", 1, "16.1", "anime", 16.0,
         entryPoints = listOf("test.extension.anime.Source"),
-        sources = listOf(RinSource(901, "Test source", "it")),
+        sources = listOf(ExtensionPackageSource(901, "Test source", "it")),
         hashes = emptyMap(),
     )
-    private val installed = RinRecord(manifest, signer, "c".repeat(64), origin, "old.apk", format = "apk")
-    private val offer = RinEntry(
+    private val installed = ImportedApkRecord(manifest, signer, "c".repeat(64), origin, "old.apk", format = "apk")
+    private val offer = ApkCatalogueEntry(
         manifest.copy(versionCode = 2, versionName = "16.2"), "https://example.invalid/next.apk",
         "d".repeat(64), signer, origin, format = "apk",
     )
 
-    private fun update(record: RinRecord = installed, candidate: RinEntry = offer) =
-        RinStoreCatalogue.entries(listOf(candidate), listOf(record), emptyList(), emptyList()).single()
+    private fun update(record: ImportedApkRecord = installed, candidate: ApkCatalogueEntry = offer) =
+        ApkStoreCatalogue.entries(listOf(candidate), listOf(record), emptyList(), emptyList()).single()
 
     @Test fun `a private trusted APK can update only in its pinned index and with its approved signer`() {
         val entry = update()
         assertTrue(ImportedExtensionUpdates.eligible(entry))
         assertFalse(ImportedExtensionUpdates.eligible(entry.copy(installed = false)))
         assertFalse(ImportedExtensionUpdates.eligible(entry.copy(repository = mirror)))
-        assertFalse(ImportedExtensionUpdates.eligible(entry.copy(rinCandidate = offer.copy(repository = mirror))))
-        assertFalse(ImportedExtensionUpdates.eligible(entry.copy(rinCandidate = offer.copy(manifest = manifest))))
-        assertFalse(ImportedExtensionUpdates.eligible(entry.copy(rinCandidate = offer.copy(requiresAndroid = true))))
-        assertFalse(ImportedExtensionUpdates.eligible(entry.copy(rinRecord = installed.copy(repository = ""))))
+        assertFalse(ImportedExtensionUpdates.eligible(entry.copy(packageCandidate = offer.copy(repository = mirror))))
+        assertFalse(ImportedExtensionUpdates.eligible(entry.copy(packageCandidate = offer.copy(manifest = manifest))))
+        assertFalse(ImportedExtensionUpdates.eligible(entry.copy(packageCandidate = offer.copy(requiresAndroid = true))))
+        assertFalse(ImportedExtensionUpdates.eligible(entry.copy(importedRecord = installed.copy(repository = ""))))
         val rotated = installed.copy(signerHistory = setOf(signer, otherSigner))
-        assertFalse(ImportedExtensionUpdates.eligible(entry.copy(rinRecord = rotated, rinCandidate = offer.copy(signer = otherSigner))))
+        assertFalse(ImportedExtensionUpdates.eligible(entry.copy(importedRecord = rotated, packageCandidate = offer.copy(signer = otherSigner))))
     }
 
     @Test fun `an opt-out that arrives while preparing replacement is respected`() {
         val entry = update()
-        assertFalse(ImportedExtensionUpdates.eligible(entry.copy(rinRecord = installed.copy(automaticUpdates = false))))
+        assertFalse(ImportedExtensionUpdates.eligible(entry.copy(importedRecord = installed.copy(automaticUpdates = false))))
         assertFalse(ImportedExtensionUpdates.matchesInstalled(entry, installed.copy(automaticUpdates = false)))
         assertFalse(ImportedExtensionUpdates.matchesInstalled(entry, installed.copy(sha256 = "e".repeat(64))))
         assertFalse(ImportedExtensionUpdates.matchesInstalled(entry, installed.copy(isShared = true)))
@@ -58,7 +58,7 @@ class ImportedExtensionUpdatesTest {
     }
 
     @Test fun `bridge updates require the already approved scope and cannot add executable hooks`() {
-        val bridge = RinManifest(
+        val bridge = ExtensionPackageManifest(
             2, "test.extension.layer", "Test bridge", 1, "1.0", "layer", 1.0,
             entryPoints = emptyList(), sources = emptyList(), hashes = emptyMap(),
             mangaLayer = MangaLayerDeclaration(
@@ -75,7 +75,7 @@ class ImportedExtensionUpdatesTest {
             entryPoints = listOf("test.extension.layer.Factory"),
             mangaLayer = declaration.copy(targets = listOf(declaration.targets.single().copy(capabilities = setOf("home", "catalog")))),
         ))
-        assertFalse(ImportedExtensionUpdates.eligible(entry.copy(rinCandidate = wider)))
+        assertFalse(ImportedExtensionUpdates.eligible(entry.copy(packageCandidate = wider)))
     }
 
     @Test fun `normal index candidate follows the imported origin rather than the inventory mirror`() {
@@ -98,9 +98,9 @@ class ImportedExtensionUpdatesTest {
         val selected = entry(listOf(fromMirror, localOffer))
         assertEquals(localOffer, selected.animeCandidate)
         assertNull(entry(listOf(fromMirror)).animeCandidate)
-        assertTrue(ImportedExtensionUpdates.eligible(selected.copy(action = StoreAction.UPDATE, rinRecord = installed)))
+        assertTrue(ImportedExtensionUpdates.eligible(selected.copy(action = StoreAction.UPDATE, importedRecord = installed)))
         assertFalse(ImportedExtensionUpdates.eligible(selected.copy(
-            action = StoreAction.UPDATE, rinRecord = installed, anime = anime.copy(keepVersion = true),
+            action = StoreAction.UPDATE, importedRecord = installed, anime = anime.copy(keepVersion = true),
         )))
     }
 }

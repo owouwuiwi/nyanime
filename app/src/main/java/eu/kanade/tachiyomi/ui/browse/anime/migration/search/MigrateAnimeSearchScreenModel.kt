@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.ui.browse.anime.migration.search
 
-import cafe.adriel.voyager.core.model.screenModelScope
+import eu.kanade.presentation.navigation.screenModelScope
 import eu.kanade.tachiyomi.animesource.AnimeSource
 import eu.kanade.tachiyomi.ui.browse.anime.source.globalsearch.AnimeSearchScreenModel
 import eu.kanade.tachiyomi.ui.browse.anime.source.globalsearch.AnimeSourceFilter

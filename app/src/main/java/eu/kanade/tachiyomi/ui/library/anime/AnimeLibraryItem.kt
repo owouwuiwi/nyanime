@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.ui.library.anime
 import eu.kanade.tachiyomi.data.search.SmartTitleSearch
 import eu.kanade.tachiyomi.source.anime.getNameForAnimeInfo
 import eu.kanade.tachiyomi.ui.library.LibraryShelfStatus
+import tachiyomi.domain.entries.merge.model.EntryMerge
 import tachiyomi.domain.library.anime.LibraryAnime
 import tachiyomi.domain.search.LibraryTitleSearch
 import tachiyomi.domain.source.anime.service.AnimeSourceManager
@@ -16,6 +17,7 @@ data class AnimeLibraryItem(
     var isLocal: Boolean = false,
     var sourceLanguage: String = "",
     val shelfStatus: LibraryShelfStatus = LibraryShelfStatus(),
+    val linkedGroup: EntryMerge? = null,
     private val sourceManager: AnimeSourceManager = Injekt.get(),
 ) {
     /**

@@ -10,6 +10,9 @@ import android.widget.Toast
 import androidx.core.content.ContextCompat
 import eu.kanade.tachiyomi.animesource.model.HttpServer
 import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
+import eu.kanade.tachiyomi.data.track.repeat.RepeatEntry
+import eu.kanade.tachiyomi.data.track.repeat.RepeatKind
+import eu.kanade.tachiyomi.data.track.repeat.RepeatSessions
 import eu.kanade.tachiyomi.ui.player.PlayerActivity
 import eu.kanade.tachiyomi.ui.player.controls.components.sheets.HosterState
 import eu.kanade.tachiyomi.ui.player.loader.EpisodeLoader
@@ -259,6 +262,7 @@ class CastController private constructor(private val context: Context) {
                                     .map { CastSubtitle(it.lang, nextRelay!!.register(it.url)) },
                                 cover = Injekt.get<GetAnime>().await(input.animeId)?.asAnimeCover(),
                                 quality = video.videoTitle,
+                                repeatSessionId = input.repeatSessionId,
                             )
                         }
                     }
@@ -540,6 +544,10 @@ class CastController private constructor(private val context: Context) {
     fun previous() = move(-1)
 
     private suspend fun nextGuided(current: CastRequest): Pair<Long?, List<Long>> {
+        if (current.repeatSessionId != null) {
+            val index = current.playlist.indexOf(current.episodeId)
+            return current.playlist.getOrNull(index + 1) to emptyList()
+        }
         val anime = Injekt.get<GetAnime>().await(current.animeId) ?: return null to emptyList()
         val guides = eu.kanade.tachiyomi.data.episodeguide.EpisodeGuideRepository.get(context)
         val byId = Injekt.get<tachiyomi.domain.items.episode.interactor.GetEpisodesByAnimeId>().await(current.animeId)
@@ -650,6 +658,10 @@ class CastController private constructor(private val context: Context) {
         val anime = Injekt.get<GetAnime>().await(current.animeId) ?: error("Titolo non disponibile")
         val episode = Injekt.get<GetEpisode>().await(episodeId) ?: error("Episodio non disponibile")
         check(episode.animeId == anime.id)
+        val resumePosition = current.repeatSessionId?.let { repeatId ->
+            val entry = RepeatEntry(RepeatKind.Anime, anime.source, anime.url)
+            Injekt.get<RepeatSessions>().find(entry, repeatId)?.snapshot?.position(episode.url) ?: 0L
+        } ?: if (episode.seen) 0L else episode.lastSecondSeen
         val source = Injekt.get<AnimeSourceManager>().get(anime.source) ?: error("Estensione non disponibile")
         for (hoster in EpisodeLoader.getHosters(episode, anime, source).take(8)) {
             val ready = EpisodeLoader.loadHosterVideos(source, hoster, force = true) as? HosterState.Ready ?: continue
@@ -660,7 +672,7 @@ class CastController private constructor(private val context: Context) {
                         episodeId = episodeId,
                         episodeName = episode.name,
                         video = video,
-                        positionMs = if (episode.seen) 0 else episode.lastSecondSeen,
+                        positionMs = resumePosition,
                         durationMs = episode.totalSeconds,
                     )
                 } catch (e: Exception) {

@@ -31,10 +31,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import cafe.adriel.voyager.navigator.LocalNavigator
+import eu.kanade.presentation.navigation.LocalNavigator
 import eu.kanade.presentation.util.Screen
 import eu.kanade.tachiyomi.R
-import eu.kanade.tachiyomi.data.rin.RinRepository
+import eu.kanade.tachiyomi.data.imported.ImportedApkRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -42,7 +42,7 @@ import kotlinx.coroutines.launch
 class TvExtensionScreen(private val packageName: String) : Screen() {
     @Composable override fun Content() {
         val context = LocalContext.current
-        val repository = remember { RinRepository.get(context) }
+        val repository = remember { ImportedApkRepository.get(context) }
         val installed by repository.installed.collectAsState()
         val record = installed.firstOrNull { it.manifest.packageName == packageName && it.manifest.medium == "tv" }
         val navigator = LocalNavigator.current
@@ -94,7 +94,7 @@ class TvExtensionScreen(private val packageName: String) : Screen() {
                                         changing = false
                                     }
                                 }
-                            }, enabled = !changing && (it.enabled || RinRepository.compatible(it.manifest)))
+                            }, enabled = !changing && (it.enabled || ImportedApkRepository.compatible(it.manifest)))
                         }
                     }
                 }

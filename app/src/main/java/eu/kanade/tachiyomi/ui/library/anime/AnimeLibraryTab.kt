@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.ui.library.anime
 
+import eu.kanade.tachiyomi.ui.entries.merge.toGroupScreen
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.graphics.ExperimentalAnimationGraphicsApi
 import androidx.compose.animation.graphics.res.animatedVectorResource
@@ -24,12 +25,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.util.fastAll
-import cafe.adriel.voyager.core.model.rememberScreenModel
-import cafe.adriel.voyager.navigator.LocalNavigator
-import cafe.adriel.voyager.navigator.Navigator
-import cafe.adriel.voyager.navigator.currentOrThrow
-import cafe.adriel.voyager.navigator.tab.LocalTabNavigator
-import cafe.adriel.voyager.navigator.tab.TabOptions
+import eu.kanade.presentation.navigation.rememberScreenModel
+import eu.kanade.presentation.navigation.LocalNavigator
+import eu.kanade.presentation.navigation.Navigator
+import eu.kanade.presentation.navigation.currentOrThrow
+import eu.kanade.presentation.navigation.LocalTabNavigator
+import eu.kanade.presentation.navigation.TabOptions
 import eu.kanade.presentation.category.components.ChangeCategoryDialog
 import eu.kanade.presentation.entries.components.LibraryBottomActionMenu
 import eu.kanade.presentation.library.DeleteLibraryEntryDialog
@@ -156,7 +157,7 @@ data object AnimeLibraryTab : Tab {
                         scope.launch {
                             val randomItem = screenModel.getRandomAnimelibItemForCurrentCategory()
                             if (randomItem != null) {
-                                navigator.push(AnimeScreen(randomItem.libraryAnime.anime.id))
+                                navigator.push(randomItem.linkedGroup?.toGroupScreen() ?: AnimeScreen(randomItem.libraryAnime.id))
                             } else {
                                 snackbarHostState.showSnackbar(
                                     context.stringResource(MR.strings.information_no_entries_found),
@@ -202,7 +203,11 @@ data object AnimeLibraryTab : Tab {
                     )
                 }
                 else -> {
-                    val continueWatching: (LibraryAnime) -> Unit = { item ->
+                    val continueWatching: (LibraryAnime) -> Unit = watching@{ item ->
+                        state.findLinkedGroup(item.id)?.let {
+                            navigator.push(it.toGroupScreen())
+                            return@watching
+                        }
                         scope.launchIO {
                             val episode = screenModel.getNextUnseenEpisode(item.anime)
                             if (episode != null) openEpisode(episode)
@@ -220,7 +225,7 @@ data object AnimeLibraryTab : Tab {
                         hasActiveFilters = state.hasActiveFilters,
                         showPageTabs = state.showCategoryTabs || !state.searchQuery.isNullOrEmpty(),
                         onChangeCurrentPage = { screenModel.activeCategoryIndex = it },
-                        onAnimeClicked = { navigator.push(AnimeScreen(it)) },
+                        onAnimeClicked = { navigator.push(state.findLinkedGroup(it)?.toGroupScreen() ?: AnimeScreen(it)) },
                         onContinueWatchingClicked = continueWatching.takeIf { state.showAnimeContinueButton },
                         onShelfContinueWatching = continueWatching,
                         onShelfDownload = { item ->
@@ -241,7 +246,7 @@ data object AnimeLibraryTab : Tab {
                             scope.launch {
                                 val randomItem = screenModel.getRandomAnimelibItemForCurrentCategory()
                                 if (randomItem != null) {
-                                    navigator.push(AnimeScreen(randomItem.libraryAnime.anime.id))
+                                    navigator.push(randomItem.linkedGroup?.toGroupScreen() ?: AnimeScreen(randomItem.libraryAnime.id))
                                 } else {
                                     snackbarHostState.showSnackbar(
                                         context.stringResource(MR.strings.information_no_entries_found),

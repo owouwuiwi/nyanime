@@ -55,7 +55,7 @@ object MigrationArchive {
         val records = mutableListOf<MigrationFile>()
         var completed = 0L
         ZipOutputStream(output).use { zip ->
-            // Videos, RIN and scans are already compressed. Avoid heat and redundant CPU work.
+            // Videos, APKs and scans are already compressed. Avoid heat and redundant CPU work.
             zip.setLevel(0)
             sources.forEach { (root, directory) ->
                 if (!directory.isDirectory) return@forEach

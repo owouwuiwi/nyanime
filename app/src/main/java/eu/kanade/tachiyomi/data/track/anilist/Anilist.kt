@@ -7,11 +7,11 @@ import eu.kanade.domain.track.manga.model.toDbTrack
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.database.models.anime.AnimeTrack
 import eu.kanade.tachiyomi.data.database.models.manga.MangaTrack
-import eu.kanade.tachiyomi.data.track.AnimeTracker
+import eu.kanade.tachiyomi.data.track.AnimeTrackProgressReader
 import eu.kanade.tachiyomi.data.track.BaseTracker
 import eu.kanade.tachiyomi.data.track.DeletableAnimeTracker
 import eu.kanade.tachiyomi.data.track.DeletableMangaTracker
-import eu.kanade.tachiyomi.data.track.MangaTracker
+import eu.kanade.tachiyomi.data.track.MangaTrackProgressReader
 import eu.kanade.tachiyomi.data.track.TrackerAccountSettings
 import eu.kanade.tachiyomi.data.track.anilist.dto.ALOAuth
 import eu.kanade.tachiyomi.data.track.model.AnimeTrackSearch
@@ -33,8 +33,8 @@ class Anilist(id: Long) :
         id,
         "AniList",
     ),
-    MangaTracker,
-    AnimeTracker,
+    MangaTrackProgressReader,
+    AnimeTrackProgressReader,
     DeletableMangaTracker,
     DeletableAnimeTracker {
 
@@ -357,16 +357,16 @@ class Anilist(id: Long) :
     internal suspend fun findMangaById(id: Long): MangaTrackSearch? =
         api.search("", mediaId = id).singleOrNull { it.remote_id == id }
 
-    override suspend fun refresh(track: MangaTrack): MangaTrack {
-        val remoteTrack = api.getLibManga(track, getUsername().toInt())
+    override suspend fun fetchTrackProgress(track: MangaTrack): MangaTrack? {
+        val remoteTrack = api.findLibManga(track, getUsername().toInt()) ?: return null
         track.copyPersonalFrom(remoteTrack)
         track.title = remoteTrack.title
         track.total_chapters = remoteTrack.total_chapters
         return track
     }
 
-    override suspend fun refresh(track: AnimeTrack): AnimeTrack {
-        val remoteTrack = api.getLibAnime(track, getUsername().toInt())
+    override suspend fun fetchTrackProgress(track: AnimeTrack): AnimeTrack? {
+        val remoteTrack = api.findLibAnime(track, getUsername().toInt()) ?: return null
         track.copyPersonalFrom(remoteTrack)
         track.title = remoteTrack.title
         track.total_episodes = remoteTrack.total_episodes

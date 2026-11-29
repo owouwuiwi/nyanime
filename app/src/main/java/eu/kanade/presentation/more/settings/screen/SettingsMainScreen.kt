@@ -38,9 +38,9 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.ColorUtils
-import cafe.adriel.voyager.navigator.LocalNavigator
-import cafe.adriel.voyager.navigator.Navigator
-import cafe.adriel.voyager.navigator.currentOrThrow
+import eu.kanade.presentation.navigation.LocalNavigator
+import eu.kanade.presentation.navigation.Navigator
+import eu.kanade.presentation.navigation.currentOrThrow
 import dev.icerock.moko.resources.StringResource
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.AppBarActions
@@ -55,7 +55,7 @@ import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
-import cafe.adriel.voyager.core.screen.Screen as VoyagerScreen
+import eu.kanade.presentation.navigation.Screen as DestinationScreen
 
 object SettingsMainScreen : Screen() {
     @Composable
@@ -82,7 +82,7 @@ object SettingsMainScreen : Screen() {
     @Composable
     fun Content(twoPane: Boolean) {
         val navigator = LocalNavigator.currentOrThrow
-        val backPress = LocalBackPress.currentOrThrow
+        val backPress = checkNotNull(LocalBackPress.current)
         val containerColor = if (twoPane) getPalerSurface() else MaterialTheme.colorScheme.surface
         val topBarState = rememberTopAppBarState()
 
@@ -98,7 +98,7 @@ object SettingsMainScreen : Screen() {
                                 AppBar.Action(
                                     title = stringResource(MR.strings.action_search),
                                     icon = Icons.Outlined.Search,
-                                    onClick = { navigator.navigate(SettingsSearchScreen(), twoPane) },
+                                    onClick = { navigator.push(SettingsSearchScreen()) },
                                 ),
                             ),
                         )
@@ -167,14 +167,14 @@ object SettingsMainScreen : Screen() {
         )
     }
 
-    private fun Navigator.navigate(screen: VoyagerScreen, twoPane: Boolean) {
+    private fun Navigator.navigate(screen: DestinationScreen, twoPane: Boolean) {
         if (twoPane) replaceAll(screen) else push(screen)
     }
 
     private data class Item(
         val titleRes: StringResource,
         val icon: ImageVector,
-        val screen: VoyagerScreen,
+        val screen: DestinationScreen,
     )
 
     private val items = listOfNotNull(

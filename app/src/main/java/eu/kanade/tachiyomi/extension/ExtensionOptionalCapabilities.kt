@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension
 
 import eu.kanade.tachiyomi.animesource.AnimeSource
-import eu.kanade.tachiyomi.data.rin.RinLoading
+import eu.kanade.tachiyomi.data.imported.ImportedExtensionLoading
 import eu.kanade.tachiyomi.source.MangaSource
 import nyanime.extension.api.SourceCapabilitiesFactory
 
@@ -18,7 +18,7 @@ object ExtensionOptionalCapabilities {
         var active = sources
         for (name in factories) {
             active = try {
-                RinLoading.guard {
+                ImportedExtensionLoading.guard {
                     val factory = Class.forName(
                         name,
                         false,

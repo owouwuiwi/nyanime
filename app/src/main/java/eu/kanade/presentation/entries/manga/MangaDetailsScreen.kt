@@ -13,15 +13,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import cafe.adriel.voyager.navigator.LocalNavigator
-import cafe.adriel.voyager.navigator.currentOrThrow
-import eu.kanade.presentation.components.relativeDateTimeText
+import eu.kanade.presentation.navigation.LocalNavigator
+import eu.kanade.presentation.navigation.currentOrThrow
 import eu.kanade.presentation.components.releases.ReleaseFollowAction
-import eu.kanade.presentation.discovery.manga.MangaSourceAction
 import eu.kanade.presentation.entries.DownloadAction
+import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.entries.details.DetailAction
 import eu.kanade.presentation.entries.details.DetailDownloadActions
-import eu.kanade.presentation.entries.details.DetailMetadata
 import eu.kanade.presentation.entries.details.DetailPart
 import eu.kanade.presentation.entries.details.TitleDetailsIcons
 import eu.kanade.presentation.entries.details.TitleDetailsScreen
@@ -29,20 +27,16 @@ import eu.kanade.presentation.entries.details.detailStatus
 import eu.kanade.presentation.entries.details.rememberDetailDateFormatter
 import eu.kanade.presentation.entries.manga.components.ChapterDownloadAction
 import eu.kanade.presentation.entries.manga.components.ChapterDownloadIndicator
-import eu.kanade.presentation.entries.manga.components.ExpandableMangaDescription
-import eu.kanade.presentation.entries.manga.components.MangaAnimeContinuityCard
 import eu.kanade.presentation.entries.manga.components.getSwipeAction
 import eu.kanade.presentation.privacy.contentPrivacyRegion
 import eu.kanade.presentation.privacy.nsfwPrivacy
 import eu.kanade.presentation.share.ContentShareDialog
 import eu.kanade.presentation.util.formatChapterNumber
 import eu.kanade.tachiyomi.R
-import eu.kanade.tachiyomi.data.discovery.MangaHomeItem
 import eu.kanade.tachiyomi.data.releases.ReleaseMedium
 import eu.kanade.tachiyomi.data.releases.ReleaseStore
 import eu.kanade.tachiyomi.data.share.ContentLink
 import eu.kanade.tachiyomi.data.share.SharedMedium
-import eu.kanade.tachiyomi.data.track.MangaAnimeContinuity
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.manga.getNameForMangaInfo
 import eu.kanade.tachiyomi.ui.browse.manga.extension.details.MangaSourcePreferencesScreen
@@ -50,12 +44,10 @@ import eu.kanade.tachiyomi.ui.entries.manga.ChapterList
 import eu.kanade.tachiyomi.ui.entries.manga.MangaScreenModel
 import eu.kanade.tachiyomi.ui.privacy.PrivacyArea
 import eu.kanade.tachiyomi.util.chapter.getNextUnread
-import eu.kanade.tachiyomi.util.system.copyToClipboard
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import me.saket.swipe.SwipeableActionsBox
-import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.domain.items.chapter.model.Chapter
 import tachiyomi.domain.library.service.LibraryPreferences
@@ -69,9 +61,8 @@ import tachiyomi.core.common.i18n.stringResource as localized
 @Composable
 internal fun MangaDetailsScreen(
     state: MangaScreenModel.State.Success,
-    onOpenAnime: (Anime) -> Unit,
-    onSearchAnime: (String) -> Unit,
-    onRetryAnime: () -> Unit,
+    information: @Composable () -> Unit,
+    repeatAction: AppBar.OverflowAction?,
     snackbarHostState: SnackbarHostState,
     nextUpdate: Instant?,
     chapterSwipeStartAction: LibraryPreferences.ChapterSwipeAction,
@@ -83,9 +74,6 @@ internal fun MangaDetailsScreen(
     onWebViewClicked: (() -> Unit)?,
     onWebViewLongClicked: (() -> Unit)?,
     onTrackingClicked: () -> Unit,
-
-    // For tags menu
-    onTagSearch: (String) -> Unit,
 
     onFilterButtonClicked: () -> Unit,
     chapterGroupControl: (@Composable () -> Unit)?,
@@ -99,6 +87,7 @@ internal fun MangaDetailsScreen(
     // For top action menu
     onShareClicked: (() -> Unit)?,
     onDownloadActionClicked: ((DownloadAction) -> Unit)?,
+    onEntryMerge: (() -> Unit)? = null,
     onEditCategoryClicked: (() -> Unit)?,
     onEditFetchIntervalClicked: (() -> Unit)?,
     onMigrateClicked: (() -> Unit)?,
@@ -116,11 +105,6 @@ internal fun MangaDetailsScreen(
 ) {
     val context = LocalContext.current
     val manga = state.manga
-    val workInfo = eu.kanade.presentation.workinfo.rememberMangaWorkInfo(state)
-    val workDescription = eu.kanade.tachiyomi.data.workinfo.WorkInformationPresentation.description(
-        manga.description,
-        workInfo.information,
-    )
     val chapters = state.processedChapters
     val chapterById = remember(chapters) { chapters.associateBy { it.id } }
     val unread = state.chapters.getNextUnread(manga)
@@ -218,7 +202,11 @@ internal fun MangaDetailsScreen(
             add(DetailAction(stringResource(MR.strings.action_copy_to_clipboard), TitleDetailsIcons.Share, it))
         }
         add(DetailAction(androidStringResource(R.string.detail_cover), TitleDetailsIcons.Info, onCoverClicked))
+        repeatAction?.let { add(DetailAction(it.title, TitleDetailsIcons.Refresh, it.onClick)) }
         add(DetailAction(androidStringResource(R.string.detail_refresh), TitleDetailsIcons.Refresh, onRefresh))
+        onEntryMerge?.let {
+            add(DetailAction(androidStringResource(R.string.entry_merge_title), TitleDetailsIcons.Share, it))
+        }
         onEditCategoryClicked?.let {
             add(DetailAction(stringResource(MR.strings.action_edit_categories), TitleDetailsIcons.Bookmark, it))
         }
@@ -273,6 +261,7 @@ internal fun MangaDetailsScreen(
         onCover = onCoverClicked, onFilter = onFilterButtonClicked, onRefresh = onRefresh,
         onShare = onShareClicked, onEditCategories = onEditCategoryClicked,
         onTracking = onTrackingClicked,
+        showInformationAction = true,
         trackingSubject = it.lorelore.nyanime.tracking.TrackingSubject(
             it.lorelore.nyanime.tracking.TrackingMedium.MANGA,
             manga.source,
@@ -291,28 +280,7 @@ internal fun MangaDetailsScreen(
             )
         },
         details = {
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                DetailMetadata(manga.title, manga.author, manga.artist, state.source.getNameForMangaInfo(), onSearch)
-                MangaSourceAction(MangaHomeItem(manga), discover = true)
-                ExpandableMangaDescription(
-                    defaultExpandState = true,
-                    description = workDescription.text,
-                    tagsProvider = { manga.genre },
-                    onTagSearch = onTagSearch,
-                    onCopyTagToClipboard = { context.copyToClipboard(it, it) },
-                )
-                if (workDescription.fromCatalogue) {
-                    workInfo.information?.takeIf { !it.synopsis.isNullOrBlank() }?.let {
-                        eu.kanade.presentation.workinfo.WorkLanguageNote(it)
-                    }
-                }
-                if (state.animeContinuity is MangaAnimeContinuity.Result.Found ||
-                    state.animeContinuity == MangaAnimeContinuity.Result.Unavailable
-                ) {
-                    MangaAnimeContinuityCard(state.animeContinuity, onOpenAnime, onSearchAnime, onRetryAnime)
-                }
-                eu.kanade.presentation.workinfo.WorkInformationSection(workInfo, hasSourceStatus = manga.status != 0L)
-            }
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) { information() }
         },
         actions = menu,
         partActions = { ids, clear ->

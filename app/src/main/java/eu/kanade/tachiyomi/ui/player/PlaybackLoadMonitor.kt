@@ -12,6 +12,7 @@ enum class PlaybackFailure {
     Network,
     SourcePage,
     Timeout,
+    TorrentServer,
     Unknown,
     ;
 

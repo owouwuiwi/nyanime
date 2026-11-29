@@ -13,7 +13,7 @@ fun interface MangaHomeManifestReader {
 class ApkMangaHomeManifestReader(private val context: Context) : MangaHomeManifestReader {
     override fun read(extension: MangaExtension.Installed): List<ExtensionHomeManifest> = runCatching {
         val info = MangaExtensionLoader.getMangaExtensionPackageInfoFromPkgName(context, extension.pkgName)
-        val apk = eu.kanade.tachiyomi.data.rin.RinLoader.path(context, extension.pkgName)
+        val apk = eu.kanade.tachiyomi.data.imported.ImportedApkLoader.path(context, extension.pkgName)
             ?: info?.applicationInfo?.sourceDir ?: return emptyList()
         ExtensionPackageInspector.homes(apk)
     }.getOrDefault(emptyList())

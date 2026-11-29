@@ -1,6 +1,7 @@
 # Tutte le funzionalità di Nyanime
 
-Questo catalogo comprende le aggiunte di Nyanime e le funzioni mantenute da AniYomi.
+Questo catalogo comprende le aggiunte di Nyanime e le funzioni ereditate dai
+progetti upstream.
 Descrive funzionalità utilizzabili e relative condizioni, non sviluppi futuri.
 I nomi dei comandi possono variare con la lingua scelta.
 

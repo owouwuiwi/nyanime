@@ -1,6 +1,7 @@
 package eu.kanade.domain.track.manga.interactor
 
 import android.app.Application
+import eu.kanade.domain.track.importedChapterUpdates
 import eu.kanade.tachiyomi.data.track.EnhancedMangaTracker
 import eu.kanade.tachiyomi.data.track.MangaTracker
 import it.lorelore.nyanime.tracking.TrackingAutomaticProgress
@@ -9,7 +10,10 @@ import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.items.chapter.interactor.GetChaptersByMangaId
 import tachiyomi.domain.items.chapter.interactor.UpdateChapter
 import tachiyomi.domain.items.chapter.model.toChapterUpdate
+import tachiyomi.domain.items.chapter.repository.ChapterRepository
 import tachiyomi.domain.track.manga.model.MangaTrack
+import uy.kohesive.injekt.Injekt
+import uy.kohesive.injekt.api.get
 import kotlin.math.max
 
 class SyncChapterProgressWithTrack(
@@ -17,6 +21,10 @@ class SyncChapterProgressWithTrack(
     private val getChaptersByMangaId: GetChaptersByMangaId,
     private val app: Application,
 ) {
+    internal suspend fun importProgress(mangaId: Long, progress: Double) {
+        val updates = importedChapterUpdates(getChaptersByMangaId.await(mangaId), progress)
+        if (updates.isNotEmpty()) Injekt.get<ChapterRepository>().updateAllChapters(updates)
+    }
 
     suspend fun await(
         mangaId: Long,

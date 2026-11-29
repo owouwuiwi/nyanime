@@ -5,7 +5,6 @@ import androidx.core.content.edit
 import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import eu.kanade.tachiyomi.data.download.anime.model.AnimeDownload
 import eu.kanade.tachiyomi.data.download.transfer.DownloadQueuePersistence
-import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -45,19 +44,25 @@ class AnimeDownloadStore(
      */
     fun addAll(downloads: List<AnimeDownload>) {
         preferences.edit {
-            downloads.forEach { putString(getKey(it), serialize(it)) }
+            downloads.forEach {
+                val entry = it.stored(counter.getAndIncrement())
+                putString(getKey(entry.episodeId), json.encodeToString(entry))
+            }
         }
     }
 
-    /**
-     * Removes a download from the store.
-     *
-     * @param download the download to remove.
-     */
-    fun remove(download: AnimeDownload) {
+    /** Persist a single reordered snapshot while retaining records for sources that are still unavailable. */
+    fun reorder(previous: List<AnimeDownload>, downloads: List<AnimeDownload>) {
+        val replacedIds = (previous.asSequence() + downloads.asSequence()).map { it.episode.id }.toSet()
+        val dormant = storedDownloads().filter { it.episodeId !in replacedIds }
+        val reordered = downloads.mapIndexed { order, download -> download.stored(order) } + dormant
         preferences.edit {
-            remove(getKey(download))
+            replacedIds.forEach { remove(getKey(it)) }
+            reordered.forEachIndexed { order, download ->
+                putString(getKey(download.episodeId), json.encodeToString(download.copy(order = order)))
+            }
         }
+        counter.set(reordered.size)
     }
 
     /**
@@ -67,7 +72,7 @@ class AnimeDownloadStore(
      */
     fun removeAll(downloads: List<AnimeDownload>) {
         preferences.edit {
-            downloads.forEach { remove(getKey(it)) }
+            downloads.forEach { remove(getKey(it.episode.id)) }
         }
     }
 
@@ -78,57 +83,40 @@ class AnimeDownloadStore(
         preferences.edit {
             preferences.all.keys.filter { it.startsWith("anime:") }.forEach(::remove)
         }
+        counter.set(0)
     }
 
-    /**
-     * Returns the preference's key for the given download.
-     *
-     * @param download the download.
-     */
-    private fun getKey(download: AnimeDownload): String {
-        return "anime:${download.episode.id}"
-    }
-
-    fun isQueued(download: AnimeDownload): Boolean = preferences.contains(getKey(download))
+    fun isQueued(download: AnimeDownload): Boolean = preferences.contains(getKey(download.episode.id))
 
     /**
      * Returns the list of downloads to restore. It should be called in a background thread.
      */
-    fun restore(): List<AnimeDownload> {
+    suspend fun restore(): List<AnimeDownload> {
         DownloadQueuePersistence.migrate(preferences, "anime") { deserialize(it)?.episodeId?.toString() }
-        val objs = preferences.all
-            .filterKeys { it.startsWith("anime:") }
-            .mapNotNull { it.value as? String }
-            .mapNotNull { deserialize(it) }
-            .sortedBy { it.order }
-        counter.updateAndGet { maxOf(it, (objs.maxOfOrNull { obj -> obj.order } ?: -1) + 1) }
-
-        val downloads = mutableListOf<AnimeDownload>()
-        if (objs.isNotEmpty()) {
-            val cachedAnime = mutableMapOf<Long, Anime?>()
-            for ((animeId, episodeId) in objs) {
-                val anime = cachedAnime.getOrPut(animeId) {
-                    runBlocking { getAnime.await(animeId) }
-                } ?: continue
-                val source = sourceManager.get(anime.source) as? AnimeHttpSource ?: continue
-                val episode = runBlocking { getEpisode.await(episodeId) } ?: continue
-                downloads.add(AnimeDownload(source, anime, episode))
-            }
-        }
+        val stored = storedDownloads()
+        counter.updateAndGet { maxOf(it, (stored.lastOrNull()?.order ?: -1) + 1) }
 
         // Missing sources remain persisted and can be restored when their extension becomes ready.
-        return downloads
+        val cachedAnime = mutableMapOf<Long, Anime?>()
+        return stored.mapNotNull { (animeId, episodeId) ->
+            if (animeId !in cachedAnime) cachedAnime[animeId] = getAnime.await(animeId)
+            val anime = cachedAnime[animeId] ?: return@mapNotNull null
+            val source = sourceManager.get(anime.source) as? AnimeHttpSource ?: return@mapNotNull null
+            val episode = getEpisode.await(episodeId) ?: return@mapNotNull null
+            AnimeDownload(source, anime, episode)
+        }
     }
 
-    /**
-     * Converts a download to a string.
-     *
-     * @param download the download to serialize.
-     */
-    private fun serialize(download: AnimeDownload): String {
-        val obj = AnimeDownloadObject(download.anime.id, download.episode.id!!, counter.getAndIncrement())
-        return json.encodeToString(obj)
-    }
+    private fun storedDownloads(): List<AnimeDownloadObject> = preferences.all
+        .asSequence()
+        .filter { (key) -> key.startsWith("anime:") }
+        .mapNotNull { (_, value) -> (value as? String)?.let(::deserialize) }
+        .sortedBy { it.order }
+        .toList()
+
+    private fun getKey(episodeId: Long): String = "anime:$episodeId"
+
+    private fun AnimeDownload.stored(order: Int): AnimeDownloadObject = AnimeDownloadObject(anime.id, episode.id, order)
 
     /**
      * Restore a download from a string.

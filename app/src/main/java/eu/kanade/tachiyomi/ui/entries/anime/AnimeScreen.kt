@@ -1,11 +1,14 @@
 package eu.kanade.tachiyomi.ui.entries.anime
 
+import eu.kanade.tachiyomi.ui.entries.merge.CombinedEntriesScreen
+import tachiyomi.domain.entries.merge.model.MergeMedia
 import android.content.Context
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -21,10 +24,10 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import cafe.adriel.voyager.core.model.rememberScreenModel
-import cafe.adriel.voyager.navigator.LocalNavigator
-import cafe.adriel.voyager.navigator.Navigator
-import cafe.adriel.voyager.navigator.currentOrThrow
+import eu.kanade.presentation.navigation.rememberScreenModel
+import eu.kanade.presentation.navigation.LocalNavigator
+import eu.kanade.presentation.navigation.Navigator
+import eu.kanade.presentation.navigation.currentOrThrow
 import eu.kanade.core.util.ifAnimeSourcesLoaded
 import eu.kanade.domain.entries.anime.model.hasCustomBackground
 import eu.kanade.domain.entries.anime.model.hasCustomCover
@@ -33,11 +36,16 @@ import eu.kanade.presentation.category.components.ChangeCategoryDialog
 import eu.kanade.presentation.components.NavigatorAdaptiveSheet
 import eu.kanade.presentation.entries.EditCoverAction
 import eu.kanade.presentation.entries.anime.AnimeScreen
+import eu.kanade.presentation.entries.components.useAnimetailEntryLayout
 import eu.kanade.presentation.entries.anime.DuplicateAnimeDialog
 import eu.kanade.presentation.entries.anime.EpisodeOptionsDialogScreen
 import eu.kanade.presentation.entries.anime.EpisodeSettingsDialog
 import eu.kanade.presentation.entries.anime.SeasonSettingsDialog
+import eu.kanade.presentation.entries.anime.components.ShowAudioLanguageDialog
 import eu.kanade.presentation.entries.anime.components.AnimeImagesDialog
+import eu.kanade.presentation.entries.anime.components.EpisodeTitleEditor
+import eu.kanade.presentation.entries.anime.components.ImportEpisodesDialog
+import eu.kanade.presentation.entries.components.AnimetailEntryLoading
 import eu.kanade.presentation.entries.components.DeleteItemsDialog
 import eu.kanade.presentation.entries.components.SetIntervalDialog
 import eu.kanade.presentation.more.settings.screen.player.PlayerSettingsGesturesScreen.SkipIntroLengthDialog
@@ -70,6 +78,7 @@ import eu.kanade.tachiyomi.ui.entries.manga.MangaScreen
 import eu.kanade.tachiyomi.ui.home.HomeScreen
 import eu.kanade.tachiyomi.ui.library.anime.AnimeLibraryTab
 import eu.kanade.tachiyomi.ui.main.MainActivity
+import eu.kanade.tachiyomi.ui.player.PlayerActivity
 import eu.kanade.tachiyomi.ui.setting.SettingsScreen
 import eu.kanade.tachiyomi.ui.webview.WebViewScreen
 import eu.kanade.tachiyomi.util.system.copyToClipboard
@@ -106,14 +115,15 @@ class AnimeScreen(
     @Composable
     override fun Content() {
         val navigator = LocalNavigator.currentOrThrow
+        val animetailLayout = useAnimetailEntryLayout()
+        val nyanimeDetails = !animetailLayout && eu.kanade.presentation.theme.LocalNyanimeStyle.current
         if (!ifAnimeSourcesLoaded()) {
-            if (eu.kanade.presentation.theme.LocalNyanimeStyle.current) {
-                eu.kanade.presentation.entries.details.TitleDetailsLoadingScreen(
-                    manga = false,
-                    onBack = navigator::pop,
+            when {
+                animetailLayout -> AnimetailEntryLoading(isTabletUi(), navigator::pop)
+                nyanimeDetails -> eu.kanade.presentation.entries.details.TitleDetailsLoadingScreen(
+                    manga = false, onBack = navigator::pop,
                 )
-            } else {
-                LoadingScreen()
+                else -> LoadingScreen()
             }
             return
         }
@@ -124,21 +134,30 @@ class AnimeScreen(
         val screenModel =
             rememberScreenModel { AnimeScreenModel(context, lifecycleOwner.lifecycle, animeId, fromSource) }
 
+        SideEffect { screenModel.bindLifecycle(lifecycleOwner.lifecycle) }
         val state by screenModel.state.collectAsStateWithLifecycle()
 
         if (state is AnimeScreenModel.State.Loading) {
-            if (eu.kanade.presentation.theme.LocalNyanimeStyle.current) {
-                eu.kanade.presentation.entries.details.TitleDetailsLoadingScreen(
-                    manga = false,
-                    onBack = navigator::pop,
+            when {
+                animetailLayout -> AnimetailEntryLoading(isTabletUi(), navigator::pop)
+                nyanimeDetails -> eu.kanade.presentation.entries.details.TitleDetailsLoadingScreen(
+                    manga = false, onBack = navigator::pop,
                 )
-            } else {
-                PosterAnimeLoadingScreen(isTabletUi(), navigator::pop)
+                else -> PosterAnimeLoadingScreen(isTabletUi(), navigator::pop)
             }
             return
         }
 
         val successState = state as AnimeScreenModel.State.Success
+        var chooseAudioLanguage by rememberSaveable { mutableStateOf(false) }
+        if (chooseAudioLanguage) {
+            ShowAudioLanguageDialog(successState.anime, onDismiss = { chooseAudioLanguage = false })
+        }
+        var editingEpisodeId by rememberSaveable(animeId) { mutableStateOf<Long?>(null) }
+        val importEpisodes = rememberLauncherForActivityResult(
+            ActivityResultContracts.OpenMultipleDocuments(),
+            screenModel::previewEpisodeImport,
+        )
         // Returning from the landscape player can recreate MainActivity. Keep this one-shot
         // launch consumed across that recreation or a second player races mpv teardown.
         var targetOpened by rememberSaveable(animeId, episodeTarget) {
@@ -187,6 +206,7 @@ class AnimeScreen(
         }
 
         AnimeScreen(
+            animetailLayout = animetailLayout,
             onExpandEpisodeSeason = screenModel::expandEpisodeSeason,
             state = successState,
             continuity = successState.mangaContinuity,
@@ -246,10 +266,10 @@ class AnimeScreen(
             onTagSearch = { scope.launch { performGenreSearch(navigator, it, screenModel.source!!) } },
             onFilterButtonClicked = screenModel::showSettingsDialog,
             onRefresh = screenModel::fetchAllFromSource,
-            onContinueWatching = {
+            onContinueWatching = { groupEpisodeIds ->
                 scope.launchIO {
                     val extPlayer = screenModel.alwaysUseExternalPlayer
-                    continueWatching(context, screenModel.getNextUnseenEpisode(), extPlayer)
+                    continueWatching(context, screenModel.getNextUnseenEpisode(groupEpisodeIds), extPlayer)
                 }
             },
             onSearch = { query, global -> scope.launch { performSearch(navigator, query, global) } },
@@ -264,7 +284,20 @@ class AnimeScreen(
             onDownloadActionClicked = screenModel::runDownloadAction.takeIf {
                 !successState.source.isLocalOrStub() && successState.anime.fetchType == FetchType.Episodes
             },
+            onChangeAudioLanguage = { chooseAudioLanguage = true },
+            onImportEpisodes = {
+                importEpisodes.launch(arrayOf("video/mp4", "video/x-matroska", "video/mkv"))
+            }.takeIf { successState.canImportEpisodes },
+            onEditEpisodeTitle = { editingEpisodeId = it.id },
+            onOpenRepeatEpisode = { episode, sessionId ->
+                context.startActivity(
+                    PlayerActivity.newIntent(context, episode.animeId, episode.id, repeatSessionId = sessionId),
+                )
+            },
             onEditCategoryClicked = screenModel::showChangeCategoryDialog.takeIf { successState.anime.favorite },
+            onEntryMerge = {
+                navigator.push(CombinedEntriesScreen(MergeMedia.Anime, successState.anime.source, successState.anime.url))
+            }.takeIf { successState.anime.url.isNotBlank() && successState.anime.fetchType == FetchType.Episodes },
             onEditFetchIntervalClicked = screenModel::showSetAnimeFetchIntervalDialog.takeIf {
                 successState.anime.favorite
             },
@@ -309,8 +342,18 @@ class AnimeScreen(
                 screenModel.showTrackDialog()
             }
         }
+        editingEpisodeId?.let { episodeId ->
+            successState.displayEpisodes.firstOrNull { it.id == episodeId }?.episode?.let { episode ->
+                EpisodeTitleEditor(episode) { editingEpisodeId = null }
+            }
+        }
         when (val dialog = successState.dialog) {
             null -> {}
+            is AnimeScreenModel.Dialog.ImportEpisodes -> ImportEpisodesDialog(
+                dialog.files,
+                screenModel::dismissDialog,
+                screenModel::confirmEpisodeImport,
+            )
             is AnimeScreenModel.Dialog.ChangeCategory -> {
                 ChangeCategoryDialog(
                     initialSelection = dialog.initialSelection,
@@ -467,7 +510,7 @@ class AnimeScreen(
                         formatEpisodeNumber(dialog.episode.episodeNumber),
                     )
                 } else {
-                    dialog.episode.name
+                    dialog.episode.displayName
                 }
                 NavigatorAdaptiveSheet(
                     screen = EpisodeOptionsDialogScreen(

@@ -103,7 +103,7 @@ internal object MangaExtensionLoader {
         return try {
             val inspected = eu.kanade.tachiyomi.extension.ExtensionPackageArchive.inspect(context, file)
             val metadata = ExtensionPackageInspector.inspect(inspected.info) { 0 }
-            val repository = eu.kanade.tachiyomi.data.rin.RinRepository.get(context)
+            val repository = eu.kanade.tachiyomi.data.imported.ImportedApkRepository.get(context)
             val record = repository.storage.stage(
                 file,
                 metadata.signers.first(),
@@ -111,7 +111,7 @@ internal object MangaExtensionLoader {
                 repository.storage.record(extension.packageName)?.repository.orEmpty(),
             )
             val previous = repository.storage.record(extension.packageName)
-            repository.activateLocal(eu.kanade.tachiyomi.data.rin.RinLocalImport(record, previous))
+            repository.activateLocal(eu.kanade.tachiyomi.data.imported.LocalApkImport(record, previous))
             true
         } catch (cancel: kotlinx.coroutines.CancellationException) {
             throw cancel
@@ -122,7 +122,7 @@ internal object MangaExtensionLoader {
     }
 
     fun uninstallPrivateExtension(context: Context, pkgName: String) {
-        eu.kanade.tachiyomi.data.rin.RinRepository.get(context).remove(pkgName)
+        eu.kanade.tachiyomi.data.imported.ImportedApkRepository.get(context).remove(pkgName)
         val flags = context.getSharedPreferences("extension_retired_imports_v1", Context.MODE_PRIVATE)
         flags.edit().putStringSet("packages", flags.getStringSet("packages", emptySet()).orEmpty() + pkgName).apply()
     }
@@ -181,7 +181,7 @@ internal object MangaExtensionLoader {
             }
             .toList()
 
-        val records = eu.kanade.tachiyomi.data.rin.RinStorage(context).records()
+        val records = eu.kanade.tachiyomi.data.imported.ImportedApkStorage(context).records()
             .filter { it.manifest.medium == "manga" }
         val activeRecords = records.filter { record ->
             preferRecord(
@@ -193,17 +193,17 @@ internal object MangaExtensionLoader {
                 },
             )
         }
-        val rin = activeRecords.map { eu.kanade.tachiyomi.data.rin.RinLoader.manga(context, it) }
-        val rinPackages = activeRecords.map { it.manifest.packageName }.toSet()
-        val apkPackages = extPkgs.filterNot { it.packageInfo.packageName in rinPackages }
-        if (apkPackages.isEmpty()) return rin
+        val imported = activeRecords.map { eu.kanade.tachiyomi.data.imported.ImportedApkLoader.manga(context, it) }
+        val importedPackages = activeRecords.map { it.manifest.packageName }.toSet()
+        val apkPackages = extPkgs.filterNot { it.packageInfo.packageName in importedPackages }
+        if (apkPackages.isEmpty()) return imported
 
         // Load each extension concurrently and wait for completion
         return runBlocking {
             val deferred = apkPackages.map {
                 async { loadMangaExtension(context, it) }
             }
-            deferred.awaitAll() + rin
+            deferred.awaitAll() + imported
         }
     }
 
@@ -212,9 +212,9 @@ internal object MangaExtensionLoader {
      * contains the required feature flag before trying to load it.
      */
     suspend fun loadMangaExtensionFromPkgName(context: Context, pkgName: String): MangaLoadResult {
-        eu.kanade.tachiyomi.data.rin.RinStorage(context).record(pkgName)?.let {
+        eu.kanade.tachiyomi.data.imported.ImportedApkStorage(context).record(pkgName)?.let {
             val apk = getMangaExtensionInfoFromPkgName(context, pkgName)
-            if (preferRecord(context, it, apk)) return eu.kanade.tachiyomi.data.rin.RinLoader.manga(context, it)
+            if (preferRecord(context, it, apk)) return eu.kanade.tachiyomi.data.imported.ImportedApkLoader.manga(context, it)
         }
         val extensionPackage = getMangaExtensionInfoFromPkgName(context, pkgName)
         if (extensionPackage == null) {
@@ -481,10 +481,10 @@ internal object MangaExtensionLoader {
 
     private fun preferRecord(
         context: Context,
-        record: eu.kanade.tachiyomi.data.rin.RinRecord,
+        record: eu.kanade.tachiyomi.data.imported.ImportedApkRecord,
         apk: MangaExtensionInfo?,
     ): Boolean {
-        if (!eu.kanade.tachiyomi.data.rin.RinRepository.compatible(record.manifest, record.format)) return false
+        if (!eu.kanade.tachiyomi.data.imported.ImportedApkRepository.compatible(record.manifest, record.format)) return false
         if (apk == null) return true
         if (!eu.kanade.tachiyomi.extension.ExtensionPackageConsent.trusted(record)) return false
         if (!record.enabled) return true

@@ -1,5 +1,6 @@
 package tachiyomi.data.items.chapter
 
+import app.cash.sqldelight.async.coroutines.awaitAsOne
 import kotlinx.coroutines.flow.Flow
 import logcat.LogPriority
 import tachiyomi.core.common.util.lang.toLong
@@ -31,7 +32,7 @@ class ChapterRepositoryImpl(
                         chapter.dateUpload,
                         chapter.version,
                     )
-                    val lastInsertId = chaptersQueries.selectLastInsertedRowId().executeAsOne()
+                    val lastInsertId = chaptersQueries.selectLastInsertedRowId().awaitAsOne()
                     chapter.copy(id = lastInsertId)
                 }
             }

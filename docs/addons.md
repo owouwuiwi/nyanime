@@ -93,46 +93,30 @@ APK validation checks the range and equality with catalogue metadata. Installed
 addons are checked again before every open and appearance capability operation.
 Incompatible addons remain visible in management, with enable/open disabled.
 
-## RIN addon runtime v1
+## Imported add-ons
 
-RIN addons use signed schema 2, `medium: "addon"`, `extensionLib: 1.0`, one
-`nyanime.addon.api.RinAddon` implementation and an empty sources list. They are
-installed in the RIN registry, not Android PackageManager. Nyatube remains an APK.
-The optional `rinAddons: {version: 1, extensions: [...]}` catalogue section is
-separate from source `rinList`, keeping older hosts unchanged.
+A component-free, signed Android APK can load privately. Its
+`assets/nyanime/package-v1.json` declaration uses schema 2, medium `addon`,
+one factory and an empty sources list. Use `nyanime.addon.api.HostedAddon` for
+implementations. Public interface signatures remain compatible with existing
+APK builds.
 
-The signed `addon` declaration supplies api=1, activation=more_action, localized
-`actionLabel`, `actionSummary`, `descriptions`, and optional HTTPS `sourceUrl`.
-English fallback is mandatory. The four host bounds above also apply to the signed
-RIN manifest. An incompatible RIN remains visible, cannot be enabled or opened,
-and cannot replace a working version in an automatic update.
+The signed `addon` declaration supplies its API version, activation, localized
+`actionLabel`, `actionSummary`, `descriptions` and optional HTTPS `sourceUrl`.
+English fallback is required. Catalogue entries belong in `packageList`
+and declare `format: "apk"` and the publisher and artifact digests.
 
-The external addon implements `createView(Activity, Context, RinAddonHost)`,
-`startTask(Context, String, Bundle, RinAddonTask)`, `cancelTask(...)`, and
-`runPeriodicTask(...)` (0 success, 1 retry, 2 permanent failure). The host provides
-appearance, explicit return/reopen actions, notification permission, foreground
-notifications/cancellation and named periodic jobs. `RinAddonContext.addonHost()`
-is the capability accessor. Background work is Android best-effort and checked
-against enablement and active bundle version on each launch.
+The host provides appearance, return and reopen actions, notification permission
+and named periodic work. Each job verifies that its add-on and version are
+still active. Private files, preferences, cache and databases use a namespace
+bound to the package and publisher. Persistent add-on data lives under
+`noBackupFilesDir`. Retain the supplied context, including its
+`applicationContext`. Prefix Keystore aliases with `storageNamespace()`.
 
-Private files, preferences, cache and databases are namespaced by package and
-publisher; persistent addon data lives under noBackupFilesDir. The provided Context
-must be retained, including its applicationContext, instead of substituting the
-host base context. Addon Keystore aliases must start with `storageNamespace()`.
-This is a trusted-code runtime, not a security sandbox for hostile code.
-
-Compiled resources use package ID 0x80, authenticated alongside every DEX/asset.
-The resource context combines host resources with one signed addon version;
-individual addon contexts do not combine multiple 0x80 resource tables.
-Activity/lifecycle/core interfaces use the preserved parent ABI. Compose code and
-its bridges remain addon-local; runtime packages crossing the boundary must be
-excluded from the addon DEX. The Java addon-api is compile-only for addons.
-
-This runtime does not register arbitrary Android manifest components or provide
-native-library loading yet. Engines needing providers, accounts, deep-link entry
-activities or native code need explicit future generic contracts. A RIN must never
-silently install an APK to implement those capabilities.
-
+Compile add-ons against the Java add-on API. Packages that cross the host ABI
+stay on the parent class loader and Compose stays in the add-on. Add-ons with
+Android manifest components or native libraries use Android installation and
+show a separate confirmation.
 
 ## Optional data recovery capability (API v2)
 

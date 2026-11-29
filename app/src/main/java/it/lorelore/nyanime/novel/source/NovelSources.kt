@@ -2,9 +2,9 @@ package it.lorelore.nyanime.novel.source
 
 import android.content.Context
 import eu.kanade.domain.source.service.SourcePreferences
-import eu.kanade.tachiyomi.data.rin.RinLoader
-import eu.kanade.tachiyomi.data.rin.RinRecord
-import eu.kanade.tachiyomi.data.rin.RinRepository
+import eu.kanade.tachiyomi.data.imported.ImportedApkLoader
+import eu.kanade.tachiyomi.data.imported.ImportedApkRecord
+import eu.kanade.tachiyomi.data.imported.ImportedApkRepository
 import it.lorelore.nyanime.source.document.SourceDocumentBackedSource
 import it.lorelore.nyanime.source.novel.NovelSource
 import kotlinx.coroutines.CancellationException
@@ -35,14 +35,14 @@ internal class NovelPackageSources(context: Context, private val preferences: So
     NovelSourceProvider {
     override val id = "apk"
     private val app = context.applicationContext
-    private val packages by lazy { RinRepository.get(app) }
+    private val packages by lazy { ImportedApkRepository.get(app) }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    private fun eligible(record: RinRecord) =
+    private fun eligible(record: ImportedApkRecord) =
         record.manifest.medium == "novel" &&
             record.enabled &&
             record.trusted &&
-            RinRepository.compatible(record.manifest, record.format)
+            ImportedApkRepository.compatible(record.manifest, record.format)
 
     override fun declarations() =
         packages.installed.mapLatest { records ->
@@ -70,7 +70,7 @@ internal class NovelPackageSources(context: Context, private val preferences: So
                         }
                         .flatMap { record ->
                             try {
-                                RinLoader.instantiate(app, record)
+                                ImportedApkLoader.instantiate(app, record)
                                     .filterIsInstance<NovelSource>()
                                     .filter { it.lang in languages || it.lang == "all" }
                                     .filterNot { source ->

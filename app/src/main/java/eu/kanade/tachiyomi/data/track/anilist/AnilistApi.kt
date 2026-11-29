@@ -498,14 +498,6 @@ class AnilistApi(val client: OkHttpClient, interceptor: AnilistInterceptor) {
         }
     }
 
-    suspend fun getLibManga(track: MangaTrack, userId: Int): MangaTrack {
-        return findLibManga(track, userId) ?: throw Exception("Could not find manga")
-    }
-
-    suspend fun getLibAnime(track: AnimeTrack, userId: Int): AnimeTrack {
-        return findLibAnime(track, userId) ?: throw Exception("Could not find anime")
-    }
-
     fun createOAuth(token: String): ALOAuth {
         return ALOAuth(token, "Bearer", System.currentTimeMillis() + 31536000000, 31536000000)
     }

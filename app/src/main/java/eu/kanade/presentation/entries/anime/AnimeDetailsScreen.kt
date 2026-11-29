@@ -15,27 +15,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import aniyomi.domain.anime.SeasonAnime
-import cafe.adriel.voyager.navigator.LocalNavigator
-import cafe.adriel.voyager.navigator.currentOrThrow
+import eu.kanade.presentation.navigation.LocalNavigator
+import eu.kanade.presentation.navigation.currentOrThrow
 import eu.kanade.domain.entries.anime.model.episodesFiltered
 import eu.kanade.domain.entries.anime.model.seasonsFiltered
-import eu.kanade.presentation.components.relativeDateTimeText
 import eu.kanade.presentation.components.releases.ReleaseFollowAction
-import eu.kanade.presentation.components.releases.ScheduleEpisodeCard
-import eu.kanade.presentation.components.releases.rememberScheduleNextAiringAt
 import eu.kanade.presentation.entries.DownloadAction
-import eu.kanade.presentation.entries.anime.components.AnimeMangaContinuityCard
+import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.entries.anime.components.EpisodeDownloadAction
 import eu.kanade.presentation.entries.anime.components.EpisodeDownloadIndicator
-import eu.kanade.presentation.entries.anime.components.ExpandableAnimeDescription
-import eu.kanade.presentation.entries.anime.components.NextEpisodeAiringListItem
-import eu.kanade.presentation.entries.anime.components.UltraTitleSummary
 import eu.kanade.presentation.entries.anime.components.getSwipeAction
 import eu.kanade.presentation.entries.details.DetailAction
 import eu.kanade.presentation.entries.details.DetailDownloadActions
 import eu.kanade.presentation.entries.details.DetailEpisodeSection
 import eu.kanade.presentation.entries.details.DetailEpisodeSections
-import eu.kanade.presentation.entries.details.DetailMetadata
 import eu.kanade.presentation.entries.details.DetailPart
 import eu.kanade.presentation.entries.details.TitleDetailsIcons
 import eu.kanade.presentation.entries.details.TitleDetailsScreen
@@ -53,13 +46,11 @@ import eu.kanade.tachiyomi.data.releases.ReleaseMedium
 import eu.kanade.tachiyomi.data.releases.ReleaseStore
 import eu.kanade.tachiyomi.data.share.ContentLink
 import eu.kanade.tachiyomi.data.share.SharedMedium
-import eu.kanade.tachiyomi.data.track.AnimeMangaContinuity
 import eu.kanade.tachiyomi.source.anime.getNameForAnimeInfo
 import eu.kanade.tachiyomi.ui.browse.anime.extension.details.AnimeSourcePreferencesScreen
 import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreenModel
 import eu.kanade.tachiyomi.ui.entries.anime.EpisodeList
 import eu.kanade.tachiyomi.ui.privacy.PrivacyArea
-import eu.kanade.tachiyomi.util.system.copyToClipboard
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
@@ -68,7 +59,6 @@ import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.domain.items.episode.model.Episode
 import tachiyomi.domain.items.episode.model.group
-import tachiyomi.domain.library.model.LibraryDisplayMode
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.source.anime.model.StubAnimeSource
 import tachiyomi.i18n.MR
@@ -83,15 +73,11 @@ import tachiyomi.core.common.i18n.stringResource as localized
 @Composable
 internal fun AnimeDetailsScreen(
     state: AnimeScreenModel.State.Success,
-    continuity: AnimeMangaContinuity.Result?,
-    onOpenManga: (Manga, Double?) -> Unit,
-    onSearchManga: (String) -> Unit,
-    onRetryContinuity: () -> Unit,
+    information: @Composable () -> Unit,
     snackbarHostState: SnackbarHostState,
     nextUpdate: Instant?,
     episodeSwipeStartAction: LibraryPreferences.EpisodeSwipeAction,
     episodeSwipeEndAction: LibraryPreferences.EpisodeSwipeAction,
-    showNextEpisodeAirTime: Boolean,
     alwaysUseExternalPlayer: Boolean,
     navigateUp: () -> Unit,
     onEpisodeClicked: (episode: Episode, alt: Boolean) -> Unit,
@@ -100,9 +86,6 @@ internal fun AnimeDetailsScreen(
     onWebViewClicked: (() -> Unit)?,
     onWebViewLongClicked: (() -> Unit)?,
     onTrackingClicked: (() -> Unit)?,
-
-    // For tags menu
-    onTagSearch: (String) -> Unit,
 
     onFilterButtonClicked: () -> Unit,
     onRefresh: () -> Unit,
@@ -115,6 +98,11 @@ internal fun AnimeDetailsScreen(
     // For top action menu
     onShareClicked: (() -> Unit)?,
     onDownloadActionClicked: ((DownloadAction) -> Unit)?,
+    onImportEpisodes: (() -> Unit)?,
+    onChangeAudioLanguage: (() -> Unit)?,
+    onEditEpisodeTitle: (Episode) -> Unit,
+    repeatAction: AppBar.OverflowAction?,
+    onEntryMerge: (() -> Unit)? = null,
     onEditCategoryClicked: (() -> Unit)?,
     onEditFetchIntervalClicked: (() -> Unit)?,
     onMigrateClicked: (() -> Unit)?,
@@ -136,19 +124,10 @@ internal fun AnimeDetailsScreen(
     onSeasonClicked: (SeasonAnime) -> Unit,
     onContinueWatchingClicked: ((SeasonAnime) -> Unit)?,
 
-    // Related anime clicked
-    onRelatedAnimeClicked: (Anime) -> Unit,
-    onRelatedAnimeLongClicked: (Anime) -> Unit,
-    relatedAnimeDisplayMode: LibraryDisplayMode,
     onExpandEpisodeSeason: (Long, Boolean) -> Unit = { _, _ -> },
 ) {
     val context = LocalContext.current
     val anime = state.anime
-    val workInfo = eu.kanade.presentation.workinfo.rememberAnimeWorkInfo(state)
-    val workDescription = eu.kanade.tachiyomi.data.workinfo.WorkInformationPresentation.description(
-        anime.description,
-        workInfo.information,
-    )
     val isSeasons = anime.fetchType == FetchType.Seasons
     val episodes = state.displayEpisodes
     val episodeById = remember(episodes) { episodes.associateBy { it.id } }
@@ -213,7 +192,7 @@ internal fun AnimeDetailsScreen(
                             number,
                         )
                     } else {
-                        episode.name
+                        episode.displayName
                     },
 
                     information = listOfNotNull(
@@ -293,7 +272,7 @@ internal fun AnimeDetailsScreen(
         // Totals include episodes hidden by native filters; only rows follow those filters.
         val all = state.episodes.map { item ->
             partById[item.id] ?: DetailPart(
-                item.id, "", item.episode.name, "", item.episode.seen,
+                item.id, "", item.episode.displayName, "", item.episode.seen,
                 item.episode.bookmark, item.isDownloaded, false, group = item.episode.group,
             )
         }
@@ -319,16 +298,6 @@ internal fun AnimeDetailsScreen(
             currentNumber,
         )
     }
-    val nextAt = if (showNextEpisodeAirTime) {
-        rememberScheduleNextAiringAt(
-            anime.id,
-            state.nextAiringEpisode.second.takeIf { it > 0 }?.times(1000L),
-        )
-    } else {
-        null
-    }
-    val duration = nextAt?.let { eu.kanade.presentation.entries.anime.components.upcomingAiringDuration(it) }
-    val nextRelease = duration?.let { "$it · ${relativeDateTimeText(nextAt!!)}" }
     val navigator = LocalNavigator.currentOrThrow
     val sourceSettings: (() -> Unit)? = {
         navigator.push(AnimeSourcePreferencesScreen(state.source.id))
@@ -363,7 +332,17 @@ internal fun AnimeDetailsScreen(
             )
         }
         add(DetailAction(androidStringResource(R.string.detail_cover), TitleDetailsIcons.Info, onCoverClicked))
+        onChangeAudioLanguage?.let {
+            add(DetailAction(androidStringResource(R.string.player_show_audio_language), TitleDetailsIcons.Globe, it))
+        }
+        onImportEpisodes?.let {
+            add(DetailAction(androidStringResource(R.string.episode_import_action), TitleDetailsIcons.Download, it))
+        }
+        repeatAction?.let { add(DetailAction(it.title, TitleDetailsIcons.Refresh, it.onClick)) }
         add(DetailAction(androidStringResource(R.string.detail_refresh), TitleDetailsIcons.Refresh, onRefresh))
+        onEntryMerge?.let {
+            add(DetailAction(androidStringResource(R.string.entry_merge_title), TitleDetailsIcons.Share, it))
+        }
         onEditCategoryClicked?.let {
             add(
                 DetailAction(
@@ -466,7 +445,7 @@ internal fun AnimeDetailsScreen(
 
         filterKey = if (isSeasons) anime.seasonFlags else anime.episodeFlags,
         modifier = Modifier.contentPrivacyRegion(PrivacyArea.DETAILS, anime).nsfwPrivacy(anime),
-        snackbar = snackbarHostState, nextRelease = nextRelease,
+        snackbar = snackbarHostState,
         onBack = navigateUp, onContinue = {
             when {
                 isSeasons -> seasons.firstOrNull { it.seasonAnime.id == seasonResumeId }?.let {
@@ -483,6 +462,7 @@ internal fun AnimeDetailsScreen(
         onCover = onCoverClicked, onFilter = onFilterButtonClicked, onRefresh = onRefresh,
         onShare = onShareClicked, onEditCategories = onEditCategoryClicked,
         onTracking = onTrackingClicked,
+        showInformationAction = true,
         trackingSubject = it.lorelore.nyanime.tracking.TrackingSubject(
             it.lorelore.nyanime.tracking.TrackingMedium.ANIME,
             anime.source,
@@ -503,55 +483,7 @@ internal fun AnimeDetailsScreen(
         },
         details = {
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                DetailMetadata(anime.title, anime.author, anime.artist, state.source.getNameForAnimeInfo(), onSearch)
-                ExpandableAnimeDescription(
-                    defaultExpandState = true,
-                    description = workDescription.text,
-                    tagsProvider = { anime.genre },
-                    onTagSearch = onTagSearch, onCopyTagToClipboard = { context.copyToClipboard(it, it) },
-                    relations = state.relatedAnime, onRelatedClick = onRelatedAnimeClicked,
-                    onRelatedLongClick = onRelatedAnimeLongClicked, relatedDisplayMode = relatedAnimeDisplayMode,
-                )
-                if (workDescription.fromCatalogue) {
-                    workInfo.information?.takeIf { !it.synopsis.isNullOrBlank() }?.let {
-                        eu.kanade.presentation.workinfo.WorkLanguageNote(it)
-                    }
-                }
-                it.lorelore.nyanime.presentation.themes.AnimeThemeSection(workInfo, isSeasons)
-                if (continuity is AnimeMangaContinuity.Result.Found ||
-                    continuity == AnimeMangaContinuity.Result.Unavailable
-                ) {
-                    AnimeMangaContinuityCard(
-                        continuity,
-                        onOpenManga,
-                        onSearchManga,
-                        onRetryContinuity,
-                    )
-                }
-                if (showNextEpisodeAirTime) {
-                    ScheduleEpisodeCard(anime.id) {
-                        if (nextAt != null && nextAt > System.currentTimeMillis()) {
-                            NextEpisodeAiringListItem(
-                                animeId = anime.id,
-                                title = androidStringResource(R.string.detail_next_release),
-                                airingAtMillis = nextAt,
-                            )
-                        }
-                    }
-                }
-                UltraTitleSummary(anime, state.episodes.filter { it.isDownloaded }.map { it.episode })
-                eu.kanade.presentation.workinfo.WorkInformationSection(workInfo, hasSourceStatus = anime.status != 0L)
-            }
-        },
-        extraParts = {
-            if (!isSeasons) {
-                eu.kanade.presentation.episodeguide.EpisodeGuideEntry(
-                    anime,
-                    state.episodes.map {
-                        it.episode
-                    },
-                    workInfo.information?.work,
-                )
+                information()
             }
         },
         partLabel = androidStringResource(if (isSeasons) R.string.detail_seasons else R.string.detail_episodes),
@@ -560,6 +492,14 @@ internal fun AnimeDetailsScreen(
             val selected = episodes.filter { it.id in ids }
             val selectedEpisodes = selected.map { it.episode }
             buildList {
+                selectedEpisodes.singleOrNull()?.let { episode ->
+                    add(
+                        DetailAction(androidStringResource(R.string.entry_episode_edit_title), TitleDetailsIcons.Edit) {
+                            clear()
+                            onEditEpisodeTitle(episode)
+                        },
+                    )
+                }
                 if (selected.isNotEmpty()) {
                     if (onDownloadEpisode != null) {
                         add(
@@ -654,7 +594,7 @@ internal fun AnimeDetailsScreen(
                                             entryUrl = state.owner(episode.animeId)?.url ?: anime.url,
                                             title = state.owner(episode.animeId)?.title ?: anime.title,
                                             itemUrl = episode.url,
-                                            itemTitle = episode.name,
+                                            itemTitle = episode.displayName,
                                         ),
                                     )
                                 },

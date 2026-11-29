@@ -1,9 +1,9 @@
 package eu.kanade.tachiyomi.data.episodeguide
 
 import eu.kanade.tachiyomi.data.backup.BackupPreferencePolicy
-import eu.kanade.tachiyomi.data.rin.RinGuideDeclaration
-import eu.kanade.tachiyomi.data.rin.RinManifest
-import eu.kanade.tachiyomi.data.rin.RinSource
+import eu.kanade.tachiyomi.data.imported.EpisodeGuideDeclaration
+import eu.kanade.tachiyomi.data.imported.ExtensionPackageManifest
+import eu.kanade.tachiyomi.data.imported.ExtensionPackageSource
 import eu.kanade.tachiyomi.data.workinfo.WorkIdentity
 import eu.kanade.tachiyomi.data.workinfo.WorkKind
 import kotlinx.serialization.json.Json
@@ -144,9 +144,9 @@ class EpisodeGuidePolicyTest {
     }
 
     @Test fun `guide contracts register no playable sources and reject malformed capability declarations`() {
-        val declaration = RinGuideDeclaration(1, listOf("episode-guides.v1"), mapOf("en" to "Example guide"))
+        val declaration = EpisodeGuideDeclaration(1, listOf("episode-guides.v1"), mapOf("en" to "Example guide"))
         val manifest =
-            RinManifest(
+            ExtensionPackageManifest(
                 2, "example.guide.provider", "Example guide", 1, "1.0.0", "guide", 1.0,
                 listOf(
                     "example.guide.Provider",
@@ -155,7 +155,7 @@ class EpisodeGuidePolicyTest {
             )
         assertTrue(manifest.validSourceIdentities())
         assertTrue(manifest.preservesSourceIds(emptyList()))
-        assertFalse(manifest.copy(sources = listOf(RinSource(1, "Example", "en"))).validSourceIdentities())
+        assertFalse(manifest.copy(sources = listOf(ExtensionPackageSource(1, "Example", "en"))).validSourceIdentities())
         assertFalse(declaration.copy(capabilities = listOf("invalid capability")).valid())
         assertFalse(declaration.copy(api = 99).valid())
     }

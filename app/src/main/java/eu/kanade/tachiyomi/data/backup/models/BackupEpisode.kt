@@ -39,6 +39,8 @@ class BackupEpisode(
     @ProtoNumber(504) var endingStartMs: Long = 0,
     @ProtoNumber(505) var endingEndMs: Long = 0,
     @ProtoNumber(506) var endingDurationMs: Long = 0,
+    // AnimeTail reserved 505 for this field, which Nyanime already uses for the ending cue.
+    @ProtoNumber(517) var customTitle: String? = null,
 
 ) {
     fun toEpisodeImpl(): Episode {
@@ -60,6 +62,7 @@ class BackupEpisode(
             lastModifiedAt = this@BackupEpisode.lastModifiedAt,
             version = this@BackupEpisode.version,
             memo = MemoColumnAdapter.decode(this@BackupEpisode.memo),
+            customTitle = this@BackupEpisode.customTitle?.trim()?.takeIf(String::isNotEmpty),
         )
     }
 }
@@ -85,6 +88,7 @@ val backupEpisodeMapper = {
         previewUrl: String?,
         fillermark: Boolean,
         memo: JsonObject,
+        customTitle: String?,
     ->
     BackupEpisode(
         url = url,
@@ -104,5 +108,6 @@ val backupEpisodeMapper = {
         lastModifiedAt = lastModifiedAt,
         version = version,
         memo = MemoColumnAdapter.encode(memo),
+        customTitle = customTitle,
     )
 }

@@ -91,7 +91,14 @@ class BackupRestoreDatabaseTest {
                 history = listOf(BackupAnimeHistory("/shared/item", 1_760_000_000_000 + id)),
                 tracking = listOf(BackupAnimeTracking(17, id.toLong(), mediaId = id.toLong(), lastEpisodeSeen = 2f)),
                 episodes = listOf(
-                    BackupEpisode("/shared/item", "Part", lastSecondSeen = 81_000, bookmark = true, fillermark = true),
+                    BackupEpisode(
+                        "/shared/item",
+                        "Part",
+                        lastSecondSeen = 81_000,
+                        bookmark = true,
+                        fillermark = true,
+                        customTitle = "Custom part $id",
+                    ),
                 ),
             )
         }
@@ -140,7 +147,7 @@ class BackupRestoreDatabaseTest {
 
     private suspend fun restoreManga(backup: Backup) {
         JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY).use { driver ->
-            Database.Schema.create(driver)
+            Database.Schema.create(driver).await()
             categories(driver, backup.backupCategories)
             val handler = AndroidMangaDatabaseHandler(
                 Database(
@@ -213,7 +220,7 @@ class BackupRestoreDatabaseTest {
 
     private suspend fun restoreAnime(backup: Backup) {
         JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY).use { driver ->
-            AnimeDatabase.Schema.create(driver)
+            AnimeDatabase.Schema.create(driver).await()
             categories(driver, backup.backupAnimeCategories)
             val handler = AndroidAnimeDatabaseHandler(
                 AnimeDatabase(
@@ -282,6 +289,7 @@ class BackupRestoreDatabaseTest {
                     assertEquals(it.fillermark, items[it.url]!!.fillermark)
                     assertEquals(it.bookmark, items[it.url]!!.bookmark)
                     assertEquals(it.seen, items[it.url]!!.seen)
+                    assertEquals(it.toEpisodeImpl().customTitle, items[it.url]!!.customTitle)
                     if (it.endingDurationMs > 0 &&
                         it.endingStartMs > 0 &&
                         it.endingEndMs > it.endingStartMs &&

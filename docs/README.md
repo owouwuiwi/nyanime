@@ -81,7 +81,7 @@ Il progetto segue il modello [bring your own content](responsible-use.md).
 | [Home Panorama](home-discovery.md) | Carosello circolare, ripresa compatta, caricamento e interazioni. |
 | [Fluidità](ui-fluidity.md) | Rendering, immagini, aggiornamenti locali e prove di scorrimento su dispositivo. |
 | [Store](extension-store.md) | Inventario, Installa o Importa, fiducia e aggiornamenti delle estensioni. |
-| [Importazione manuale](rin-manual-import.md) | APK firmati, con catalogo opzionale. |
+| [Importazione manuale](apk-manual-import.md) | APK firmati, con catalogo opzionale. |
 | [Interoperabilità delle estensioni](extension-interoperability.md) | Contratti, capacità facoltative, SDK, identità e verifiche. |
 | [Estensioni Notizie](news-extensions.md) | Fonti separate, lettore nativo, articoli salvati e avvisi facoltativi. |
 | [Addon opzionali](addons.md) | Modalità installabili, logo e attivazione dichiarati, isolamento, tema e aggiornamenti. |
@@ -110,6 +110,7 @@ Il progetto segue il modello [bring your own content](responsible-use.md).
 - [Dipendenze conservate localmente](../vendor/README.md).
 - [Manutenzione FFmpeg e build nativa](../tools/native/README.md).
 - [Crediti e licenze](credits.md).
+- [Integrazione Animetail](animetail-integration.md): upstream ufficiale, aggiornamenti e verifiche.
 - [Integrazione Mihon](mihon-integration.md): riferimento stabile, adattamenti, compatibilità e verifiche.
 - [Licenza e copyright Nyanime](licensing.md).
 - [Verifica delle attribuzioni del 16 ottobre 2026](license-audit-2026-10-16.md): inventario, testi offline, sorgenti pubblicati e limiti dei controlli.

@@ -71,7 +71,7 @@ fun InitialAppSetupGate(onReady: () -> Unit, content: @Composable () -> Unit) {
     val complete by base.shownOnboardingFlow().collectAsState()
     if (!complete) {
         LaunchedEffect(Unit) { onReady() }
-        cafe.adriel.voyager.navigator.Navigator(OnboardingScreen(initialSetup = true)) { navigator ->
+        eu.kanade.presentation.navigation.Navigator(OnboardingScreen(initialSetup = true)) { navigator ->
             eu.kanade.presentation.util.DefaultNavigatorScreenTransition(navigator)
         }
         return

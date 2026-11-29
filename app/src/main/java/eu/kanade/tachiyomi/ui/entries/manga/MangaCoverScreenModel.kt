@@ -3,8 +3,8 @@ package eu.kanade.tachiyomi.ui.entries.manga
 import android.content.Context
 import android.net.Uri
 import androidx.compose.material3.SnackbarHostState
-import cafe.adriel.voyager.core.model.StateScreenModel
-import cafe.adriel.voyager.core.model.screenModelScope
+import eu.kanade.presentation.navigation.StateScreenModel
+import eu.kanade.presentation.navigation.screenModelScope
 import coil3.asDrawable
 import coil3.imageLoader
 import coil3.request.ImageRequest

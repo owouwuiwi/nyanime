@@ -23,12 +23,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import cafe.adriel.voyager.navigator.LocalNavigator
+import eu.kanade.presentation.navigation.LocalNavigator
 import eu.kanade.presentation.browse.store.ExtensionStoreScreen
 import eu.kanade.presentation.util.Screen
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.extensionstore.StoreMedium
-import eu.kanade.tachiyomi.data.rin.RinRepository
+import eu.kanade.tachiyomi.data.imported.ImportedApkRepository
 import kotlinx.coroutines.launch
 
 internal class GuideStoreScreen : Screen() {
@@ -44,7 +44,7 @@ class GuideExtensionScreen(private val packageName: String) : Screen() {
     @Composable
     override fun Content() {
         val context = LocalContext.current
-        val repository = remember { RinRepository.get(context) }
+        val repository = remember { ImportedApkRepository.get(context) }
         val installed by repository.installed.collectAsState()
         val record = installed.firstOrNull { it.manifest.packageName == packageName }
         val navigator = LocalNavigator.current

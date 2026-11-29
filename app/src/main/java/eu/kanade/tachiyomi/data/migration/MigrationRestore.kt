@@ -6,7 +6,7 @@ import android.net.Uri
 import android.os.StatFs
 import eu.kanade.tachiyomi.BuildConfig
 import eu.kanade.tachiyomi.data.backup.BackupDecoder
-import eu.kanade.tachiyomi.data.rin.RinStorage
+import eu.kanade.tachiyomi.data.imported.ImportedApkStorage
 import eu.kanade.tachiyomi.extension.ExtensionPackageArchive
 import java.io.File
 
@@ -109,7 +109,7 @@ internal object MigrationRestore {
                 require(MigrationArchive.hash(temporary) == entry.sha256)
                 check(temporary.renameTo(target))
             }
-            val extensions = RinStorage(context)
+            val extensions = ImportedApkStorage(context)
             extensions.records().forEach { record ->
                 ExtensionPackageArchive.verify(context, extensions.file(record), record)
             }

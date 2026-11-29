@@ -2,9 +2,11 @@ package eu.kanade.tachiyomi.data.backup.restore.restorers
 
 import android.content.Context
 import android.content.Intent
+import eu.kanade.tachiyomi.data.backup.backupPackageName
+import eu.kanade.tachiyomi.data.backup.isRetiredExploreFeed
 import eu.kanade.tachiyomi.data.backup.models.BackupExtension
-import eu.kanade.tachiyomi.data.rin.RinRepository
-import eu.kanade.tachiyomi.data.rin.RinStorage
+import eu.kanade.tachiyomi.data.imported.ImportedApkRepository
+import eu.kanade.tachiyomi.data.imported.ImportedApkStorage
 import eu.kanade.tachiyomi.extension.ExtensionPackageArchive
 import eu.kanade.tachiyomi.extension.ExtensionPackageInspector
 import eu.kanade.tachiyomi.util.storage.getUriCompat
@@ -22,7 +24,7 @@ class ExtensionsRestorer(
         extensions.forEach {
             if (it.format != "apk") return@forEach
             try {
-                require(it.pkgName.matches(Regex("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+")))
+                require(it.pkgName.matches(backupPackageName))
                 require(it.apk.size.toLong() in 1..ExtensionPackageArchive.MAX_BYTES)
                 if (!it.privatelyInstalled &&
                     context.packageManager.getInstalledPackages(0).any { pkg -> pkg.packageName == it.pkgName }
@@ -33,17 +35,18 @@ class ExtensionsRestorer(
                 var handedToAndroid = false
                 try {
                     file.writeBytes(it.apk)
+                    if (it.isRetiredExploreFeed(file)) return@forEach
                     val inspected = ExtensionPackageArchive.inspect(context, file)
                     require(inspected.manifest.packageName == it.pkgName)
                     if (it.privatelyInstalled) {
-                        val storage = RinStorage(context)
+                        val storage = ImportedApkStorage(context)
                         val signer = ExtensionPackageInspector.inspect(inspected.info) { 0 }.signers.first()
                         runBlocking {
                             val record = storage.stage(
                                 file,
                                 signer,
                                 ExtensionPackageArchive.sha256(file),
-                                it.rinRepository,
+                                it.importedRepository,
                             )
                             require(it.storagePublisher.isEmpty() || it.storagePublisher in record.publisherHistory)
                             val staged = record.copy(storagePublisher = it.storagePublisher.ifEmpty { record.signer })
@@ -58,7 +61,7 @@ class ExtensionsRestorer(
                             if (emergency) {
                                 storage.activate(restored)
                             } else {
-                                RinRepository.get(context).restoreDormant(restored)
+                                ImportedApkRepository.get(context).restoreDormant(restored)
                             }
                         }
                         return@forEach

@@ -1,7 +1,6 @@
 # Crediti e licenze
 
-Nyanime è un fork di AniYomi. Il nuovo nome identifica questa distribuzione e
-le sue personalizzazioni; non cambia la provenienza del codice mantenuto.
+Nyanime è nato da AniYomi e oggi integra il core direttamente da Animetail.
 
 ## App e progetti upstream
 
@@ -10,19 +9,22 @@ il pannello mostrato da [Karasu](https://github.com/Suzora/Karasu).
 L'implementazione Compose di Nyanime è originale e non importa codice web,
 componenti o asset di Karasu.
 
-- [AniYomi](https://github.com/aniyomiorg/aniyomi): base video e manga,
+- [Animetail](https://github.com/Animetailapp/Animetail) è l'upstream diretto di Metro, Navigation 3 e della base dati. La [guida di integrazione](animetail-integration.md) collega la revisione ufficiale.
+- [AnimeNY](https://github.com/owouwuiwi/animeNY) ha contribuito correzioni conservate nello storico e nei file che le usano.
+- [AniYomi](https://github.com/aniyomiorg/aniyomi): base storica video e manga,
   player, estensioni e numerose funzioni conservate.
 - [Mihon](https://github.com/mihonapp/mihon) e Tachiyomi: base del lettore,
   librerie, dati e contributi ereditati.
 - Contributori dei progetti e traduttori: lo storico Git e le attribuzioni nei file
   conservano il loro lavoro.
 
-Le attribuzioni riportate dal README precedente sono mantenute:
+Attribuzioni dei progetti upstream
 
 ```text
 Copyright © 2015 Javier Tomás
 Copyright © 2024 Mihon Open Source Project
 Copyright © 2024 Aniyomi Open Source Project
+Copyright © 2024 The Animetail Open Source Project
 ```
 
 Il codice originale di Nyanime usa [Apache License 2.0](../LICENSE), con
@@ -35,6 +37,8 @@ Lo [storico AniYomi](history/aniyomi-changelog.md) rimane archiviato separatamen
 
 | Componente | Impiego e provenienza |
 | --- | --- |
+| [Metro](https://github.com/ZacSweers/metro/tree/1.6.0) | Iniezione delle dipendenze Kotlin. Copyright © 2025 Zac Sweers, Apache-2.0. |
+| [AndroidX Navigation 3](https://developer.android.com/jetpack/androidx/releases/navigation3) | Navigazione Compose e relativo stack. Copyright © 2024 The Android Open Source Project, Apache-2.0. |
 | FLOW — solo presentazione del player | Sottoinsieme grafico GPL-3.0-only, revisione e modifiche in [PROVENANCE](../presentation-player/third-party/flow-ui/PROVENANCE.json). Motore YouTube e servizi non inclusi. |
 | CameraX e MediaPipe | Analisi locale facoltativa dell’attenzione; SDK e modello Apache-2.0, avvisi nativi originali, trasformazione locale delle statistiche documentata in [core/attention](../core/attention/README.md). |
 | mpv e integrazione Android | Player interno; bridge Android originario conservato nel rebuild `it.owouwuiwi.native:nyanime-mpv`. [AAR, sorgenti e verifiche](../tools/native/README.md). |

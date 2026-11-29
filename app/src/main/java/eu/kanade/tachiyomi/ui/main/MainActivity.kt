@@ -4,6 +4,7 @@ import android.animation.ValueAnimator
 import android.app.Activity
 import android.app.Application
 import android.app.assist.AssistContent
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
@@ -19,6 +20,10 @@ import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.luminance
 import androidx.core.animation.doOnEnd
 import androidx.core.net.toUri
@@ -28,18 +33,18 @@ import androidx.core.util.Consumer
 import androidx.interpolator.view.animation.FastOutSlowInInterpolator
 import androidx.interpolator.view.animation.LinearOutSlowInInterpolator
 import androidx.lifecycle.lifecycleScope
-import cafe.adriel.voyager.navigator.Navigator
-import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.source.anime.interactor.GetAnimeIncognitoState
 import eu.kanade.domain.source.manga.interactor.GetMangaIncognitoState
+import eu.kanade.presentation.navigation.Navigator
+import eu.kanade.presentation.privacy.baseActivity
 import eu.kanade.presentation.util.AssistContentScreen
+import eu.kanade.tachiyomi.App
 import eu.kanade.tachiyomi.animesource.model.Hoster
 import eu.kanade.tachiyomi.animesource.model.Video
 import eu.kanade.tachiyomi.data.cache.ChapterCache
 import eu.kanade.tachiyomi.data.cast.CastController
 import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadCache
 import eu.kanade.tachiyomi.data.download.manga.MangaDownloadCache
-import eu.kanade.tachiyomi.data.player.service.HttpServerService
 import eu.kanade.tachiyomi.ui.base.activity.BaseActivity
 import eu.kanade.tachiyomi.ui.more.InitialAppSetupGate
 import eu.kanade.tachiyomi.ui.player.ExternalIntents
@@ -52,7 +57,6 @@ import eu.kanade.tachiyomi.util.view.setComposeContent
 import it.lorelore.nyanime.attention.AttentionHost
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.callbackFlow
-import kotlinx.coroutines.runBlocking
 import logcat.LogPriority
 import mihon.core.migration.Migrator
 import tachiyomi.core.common.util.lang.launchIO
@@ -60,7 +64,7 @@ import tachiyomi.core.common.util.lang.withUIContext
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.entries.anime.interactor.GetAnime
 import tachiyomi.domain.library.service.LibraryPreferences
-import tachiyomi.i18n.aniyomi.AYMR
+import tachiyomi.presentation.core.screens.LoadingScreen
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import uy.kohesive.injekt.injectLazy
@@ -79,7 +83,7 @@ class MainActivity : BaseActivity() {
     }
 
     private val libraryPreferences: LibraryPreferences by injectLazy()
-    private val preferences: BasePreferences by injectLazy()
+    private val preferences get() = (application as App).graph.basePreferences
 
     private val animeDownloadCache: AnimeDownloadCache by injectLazy()
     private val downloadCache: MangaDownloadCache by injectLazy()
@@ -101,8 +105,13 @@ class MainActivity : BaseActivity() {
         registerSecureActivity(this)
     }
 
+    private data class ExternalPlaybackTarget(val animeId: Long, val episodeId: Long)
+
+    private lateinit var externalPlayerResult: ActivityResultLauncher<Intent>
+    private var pendingExternalPlayback: ExternalPlaybackTarget? = null
+
     override fun onCreate(savedState: Bundle?) {
-        // Removed optional workspaces may occur in an older saved Voyager stack.
+        // Removed optional destinations may occur in an older saved stack.
         // Discard only that Activity snapshot; library, preferences and progress stay on disk.
         val savedInstanceState = savedState?.takeIf {
             NavigationRestorePolicy.canRestore(it.getInt(NavigationRestorePolicy.KEY, 0))
@@ -129,7 +138,6 @@ class MainActivity : BaseActivity() {
 
         super.onCreate(savedInstanceState)
 
-        val didMigration = Migrator.awaitAndRelease()
         // Migration also runs on a clean install. Completing the welcome must not turn
         // that first launch into an update notice, including after restoring a backup.
         val wasConfigured = preferences.shownOnboardingFlow().get()
@@ -147,6 +155,15 @@ class MainActivity : BaseActivity() {
         }
 
         setComposeContent {
+            var migrationResult by remember { mutableStateOf<Boolean?>(null) }
+            LaunchedEffect(Unit) {
+                migrationResult = Migrator.awaitAndRelease()
+            }
+            val didMigration = migrationResult
+            if (didMigration == null) {
+                LoadingScreen()
+                return@setComposeContent
+            }
             InitialAppSetupGate(onReady = { ready = true }) {
                 MainNavigation(
                     preferences = preferences,
@@ -184,21 +201,34 @@ class MainActivity : BaseActivity() {
             }
         }
 
+        if (savedInstanceState?.containsKey(SAVED_STATE_ANIME_KEY) == true &&
+            savedInstanceState.containsKey(SAVED_STATE_EPISODE_KEY)
+        ) {
+            pendingExternalPlayback = ExternalPlaybackTarget(
+                savedInstanceState.getLong(SAVED_STATE_ANIME_KEY),
+                savedInstanceState.getLong(SAVED_STATE_EPISODE_KEY),
+            )
+        }
         externalPlayerResult = registerForActivityResult(
             ActivityResultContracts.StartActivityForResult(),
         ) { result: ActivityResult ->
-            if (result.resultCode == Activity.RESULT_OK) {
-                val animeId = savedInstanceState?.getLong(SAVED_STATE_ANIME_KEY)
-                val episodeId = savedInstanceState?.getLong(SAVED_STATE_EPISODE_KEY)
-
-                if (animeId != null && episodeId != null) {
-                    runBlocking {
-                        ExternalIntents.externalIntents.initAnime(animeId, episodeId)
-                    }
-                }
-
-                ExternalIntents.externalIntents.onActivityResult(result.data)
+            val target = pendingExternalPlayback
+            pendingExternalPlayback = null
+            if (result.resultCode == Activity.RESULT_OK && target != null) {
+                ExternalIntents.externalIntents.onActivityResult(target.animeId, target.episodeId, result.data)
             }
+        }
+    }
+
+    private fun launchExternalPlayer(intent: Intent, target: ExternalPlaybackTarget) {
+        if (pendingExternalPlayback != null) return
+        pendingExternalPlayback = target
+        try {
+            externalPlayerResult.launch(intent)
+            eu.kanade.tachiyomi.ui.player.session.PlaybackSessions.current.value?.pause()
+        } catch (error: ActivityNotFoundException) {
+            pendingExternalPlayback = null
+            toast(error.message)
         }
     }
 
@@ -329,11 +359,9 @@ class MainActivity : BaseActivity() {
         if (!launchIntentHandled) outState.putParcelable("nyanime_pending_launch_intent", intent)
         super.onSaveInstanceState(outState)
 
-        ExternalIntents.externalIntents.animeId?.let {
-            outState.putLong(SAVED_STATE_ANIME_KEY, it)
-        }
-        ExternalIntents.externalIntents.episodeId?.let {
-            outState.putLong(SAVED_STATE_EPISODE_KEY, it)
+        pendingExternalPlayback?.let { target ->
+            outState.putLong(SAVED_STATE_ANIME_KEY, target.animeId)
+            outState.putLong(SAVED_STATE_EPISODE_KEY, target.episodeId)
         }
     }
 
@@ -347,14 +375,11 @@ class MainActivity : BaseActivity() {
         const val SAVED_STATE_ANIME_KEY = "saved_state_anime_key"
         const val SAVED_STATE_EPISODE_KEY = "saved_state_episode_key"
 
-        private var externalPlayerResult: ActivityResultLauncher<Intent>? = null
-
         suspend fun startPlayerActivity(
             context: Context,
             animeId: Long,
             episodeId: Long,
             extPlayer: Boolean,
-            sourceId: Long? = null,
             video: Video? = null,
             hosterIndex: Int = -1,
             videoIndex: Int = -1,
@@ -362,16 +387,11 @@ class MainActivity : BaseActivity() {
             startPositionMs: Long? = null,
         ) {
             if (extPlayer) {
-                val sourceId = sourceId ?: (Injekt.get<GetAnime>().await(animeId)?.source ?: -1L)
-                val (success, port) = HttpServerService.start(context, sourceId)
-                if (!success) {
-                    withUIContext { Injekt.get<Application>().toast(AYMR.strings.http_server_start_failure) }
-                    return
-                }
-
-                val video = video?.copyHttpServer(port)
+                val activity = context.baseActivity() as? MainActivity ?: return
                 val intent = try {
                     ExternalIntents.newIntent(context, animeId, episodeId, video)
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
                 } catch (e: Exception) {
                     logcat(LogPriority.ERROR, e)
                     withUIContext { Injekt.get<Application>().toast(e.message) }
@@ -380,8 +400,11 @@ class MainActivity : BaseActivity() {
                 startPositionMs?.takeIf { it >= 0 }?.let {
                     intent.putExtra("position", it.coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
                 }
-                withUIContext { eu.kanade.tachiyomi.ui.player.session.PlaybackSessions.current.value?.pause() }
-                externalPlayerResult?.launch(intent) ?: return
+                withUIContext {
+                    if (!activity.isDestroyed && !activity.isFinishing) {
+                        activity.launchExternalPlayer(intent, ExternalPlaybackTarget(animeId, episodeId))
+                    }
+                }
             } else {
                 context.startActivity(
                     PlayerActivity.newIntent(

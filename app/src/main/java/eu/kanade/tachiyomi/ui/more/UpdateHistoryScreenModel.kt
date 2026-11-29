@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.ui.more
 
-import cafe.adriel.voyager.core.model.ScreenModel
-import cafe.adriel.voyager.core.model.screenModelScope
+import eu.kanade.presentation.navigation.ScreenModel
+import eu.kanade.presentation.navigation.screenModelScope
 import eu.kanade.tachiyomi.BuildConfig
 import eu.kanade.tachiyomi.data.updater.GITHUB_REPO
 import kotlinx.coroutines.CancellationException
@@ -18,7 +18,7 @@ import tachiyomi.domain.release.service.ReleaseService
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
-internal class UpdateHistoryScreenModel : ScreenModel {
+internal class UpdateHistoryScreenModel : ScreenModel() {
     data class State(
         val releases: List<ReleaseHistoryEntry> = emptyList(),
         val loading: Boolean = true,

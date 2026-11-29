@@ -96,7 +96,7 @@ internal fun StoreDetails(
         val locale = LocalConfiguration.current.locales[0]
         val descriptions =
             entry.addonCandidate?.descriptions
-                ?: (entry.rinRecord?.manifest ?: entry.rinCandidate?.manifest)?.let {
+                ?: (entry.importedRecord?.manifest ?: entry.packageCandidate?.manifest)?.let {
                     it.guide?.descriptions
                         ?: it.addon?.descriptions
                 }.orEmpty()
@@ -107,13 +107,13 @@ internal fun StoreDetails(
         }
         (
             entry.addonCandidate?.hostVersions ?: entry.addon?.hostVersions
-                ?: (entry.rinRecord?.manifest ?: entry.rinCandidate?.manifest)?.takeIf {
+                ?: (entry.importedRecord?.manifest ?: entry.packageCandidate?.manifest)?.takeIf {
                     it.medium in setOf("addon", "guide", "tv")
                 }?.hostVersions
             )?.let {
             eu.kanade.tachiyomi.ui.addon.AddonCompatibilityNotice(it)
         }
-        val layerDeclaration = (entry.rinRecord?.manifest ?: entry.rinCandidate?.manifest)?.mangaLayer
+        val layerDeclaration = (entry.importedRecord?.manifest ?: entry.packageCandidate?.manifest)?.mangaLayer
         if (parentSource != null) {
             Text(
                 stringResource(R.string.store_bridge_for, parentSource.name),
@@ -123,7 +123,7 @@ internal fun StoreDetails(
             bridge?.let { Text(stringResource(it.state.label()), color = c.accent) }
         }
         layerDeclaration?.let { LayerPresentationBlock(it) }
-        if (entry.rinRecord != null) {
+        if (entry.importedRecord != null) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
@@ -257,7 +257,7 @@ internal fun StoreDetails(
         }
         val anime = (entry.anime as? AnimeExtension.Installed)?.sources.orEmpty()
         val manga = (entry.manga as? MangaExtension.Installed)?.sources.orEmpty()
-        val unavailableRin = entry.rinRecord != null &&
+        val unavailableRin = entry.importedRecord != null &&
             entry.enabled &&
             entry.medium !in
             setOf(
@@ -374,7 +374,7 @@ private fun StoreBridgeSection(
             }
         }
         bridges.forEach { bridge ->
-            val record = bridge.entry.rinRecord?.manifest ?: bridge.entry.rinCandidate?.manifest
+            val record = bridge.entry.importedRecord?.manifest ?: bridge.entry.packageCandidate?.manifest
             val summary = record?.mangaLayer?.presentationFor(locale)?.summary
             Surface(
                 onClick = { onOpen(bridge.entry) },

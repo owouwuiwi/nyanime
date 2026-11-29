@@ -15,6 +15,15 @@ import tachiyomi.domain.items.episode.service.getEpisodeSort
 class EpisodeGroupTest {
     private val empty = JsonObject(emptyMap())
     private val group = EpisodeGroup("opaque:a", "First collection", 0)
+
+    @Test fun `alphabetical order follows personal titles and falls back to source names`() {
+        val first = Episode.create().copy(name = "Zebra", customTitle = "Air")
+        val second = Episode.create().copy(name = "Wood")
+        val anime = Anime.create().copy(episodeFlags = Anime.EPISODE_SORTING_ALPHABET)
+
+        assertEquals(listOf(first, second), listOf(second, first).sortedWith(getEpisodeSort(anime, false)))
+        assertEquals(listOf(second, first), listOf(first, second).sortedWith(getEpisodeSort(anime, true)))
+    }
     private fun episode(id: Long, number: Double, group: EpisodeGroup? = null) = Episode.create().copy(
         id = id,
         animeId = 10,

@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.ui.discovery
 
-import cafe.adriel.voyager.core.model.StateScreenModel
-import cafe.adriel.voyager.core.model.screenModelScope
+import eu.kanade.presentation.navigation.StateScreenModel
+import eu.kanade.presentation.navigation.screenModelScope
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.entries.anime.interactor.UpdateAnime
 import eu.kanade.tachiyomi.data.discovery.DiscoveryPlaybackService
@@ -32,9 +32,7 @@ class CatalogDetailScreenModel(
     private val playback: DiscoveryPlaybackService = Injekt.get(),
     private val updateAnime: UpdateAnime = Injekt.get(),
     private val base: BasePreferences = Injekt.get(),
-    private val explorePreview: CatalogAnime? = null,
-    openEpisodes: Boolean = false,
-) : StateScreenModel<CatalogDetailScreenModel.State>(State(details = SectionState(data = explorePreview))) {
+) : StateScreenModel<CatalogDetailScreenModel.State>(State()) {
     private val eventChannel = Channel<Event>(Channel.BUFFERED)
     val events = eventChannel.receiveAsFlow()
     private var loadJob: Job? = null
@@ -43,16 +41,14 @@ class CatalogDetailScreenModel(
 
     init {
         load()
-        if (openEpisodes && explorePreview != null) open()
     }
 
     fun load(refresh: Boolean = false) {
         loadJob?.cancel()
         loadJob = screenModelScope.launch {
             catalog.observeDetails(id, refresh, base.downloadedOnly().get()).collect { result ->
-                val details = if (result.data == null) result.copy(data = explorePreview) else result
-                mutableState.update { it.copy(details = details) }
-                details.data?.let { anime ->
+                mutableState.update { it.copy(details = result) }
+                result.data?.let { anime ->
                     try {
                         val linked = sources.resolve(anime)
                         val episode = linked?.let { playback.nextEpisode(it) }
@@ -78,16 +74,10 @@ class CatalogDetailScreenModel(
                     mutableState.update { it.copy(resolver = true) }
                     search(anime.title)
                 } else {
-                    val linked = if (explorePreview != null) {
-                        smartResolver.resolveExplore(anime)
-                    } else {
-                        smartResolver.resolve(anime) { message -> mutableState.update { it.copy(message = message) } }
+                    val linked = smartResolver.resolve(anime) { message ->
+                        mutableState.update { it.copy(message = message) }
                     }
-                    if (linked != null) {
-                        finish(linked)
-                    } else if (explorePreview != null) {
-                        mutableState.update { it.copy(message = "Nessuna versione verificata. Cerca nelle tue fonti.") }
-                    }
+                    if (linked != null) finish(linked)
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -136,18 +126,9 @@ class CatalogDetailScreenModel(
         screenModelScope.launch {
             mutableState.update { it.copy(busy = true) }
             try {
-                val verified = if (explorePreview != null) {
-                    smartResolver.verifyExplore(catalogAnime, anime)
-                } else {
-                    sources.remember(catalogAnime, anime)
-                    anime
-                }
-                if (verified != null) {
-                    closeResolver()
-                    finish(verified)
-                } else {
-                    mutableState.update { it.copy(message = "La versione non corrisponde al titolo o alla stagione.") }
-                }
+                sources.remember(catalogAnime, anime)
+                closeResolver()
+                finish(anime)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

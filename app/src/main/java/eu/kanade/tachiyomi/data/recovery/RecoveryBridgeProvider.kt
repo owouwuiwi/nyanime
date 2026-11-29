@@ -119,7 +119,7 @@ open class RecoveryBridgeProvider : ContentProvider() {
                             emergency = true,
                         ).backup(Uri.fromFile(verification), BackupOptions.complete())
                         val after = BackupDecoder(ctx).decode(Uri.fromFile(verification))
-                        RecoveryBackupIntegrity.verify(decoded, after)
+                        RecoveryBackupIntegrity.verify(decoded, after, ctx.cacheDir)
                     } finally {
                         verification.delete()
                     }

@@ -30,8 +30,8 @@ fun AddonModeGesture(modifier: Modifier = Modifier, content: @Composable () -> U
     val context = LocalContext.current
     val repository = remember(context) { AddonRepository.get(context) }
     val installed by repository.registry.state.collectAsState()
-    val rin = remember(context) { eu.kanade.tachiyomi.data.rin.RinRepository.get(context) }
-    val bundles by rin.installed.collectAsState()
+    val imported = remember(context) { eu.kanade.tachiyomi.data.imported.ImportedApkRepository.get(context) }
+    val bundles by imported.installed.collectAsState()
     data class Mode(val packageName: String, val label: String, val hold: Long, val hosted: Boolean)
     val addons = installed.filter { it.usable && it.activation?.isMoreAction == false }.map {
         Mode(it.packageName, it.label, requireNotNull(it.activation).holdMillis, false)
@@ -41,7 +41,7 @@ fun AddonModeGesture(modifier: Modifier = Modifier, content: @Composable () -> U
                 it.trusted &&
                 it.manifest.medium == "addon" &&
                 it.manifest.addon?.isLogoHold == true &&
-                eu.kanade.tachiyomi.data.rin.RinRepository.compatible(it.manifest)
+                eu.kanade.tachiyomi.data.imported.ImportedApkRepository.compatible(it.manifest)
         }.map {
             Mode(it.manifest.packageName, it.manifest.name, requireNotNull(it.manifest.addon).holdMillis, true)
         }
@@ -80,7 +80,7 @@ fun AddonModeGesture(modifier: Modifier = Modifier, content: @Composable () -> U
                         } else {
                             scope.launch {
                                 if (addon.hosted) {
-                                    eu.kanade.tachiyomi.data.addon.RinAddonRuntime.open(context, addon.packageName)
+                                    eu.kanade.tachiyomi.data.addon.ImportedAddonRuntime.open(context, addon.packageName)
                                 } else {
                                     repository.open(addon.packageName, context)
                                 }
@@ -102,7 +102,7 @@ fun AddonModeGesture(modifier: Modifier = Modifier, content: @Composable () -> U
                             choosing = false
                             scope.launch {
                                 if (addon.hosted) {
-                                    eu.kanade.tachiyomi.data.addon.RinAddonRuntime.open(context, addon.packageName)
+                                    eu.kanade.tachiyomi.data.addon.ImportedAddonRuntime.open(context, addon.packageName)
                                 } else {
                                     repository.open(addon.packageName, context)
                                 }

@@ -2,6 +2,7 @@ package eu.kanade.presentation.entries.components
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.FlipToBack
 import androidx.compose.material.icons.outlined.SelectAll
@@ -15,12 +16,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.res.stringResource as androidStringResource
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.AppBarActions
 import eu.kanade.presentation.components.AppBarTitle
 import eu.kanade.presentation.components.EntryDownloadDropdownMenu
 import eu.kanade.presentation.entries.DownloadAction
+import eu.kanade.tachiyomi.R
 import kotlinx.collections.immutable.persistentListOf
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
@@ -50,6 +53,11 @@ fun EntryToolbar(
     backgroundAlphaProvider: () -> Float,
     isManga: Boolean,
     modifier: Modifier = Modifier,
+    onEntryMerge: (() -> Unit)? = null,
+    onImportEpisodes: (() -> Unit)? = null,
+    onChangeAudioLanguage: (() -> Unit)? = null,
+    onEditEpisodeTitle: (() -> Unit)? = null,
+    repeatAction: AppBar.OverflowAction? = null,
 ) {
     val isActionMode = actionModeCounter > 0
     AppBar(
@@ -81,6 +89,15 @@ fun EntryToolbar(
             AppBarActions(
                 actions = persistentListOf<AppBar.AppBarAction>().builder().apply {
                     if (isActionMode) {
+                        onEditEpisodeTitle?.let {
+                            add(
+                                AppBar.Action(
+                                    title = androidStringResource(R.string.entry_episode_edit_title),
+                                    icon = Icons.Outlined.Edit,
+                                    onClick = it,
+                                ),
+                            )
+                        }
                         add(
                             AppBar.Action(
                                 title = stringResource(MR.strings.action_select_all),
@@ -122,6 +139,23 @@ fun EntryToolbar(
                             ),
                         )
                     }
+                    if (onChangeAudioLanguage != null) {
+                        add(
+                            AppBar.OverflowAction(
+                                title = androidStringResource(R.string.player_show_audio_language),
+                                onClick = onChangeAudioLanguage,
+                            ),
+                        )
+                    }
+                    if (onImportEpisodes != null) {
+                        add(
+                            AppBar.OverflowAction(
+                                title = androidStringResource(R.string.episode_import_action),
+                                onClick = onImportEpisodes,
+                            ),
+                        )
+                    }
+                    if (repeatAction != null) add(repeatAction)
                     add(
                         AppBar.OverflowAction(
                             title = stringResource(MR.strings.action_webview_refresh),
@@ -129,6 +163,14 @@ fun EntryToolbar(
                         ),
                     )
 
+                    if (onEntryMerge != null) {
+                        add(
+                            AppBar.OverflowAction(
+                                title = androidStringResource(R.string.entry_merge_title),
+                                onClick = onEntryMerge,
+                            ),
+                        )
+                    }
                     if (onClickEditCategory != null) {
                         add(
                             AppBar.OverflowAction(

@@ -1,6 +1,5 @@
 package eu.kanade.presentation.components
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -9,10 +8,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import cafe.adriel.voyager.core.annotation.InternalVoyagerApi
-import cafe.adriel.voyager.core.lifecycle.DisposableEffectIgnoringConfiguration
-import cafe.adriel.voyager.core.screen.Screen
-import cafe.adriel.voyager.navigator.Navigator
+import eu.kanade.presentation.navigation.Screen
+import eu.kanade.presentation.navigation.Navigator
 import eu.kanade.presentation.motion.ModernMotion
 import eu.kanade.presentation.motion.modernMotionEnabled
 import eu.kanade.presentation.theme.LocalNyanimeStyle
@@ -21,7 +18,6 @@ import eu.kanade.presentation.util.isTabletUi
 import tachiyomi.presentation.core.components.AdaptiveSheet as AdaptiveSheetImpl
 import tachiyomi.presentation.core.components.InputAdaptiveSheet as InputAdaptiveSheetImpl
 
-@OptIn(InternalVoyagerApi::class)
 @Composable
 fun NavigatorAdaptiveSheet(
     screen: Screen,
@@ -43,19 +39,6 @@ fun NavigatorAdaptiveSheet(
                     },
                 )
 
-                BackHandler(
-                    enabled = sheetNavigator.size > 1,
-                    onBack = sheetNavigator::pop,
-                )
-            }
-
-            // Make sure screens are disposed no matter what
-            if (sheetNavigator.parent?.disposeBehavior?.disposeNestedNavigators == false) {
-                DisposableEffectIgnoringConfiguration {
-                    onDispose {
-                        sheetNavigator.items.asReversed().forEach(sheetNavigator::dispose)
-                    }
-                }
             }
         },
     )

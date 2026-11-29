@@ -146,10 +146,16 @@ def main() -> None:
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--repository", required=True)
     parser.add_argument("--revision", required=True)
+    parser.add_argument("--previous-revision", help="Source revision of the previous public release")
     args = parser.parse_args()
 
     current = Path("CHANGELOG.md").read_text(encoding="utf-8")
-    previous = previous_tag(args.tag, args.revision)
+    previous = args.previous_revision or previous_tag(args.tag, args.revision)
+    if args.previous_revision:
+        subprocess.run(
+            ["git", "merge-base", "--is-ancestor", args.previous_revision, args.revision],
+            check=True,
+        )
     old = git("show", f"{previous}:CHANGELOG.md") if previous else None
     notes = release_notes(current, old, args.tag)
     if not re.search(r"(?m)^- ", notes):

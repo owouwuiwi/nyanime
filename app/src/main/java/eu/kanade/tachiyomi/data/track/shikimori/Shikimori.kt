@@ -5,11 +5,11 @@ import dev.icerock.moko.resources.StringResource
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.database.models.anime.AnimeTrack
 import eu.kanade.tachiyomi.data.database.models.manga.MangaTrack
-import eu.kanade.tachiyomi.data.track.AnimeTracker
+import eu.kanade.tachiyomi.data.track.AnimeTrackProgressReader
 import eu.kanade.tachiyomi.data.track.BaseTracker
 import eu.kanade.tachiyomi.data.track.DeletableAnimeTracker
 import eu.kanade.tachiyomi.data.track.DeletableMangaTracker
-import eu.kanade.tachiyomi.data.track.MangaTracker
+import eu.kanade.tachiyomi.data.track.MangaTrackProgressReader
 import eu.kanade.tachiyomi.data.track.model.AnimeTrackSearch
 import eu.kanade.tachiyomi.data.track.model.MangaTrackSearch
 import eu.kanade.tachiyomi.data.track.shikimori.dto.SMOAuth
@@ -28,8 +28,8 @@ class Shikimori(id: Long) :
         id,
         "Shikimori",
     ),
-    MangaTracker,
-    AnimeTracker,
+    MangaTrackProgressReader,
+    AnimeTrackProgressReader,
     DeletableMangaTracker,
     DeletableAnimeTracker {
 
@@ -158,21 +158,21 @@ class Shikimori(id: Long) :
         return api.searchAnime(query)
     }
 
-    override suspend fun refresh(track: MangaTrack): MangaTrack {
+    override suspend fun fetchTrackProgress(track: MangaTrack): MangaTrack? {
         api.findLibManga(track, getUsername())?.let { remoteTrack ->
             track.library_id = remoteTrack.library_id
             track.copyPersonalFrom(remoteTrack)
             track.total_chapters = remoteTrack.total_chapters
-        } ?: throw Exception("Could not find manga")
+        } ?: return null
         return track
     }
 
-    override suspend fun refresh(track: AnimeTrack): AnimeTrack {
+    override suspend fun fetchTrackProgress(track: AnimeTrack): AnimeTrack? {
         api.findLibAnime(track, getUsername())?.let { remoteTrack ->
             track.library_id = remoteTrack.library_id
             track.copyPersonalFrom(remoteTrack)
             track.total_episodes = remoteTrack.total_episodes
-        } ?: throw Exception("Could not find anime")
+        } ?: return null
         return track
     }
 

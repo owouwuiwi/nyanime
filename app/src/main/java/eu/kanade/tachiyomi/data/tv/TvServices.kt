@@ -3,10 +3,10 @@ package eu.kanade.tachiyomi.data.tv
 import android.content.Context
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.source.service.SourcePreferences
-import eu.kanade.tachiyomi.data.rin.RinArchive
-import eu.kanade.tachiyomi.data.rin.RinLoading
-import eu.kanade.tachiyomi.data.rin.RinRecord
-import eu.kanade.tachiyomi.data.rin.RinRepository
+import eu.kanade.tachiyomi.data.imported.ExtensionPackageMetadata
+import eu.kanade.tachiyomi.data.imported.ImportedExtensionLoading
+import eu.kanade.tachiyomi.data.imported.ImportedApkRecord
+import eu.kanade.tachiyomi.data.imported.ImportedApkRepository
 import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.network.await
 import eu.kanade.tachiyomi.util.system.ChildFirstPathClassLoader
@@ -54,14 +54,14 @@ class TvServices(context: Context, network: NetworkHelper, preferences: Preferen
         SharingStarted.Eagerly,
         sourcePreferences.showNsfwSource().get(),
     )
-    private val rin = RinRepository.get(context)
+    private val imported = ImportedApkRepository.get(context)
     private val client = network.client.newBuilder().callTimeout(25, TimeUnit.SECONDS).build()
     private val loaded = mutableMapOf<String, List<TvRegistration>>()
     private val layerHttp by lazy(::extensionHttp)
 
     init {
         scope.launch {
-            combine(rin.installed, adultContent) { records, adult ->
+            combine(imported.installed, adultContent) { records, adult ->
                 records to adult
             }.collectLatest { (records, adult) ->
                 val available = mutableListOf<TvRegistration>()
@@ -71,11 +71,11 @@ class TvServices(context: Context, network: NetworkHelper, preferences: Preferen
                         it.trusted &&
                         it.manifest.medium == "tv" &&
                         (!it.manifest.nsfw || adult) &&
-                        RinRepository.compatible(it.manifest)
+                        ImportedApkRepository.compatible(it.manifest)
                 }.forEach { record ->
                     try {
                         val registered = loaded.getOrPut(record.sha256) { load(context.applicationContext, record) }
-                        RinLoading.guard { registry.validate(registered) }
+                        ImportedExtensionLoading.guard { registry.validate(registered) }
                         available += registered
                     } catch (cancelled: CancellationException) {
                         throw cancelled
@@ -105,32 +105,32 @@ class TvServices(context: Context, network: NetworkHelper, preferences: Preferen
         packageName: String,
         revision: String,
     ): TvLayerV1 {
-        val namespace = RinArchive.sha256("$packageName:${source.id}".toByteArray())
+        val namespace = ExtensionPackageMetadata.sha256("$packageName:${source.id}".toByteArray())
         val path = File(appContext.cacheDir, "tv-layers/$namespace")
         return factory.attach(source, layerHttp, TvLayerCache(TvDiskCache(path), revision))
     }
 
-    fun validatePackage(context: Context, record: RinRecord) {
+    fun validatePackage(context: Context, record: ImportedApkRecord) {
         val registrations = load(context, record)
         registry.validate(registrations)
         require(registrations.map { it.source.id }.toSet() == record.manifest.sources.map { it.id }.toSet())
     }
 
-    private fun load(context: Context, record: RinRecord): List<TvRegistration> {
+    private fun load(context: Context, record: ImportedApkRecord): List<TvRegistration> {
         val manifest = record.manifest
         require(manifest.extensionLib == 1.0 && manifest.entryPoints.size == 1)
-        val file = rin.storage.file(record)
+        val file = imported.storage.file(record)
         require(eu.kanade.tachiyomi.extension.ExtensionPackageArchive.verify(context, file, record) == manifest)
         val loader = ChildFirstPathClassLoader(file.absolutePath, null, context.classLoader)
-        val factory = RinLoading.guard {
+        val factory = ImportedExtensionLoading.guard {
             Class.forName(
                 manifest.entryPoints.single(),
                 false,
                 loader,
             ).getDeclaredConstructor().newInstance() as TvSourceFactory
         }
-        val cache = TvDiskCache(File(context.cacheDir, "tv/${RinArchive.sha256(manifest.packageName.toByteArray())}"))
-        val sources = RinLoading.guard { factory.create(extensionHttp(), cache) }
+        val cache = TvDiskCache(File(context.cacheDir, "tv/${ExtensionPackageMetadata.sha256(manifest.packageName.toByteArray())}"))
+        val sources = ImportedExtensionLoading.guard { factory.create(extensionHttp(), cache) }
         require(sources.map { it.id }.toSet() == manifest.sources.map { it.id }.toSet())
         require(sources.map { it.id }.distinct().size == sources.size)
         return sources.map {
@@ -143,7 +143,7 @@ class TvServices(context: Context, network: NetworkHelper, preferences: Preferen
                 signerHistory = record.publisherHistory,
             )
         }.also { registered ->
-            RinLoading.guard { registry.validate(registered) }
+            ImportedExtensionLoading.guard { registry.validate(registered) }
         }
     }
 

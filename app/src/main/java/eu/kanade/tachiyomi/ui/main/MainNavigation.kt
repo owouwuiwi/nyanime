@@ -13,8 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import cafe.adriel.voyager.navigator.Navigator
-import cafe.adriel.voyager.navigator.NavigatorDisposeBehavior
+import eu.kanade.presentation.navigation.Navigator
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.source.anime.interactor.GetAnimeIncognitoState
 import eu.kanade.domain.source.manga.interactor.GetMangaIncognitoState
@@ -71,7 +70,6 @@ internal fun MainNavigation(
     Box(Modifier.fillMaxSize()) {
         Navigator(
             screen = HomeScreen,
-            disposeBehavior = NavigatorDisposeBehavior(disposeNestedNavigators = false, disposeSteps = true),
         ) { navigator ->
             LaunchedEffect(navigator) { onNavigatorReady(navigator) }
             LaunchedEffect(navigator.lastItem) {

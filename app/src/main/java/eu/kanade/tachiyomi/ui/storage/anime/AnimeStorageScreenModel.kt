@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.ui.storage.anime
 
-import cafe.adriel.voyager.core.model.screenModelScope
+import eu.kanade.presentation.navigation.screenModelScope
 import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadCache
 import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadManager
 import eu.kanade.tachiyomi.ui.storage.CommonStorageScreenModel

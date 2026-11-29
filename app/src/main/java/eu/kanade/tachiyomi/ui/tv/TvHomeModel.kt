@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.ui.tv
 
-import cafe.adriel.voyager.core.model.ScreenModel
-import cafe.adriel.voyager.core.model.screenModelScope
+import eu.kanade.presentation.navigation.ScreenModel
+import eu.kanade.presentation.navigation.screenModelScope
 import eu.kanade.tachiyomi.data.tv.TvPersonal
 import eu.kanade.tachiyomi.data.tv.TvRepository
 import eu.kanade.tachiyomi.data.tv.TvSelection
@@ -58,7 +58,7 @@ data class TvHomeState(
 )
 
 /** A screen owns cancellation, so old countries and guide days cannot overwrite the new view. */
-class TvHomeModel(val repository: TvRepository, private val adultContent: StateFlow<Boolean>) : ScreenModel {
+class TvHomeModel(val repository: TvRepository, private val adultContent: StateFlow<Boolean>) : ScreenModel() {
     private val mutable = MutableStateFlow(TvHomeState(personal = repository.preferences.read()))
     val state = mutable.asStateFlow()
     private val catalogues = mutableMapOf<Long, List<TvChannel>>()

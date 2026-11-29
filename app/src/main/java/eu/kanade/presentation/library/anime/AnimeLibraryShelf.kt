@@ -100,7 +100,11 @@ internal fun AnimeLibraryShelf(
                 },
                 onLongClick = { selectedItem, libraryAnime ->
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    if (selection.isEmpty()) menuItem = selectedItem else onSelect(libraryAnime)
+                    when {
+                        !selection.isEmpty() -> onSelect(libraryAnime)
+                        selectedItem.linkedGroup != null -> open(selectedItem)
+                        else -> menuItem = selectedItem
+                    }
                 },
             )
         }
@@ -224,8 +228,8 @@ private fun AnimeShelfRow(
         position = position,
         onClick = { onClick(libraryAnime) },
         onLongClick = { onLongClick(item, libraryAnime) },
-        onContinue = { onContinue(libraryAnime) }.takeIf { libraryAnime.unseenCount > 0 },
-        onDownload = { onDownload(libraryAnime) }.takeIf { libraryAnime.unseenCount > 0 },
+        onContinue = { onContinue(libraryAnime) }.takeIf { libraryAnime.unseenCount > 0 && item.linkedGroup == null },
+        onDownload = { onDownload(libraryAnime) }.takeIf { libraryAnime.unseenCount > 0 && item.linkedGroup == null },
         contentLabels = libraryAnime.anime.genre,
     )
 }

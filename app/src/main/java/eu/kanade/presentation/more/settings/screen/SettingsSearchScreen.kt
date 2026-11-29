@@ -47,8 +47,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import cafe.adriel.voyager.navigator.LocalNavigator
-import cafe.adriel.voyager.navigator.currentOrThrow
+import eu.kanade.presentation.navigation.LocalNavigator
+import eu.kanade.presentation.navigation.currentOrThrow
 import eu.kanade.presentation.components.UpIcon
 import eu.kanade.presentation.more.settings.Preference
 import eu.kanade.presentation.more.settings.screen.player.PlayerSettingsAdvancedScreen
@@ -65,7 +65,7 @@ import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.screens.EmptyScreen
 import tachiyomi.presentation.core.util.runOnEnterKeyPressed
-import cafe.adriel.voyager.core.screen.Screen as VoyagerScreen
+import eu.kanade.presentation.navigation.Screen as DestinationScreen
 
 class SettingsSearchScreen(
     val isPlayer: Boolean = false,
@@ -343,13 +343,13 @@ private val settingScreens = listOf(
 
 private data class SettingsData(
     val title: String,
-    val route: VoyagerScreen,
+    val route: DestinationScreen,
     val contents: List<Preference>,
     val playerSettings: Boolean = false,
 )
 
 private data class SearchResultItem(
-    val route: VoyagerScreen,
+    val route: DestinationScreen,
     val title: String,
     val breadcrumbs: String,
     val highlightKey: String,

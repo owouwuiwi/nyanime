@@ -5,11 +5,11 @@ import dev.icerock.moko.resources.StringResource
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.database.models.anime.AnimeTrack
 import eu.kanade.tachiyomi.data.database.models.manga.MangaTrack
-import eu.kanade.tachiyomi.data.track.AnimeTracker
+import eu.kanade.tachiyomi.data.track.AnimeTrackProgressReader
 import eu.kanade.tachiyomi.data.track.BaseTracker
 import eu.kanade.tachiyomi.data.track.DeletableAnimeTracker
 import eu.kanade.tachiyomi.data.track.DeletableMangaTracker
-import eu.kanade.tachiyomi.data.track.MangaTracker
+import eu.kanade.tachiyomi.data.track.MangaTrackProgressReader
 import eu.kanade.tachiyomi.data.track.kitsu.dto.KitsuOAuth
 import eu.kanade.tachiyomi.data.track.model.AnimeTrackSearch
 import eu.kanade.tachiyomi.data.track.model.MangaTrackSearch
@@ -29,8 +29,8 @@ class Kitsu(id: Long) :
         id,
         "Kitsu",
     ),
-    AnimeTracker,
-    MangaTracker,
+    AnimeTrackProgressReader,
+    MangaTrackProgressReader,
     DeletableMangaTracker,
     DeletableAnimeTracker {
 
@@ -170,6 +170,7 @@ class Kitsu(id: Long) :
         return if (remoteTrack != null) {
             track.copyPersonalFrom(remoteTrack, copyRemotePrivate = false)
             track.remote_id = remoteTrack.remote_id
+            track.tracking_url = remoteTrack.tracking_url
 
             if (track.status != COMPLETED) {
                 track.status = if (hasReadChapters) READING else track.status
@@ -188,6 +189,7 @@ class Kitsu(id: Long) :
         return if (remoteTrack != null) {
             track.copyPersonalFrom(remoteTrack, copyRemotePrivate = false)
             track.remote_id = remoteTrack.remote_id
+            track.tracking_url = remoteTrack.tracking_url
 
             if (track.status != COMPLETED) {
                 track.status = if (hasWatchedEpisodes) WATCHING else track.status
@@ -209,16 +211,18 @@ class Kitsu(id: Long) :
         return api.searchAnime(query)
     }
 
-    override suspend fun refresh(track: MangaTrack): MangaTrack {
-        val remoteTrack = api.getLibManga(track)
+    override suspend fun fetchTrackProgress(track: MangaTrack): MangaTrack? {
+        val remoteTrack = api.getLibManga(track) ?: return null
         track.copyPersonalFrom(remoteTrack)
+        track.tracking_url = remoteTrack.tracking_url
         track.total_chapters = remoteTrack.total_chapters
         return track
     }
 
-    override suspend fun refresh(track: AnimeTrack): AnimeTrack {
-        val remoteTrack = api.getLibAnime(track)
+    override suspend fun fetchTrackProgress(track: AnimeTrack): AnimeTrack? {
+        val remoteTrack = api.getLibAnime(track) ?: return null
         track.copyPersonalFrom(remoteTrack)
+        track.tracking_url = remoteTrack.tracking_url
         track.total_episodes = remoteTrack.total_episodes
         return track
     }

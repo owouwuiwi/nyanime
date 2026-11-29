@@ -16,12 +16,18 @@ licenses retained by its constituent parts. Corresponding source, build
 recipes and license texts accompany the release. This does not reassign
 copyright or remove Apache-2.0 from the original application sources.
 
-Nyanime is derived from AniYomi, Mihon and Tachiyomi. Original attribution
-notices are preserved, including:
+Nyanime integrates the core directly from the official Animetail project. It
+retains selected AnimeNY fixes and preserves the attribution notices of its
+upstream projects:
 
 Copyright (c) 2015 Javier Tomás
 Copyright (c) 2024 Mihon Open Source Project
 Copyright (c) 2024 Aniyomi Open Source Project
+Copyright (c) 2024 The Animetail Open Source Project
+
+AnimeNY and Animetail contributors are credited in the retained Git history
+and source headers. This integration adapts dependency injection and navigation
+to the Nyanime application and interface. See docs/credits.md for revisions.
 
 Inherited file headers, the project history and component-specific notices
 identify further contributors and copyright holders. See docs/credits.md
@@ -29,6 +35,16 @@ and docs/licensing.md for attribution and distribution information.
 
 This NOTICE provides attribution; it does not modify any license, grant
 additional trademark rights or replace third-party license texts.
+
+Metro, Copyright (c) 2025 Zac Sweers, and AndroidX Navigation 3, Copyright
+(c) 2024 The Android Open Source Project, are distributed under the Apache
+License, Version 2.0. The license text is available in the app's open source
+license list and in LICENSE.
+
+AndroidX SQLite uses Apache License 2.0. The SQLite engine is in the public
+domain. The SQLDelight AndroidX Driver 0.2.2, Copyright (c) 2024 Eliezer
+Graber, is distributed under the MIT License. Its original license is
+included in app/src/main/assets/licenses and in the app's license list.
 
 AndroidLiquidGlass (Backdrop) 2.0.1, Copyright 2025 Kyant, and Kyant Shapes
 1.2.1, Copyright 2026 Kyant, are distributed under the Apache License,

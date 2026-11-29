@@ -25,8 +25,8 @@ fun getEpisodeSort(anime: Anime, sortDescending: Boolean = anime.sortDescending(
             false -> { e1, e2 -> e1.dateUpload.compareTo(e2.dateUpload) }
         }
         Anime.EPISODE_SORTING_ALPHABET -> when (sortDescending) {
-            true -> { e1, e2 -> e2.name.compareToWithCollator(e1.name) }
-            false -> { e1, e2 -> e1.name.compareToWithCollator(e2.name) }
+            true -> { e1, e2 -> e2.displayName.compareToWithCollator(e1.displayName) }
+            false -> { e1, e2 -> e1.displayName.compareToWithCollator(e2.displayName) }
         }
         else -> throw NotImplementedError("Invalid episode sorting method: ${anime.sorting}")
     }

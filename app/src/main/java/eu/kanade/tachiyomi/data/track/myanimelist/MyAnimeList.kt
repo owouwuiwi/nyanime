@@ -5,11 +5,11 @@ import dev.icerock.moko.resources.StringResource
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.database.models.anime.AnimeTrack
 import eu.kanade.tachiyomi.data.database.models.manga.MangaTrack
-import eu.kanade.tachiyomi.data.track.AnimeTracker
+import eu.kanade.tachiyomi.data.track.AnimeTrackProgressReader
 import eu.kanade.tachiyomi.data.track.BaseTracker
 import eu.kanade.tachiyomi.data.track.DeletableAnimeTracker
 import eu.kanade.tachiyomi.data.track.DeletableMangaTracker
-import eu.kanade.tachiyomi.data.track.MangaTracker
+import eu.kanade.tachiyomi.data.track.MangaTrackProgressReader
 import eu.kanade.tachiyomi.data.track.model.AnimeTrackSearch
 import eu.kanade.tachiyomi.data.track.model.MangaTrackSearch
 import eu.kanade.tachiyomi.data.track.myanimelist.dto.MALOAuth
@@ -27,8 +27,8 @@ class MyAnimeList(id: Long) :
         id,
         "MyAnimeList",
     ),
-    MangaTracker,
-    AnimeTracker,
+    MangaTrackProgressReader,
+    AnimeTrackProgressReader,
     DeletableMangaTracker,
     DeletableAnimeTracker {
 
@@ -239,12 +239,16 @@ class MyAnimeList(id: Long) :
     }
 
     override suspend fun refresh(track: MangaTrack): MangaTrack {
-        return api.findListItem(track) ?: add(track)
+        return fetchTrackProgress(track) ?: add(track)
     }
 
+    override suspend fun fetchTrackProgress(track: MangaTrack): MangaTrack? = api.findListItem(track)
+
     override suspend fun refresh(track: AnimeTrack): AnimeTrack {
-        return api.findListItem(track) ?: add(track)
+        return fetchTrackProgress(track) ?: add(track)
     }
+
+    override suspend fun fetchTrackProgress(track: AnimeTrack): AnimeTrack? = api.findListItem(track)
 
     override suspend fun login(username: String, password: String) = login(password)
 

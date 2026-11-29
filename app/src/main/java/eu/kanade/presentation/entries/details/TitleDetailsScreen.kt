@@ -184,6 +184,7 @@ internal fun TitleDetailsScreen(
     onShare: (() -> Unit)? = null,
     onEditCategories: (() -> Unit)? = null,
     onTracking: (() -> Unit)? = null,
+    showInformationAction: Boolean = false,
     trackingSubject: TrackingSubject? = null,
     onSource: (() -> Unit)? = null,
     snackbar: SnackbarHostState = remember { SnackbarHostState() },
@@ -487,11 +488,16 @@ internal fun TitleDetailsScreen(
                                                 enabled = enabled,
                                             )
                                         }
+                                        if (showInformationAction && enabled) {
+                                            eu.kanade.presentation.entries.components.EntryInformationButton(
+                                                onClick = { changeTab(1) },
+                                            )
+                                        }
                                         follow()
                                     }
                                     Spacer(Modifier.height(14.dp))
                                     DetailProgress(manga, completedCount, totalCount, loading)
-                                    if (onTracking != null) {
+                                    if (!showInformationAction && onTracking != null) {
                                         Spacer(Modifier.height(12.dp))
                                         DetailLoadingSlot(
                                             loading,

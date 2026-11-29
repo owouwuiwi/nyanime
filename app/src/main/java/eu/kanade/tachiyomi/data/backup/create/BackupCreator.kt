@@ -2,6 +2,11 @@ package eu.kanade.tachiyomi.data.backup.create
 
 import android.content.Context
 import android.net.Uri
+import eu.kanade.tachiyomi.data.backup.EntryMergeBackup
+import eu.kanade.tachiyomi.data.backup.includeLinkedBackupEntries
+import eu.kanade.tachiyomi.data.backup.models.backupEntryMerges
+import tachiyomi.domain.entries.merge.model.MergeEntryRef
+import tachiyomi.domain.entries.merge.model.MergeMedia
 import com.hippo.unifile.UniFile
 import eu.kanade.tachiyomi.BuildConfig
 import eu.kanade.tachiyomi.animesource.model.FetchType
@@ -18,6 +23,8 @@ import eu.kanade.tachiyomi.data.backup.create.creators.MangaExtensionRepoBackupC
 import eu.kanade.tachiyomi.data.backup.create.creators.MangaSourcesBackupCreator
 import eu.kanade.tachiyomi.data.backup.create.creators.PreferenceBackupCreator
 import eu.kanade.tachiyomi.data.backup.models.Backup
+import eu.kanade.tachiyomi.data.backup.models.repeatEntries
+import eu.kanade.tachiyomi.data.track.repeat.RepeatSessions
 import eu.kanade.tachiyomi.data.backup.models.BackupAnime
 import eu.kanade.tachiyomi.data.backup.models.BackupAnimeSource
 import eu.kanade.tachiyomi.data.backup.models.BackupCategory
@@ -154,8 +161,12 @@ class BackupCreator(
                     .mapNotNull {
                         mangaRepository.getMangaByUrlAndSourceId(it.url, it.source)
                     }
-            val animeEntries =
-                getAnimeFavorites.await() + nonFavoriteAnime + hiddenAnime + followedAnime
+            val entryGroups = if (options.libraryEntries) EntryMergeBackup().snapshot() else emptyList()
+            val animeEntries = includeLinkedBackupEntries(
+                getAnimeFavorites.await() + nonFavoriteAnime + hiddenAnime + followedAnime,
+                entryGroups.filter { it.media == MergeMedia.Anime },
+                { anime -> anime.url.takeIf(String::isNotBlank)?.let { MergeEntryRef(anime.source, it) } },
+            ) { member -> animeRepository.getAnimeByUrlAndSourceId(member.url, member.sourceId) }
             val seasons =
                 animeEntries
                     .filter { it.fetchType == FetchType.Seasons }
@@ -169,18 +180,22 @@ class BackupCreator(
                 } else {
                     emptyList()
                 }
-            val backupManga =
-                backupMangas(
-                    (getMangaFavorites.await() + nonFavoriteManga + followedManga).distinctBy {
-                        it.id
-                    },
-                    options,
-                )
+            val mangaEntries = includeLinkedBackupEntries(
+                getMangaFavorites.await() + nonFavoriteManga + followedManga,
+                entryGroups.filter { it.media == MergeMedia.Manga },
+                { manga -> manga.url.takeIf(String::isNotBlank)?.let { MergeEntryRef(manga.source, it) } },
+            ) { member -> mangaRepository.getMangaByUrlAndSourceId(member.url, member.sourceId) }
+            val backupManga = backupMangas(mangaEntries.distinctBy { it.id }, options)
 
             val guidedTitles = backupManga.mapTo(hashSetOf()) { it.source to it.url }
             val backup =
                 Backup(
                     backupManga = backupManga,
+                    repeatSessions = if (options.libraryEntries && options.history) {
+                        Injekt.get<RepeatSessions>().snapshot(repeatEntries(backupAnime, backupManga))
+                    } else {
+                        emptyList()
+                    },
                     novelMetadata = it.lorelore.nyanime.novel.NovelBackup.create(context, options),
                     readerSpreads =
                     if (options.appSettings) {
@@ -218,6 +233,15 @@ class BackupCreator(
                     backupAnimeExtensionStores = backupAnimeExtensionStores(options),
                     backupCustomButton = backupCustomButtons(options),
                     backupHiddenResume = hiddenResume,
+                    backupEntryMerges = if (entryGroups.isEmpty()) {
+                        emptyList()
+                    } else {
+                        backupEntryMerges(
+                            entryGroups,
+                            backupManga.filter { it.url.isNotBlank() }.mapTo(hashSetOf()) { MergeEntryRef(it.source, it.url) },
+                            backupAnime.filter { it.url.isNotBlank() }.mapTo(hashSetOf()) { MergeEntryRef(it.source, it.url) },
+                        )
+                    },
                     releaseSubscriptions = subscriptions,
                     newsState =
                     if (options.appSettings) {

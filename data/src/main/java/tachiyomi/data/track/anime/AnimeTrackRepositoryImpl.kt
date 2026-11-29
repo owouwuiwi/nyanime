@@ -1,5 +1,6 @@
 package tachiyomi.data.track.anime
 
+import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import kotlinx.coroutines.flow.Flow
 import tachiyomi.data.handlers.anime.AnimeDatabaseHandler
 import tachiyomi.domain.track.anime.model.AnimeTrack
@@ -47,7 +48,7 @@ class AnimeTrackRepositoryImpl(
     override suspend fun updateIfUnchanged(expected: AnimeTrack, updated: AnimeTrack): Boolean = handler.await(
         inTransaction = true,
     ) {
-        val current = anime_syncQueries.getTrackByAnimeId(expected.id, AnimeTrackMapper::mapTrack).executeAsOneOrNull()
+        val current = anime_syncQueries.getTrackByAnimeId(expected.id, AnimeTrackMapper::mapTrack).awaitAsOneOrNull()
         if (current != expected ||
             updated.id != expected.id ||
             updated.remoteId != expected.remoteId ||

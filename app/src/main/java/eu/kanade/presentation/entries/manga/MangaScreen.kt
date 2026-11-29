@@ -26,15 +26,20 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.SmallExtendedFloatingActionButton
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.animateFloatingActionButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,42 +53,42 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastAll
 import androidx.compose.ui.util.fastAny
 import androidx.compose.ui.util.fastMap
-import cafe.adriel.voyager.navigator.LocalNavigator
-import cafe.adriel.voyager.navigator.currentOrThrow
+import eu.kanade.presentation.navigation.LocalNavigator
+import eu.kanade.presentation.navigation.currentOrThrow
 import eu.kanade.presentation.components.relativeDateTimeText
-import eu.kanade.presentation.discovery.manga.MangaSourceAction
+import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.entries.DownloadAction
 import eu.kanade.presentation.entries.EntryScreenItem
 import eu.kanade.presentation.entries.components.EntryBottomActionMenu
+import eu.kanade.presentation.entries.components.EntryInformationDialog
 import eu.kanade.presentation.entries.components.EntryToolbar
 import eu.kanade.presentation.entries.components.ItemHeader
 import eu.kanade.presentation.entries.components.MissingItemCountListItem
+import eu.kanade.presentation.entries.components.rememberRepeatMenuAction
 import eu.kanade.presentation.entries.manga.components.ChapterDownloadAction
-import eu.kanade.presentation.entries.manga.components.ExpandableMangaDescription
 import eu.kanade.presentation.entries.manga.components.MangaActionRow
-import eu.kanade.presentation.entries.manga.components.MangaAnimeContinuityCard
 import eu.kanade.presentation.entries.manga.components.MangaChapterListItem
 import eu.kanade.presentation.entries.manga.components.MangaInfoBox
 import eu.kanade.presentation.privacy.contentPrivacyRegion
 import eu.kanade.presentation.privacy.nsfwPrivacy
 import eu.kanade.presentation.share.ContentShareDialog
 import eu.kanade.presentation.util.formatChapterNumber
-import eu.kanade.tachiyomi.data.discovery.MangaHomeItem
 import eu.kanade.tachiyomi.data.download.manga.model.MangaDownload
 import eu.kanade.tachiyomi.data.share.ContentLink
 import eu.kanade.tachiyomi.data.share.SharedMedium
-import eu.kanade.tachiyomi.data.track.MangaAnimeContinuity
+import eu.kanade.tachiyomi.data.track.repeat.RepeatEntry
+import eu.kanade.tachiyomi.data.track.repeat.RepeatKind
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.manga.getNameForMangaInfo
 import eu.kanade.tachiyomi.ui.browse.manga.extension.details.MangaSourcePreferencesScreen
 import eu.kanade.tachiyomi.ui.entries.manga.ChapterList
 import eu.kanade.tachiyomi.ui.entries.manga.MangaScreenModel
 import eu.kanade.tachiyomi.ui.privacy.PrivacyArea
-import eu.kanade.tachiyomi.util.system.copyToClipboard
 import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.domain.items.chapter.model.Chapter
 import tachiyomi.domain.items.chapter.service.missingChaptersCount
+import tachiyomi.domain.items.chapter.service.getChapterSort
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.source.manga.model.StubMangaSource
 import tachiyomi.i18n.MR
@@ -99,6 +104,8 @@ import java.time.Instant
 
 @Composable
 fun MangaScreen(
+    animetailLayout: Boolean,
+    relatedManga: @Composable () -> Unit,
     state: MangaScreenModel.State.Success,
     onOpenAnime: (Anime) -> Unit,
     onSearchAnime: (String) -> Unit,
@@ -123,6 +130,7 @@ fun MangaScreen(
     onChapterGroupsClicked: () -> Unit,
     onRefresh: () -> Unit,
     onContinueReading: () -> Unit,
+    onOpenRepeatChapter: (Chapter, String) -> Unit,
     onSearch: (query: String, global: Boolean) -> Unit,
 
     // For cover dialog
@@ -131,6 +139,7 @@ fun MangaScreen(
     // For top action menu
     onShareClicked: (() -> Unit)?,
     onDownloadActionClicked: ((DownloadAction) -> Unit)?,
+    onEntryMerge: (() -> Unit)? = null,
     onEditCategoryClicked: (() -> Unit)?,
     onEditFetchIntervalClicked: (() -> Unit)?,
     onMigrateClicked: (() -> Unit)?,
@@ -161,12 +170,24 @@ fun MangaScreen(
     } else {
         null
     }
-    if (eu.kanade.presentation.theme.LocalNyanimeStyle.current) {
+    val visibleChapters = state.processedChapters
+    val orderedChapters = remember(state.manga, visibleChapters) {
+        visibleChapters.map { it.chapter }.sortedWith(getChapterSort(state.manga, sortDescending = false))
+    }
+    val repeatAction = rememberRepeatMenuAction(
+        RepeatEntry(RepeatKind.Manga, state.manga.source, state.manga.url),
+        orderedChapters,
+        Chapter::url,
+        onOpenRepeatChapter,
+    )
+    val information: @Composable () -> Unit = {
+        MangaEntryInformation(state, relatedManga, onSearch, onTagSearch, onOpenAnime, onSearchAnime, onRetryAnime)
+    }
+    if (!animetailLayout && eu.kanade.presentation.theme.LocalNyanimeStyle.current) {
         MangaDetailsScreen(
+            information = information,
+            repeatAction = repeatAction,
             state = state,
-            onOpenAnime = onOpenAnime,
-            onSearchAnime = onSearchAnime,
-            onRetryAnime = onRetryAnime,
             snackbarHostState = snackbarHostState,
             nextUpdate = nextUpdate,
             chapterSwipeStartAction = chapterSwipeStartAction,
@@ -178,7 +199,6 @@ fun MangaScreen(
             onWebViewClicked = onWebViewClicked,
             onWebViewLongClicked = onWebViewLongClicked,
             onTrackingClicked = onTrackingClicked,
-            onTagSearch = onTagSearch,
             onFilterButtonClicked = onFilterButtonClicked,
             chapterGroupControl = chapterGroupControl,
             onRefresh = onRefresh,
@@ -187,6 +207,7 @@ fun MangaScreen(
             onCoverClicked = onCoverClicked,
             onShareClicked = onShareClicked,
             onDownloadActionClicked = onDownloadActionClicked,
+            onEntryMerge = onEntryMerge,
             onEditCategoryClicked = onEditCategoryClicked,
             onEditFetchIntervalClicked = onEditFetchIntervalClicked,
             onMigrateClicked = onMigrateClicked,
@@ -199,13 +220,10 @@ fun MangaScreen(
         return
     }
 
-    val context = LocalContext.current
-    val onCopyTagToClipboard: (tag: String) -> Unit = {
-        if (it.isNotEmpty()) {
-            context.copyToClipboard(it, it)
-        }
+    var showingInformation by rememberSaveable(state.manga.id) { mutableStateOf(false) }
+    if (showingInformation) {
+        EntryInformationDialog(state.manga.title, { showingInformation = false }, information)
     }
-
     val navigator = LocalNavigator.currentOrThrow
     val onSettingsClicked: (() -> Unit)? = {
         navigator.push(MangaSourcePreferencesScreen(state.source.id))
@@ -213,10 +231,10 @@ fun MangaScreen(
 
     if (!isTabletUi) {
         MangaScreenSmallImpl(
+            onInformationClicked = { showingInformation = true },
+            animetailLayout = animetailLayout,
+            repeatAction = repeatAction,
             state = state,
-            onOpenAnime = onOpenAnime,
-            onSearchAnime = onSearchAnime,
-            onRetryAnime = onRetryAnime,
             snackbarHostState = snackbarHostState,
             nextUpdate = nextUpdate,
             chapterSwipeStartAction = chapterSwipeStartAction,
@@ -228,8 +246,6 @@ fun MangaScreen(
             onWebViewClicked = onWebViewClicked,
             onWebViewLongClicked = onWebViewLongClicked,
             onTrackingClicked = onTrackingClicked,
-            onTagSearch = onTagSearch,
-            onCopyTagToClipboard = onCopyTagToClipboard,
             onFilterClicked = onFilterButtonClicked,
             chapterGroupControl = chapterGroupControl,
             onRefresh = onRefresh,
@@ -238,6 +254,7 @@ fun MangaScreen(
             onCoverClicked = onCoverClicked,
             onShareClicked = onShareClicked,
             onDownloadActionClicked = onDownloadActionClicked,
+            onEntryMerge = onEntryMerge,
             onEditCategoryClicked = onEditCategoryClicked,
             onEditIntervalClicked = onEditFetchIntervalClicked,
             onMigrateClicked = onMigrateClicked,
@@ -253,10 +270,10 @@ fun MangaScreen(
         )
     } else {
         MangaScreenLargeImpl(
+            onInformationClicked = { showingInformation = true },
+            animetailLayout = animetailLayout,
+            repeatAction = repeatAction,
             state = state,
-            onOpenAnime = onOpenAnime,
-            onSearchAnime = onSearchAnime,
-            onRetryAnime = onRetryAnime,
             snackbarHostState = snackbarHostState,
             chapterSwipeStartAction = chapterSwipeStartAction,
             chapterSwipeEndAction = chapterSwipeEndAction,
@@ -268,8 +285,6 @@ fun MangaScreen(
             onWebViewClicked = onWebViewClicked,
             onWebViewLongClicked = onWebViewLongClicked,
             onTrackingClicked = onTrackingClicked,
-            onTagSearch = onTagSearch,
-            onCopyTagToClipboard = onCopyTagToClipboard,
             onFilterButtonClicked = onFilterButtonClicked,
             chapterGroupControl = chapterGroupControl,
             onRefresh = onRefresh,
@@ -278,6 +293,7 @@ fun MangaScreen(
             onCoverClicked = onCoverClicked,
             onShareClicked = onShareClicked,
             onDownloadActionClicked = onDownloadActionClicked,
+            onEntryMerge = onEntryMerge,
             onEditCategoryClicked = onEditCategoryClicked,
             onEditIntervalClicked = onEditFetchIntervalClicked,
             onMigrateClicked = onMigrateClicked,
@@ -296,10 +312,10 @@ fun MangaScreen(
 
 @Composable
 private fun MangaScreenSmallImpl(
+    onInformationClicked: () -> Unit,
+    animetailLayout: Boolean,
+    repeatAction: AppBar.OverflowAction?,
     state: MangaScreenModel.State.Success,
-    onOpenAnime: (Anime) -> Unit,
-    onSearchAnime: (String) -> Unit,
-    onRetryAnime: () -> Unit,
     snackbarHostState: SnackbarHostState,
     nextUpdate: Instant?,
     chapterSwipeStartAction: LibraryPreferences.ChapterSwipeAction,
@@ -313,8 +329,6 @@ private fun MangaScreenSmallImpl(
     onTrackingClicked: () -> Unit,
 
     // For tags menu
-    onTagSearch: (String) -> Unit,
-    onCopyTagToClipboard: (tag: String) -> Unit,
 
     onFilterClicked: () -> Unit,
     chapterGroupControl: (@Composable () -> Unit)?,
@@ -328,6 +342,7 @@ private fun MangaScreenSmallImpl(
     // For top action menu
     onShareClicked: (() -> Unit)?,
     onDownloadActionClicked: ((DownloadAction) -> Unit)?,
+    onEntryMerge: (() -> Unit)? = null,
     onEditCategoryClicked: (() -> Unit)?,
     onEditIntervalClicked: (() -> Unit)?,
     onMigrateClicked: (() -> Unit)?,
@@ -357,13 +372,7 @@ private fun MangaScreenSmallImpl(
         )
     }
 
-    BackHandler(onBack = {
-        if (isAnySelected) {
-            onAllChapterSelected(false)
-        } else {
-            navigateUp()
-        }
-    })
+    BackHandler(enabled = isAnySelected) { onAllChapterSelected(false) }
 
     Scaffold(
         modifier = Modifier.contentPrivacyRegion(PrivacyArea.DETAILS, state.manga).nsfwPrivacy(state.manga),
@@ -386,12 +395,14 @@ private fun MangaScreenSmallImpl(
                 label = "Top Bar Background",
             )
             EntryToolbar(
+                repeatAction = repeatAction,
                 title = state.manga.title,
                 hasFilters = state.filterActive,
                 navigateUp = navigateUp,
                 onClickFilter = onFilterClicked,
                 onClickShare = onShareClicked,
                 onClickDownload = onDownloadActionClicked,
+                onEntryMerge = onEntryMerge,
                 onClickEditCategory = onEditCategoryClicked,
                 onClickRefresh = onRefresh,
                 onClickMigrate = onMigrateClicked,
@@ -425,28 +436,13 @@ private fun MangaScreenSmallImpl(
         },
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         floatingActionButton = {
-            val isFABVisible = remember(chapters) {
-                chapters.fastAny { !it.chapter.read } && !isAnySelected
-            }
-            AnimatedVisibility(
-                visible = isFABVisible,
-                enter = fadeIn(),
-                exit = fadeOut(),
-            ) {
-                ExtendedFloatingActionButton(
-                    text = {
-                        val isReading = remember(state.chapters) {
-                            state.chapters.fastAny { it.chapter.read }
-                        }
-                        Text(
-                            text = stringResource(if (isReading) MR.strings.action_resume else MR.strings.action_start),
-                        )
-                    },
-                    icon = { Icon(imageVector = Icons.Filled.PlayArrow, contentDescription = null) },
-                    onClick = onContinueReading,
-                    expanded = chapterListState.shouldExpandFAB(),
-                )
-            }
+            MangaReadingAction(
+                animetailLayout = animetailLayout,
+                visible = !isAnySelected && chapters.fastAny { !it.chapter.read },
+                reading = state.chapters.fastAny { it.chapter.read },
+                expanded = chapterListState.shouldExpandFAB(),
+                onClick = onContinueReading,
+            )
         },
     ) { contentPadding ->
         val topPadding = contentPadding.calculateTopPadding()
@@ -477,6 +473,7 @@ private fun MangaScreenSmallImpl(
                         contentType = EntryScreenItem.INFO_BOX,
                     ) {
                         MangaInfoBox(
+                            animetailLayout = animetailLayout,
                             isTabletUi = false,
                             appBarPadding = topPadding,
                             manga = state.manga,
@@ -491,11 +488,6 @@ private fun MangaScreenSmallImpl(
                         key = EntryScreenItem.ACTION_ROW,
                         contentType = EntryScreenItem.ACTION_ROW,
                     ) {
-                        MangaSourceAction(
-                            MangaHomeItem(state.manga),
-                            Modifier.padding(horizontal = 16.dp),
-                            discover = true,
-                        )
                         MangaActionRow(
                             entryId = state.manga.id,
                             automaticFollowed =
@@ -510,29 +502,9 @@ private fun MangaScreenSmallImpl(
                             onWebViewClicked = onWebViewClicked,
                             onWebViewLongClicked = onWebViewLongClicked,
                             onTrackingClicked = onTrackingClicked,
+                            onInformationClicked = onInformationClicked,
                             onEditIntervalClicked = onEditIntervalClicked,
                             onEditCategory = onEditCategoryClicked,
-                        )
-                    }
-
-                    if (state.animeContinuity is MangaAnimeContinuity.Result.Found ||
-                        state.animeContinuity == MangaAnimeContinuity.Result.Unavailable
-                    ) {
-                        item(key = "anime-continuity", contentType = "anime-continuity") {
-                            MangaAnimeContinuityCard(state.animeContinuity, onOpenAnime, onSearchAnime, onRetryAnime)
-                        }
-                    }
-
-                    item(
-                        key = EntryScreenItem.DESCRIPTION_WITH_TAG,
-                        contentType = EntryScreenItem.DESCRIPTION_WITH_TAG,
-                    ) {
-                        ExpandableMangaDescription(
-                            defaultExpandState = state.isFromSource,
-                            description = state.manga.description,
-                            tagsProvider = { state.manga.genre },
-                            onTagSearch = onTagSearch,
-                            onCopyTagToClipboard = onCopyTagToClipboard,
                         )
                     }
 
@@ -561,11 +533,11 @@ private fun MangaScreenSmallImpl(
 }
 
 @Composable
-fun MangaScreenLargeImpl(
+private fun MangaScreenLargeImpl(
+    onInformationClicked: () -> Unit,
+    animetailLayout: Boolean,
+    repeatAction: AppBar.OverflowAction?,
     state: MangaScreenModel.State.Success,
-    onOpenAnime: (Anime) -> Unit,
-    onSearchAnime: (String) -> Unit,
-    onRetryAnime: () -> Unit,
     snackbarHostState: SnackbarHostState,
     nextUpdate: Instant?,
     chapterSwipeStartAction: LibraryPreferences.ChapterSwipeAction,
@@ -579,8 +551,6 @@ fun MangaScreenLargeImpl(
     onTrackingClicked: () -> Unit,
 
     // For tags menu
-    onTagSearch: (String) -> Unit,
-    onCopyTagToClipboard: (tag: String) -> Unit,
 
     onFilterButtonClicked: () -> Unit,
     chapterGroupControl: (@Composable () -> Unit)?,
@@ -594,6 +564,7 @@ fun MangaScreenLargeImpl(
     // For top action menu
     onShareClicked: (() -> Unit)?,
     onDownloadActionClicked: ((DownloadAction) -> Unit)?,
+    onEntryMerge: (() -> Unit)? = null,
     onEditCategoryClicked: (() -> Unit)?,
     onEditIntervalClicked: (() -> Unit)?,
     onMigrateClicked: (() -> Unit)?,
@@ -629,13 +600,7 @@ fun MangaScreenLargeImpl(
 
     val chapterListState = rememberLazyListState()
 
-    BackHandler(onBack = {
-        if (isAnySelected) {
-            onAllChapterSelected(false)
-        } else {
-            navigateUp()
-        }
-    })
+    BackHandler(enabled = isAnySelected) { onAllChapterSelected(false) }
 
     Scaffold(
         modifier = Modifier.contentPrivacyRegion(PrivacyArea.DETAILS, state.manga).nsfwPrivacy(state.manga),
@@ -644,6 +609,7 @@ fun MangaScreenLargeImpl(
                 chapters.count { it.selected }
             }
             EntryToolbar(
+                repeatAction = repeatAction,
                 modifier = Modifier.onSizeChanged { topBarHeight = it.height },
                 title = state.manga.title,
                 hasFilters = state.filterActive,
@@ -651,6 +617,7 @@ fun MangaScreenLargeImpl(
                 onClickFilter = onFilterButtonClicked,
                 onClickShare = onShareClicked,
                 onClickDownload = onDownloadActionClicked,
+                onEntryMerge = onEntryMerge,
                 onClickEditCategory = onEditCategoryClicked,
                 onClickRefresh = onRefresh,
                 onClickMigrate = onMigrateClicked,
@@ -689,30 +656,13 @@ fun MangaScreenLargeImpl(
         },
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         floatingActionButton = {
-            val isFABVisible = remember(chapters) {
-                chapters.fastAny { !it.chapter.read } && !isAnySelected
-            }
-            AnimatedVisibility(
-                visible = isFABVisible,
-                enter = fadeIn(),
-                exit = fadeOut(),
-            ) {
-                ExtendedFloatingActionButton(
-                    text = {
-                        val isReading = remember(state.chapters) {
-                            state.chapters.fastAny { it.chapter.read }
-                        }
-                        Text(
-                            text = stringResource(
-                                if (isReading) MR.strings.action_resume else MR.strings.action_start,
-                            ),
-                        )
-                    },
-                    icon = { Icon(imageVector = Icons.Filled.PlayArrow, contentDescription = null) },
-                    onClick = onContinueReading,
-                    expanded = chapterListState.shouldExpandFAB(),
-                )
-            }
+            MangaReadingAction(
+                animetailLayout = animetailLayout,
+                visible = !isAnySelected && chapters.fastAny { !it.chapter.read },
+                reading = state.chapters.fastAny { it.chapter.read },
+                expanded = chapterListState.shouldExpandFAB(),
+                onClick = onContinueReading,
+            )
         },
     ) { contentPadding ->
         PullRefresh(
@@ -737,6 +687,7 @@ fun MangaScreenLargeImpl(
                             .padding(bottom = contentPadding.calculateBottomPadding()),
                     ) {
                         MangaInfoBox(
+                            animetailLayout = animetailLayout,
                             isTabletUi = true,
                             appBarPadding = contentPadding.calculateTopPadding(),
                             manga = state.manga,
@@ -745,7 +696,6 @@ fun MangaScreenLargeImpl(
                             onCoverClick = onCoverClicked,
                             doSearch = onSearch,
                         )
-                        MangaSourceAction(MangaHomeItem(state.manga), discover = true)
                         MangaActionRow(
                             entryId = state.manga.id,
                             automaticFollowed =
@@ -760,16 +710,9 @@ fun MangaScreenLargeImpl(
                             onWebViewClicked = onWebViewClicked,
                             onWebViewLongClicked = onWebViewLongClicked,
                             onTrackingClicked = onTrackingClicked,
+                            onInformationClicked = onInformationClicked,
                             onEditIntervalClicked = onEditIntervalClicked,
                             onEditCategory = onEditCategoryClicked,
-                        )
-                        MangaAnimeContinuityCard(state.animeContinuity, onOpenAnime, onSearchAnime, onRetryAnime)
-                        ExpandableMangaDescription(
-                            defaultExpandState = true,
-                            description = state.manga.description,
-                            tagsProvider = { state.manga.genre },
-                            onTagSearch = onTagSearch,
-                            onCopyTagToClipboard = onCopyTagToClipboard,
                         )
                     }
                 },
@@ -810,6 +753,36 @@ fun MangaScreenLargeImpl(
                     }
                 },
             )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun MangaReadingAction(
+    animetailLayout: Boolean,
+    visible: Boolean,
+    reading: Boolean,
+    expanded: Boolean,
+    onClick: () -> Unit,
+) {
+    val label = stringResource(if (reading) MR.strings.action_resume else MR.strings.action_start)
+    val text: @Composable () -> Unit = { Text(label) }
+    val icon: @Composable () -> Unit = { Icon(Icons.Filled.PlayArrow, contentDescription = null) }
+    if (animetailLayout) {
+        SmallExtendedFloatingActionButton(
+            text = text,
+            icon = icon,
+            onClick = onClick,
+            expanded = expanded,
+            modifier = Modifier.animateFloatingActionButton(
+                visible = visible,
+                alignment = Alignment.BottomEnd,
+            ),
+        )
+    } else {
+        AnimatedVisibility(visible = visible, enter = fadeIn(), exit = fadeOut()) {
+            ExtendedFloatingActionButton(text = text, icon = icon, onClick = onClick, expanded = expanded)
         }
     }
 }

@@ -8,6 +8,7 @@ import eu.kanade.tachiyomi.data.database.models.anime.AnimeTrack
 import eu.kanade.tachiyomi.data.track.model.AnimeTrackSearch
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.coroutines.CancellationException
 import logcat.LogPriority
 import tachiyomi.core.common.util.lang.withIOContext
 import tachiyomi.core.common.util.lang.withUIContext
@@ -48,6 +49,8 @@ interface AnimeTracker {
 
     suspend fun update(track: AnimeTrack, didWatchEpisode: Boolean = false): AnimeTrack
 
+    suspend fun updateEditedEpisodeProgress(track: AnimeTrack, previousProgress: Double): AnimeTrack = update(track)
+
     suspend fun bind(track: AnimeTrack, hasSeenEpisodes: Boolean = false): AnimeTrack
 
     suspend fun searchAnime(query: String): List<AnimeTrackSearch>
@@ -73,6 +76,7 @@ interface AnimeTracker {
     }
 
     suspend fun setRemoteLastEpisodeSeen(track: AnimeTrack, episodeNumber: Int) {
+        val previousProgress = track.last_episode_seen
         if (track.last_episode_seen == 0.0 &&
             track.last_episode_seen < episodeNumber &&
             track.status != getRewatchingStatus()
@@ -84,7 +88,7 @@ interface AnimeTracker {
             track.status = getCompletionStatus()
             track.finished_watching_date = System.currentTimeMillis()
         }
-        updateRemote(track)
+        updateRemote(track) { updateEditedEpisodeProgress(track, previousProgress) }
     }
 
     suspend fun setRemoteScore(track: AnimeTrack, scoreString: String) {
@@ -107,13 +111,17 @@ interface AnimeTracker {
         updateRemote(track)
     }
 
-    private suspend fun updateRemote(track: AnimeTrack): Unit = withIOContext {
+    private suspend fun updateRemote(
+        track: AnimeTrack,
+        sendUpdate: suspend () -> AnimeTrack = { update(track) },
+    ): Unit = withIOContext {
         try {
-            update(track)
+            sendUpdate()
             track.toDomainTrack(idRequired = false)?.let {
                 insertTrack.await(it)
             }
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             logcat(LogPriority.ERROR, e) { "Failed to update remote track data id=${track.id}" }
             withUIContext { Injekt.get<Application>().toast(e.message) }
         }

@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.ui.library.manga
 
-import cafe.adriel.voyager.core.model.ScreenModel
-import cafe.adriel.voyager.core.model.screenModelScope
+import eu.kanade.presentation.navigation.ScreenModel
+import eu.kanade.presentation.navigation.screenModelScope
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.tachiyomi.data.track.TrackerManager
 import kotlinx.coroutines.flow.SharingStarted
@@ -26,7 +26,7 @@ class MangaLibrarySettingsScreenModel(
     private val setMangaDisplayMode: SetMangaDisplayMode = Injekt.get(),
     private val setSortModeForCategory: SetSortModeForMangaCategory = Injekt.get(),
     trackerManager: TrackerManager = Injekt.get(),
-) : ScreenModel {
+) : ScreenModel() {
 
     val trackersFlow = trackerManager.loggedInTrackersFlow()
         .stateIn(

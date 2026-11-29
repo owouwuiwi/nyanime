@@ -1,5 +1,7 @@
 package eu.kanade.tachiyomi.ui.library
 
+import eu.kanade.tachiyomi.ui.entries.merge.toGroupScreen
+import tachiyomi.domain.entries.merge.model.EntryMerge
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -60,9 +62,9 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import cafe.adriel.voyager.core.model.rememberScreenModel
-import cafe.adriel.voyager.navigator.LocalNavigator
-import cafe.adriel.voyager.navigator.currentOrThrow
+import eu.kanade.presentation.navigation.rememberScreenModel
+import eu.kanade.presentation.navigation.LocalNavigator
+import eu.kanade.presentation.navigation.currentOrThrow
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.category.visualName
 import eu.kanade.presentation.library.components.DownloadsBadge
@@ -176,8 +178,8 @@ internal fun LibrariesTab.AllLibrariesContent() {
     }
 
     // Reuse the sorted catalogue while the query changes. Novel pages already arrive filtered.
-    val animeLibrary = animeState.library
-    val mangaLibrary = mangaState.library
+    val animeLibrary = if (query.isNullOrBlank()) animeState.displayedLibrary else animeState.library
+    val mangaLibrary = if (query.isNullOrBlank()) mangaState.displayedLibrary else mangaState.library
     val selectedCollection = collection
     val catalogue by key(selectedCollection) {
         produceState<List<Pair<String, UnifiedLibraryEntry>>?>(null, animeLibrary, mangaLibrary) {
@@ -361,9 +363,9 @@ internal fun LibrariesTab.AllLibrariesContent() {
                             acknowledgeShelfNotices(viewedNotices, entry.status)
                             when (entry) {
                                 is UnifiedLibraryEntry.Anime ->
-                                    navigator.push(AnimeScreen(entry.item.libraryAnime.id))
+                                    navigator.push(entry.linkedGroup?.toGroupScreen() ?: AnimeScreen(entry.item.libraryAnime.id))
                                 is UnifiedLibraryEntry.Manga ->
-                                    navigator.push(MangaScreen(entry.item.libraryManga.id))
+                                    navigator.push(entry.linkedGroup?.toGroupScreen() ?: MangaScreen(entry.item.libraryManga.id))
                                 is UnifiedLibraryEntry.Novel ->
                                     context.startActivity(
                                         NovelReaderActivity.intent(context, entry.shelf.id),
@@ -672,7 +674,7 @@ private fun AllLibraryShelf(
                 },
                 onLongClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    menuEntry = entry
+                    if (entry.linkedGroup != null) onOpen(entry) else menuEntry = entry
                 },
             )
         }
@@ -714,7 +716,7 @@ private fun AllLibraryShelf(
             contentPadding = contentPadding,
             onOpen = onOpen,
             onContinue = onContinue,
-            onLongClick = { menuEntry = it },
+            onLongClick = { if (it.linkedGroup != null) onOpen(it) else menuEntry = it },
             novelFooter = novelFooter,
         )
     }
@@ -894,8 +896,8 @@ private fun UnifiedShelfRow(
         position = position,
         onClick = onOpen,
         onLongClick = onLongClick,
-        onContinue = onContinue.takeIf { entry.canContinue },
-        onDownload = onDownload.takeIf { !entry.isLocal && entry.unviewedCount > 0 },
+        onContinue = onContinue.takeIf { entry.canContinue && entry.linkedGroup == null },
+        onDownload = onDownload.takeIf { !entry.isLocal && entry.unviewedCount > 0 && entry.linkedGroup == null },
         contentLabels = entry.contentLabels,
         modifier = modifier.padding(vertical = 1.dp),
     )
@@ -930,6 +932,12 @@ private fun UnifiedLibraryEntry.progressText(): String =
     }
 
 private sealed interface UnifiedLibraryEntry {
+    val linkedGroup: EntryMerge? get() = when (this) {
+        is Anime -> item.linkedGroup
+        is Manga -> item.linkedGroup
+        is Novel -> null
+    }
+
     val key: String
     val title: String
     val status: LibraryShelfStatus

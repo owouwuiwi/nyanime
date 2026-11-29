@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.ui.news
 
 import androidx.compose.runtime.compositionLocalOf
-import cafe.adriel.voyager.core.model.ScreenModel
-import cafe.adriel.voyager.core.model.screenModelScope
+import eu.kanade.presentation.navigation.ScreenModel
+import eu.kanade.presentation.navigation.screenModelScope
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.tachiyomi.data.news.NewsInterestIndex
 import eu.kanade.tachiyomi.data.news.NewsInterestMatch
@@ -48,7 +48,7 @@ data class NewsViewState(
     val generation: Int = 0,
 )
 
-class NewsScreenModel : ScreenModel {
+class NewsScreenModel : ScreenModel() {
     val repository = Injekt.get<NewsRepository>()
     private val mutable = MutableStateFlow(NewsViewState())
     val state = mutable.asStateFlow()

@@ -2,8 +2,8 @@ package eu.kanade.tachiyomi.data.episodeguide
 
 import android.content.Context
 import eu.kanade.domain.base.BasePreferences
-import eu.kanade.tachiyomi.data.rin.RinGuideRuntime
-import eu.kanade.tachiyomi.data.rin.RinRepository
+import eu.kanade.tachiyomi.data.imported.ImportedEpisodeGuideRuntime
+import eu.kanade.tachiyomi.data.imported.ImportedApkRepository
 import eu.kanade.tachiyomi.data.track.SourceTrackingHints
 import eu.kanade.tachiyomi.data.workinfo.FileWorkInfoCache
 import eu.kanade.tachiyomi.data.workinfo.SourceWorkIdentity
@@ -57,11 +57,11 @@ class EpisodeGuideRepository private constructor(private val context: Context) {
     @Volatile private var activeProviders: Set<String> = emptySet()
     init {
         scope.launch {
-            RinRepository.get(context).installed.collect { records ->
+            ImportedApkRepository.get(context).installed.collect { records ->
                 activeProviders = records.filter {
                     it.enabled &&
                         it.trusted &&
-                        RinRepository.compatible(it.manifest) &&
+                        ImportedApkRepository.compatible(it.manifest) &&
                         "episode-guides.v1" in it.manifest.guide?.capabilities.orEmpty()
                 }.mapTo(mutableSetOf()) { it.manifest.packageName + ":" + it.signer }
                 synchronized(mutable) {
@@ -88,10 +88,10 @@ class EpisodeGuideRepository private constructor(private val context: Context) {
 
     fun key(anime: Anime) = WorkInfoPreferences.localKey(false, anime.source, anime.url)
     fun snapshot(anime: Anime) = states.value[key(anime)] ?: GuideSnapshot()
-    fun available() = RinRepository.get(context).installed.value.any {
+    fun available() = ImportedApkRepository.get(context).installed.value.any {
         it.enabled &&
             it.trusted &&
-            RinRepository.compatible(it.manifest) &&
+            ImportedApkRepository.compatible(it.manifest) &&
             "episode-guides.v1" in it.manifest.guide?.capabilities.orEmpty()
     }
     fun hidden(anime: Anime) = if (base.incognitoMode().get()) {
@@ -192,14 +192,14 @@ class EpisodeGuideRepository private constructor(private val context: Context) {
             return
         }
         val providers = withContext(Dispatchers.IO) {
-            RinRepository.get(context).installed.value.filter {
+            ImportedApkRepository.get(context).installed.value.filter {
                 it.enabled &&
                     it.trusted &&
                     "episode-guides.v1" in it.manifest.guide?.capabilities.orEmpty() &&
-                    RinRepository.compatible(it.manifest)
+                    ImportedApkRepository.compatible(it.manifest)
             }.mapNotNull {
                 try {
-                    val loaded = RinGuideRuntime.load(context, it.manifest.packageName)
+                    val loaded = ImportedEpisodeGuideRuntime.load(context, it.manifest.packageName)
                     val provider = loaded.entry as? RinEpisodeGuideProvider ?: return@mapNotNull null
                     Triple(it.manifest.packageName + ":" + it.signer, provider, loaded.context)
                 } catch (_: Exception) {
@@ -291,10 +291,10 @@ class EpisodeGuideRepository private constructor(private val context: Context) {
     }
 
     suspend fun preview(providerId: String, reference: String): EpisodeGuide = withContext(Dispatchers.IO) {
-        val record = RinRepository.get(context).installed.value.first {
+        val record = ImportedApkRepository.get(context).installed.value.first {
             it.manifest.packageName + ":" + it.signer == providerId
         }
-        val loaded = RinGuideRuntime.load(context, record.manifest.packageName)
+        val loaded = ImportedEpisodeGuideRuntime.load(context, record.manifest.packageName)
         val provider = loaded.entry as RinEpisodeGuideProvider
         val raw = transport.load(
             "guide:$providerId:$reference",

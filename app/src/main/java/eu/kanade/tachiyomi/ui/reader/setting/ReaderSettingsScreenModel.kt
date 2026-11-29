@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.ui.reader.setting
 
-import cafe.adriel.voyager.core.model.ScreenModel
+import eu.kanade.presentation.navigation.ScreenModel
 import eu.kanade.presentation.util.ioCoroutineScope
 import eu.kanade.tachiyomi.ui.reader.ReaderViewModel
 import kotlinx.coroutines.flow.SharingStarted
@@ -18,7 +18,7 @@ class ReaderSettingsScreenModel(
     val onChangeOrientation: (ReaderOrientation) -> Unit,
     val onChangeGuidedPanelOrder: (nyanime.panels.PanelDirection) -> Unit,
     val preferences: ReaderPreferences = Injekt.get(),
-) : ScreenModel {
+) : ScreenModel() {
 
     val viewerFlow = readerState
         .map { it.viewer }

@@ -5,7 +5,7 @@ import androidx.compose.material.icons.outlined.Event
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.res.stringResource
-import cafe.adriel.voyager.navigator.tab.TabOptions
+import eu.kanade.presentation.navigation.TabOptions
 import eu.kanade.presentation.components.releases.ReleaseCalendar
 import eu.kanade.presentation.util.Tab
 import eu.kanade.tachiyomi.R

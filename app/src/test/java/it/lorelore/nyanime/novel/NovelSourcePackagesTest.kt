@@ -1,7 +1,7 @@
 package it.lorelore.nyanime.novel
 
-import eu.kanade.tachiyomi.data.rin.RinManifest
-import eu.kanade.tachiyomi.data.rin.RinSource
+import eu.kanade.tachiyomi.data.imported.ExtensionPackageManifest
+import eu.kanade.tachiyomi.data.imported.ExtensionPackageSource
 import it.lorelore.nyanime.novel.source.NovelSourcePackages
 import it.lorelore.nyanime.source.novel.NovelChapter
 import it.lorelore.nyanime.source.novel.NovelContent
@@ -17,7 +17,7 @@ import org.junit.jupiter.api.Test
 
 class NovelSourcePackagesTest {
     private val manifest =
-        RinManifest(
+        ExtensionPackageManifest(
             schema = 2,
             packageName = "fictional.novel.extension",
             name = "Fictional books",
@@ -26,7 +26,7 @@ class NovelSourcePackagesTest {
             medium = "novel",
             extensionLib = 1.0,
             entryPoints = listOf("fictional.novel.Factory"),
-            sources = listOf(RinSource(77L, "Fictional books", "en")),
+            sources = listOf(ExtensionPackageSource(77L, "Fictional books", "en")),
             hashes = emptyMap(),
             minHostVersionCode = NovelSourcePackages.MIN_HOST_VERSION,
         )

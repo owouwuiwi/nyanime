@@ -11,6 +11,7 @@ plugins {
     id("mihon.android.application.compose")
     kotlin("plugin.serialization")
     alias(libs.plugins.aboutLibraries)
+    alias(libs.plugins.metro)
     id("com.android.compose.screenshot") version "0.0.1-alpha15"
 }
 
@@ -174,8 +175,8 @@ extensions.configure<com.android.build.api.dsl.ApplicationExtension>("android") 
             "eu.kanade.tachiyomi.updater.UpdatePageDeviceProbe"
         } else if (providers.gradleProperty("downloadProbe").orNull == "true") {
             "eu.kanade.tachiyomi.download.DownloadDeviceProbe"
-        } else if (providers.gradleProperty("rinProbe").orNull == "true") {
-            "eu.kanade.tachiyomi.rin.RinDeviceProbe"
+        } else if (providers.gradleProperty("apkImportProbe").orNull == "true") {
+            "eu.kanade.tachiyomi.imported.ApkImportDeviceProbe"
         } else {
             "androidx.test.runner.AndroidJUnitRunner"
         }
@@ -221,8 +222,8 @@ extensions.configure<com.android.build.api.dsl.ApplicationExtension>("android") 
 
             matchingFallbacks.addAll(commonMatchingFallbacks)
 
-            if (providers.gradleProperty("rinProbe").orNull == "true") {
-                proguardFiles("rin-probe-rules.pro")
+            if (providers.gradleProperty("apkImportProbe").orNull == "true") {
+                proguardFiles("apk-import-probe-rules.pro")
             }
             if (providers.gradleProperty("migrationProbe").orNull == "true") {
                 proguardFiles("migration-probe-rules.pro")
@@ -268,7 +269,7 @@ extensions.configure<com.android.build.api.dsl.ApplicationExtension>("android") 
         }
     }
     if (providers.gradleProperty("downloadProbe").orNull == "true" ||
-        providers.gradleProperty("rinProbe").orNull == "true" ||
+        providers.gradleProperty("apkImportProbe").orNull == "true" ||
         providers.gradleProperty("updateProbe").orNull == "true"
     ) {
         testBuildType = "preview"
@@ -310,7 +311,7 @@ extensions.configure<com.android.build.api.dsl.ApplicationExtension>("android") 
                 "libplayer",
                 "libpostproc",
                 "libquickjs",
-                "libsqlite3x",
+                "libsqliteJni",
                 "libswresample",
                 "libswscale",
                 "libtorrserver",
@@ -404,6 +405,11 @@ dependencies {
     implementation(projects.i18nAniyomi)
     implementation(projects.core.archive)
     implementation(projects.core.common)
+    implementation(projects.core.metro)
+    implementation(projects.core.navigation)
+    implementation(libs.bundles.androidx.navigation3)
+    implementation(libs.androidx.lifecycle.viewmodelCompose)
+    implementation(libs.androidx.lifecycle.viewmodelNavigation3)
     implementation(projects.core.panels)
     implementation(projects.core.readerQuality)
     implementation(projects.core.novelReader)
@@ -439,6 +445,8 @@ dependencies {
     implementation(androidx.paging.compose)
 
     implementation(libs.bundles.sqlite)
+    implementation(libs.sqlite.bundled)
+    implementation(libs.sqldelight.androidx.driver)
 
     implementation(kotlinx.reflect)
     implementation(kotlinx.immutables)
@@ -515,7 +523,6 @@ dependencies {
     implementation(libs.bundles.richtext)
     implementation(libs.aboutLibraries.compose)
     implementation(libs.aboutLibraries.core)
-    implementation(libs.bundles.voyager)
     implementation(libs.compose.materialmotion)
     implementation(libs.swipe)
     implementation(libs.compose.webview)
@@ -583,7 +590,7 @@ buildscript {
     }
 }
 
-providers.gradleProperty("rinProbeAssets").orNull?.let { probeAssets ->
+providers.gradleProperty("apkImportProbeAssets").orNull?.let { probeAssets ->
     extensions.getByType<com.android.build.api.dsl.ApplicationExtension>().sourceSets.getByName(
         "androidTest",
     ).assets.srcDir(probeAssets)

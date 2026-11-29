@@ -1,8 +1,9 @@
 # Contribuire a Nyanime
 
-Nyanime è sviluppato in Kotlin e Jetpack Compose, mantenendo compatibilità e
-funzioni della base AniYomi. Le modifiche del fork, la documentazione e le segnalazioni
-vanno gestite in questo repository, secondo il [codice di condotta](CODE_OF_CONDUCT.md).
+Nyanime è sviluppato in Kotlin e Jetpack Compose. Integra il core di Animetail
+attraverso AnimeNY e conserva la compatibilità con i dati Nyanime. Le modifiche,
+la documentazione e le segnalazioni vanno gestite in questo repository, secondo
+il [codice di condotta](CODE_OF_CONDUCT.md).
 
 ## Segnalazioni e proposte
 
@@ -42,7 +43,7 @@ il modello [bring your own content](docs/responsible-use.md).
 
 ## Preparare l'ambiente
 
-Usa Git, **JDK 17**, Android Studio o gli strumenti Android da riga di comando,
+Usa Git, **JDK 21**, Android Studio o gli strumenti Android da riga di comando,
 e il wrapper Gradle incluso. Le versioni correnti sono definite in
 [AndroidConfig.kt](buildSrc/src/main/kotlin/mihon/buildlogic/AndroidConfig.kt):
 

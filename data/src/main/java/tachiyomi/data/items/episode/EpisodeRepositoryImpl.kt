@@ -1,10 +1,10 @@
 package tachiyomi.data.items.episode
 
+import app.cash.sqldelight.async.coroutines.awaitAsOne
 import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.json.JsonObject
 import logcat.LogPriority
 import tachiyomi.core.common.util.system.logcat
-import tachiyomi.data.MemoColumnAdapter
 import tachiyomi.data.handlers.anime.AnimeDatabaseHandler
 import tachiyomi.domain.items.episode.model.Episode
 import tachiyomi.domain.items.episode.model.EpisodeUpdate
@@ -36,8 +36,9 @@ class EpisodeRepositoryImpl(
                         episode.previewUrl,
                         episode.fillermark,
                         episode.memo,
+                        episode.customTitle,
                     )
-                    val lastInsertId = episodesQueries.selectLastInsertedRowId().executeAsOne()
+                    val lastInsertId = episodesQueries.selectLastInsertedRowId().awaitAsOne()
                     episode.copy(id = lastInsertId)
                 }
             }
@@ -53,6 +54,10 @@ class EpisodeRepositoryImpl(
 
     override suspend fun updateAllEpisodes(episodeUpdates: List<EpisodeUpdate>) {
         partialUpdate(*episodeUpdates.toTypedArray())
+    }
+
+    override suspend fun updateCustomTitle(episodeId: Long, title: String?) {
+        handler.await { episodesQueries.updateCustomTitle(title, episodeId) }
     }
 
     private suspend fun partialUpdate(vararg episodeUpdates: EpisodeUpdate) {
@@ -77,7 +82,8 @@ class EpisodeRepositoryImpl(
                     summary = episodeUpdate.summary,
                     previewUrl = episodeUpdate.previewUrl,
                     fillermark = episodeUpdate.fillermark,
-                    memo = episodeUpdate.memo?.let(MemoColumnAdapter::encode),
+                    memo = episodeUpdate.memo,
+                    customTitle = null,
                 )
             }
         }
@@ -150,6 +156,7 @@ class EpisodeRepositoryImpl(
         previewUrl: String?,
         fillermark: Boolean,
         memo: JsonObject,
+        customTitle: String?,
     ): Episode = Episode(
         id = id,
         animeId = animeId,
@@ -170,5 +177,6 @@ class EpisodeRepositoryImpl(
         lastModifiedAt = lastModifiedAt,
         version = version,
         memo = memo,
+        customTitle = customTitle,
     )
 }

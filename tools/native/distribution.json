@@ -29,6 +29,10 @@
     "Nyanime-Native-0.83.0.3-player-clock.tar.gz": {
       "sha256": "9b131b7f49d48133828fff60d78f3f6d050356fac0097960914854768bb22ab9",
       "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.83.0.3/Nyanime-Native-0.83.0.3-player-clock.tar.gz"
+    },
+    "Nyanime-Native-0.84.0.0-sqlite.tar.gz": {
+      "sha256": "607a91192ac1c8644c973bab7cc42e08489b920d1439e556f3cc40a26ceba450",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.84.0.0/Nyanime-Native-0.84.0.0-sqlite.tar.gz"
     }
   },
   "components": {
@@ -235,19 +239,24 @@
       }
     },
     "sqlite": {
-      "license": "Apache-2.0; SQLite public domain",
-      "sourceIdentity": "com.github.requery:sqlite-android:3.45.0; wrapper 12e9161c9c6a989922981d0ea4defd9ca1defb30",
-      "buildRecipe": "SQLite Android upstream Gradle recipe",
+      "license": "Apache-2.0; original SQLite in the public domain",
+      "sourceIdentity": "androidx.sqlite:sqlite-bundled-android:2.7.1; AndroidX release source 7bbade5b385ef86084f186d9ec7874cd27316545; SQLite 3.50.1 source ID b77dc5e0f596d2140d9ac682b2893ff65d3a4140aa86067a3efebe29dc914c95",
+      "buildRecipe": "Unmodified Google Maven AAR JNI libraries; upstream sqlite/sqlite-bundled/build.gradle and PrepareSqliteSourcesTask.groovy in the archived AndroidX release source.",
       "sourcePackages": [
-        "Nyanime-Native-0.82.0.0-supplemental.tar.gz"
+        "Nyanime-Native-0.84.0.0-sqlite.tar.gz"
       ],
       "libraries": {
-        "lib/arm64-v8a/libsqlite3x.so": "7ca96f30b9a8147f42e4a7c83b10faecb3e2a85592f075d3994af6864d6241da",
-        "lib/armeabi-v7a/libsqlite3x.so": "6cda7e9e3fd2841ba4a42bd22060697b567a450e61590963dab0961e9cdfcd7d",
-        "lib/x86/libsqlite3x.so": "94bfb6b46a960f3cf5a0a30a6483b0b02517af3a03c150d5fae26c90fcefdbee",
-        "lib/x86_64/libsqlite3x.so": "1715a406aa4cd57a60dbbc3aeaf90b256e9c8d94d48f523305b6760de6586b2d"
+        "lib/arm64-v8a/libsqliteJni.so": "9d3ad85cca0b7b02e0fe31beec3f17c86cccdebf62e1d1c47ac46743f4967a99",
+        "lib/armeabi-v7a/libsqliteJni.so": "d1bcd83899465f738a7e155007f318be8331bbae97b942cce5d29c24b633501e",
+        "lib/x86/libsqliteJni.so": "b30393b5fd4414f5ccb52d20d70001ec5da6a47a7d455f7ccd36d502e70d45b9",
+        "lib/x86_64/libsqliteJni.so": "0d1892faf4a90c1c99c375df704ac5dc498af492e71661fdda12c6a497a6691b"
       },
-      "sourceCoverage": "Unmodified published artifact identity and license notices; release-tag wrapper source where available. No claim of a recovered internal compiler/dependency revision for permissive prebuilt artifacts."
+      "requiredJavaClasses": [
+        "androidx.sqlite.driver.bundled.BundledSQLiteConnectionKt",
+        "androidx.sqlite.driver.bundled.BundledSQLiteDriverKt",
+        "androidx.sqlite.driver.bundled.BundledSQLiteStatementKt"
+      ],
+      "sourceCoverage": "Official Google Maven AAR, POM, Gradle metadata, Android sources, matching AndroidX public release tree with JNI C++, SQLite 3.50.1 amalgamation, original notices and SHA-256 receipts. Exact Google build environment and bit-for-bit rebuild are unverified."
     },
     "litert": {
       "license": "Apache-2.0 and compatible bundled licenses",

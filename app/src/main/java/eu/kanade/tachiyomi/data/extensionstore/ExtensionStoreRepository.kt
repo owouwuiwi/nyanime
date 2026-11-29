@@ -2,12 +2,12 @@ package eu.kanade.tachiyomi.data.extensionstore
 
 import android.content.Context
 import eu.kanade.domain.base.BasePreferences
-import eu.kanade.tachiyomi.data.addon.RinAddonRuntime
+import eu.kanade.tachiyomi.data.addon.ImportedAddonRuntime
 import eu.kanade.tachiyomi.data.news.NewsRepository
-import eu.kanade.tachiyomi.data.rin.RinEntry
-import eu.kanade.tachiyomi.data.rin.RinSessions
-import eu.kanade.tachiyomi.data.rin.RinUpdatePolicy
-import eu.kanade.tachiyomi.data.rin.RinUpdateSchedule
+import eu.kanade.tachiyomi.data.imported.ApkCatalogueEntry
+import eu.kanade.tachiyomi.data.imported.ExtensionUsageSessions
+import eu.kanade.tachiyomi.data.imported.ApkRevisionPolicy
+import eu.kanade.tachiyomi.data.imported.ImportedApkUpdateSchedule
 import eu.kanade.tachiyomi.extension.InstallStep
 import eu.kanade.tachiyomi.extension.anime.AnimeExtensionManager
 import eu.kanade.tachiyomi.extension.anime.model.AnimeExtension
@@ -41,7 +41,7 @@ import uy.kohesive.injekt.api.get
 
 /** Application lifetime: changing screens cannot cancel extension downloads. */
 class ExtensionStoreRepository private constructor(private val context: Context) {
-    val rin = eu.kanade.tachiyomi.data.rin.RinRepository.get(context)
+    val imported = eu.kanade.tachiyomi.data.imported.ImportedApkRepository.get(context)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val anime = Injekt.get<AnimeExtensionManager>()
     private val manga = Injekt.get<MangaExtensionManager>()
@@ -55,12 +55,12 @@ class ExtensionStoreRepository private constructor(private val context: Context)
     val steps = mutableSteps.asStateFlow()
     private val mutableProgress = MutableStateFlow<Map<String, Float?>>(emptyMap())
     val progress = mutableProgress.asStateFlow()
-    private val packageInstaller = ExtensionPackageInstaller(context, rin)
+    private val packageInstaller = ExtensionPackageInstaller(context, imported)
     private val modes = context.getSharedPreferences("extension_install_modes_v1", Context.MODE_PRIVATE)
     fun preferredMode(entry: StoreEntry): StoreInstallMode = if (entry.privateOnly) {
         StoreInstallMode.PRIVATE
-    } else if (entry.rinRecord != null) {
-        if (entry.rinRecord.isShared) StoreInstallMode.SYSTEM else StoreInstallMode.PRIVATE
+    } else if (entry.importedRecord != null) {
+        if (entry.importedRecord.isShared) StoreInstallMode.SYSTEM else StoreInstallMode.PRIVATE
     } else if (entry.privatelyInstalled || modes.getString("mode", "SYSTEM") == "PRIVATE") {
         if (entry.canImport) StoreInstallMode.PRIVATE else StoreInstallMode.SYSTEM
     } else {
@@ -70,18 +70,18 @@ class ExtensionStoreRepository private constructor(private val context: Context)
         entry: StoreEntry,
         enabled: Boolean,
     ) {
-        rin.setAutomaticUpdates(entry.packageName, enabled)
+        imported.setAutomaticUpdates(entry.packageName, enabled)
         if (enabled) scheduleImportedUpdates()
     }
     data class UpdateOrigin(val url: String, val label: String, val signer: String)
     fun updateOrigins(entry: StoreEntry): List<UpdateOrigin> {
-        val signers = entry.rinRecord?.publisherHistory ?: entry.installedMetadata?.signerHistory.orEmpty()
+        val signers = entry.importedRecord?.publisherHistory ?: entry.installedMetadata?.signerHistory.orEmpty()
         if (signers.isEmpty()) return emptyList()
         val candidates = StoreCatalogue.anime(emptyList(), emptyList(), anime.availableExtensionsFlow.value) +
             StoreCatalogue.manga(emptyList(), emptyList(), manga.availableExtensionsFlow.value) +
             StoreCatalogue.news(emptyList(), news.catalogue.state.value.entries, emptyList()) +
             StoreCatalogue.addons(emptyList(), addons.catalogue.state.value.entries, emptyList()) +
-            RinStoreCatalogue.entries(rin.entries.value, emptyList(), emptyList(), emptyList())
+            ApkStoreCatalogue.entries(imported.entries.value, emptyList(), emptyList(), emptyList())
         return candidates.filter {
             it.packageName == entry.packageName &&
                 it.medium == entry.medium &&
@@ -101,19 +101,19 @@ class ExtensionStoreRepository private constructor(private val context: Context)
         Dispatchers.IO,
     ) {
         require(choice in updateOrigins(entry))
-        val previous = requireNotNull(rin.storage.record(entry.packageName))
+        val previous = requireNotNull(imported.storage.record(entry.packageName))
         require(
-            previous.sha256 == entry.rinRecord?.sha256 &&
+            previous.sha256 == entry.importedRecord?.sha256 &&
                 eu.kanade.tachiyomi.extension.ExtensionPackageConsent.trusted(previous),
         )
         require(choice.signer in previous.publisherHistory)
         // Explicit association changes only the update route; verified publisher identity stays pinned.
-        rin.storage.activate(
+        imported.storage.activate(
             previous.copy(repository = choice.url, catalogueConsent = null),
             expected = previous,
             requireUnchanged = true,
         )
-        rin.reloadInstalled()
+        imported.reloadInstalled()
         withContext(Dispatchers.Main.immediate) { refresh(force = true) }
     }
 
@@ -126,7 +126,7 @@ class ExtensionStoreRepository private constructor(private val context: Context)
     private var bulkJob: Job? = null
     private val awaitingNews = MutableStateFlow<Map<String, Pair<String, Long>>>(emptyMap())
 
-    private val importedRepositories = rin.installed.map { installed ->
+    private val importedRepositories = imported.installed.map { installed ->
         installed.filter { !it.isShared && it.repository.isNotBlank() }.associate { it.manifest.packageName to it.repository }
     }.distinctUntilChanged()
     private val animeEntries =
@@ -162,14 +162,14 @@ class ExtensionStoreRepository private constructor(private val context: Context)
             addons.catalogue.availableFor(installed, catalogue),
         )
     }
-    private val rinEntries = combine(
-        rin.entries,
-        rin.installed,
+    private val apkEntries = combine(
+        imported.entries,
+        imported.installed,
         anime.installedExtensionsFlow,
         manga.installedExtensionsFlow,
-        RinStoreCatalogue::entries,
+        ApkStoreCatalogue::entries,
     )
-    private val inventory = combine(animeEntries, mangaEntries, newsEntries, addonEntries, rinEntries) {
+    private val inventory = combine(animeEntries, mangaEntries, newsEntries, addonEntries, apkEntries) {
             a,
             m,
             n,
@@ -183,7 +183,7 @@ class ExtensionStoreRepository private constructor(private val context: Context)
             if (other != null &&
                 (other.installedVersion ?: 0) > (record.installedVersion ?: 0) &&
                 other.installedMetadata?.let { metadata ->
-                    record.rinRecord?.let { old ->
+                    record.importedRecord?.let { old ->
                         eu.kanade.tachiyomi.extension.ExtensionPackageChoice.samePublisher(
                             old.publisherSigners,
                             eu.kanade.tachiyomi.extension.ExtensionPackageChoice.Candidate(
@@ -199,15 +199,15 @@ class ExtensionStoreRepository private constructor(private val context: Context)
                 other
             } else if (other != null &&
                 other.candidateVersion != null &&
-                record.rinRecord?.trusted == true &&
-                other.candidateSigner in record.rinRecord.publisherHistory &&
+                record.importedRecord?.trusted == true &&
+                other.candidateSigner in record.importedRecord.publisherHistory &&
                 other.repository == record.repository &&
                 other.candidateVersion!! > maxOf(record.installedVersion ?: 0, record.candidateVersion ?: 0)
             ) {
                 other.copy(
                     id = record.id,
                     installed = record.installed,
-                    rinRecord = record.rinRecord,
+                    importedRecord = record.importedRecord,
                     anime = record.anime,
                     manga = record.manga,
                     action = StoreAction.UPDATE,
@@ -269,13 +269,11 @@ class ExtensionStoreRepository private constructor(private val context: Context)
         val checked = preferences.getLong("checked", 0)
         val now = System.currentTimeMillis()
         val cached = inventory.first()
-        val plan = RinUpdateSchedule.plan(
-            now, checked, cached.any { canAutomaticallyUpdate(it) || canProvisionExplore(it) }, force, catalogueRefreshed,
-        )
-        if (plan == RinUpdateSchedule.Plan.IDLE) return@withLock true
+        val plan = ImportedApkUpdateSchedule.plan(now, checked, cached.any(::canAutomaticallyUpdate), force, catalogueRefreshed)
+        if (plan == ImportedApkUpdateSchedule.Plan.IDLE) return@withLock true
         if (updatesDeferred()) return@withLock false
 
-        val refreshed = plan == RinUpdateSchedule.Plan.REFRESH
+        val refreshed = plan == ImportedApkUpdateSchedule.Plan.REFRESH
         val snapshot = if (refreshed) {
             refresh(force = true, scheduleAutomatic = false)
             refreshJob?.join()
@@ -284,14 +282,13 @@ class ExtensionStoreRepository private constructor(private val context: Context)
             cached
         }
         var complete = snapshot.none { ImportedExtensionUpdates.updatesEnabled(it) && allCataloguesUnavailable(it) }
-        for (entry in snapshot.filter { canAutomaticallyUpdate(it) || canProvisionExplore(it) }.sortedBy { it.privateOnly }) {
+        for (entry in snapshot.filter(::canAutomaticallyUpdate).sortedBy { it.privateOnly }) {
             if (updatesDeferred()) return@withLock false
             if (catalogueUnavailable(entry)) {
                 complete = false
                 continue
             }
-            val provision = canProvisionExplore(entry)
-            val operation = install(entry, StoreInstallMode.PRIVATE, automatic = !provision, provisionExplore = provision)
+            val operation = install(entry, StoreInstallMode.PRIVATE, automatic = true)
             if (operation == null) {
                 complete = false
                 continue
@@ -306,23 +303,15 @@ class ExtensionStoreRepository private constructor(private val context: Context)
     private fun canAutomaticallyUpdate(entry: StoreEntry): Boolean =
         ImportedExtensionUpdates.eligible(entry) && androidRequired.value[entry.packageName]?.matches(entry) != true
 
-    private fun canProvisionExplore(entry: StoreEntry): Boolean {
-        val candidate = entry.rinCandidate ?: return false
-        return entry.medium == StoreMedium.ADDON && entry.action == StoreAction.INSTALL && !entry.installed &&
-            entry.addonHostCompatible && entry.canImport && candidate.manifest.addon?.isExploreFeed == true &&
-            !candidate.requiresAndroid && !rin.exploreProviderRemoved(entry.packageName) &&
-            (catalogueConsent(entry) == candidate.signer || DefaultExtensionCatalogue.permitsExplore(context, candidate))
-    }
-
-    private fun updatesDeferred() = RinSessions.busy.value || RinAddonRuntime.busy.value
+    private fun updatesDeferred() = ExtensionUsageSessions.busy.value || ImportedAddonRuntime.busy.value
 
     private fun catalogueUnavailable(entry: StoreEntry): Boolean = entry.repository in when {
-        entry.rinCandidate != null -> rin.unavailableRepositories.value
+        entry.packageCandidate != null -> imported.unavailableRepositories.value
         else -> standardUnavailableRepositories(entry)
     }
 
     private fun allCataloguesUnavailable(entry: StoreEntry): Boolean =
-        entry.repository in rin.unavailableRepositories.value &&
+        entry.repository in imported.unavailableRepositories.value &&
             (entry.privateOnly || entry.repository in standardUnavailableRepositories(entry))
 
     private fun standardUnavailableRepositories(entry: StoreEntry): Set<String> = when (entry.medium) {
@@ -330,7 +319,7 @@ class ExtensionStoreRepository private constructor(private val context: Context)
         StoreMedium.MANGA -> manga.unavailableRepositories
         StoreMedium.NEWS -> news.catalogue.state.value.unavailable
         StoreMedium.ADDON -> addons.catalogue.state.value.unavailable
-        else -> rin.unavailableRepositories.value
+        else -> imported.unavailableRepositories.value
     }
 
     internal fun scheduleImportedUpdates(catalogueRefreshed: Boolean? = null) {
@@ -342,7 +331,7 @@ class ExtensionStoreRepository private constructor(private val context: Context)
             } catch (_: Exception) {
                 false
             }
-            if (!complete) RinSessions.retry(context)
+            if (!complete) ExtensionUsageSessions.retry(context)
         }
     }
 
@@ -363,7 +352,7 @@ class ExtensionStoreRepository private constructor(private val context: Context)
                             eu.kanade.tachiyomi.extension.ExtensionPackageInspector.inspect(info) { 0 },
                         )
                 }.getOrDefault(false) ||
-                    rin.storage.record(name)?.let { record ->
+                    imported.storage.record(name)?.let { record ->
                         val expected = status.expectedVersion(name)
                         expected != null &&
                             status.expectedMode(name) != StoreInstallMode.SYSTEM &&
@@ -380,7 +369,7 @@ class ExtensionStoreRepository private constructor(private val context: Context)
         }
         scope.launch(Dispatchers.IO) {
             try {
-                rin.reloadInstalled()
+                imported.reloadInstalled()
                 news.initialize()
                 addons.registry.reload()
                 awaiting.forEach { (id, expected) ->
@@ -395,7 +384,7 @@ class ExtensionStoreRepository private constructor(private val context: Context)
                                 eu.kanade.tachiyomi.extension.ExtensionPackageInspector.inspect(info) { 0 },
                             )
                     }.getOrDefault(false) ||
-                        rin.installed.value.any {
+                        imported.installed.value.any {
                             it.manifest.packageName == expected.first &&
                                 it.manifest.versionCode >= expected.second &&
                                 it.isShared
@@ -407,7 +396,7 @@ class ExtensionStoreRepository private constructor(private val context: Context)
                             it.packageName == expected.first && it.versionCode >= expected.second
                         }
                     if (present) {
-                        rin.storage.record(expected.first)?.takeIf { it.format == "apk" }?.let { old ->
+                        imported.storage.record(expected.first)?.takeIf { it.format == "apk" }?.let { old ->
                             val info = context.packageManager.getPackageInfo(
                                 expected.first,
                                 eu.kanade.tachiyomi.extension.ExtensionPackageArchive.FLAGS,
@@ -417,8 +406,8 @@ class ExtensionStoreRepository private constructor(private val context: Context)
                                 ) ==
                                 old.sha256
                             ) {
-                                rin.storage.activate(old.copy(isShared = true))
-                                rin.reloadInstalled()
+                                imported.storage.activate(old.copy(isShared = true))
+                                imported.reloadInstalled()
                             }
                         }
                     }
@@ -461,7 +450,7 @@ class ExtensionStoreRepository private constructor(private val context: Context)
                         { manga.findAvailableExtensions() },
                         { news.catalogue.refresh() },
                         { addons.catalogue.refresh() },
-                        { rin.refresh(scheduleUpdates = false) },
+                        { imported.refresh(scheduleUpdates = false) },
                     ).map { operation ->
                         async(Dispatchers.IO) {
                             try {
@@ -503,9 +492,8 @@ class ExtensionStoreRepository private constructor(private val context: Context)
         ),
         individualConsent: Boolean = false,
         approvedBridges: List<StoreEntry> = emptyList(),
-        reviewedBridgeUpdate: RinEntry? = null,
+        reviewedBridgeUpdate: ApkCatalogueEntry? = null,
         automatic: Boolean = false,
-        provisionExplore: Boolean = false,
     ): Job? {
         val packageName = entry.packageName
         if (steps.value[packageName] == InstallStep.Installing) return null
@@ -516,20 +504,17 @@ class ExtensionStoreRepository private constructor(private val context: Context)
             return null
         }
         if (current.requiresBridgeScopeReview || reviewedBridgeUpdate != null) {
-            val candidate = current.rinCandidate ?: return null
-            val installed = current.rinRecord ?: return null
-            if (!current.requiresBridgeScopeReview || installed != entry.rinRecord ||
-                !RinUpdatePolicy.matchesScopeApproval(candidate, installed, reviewedBridgeUpdate)
+            val candidate = current.packageCandidate ?: return null
+            val installed = current.importedRecord ?: return null
+            if (!current.requiresBridgeScopeReview || installed != entry.importedRecord ||
+                !ApkRevisionPolicy.matchesScopeApproval(candidate, installed, reviewedBridgeUpdate)
             ) return null
         }
         if (automatic && (mode != StoreInstallMode.PRIVATE || !canAutomaticallyUpdate(current))) return null
-        if (provisionExplore && (automatic || individualConsent || mode != StoreInstallMode.PRIVATE ||
-                current.rinCandidate != entry.rinCandidate || !canProvisionExplore(current))
-        ) return null
         if (current.privateOnly && (mode != StoreInstallMode.PRIVATE || !current.installed && !individualConsent)) {
             return null
         }
-        if (current.privateOnly && individualConsent && current.rinCandidate != entry.rinCandidate) return null
+        if (current.privateOnly && individualConsent && current.packageCandidate != entry.packageCandidate) return null
         if (approvedBridges.isNotEmpty() &&
             (current.candidateSigner != entry.candidateSigner || current.candidateVersion != entry.candidateVersion)
         ) return null
@@ -541,8 +526,8 @@ class ExtensionStoreRepository private constructor(private val context: Context)
         ) {
             return null
         }
-        val consent = if (individualConsent) null else current.rinRecord?.catalogueConsent ?: catalogueConsent(current)
-        if (!individualConsent && !provisionExplore &&
+        val consent = if (individualConsent) null else current.importedRecord?.catalogueConsent ?: catalogueConsent(current)
+        if (!individualConsent &&
             (!current.installed || current.action == StoreAction.TRUST) &&
             consent == null
         ) {
@@ -551,8 +536,8 @@ class ExtensionStoreRepository private constructor(private val context: Context)
         val version = current.candidateVersion
         val signer = current.candidateSigner?.lowercase()
         val plan = if (!current.installed && approvedBridges.isNotEmpty() && version != null && signer != null) {
-            val pins = approvedBridges.mapNotNull { it.rinCandidate }.toSet()
-            val available = entries.value.filter { it.rinCandidate in pins && !it.installed }
+            val pins = approvedBridges.mapNotNull { it.packageCandidate }.toSet()
+            val available = entries.value.filter { it.packageCandidate in pins && !it.installed }
             val related = StoreBridges.bySource(listOf(current) + available, emptyList(), adult = true)
             val confirmed = StoreBridges.forInstallation(related[current.id].orEmpty())
             if (confirmed.isEmpty()) {
@@ -560,7 +545,7 @@ class ExtensionStoreRepository private constructor(private val context: Context)
             } else {
                 ApprovedBridgeInstall(
                     packageName, current.medium, version, signer, mode,
-                    confirmed.map { requireNotNull(it.rinCandidate) },
+                    confirmed.map { requireNotNull(it.packageCandidate) },
                     System.currentTimeMillis(),
                 )
             }
@@ -586,9 +571,8 @@ class ExtensionStoreRepository private constructor(private val context: Context)
                     reviewedBridgeUpdate = reviewedBridgeUpdate,
                     beforeActivation = { plan?.let(status::approveBridges) },
                     automatic = automatic,
-                    provisionExplore = provisionExplore,
                 )
-                if (!current.privateOnly && !automatic && !provisionExplore) modes.edit().putString("mode", mode.name).apply()
+                if (!current.privateOnly && !automatic) modes.edit().putString("mode", mode.name).apply()
                 if (!done) {
                     awaitingNews.update {
                         it + (packageName to (packageName to requireNotNull(current.candidateVersion)))
@@ -617,7 +601,7 @@ class ExtensionStoreRepository private constructor(private val context: Context)
 
     /** Shares the Store coordinator; leaving the import screen does not interrupt activation. */
     fun installLocal(
-        candidate: eu.kanade.tachiyomi.data.rin.RinLocalImport,
+        candidate: eu.kanade.tachiyomi.data.imported.LocalApkImport,
         migratePublisher: Boolean = false,
     ): Job =
         operations.submit(candidate.record.manifest.packageName) {
@@ -631,7 +615,7 @@ class ExtensionStoreRepository private constructor(private val context: Context)
             }
             emit(InstallStep.Installing)
             try {
-                if (migratePublisher) rin.activateMangaPublisherMigration(candidate) else rin.activateLocal(candidate)
+                if (migratePublisher) imported.activateMangaPublisherMigration(candidate) else imported.activateLocal(candidate)
                 emit(InstallStep.Installed)
                 scheduleImportedUpdates()
             } catch (cancel: CancellationException) {
@@ -655,7 +639,7 @@ class ExtensionStoreRepository private constructor(private val context: Context)
     fun trust(entry: StoreEntry) {
         scope.launch {
             try {
-                if (entry.rinRecord != null) rin.trustPackage(entry.packageName)
+                if (entry.importedRecord != null) imported.trustPackage(entry.packageName)
                 (entry.anime as? AnimeExtension.Untrusted)?.let { anime.trust(it) }
                 (entry.manga as? MangaExtension.Untrusted)?.let { manga.trust(it) }
                 entry.addon?.let { addons.registry.trust(it.packageName) }

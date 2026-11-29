@@ -21,11 +21,11 @@ internal data class StoreBridge(
 
 internal object StoreBridges {
     fun forInstallation(bridges: List<StoreBridge>): List<StoreEntry> {
-        val available = bridges.filter { it.compatible && !it.entry.installed && it.entry.rinCandidate != null }
+        val available = bridges.filter { it.compatible && !it.entry.installed && it.entry.packageCandidate != null }
             .groupBy { it.entry.packageName }
             .values.mapNotNull { variants ->
                 variants.distinctBy {
-                    val candidate = requireNotNull(it.entry.rinCandidate)
+                    val candidate = requireNotNull(it.entry.packageCandidate)
                     Triple(candidate.manifest, candidate.signer, candidate.sha256)
                 }.singleOrNull()
             }
@@ -41,7 +41,7 @@ internal object StoreBridges {
         val candidates = entries.asSequence()
             .filter { it.privateOnly && (it.installed || adult || !it.nsfw) }
             .flatMap { entry ->
-                val targets = (entry.rinRecord?.manifest ?: entry.rinCandidate?.manifest)?.mangaLayer?.targets.orEmpty()
+                val targets = (entry.importedRecord?.manifest ?: entry.packageCandidate?.manifest)?.mangaLayer?.targets.orEmpty()
                 targets.map { it.packageName }.distinct().map { it to entry }
             }
             .groupBy({ it.first }, { it.second })
@@ -72,7 +72,7 @@ internal object StoreBridges {
         val publisher = if (base.installed) metadata?.signers.orEmpty()
             else setOfNotNull(base.candidateSigner?.lowercase(Locale.ROOT))
         val history = if (base.installed) metadata?.signerHistory.orEmpty() else emptySet()
-        val manifest = if (base.installed) base.rinRecord?.manifest else base.rinCandidate?.manifest
+        val manifest = if (base.installed) base.importedRecord?.manifest else base.packageCandidate?.manifest
         val sources = buildSet {
             manifest?.sources?.forEach { add(it.id) }
             if (base.installed) {
@@ -84,7 +84,7 @@ internal object StoreBridges {
             }
             if (medium == "news") add(0L)
         }
-        val declaration = (bridge.rinRecord?.manifest ?: bridge.rinCandidate?.manifest)?.mangaLayer ?: return null
+        val declaration = (bridge.importedRecord?.manifest ?: bridge.packageCandidate?.manifest)?.mangaLayer ?: return null
         val matching = declaration.targets.filter {
             it.medium == medium && it.packageName == base.packageName && it.sourceId in sources
         }

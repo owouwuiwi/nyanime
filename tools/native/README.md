@@ -30,6 +30,13 @@ No production key or personal data is required to build your own version.
   original AAR/POMs, published AndroidX sources, CameraX embedded notices and the
   associated complete MediaPipe public release sources. Source-JAR availability
   and internal prebuilt-provenance limits are recorded explicitly in the archive.
+- **SQLite (0.84.0.0):** unmodified AndroidX Bundled SQLite JNI libraries from
+  Google Maven for all four ABIs. The SQLite archive contains the original
+  AAR, POM, metadata and sources, the matching AndroidX public release tree
+  with its JNI C++ code and build recipe, the SQLite 3.50.1 amalgamation,
+  Apache 2.0 and public-domain notices, and a SHA-256 receipt. The published
+  prebuilt libraries' Google build environment and reproducibility remain
+  unverified.
 - **Room voice:** the separately pinned WebRTC engine and Android binding, with
   original third-party notices, in the archive introduced with 0.47.0.2.
 - **Permissive prebuilt artifacts:** published Maven identity and bundled notices

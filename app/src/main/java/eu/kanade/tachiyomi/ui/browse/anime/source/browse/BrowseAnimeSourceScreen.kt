@@ -35,11 +35,12 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalUriHandler
-import cafe.adriel.voyager.core.model.rememberScreenModel
-import cafe.adriel.voyager.navigator.LocalNavigator
-import cafe.adriel.voyager.navigator.currentOrThrow
+import eu.kanade.presentation.navigation.rememberScreenModel
+import eu.kanade.presentation.navigation.LocalNavigator
+import eu.kanade.presentation.navigation.currentOrThrow
 import eu.kanade.core.util.ifAnimeSourcesLoaded
 import eu.kanade.presentation.browse.RemoveEntryDialog
+import eu.kanade.presentation.browse.SavedSourceSearchChips
 import eu.kanade.presentation.browse.anime.BrowseAnimeSourceContent
 import eu.kanade.presentation.browse.anime.MissingSourceScreen
 import eu.kanade.presentation.browse.anime.components.BrowseAnimeSourceToolbar
@@ -48,6 +49,7 @@ import eu.kanade.presentation.entries.anime.DuplicateAnimeDialog
 import eu.kanade.presentation.privacy.privacyRegion
 import eu.kanade.presentation.util.AssistContentScreen
 import eu.kanade.presentation.util.Screen
+import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import eu.kanade.tachiyomi.core.common.Constants
 import eu.kanade.tachiyomi.ui.browse.anime.extension.details.AnimeSourcePreferencesScreen
@@ -62,6 +64,7 @@ import eu.kanade.tachiyomi.ui.webview.WebViewScreen
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.launch
 import mihon.presentation.core.util.collectAsLazyPagingItems
 import nyanime.extension.internal.layerHomeUrl
 import nyanime.extension.internal.layerSupportsLatest
@@ -72,6 +75,7 @@ import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.screens.LoadingScreen
+import androidx.compose.ui.res.stringResource as androidStringResource
 import tachiyomi.source.local.entries.anime.LocalAnimeSource
 
 data class BrowseAnimeSourceScreen(
@@ -101,6 +105,9 @@ data class BrowseAnimeSourceScreen(
             )
         }
         val state by screenModel.state.collectAsState()
+        val savedSearches by screenModel.savedSearches.collectAsState(initial = emptyList())
+        val showSavedSearches by screenModel.showSavedSearches.collectAsState(initial = false)
+        val savedSearchChanged = androidStringResource(R.string.saved_source_search_changed)
 
         val navigator = LocalNavigator.currentOrThrow
         val navigateUp: () -> Unit = {
@@ -231,6 +238,20 @@ data class BrowseAnimeSourceScreen(
                                 label = {
                                     Text(text = stringResource(MR.strings.latest))
                                 },
+                            )
+                        }
+                        if (showSavedSearches) {
+                            SavedSourceSearchChips(
+                                searches = savedSearches,
+                                active = state.activeSavedSearch,
+                                canSave = state.canSaveSearch,
+                                onSelect = { search ->
+                                    if (!screenModel.useSavedSearch(search)) {
+                                        scope.launch { snackbarHostState.showSnackbar(savedSearchChanged) }
+                                    }
+                                },
+                                onSave = screenModel::saveSearch,
+                                onRemove = screenModel::removeSavedSearch,
                             )
                         }
                         if (state.filters.isNotEmpty()) {

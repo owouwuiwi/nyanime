@@ -6,7 +6,7 @@ This family is separate from anime/manga contracts and the retired `publication`
 
 The existing signed package/import pipeline accepts medium `novel`, schema2, API1. A novel package must include `assets/nyanime/package-v1.json`, explicit source IDs and a `minHostVersionCode` of289 or later. Normal host version bounds still apply. Missing declarations cannot fall back to inferred IDs.
 
-The Android declaration uses feature `nyanime.novelextension` and metadata `nyanime.novel.api=1`, `nyanime.novel.factory=fully.qualified.Factory`. Component-free APKs can be imported privately through the existing installer. Legacy RIN wrappers retain their signature and hash checks.
+The Android declaration uses feature `nyanime.novelextension` and metadata `nyanime.novel.api=1`, `nyanime.novel.factory=fully.qualified.Factory`. Component-free APKs can be imported privately through the existing installer.
 
 The factory implements `it.lorelore.nyanime.source.novel.NovelSourceFactory`, or an entry point implements `NovelSource` directly. The source API and coroutine ABI use the host class identity; private implementation dependencies stay isolated by the existing extension loader. Loading executable packages requires the existing signer-bound execution consent. This does not sandbox arbitrary APK code.
 

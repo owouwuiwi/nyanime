@@ -22,6 +22,7 @@ CREATE TABLE episodes(
     preview_url TEXT,
     fillermark INTEGER AS Boolean NOT NULL,
     memo BLOB AS JsonObject NOT NULL DEFAULT '{}',
+    custom_title TEXT,
     FOREIGN KEY(anime_id) REFERENCES animes (_id)
     ON DELETE CASCADE
 );
@@ -92,8 +93,8 @@ SET is_syncing = 0
 WHERE is_syncing = 1;
 
 insert:
-INSERT INTO episodes(anime_id, url, name, scanlator, seen, bookmark, last_second_seen, total_seconds, episode_number, source_order, date_fetch, date_upload, last_modified_at, version, is_syncing, summary, preview_url, fillermark, memo)
-VALUES (:animeId, :url, :name, :scanlator, :seen, :bookmark, :lastSecondSeen, :totalSeconds, :episodeNumber, :sourceOrder, :dateFetch, :dateUpload, 0, :version, 0, :summary, :previewUrl, :fillermark, :memo);
+INSERT INTO episodes(anime_id, url, name, scanlator, seen, bookmark, last_second_seen, total_seconds, episode_number, source_order, date_fetch, date_upload, last_modified_at, version, is_syncing, summary, preview_url, fillermark, memo, custom_title)
+VALUES (:animeId, :url, :name, :scanlator, :seen, :bookmark, :lastSecondSeen, :totalSeconds, :episodeNumber, :sourceOrder, :dateFetch, :dateUpload, 0, :version, 0, :summary, :previewUrl, :fillermark, :memo, :customTitle);
 
 update:
 UPDATE episodes
@@ -114,8 +115,12 @@ SET anime_id = coalesce(:animeId, anime_id),
     summary = coalesce(:summary, summary),
     preview_url = coalesce(:previewUrl, preview_url),
     fillermark = coalesce(:fillermark, fillermark),
-    memo = coalesce(:memo, memo)
+    memo = coalesce(:memo, memo),
+    custom_title = coalesce(:customTitle, custom_title)
 WHERE _id = :episodeId;
+
+updateCustomTitle:
+UPDATE episodes SET custom_title = :customTitle WHERE _id = :episodeId;
 
 selectLastInsertedRowId:
 SELECT last_insert_rowid();

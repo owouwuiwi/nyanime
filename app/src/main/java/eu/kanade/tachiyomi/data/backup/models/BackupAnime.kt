@@ -35,7 +35,7 @@ class BackupAnime(
     @ProtoNumber(100) var favorite: Boolean = true,
     @ProtoNumber(101) var episodeFlags: Int = 0,
     // @ProtoNumber(102) var brokenHistory, legacy history model with non-compliant proto number
-    @ProtoNumber(103) var viewer_flags: Int = 0,
+    @ProtoNumber(103) var viewer_flags: Long = 0L,
     @ProtoNumber(104) var history: List<BackupAnimeHistory> = emptyList(),
     @ProtoNumber(105) var updateStrategy: AnimeUpdateStrategy = AnimeUpdateStrategy.ALWAYS_UPDATE,
     @ProtoNumber(106) var lastModifiedAt: Long = 0,
@@ -67,7 +67,7 @@ class BackupAnime(
             favorite = this@BackupAnime.favorite,
             source = this@BackupAnime.source,
             dateAdded = this@BackupAnime.dateAdded,
-            viewerFlags = this@BackupAnime.viewer_flags.toLong(),
+            viewerFlags = this@BackupAnime.viewer_flags.toBackupAnimeViewerFlags(),
             episodeFlags = this@BackupAnime.episodeFlags.toLong(),
             updateStrategy = this@BackupAnime.updateStrategy,
             lastModifiedAt = this@BackupAnime.lastModifiedAt,
@@ -81,4 +81,11 @@ class BackupAnime(
             memo = MemoColumnAdapter.decode(this@BackupAnime.memo),
         )
     }
+}
+
+internal fun Long.toBackupAnimeViewerFlags(): Long {
+    // Older backups sign-extended a truncated Int when reading it into the model.
+    val flags = if (this == toInt().toLong()) toUInt().toLong() else this
+    val airingCache = Anime.ANIME_AIRING_EPISODE_MASK or Anime.ANIME_AIRING_TIME_MASK
+    return flags and airingCache.inv()
 }

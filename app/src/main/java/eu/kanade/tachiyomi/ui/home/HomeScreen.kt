@@ -69,14 +69,13 @@ import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
-import cafe.adriel.voyager.core.model.rememberScreenModel
-import cafe.adriel.voyager.navigator.LocalNavigator
-import cafe.adriel.voyager.navigator.currentOrThrow
-import cafe.adriel.voyager.navigator.tab.LocalTabNavigator
-import cafe.adriel.voyager.navigator.tab.TabNavigator
+import eu.kanade.presentation.navigation.rememberScreenModel
+import eu.kanade.presentation.navigation.LocalNavigator
+import eu.kanade.presentation.navigation.currentOrThrow
+import eu.kanade.presentation.navigation.LocalTabNavigator
+import eu.kanade.presentation.navigation.TabNavigator
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberCanvasBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.domain.ui.UiPreferences
@@ -110,6 +109,7 @@ import eu.kanade.tachiyomi.ui.library.anime.AnimeLibraryTab
 import eu.kanade.tachiyomi.ui.library.manga.MangaLibraryTab
 import eu.kanade.tachiyomi.ui.more.MoreTab
 import eu.kanade.tachiyomi.ui.more.ReadyAppUpdateSurface
+import eu.kanade.tachiyomi.ui.releases.ReleasesTab
 import eu.kanade.tachiyomi.ui.search.LocalUnifiedSearch
 import eu.kanade.tachiyomi.ui.search.UnifiedSearchBar
 import eu.kanade.tachiyomi.ui.search.UnifiedSearchGenreBar
@@ -174,10 +174,8 @@ object HomeScreen : Screen() {
         }
         val navStyle = eu.kanade.domain.ui.model.NavStyle.DISCOVERY
         val navigator = LocalNavigator.currentOrThrow
-        // A retained Home can still be composed behind the next destination during navigation.
-        // Only the active Home route may own the room/Cast controllers; MainActivity owns other
-        // routes.
-        val ownsMiniControllers = navigator.lastItem is HomeScreen && navigator.lastItem.key == key
+        // Home can remain composed behind another destination during a transition.
+        val activeHome = navigator.lastItem == HomeScreen
         val unifiedSearch = rememberScreenModel { UnifiedSearchScreenModel() }
         val news = rememberScreenModel { eu.kanade.tachiyomi.ui.news.NewsScreenModel() }
         var newsSearch by rememberSaveable { mutableStateOf(false) }
@@ -188,6 +186,7 @@ object HomeScreen : Screen() {
         TabNavigator(
             tab = defaultTab,
             key = TAB_NAVIGATOR_KEY,
+            tabs = navStyle.visibleTabs + navStyle.overflowTabs,
         ) { tabNavigator ->
             var originTag by rememberSaveable { mutableStateOf(navigationTag(defaultTab)) }
             val closeUnifiedSearch: () -> Unit = {
@@ -213,7 +212,7 @@ object HomeScreen : Screen() {
             val searching = tabNavigator.current == UnifiedSearchTab
             val notificationAccess by
                 rememberNotificationAccess(
-                    ownsMiniControllers && (tabNavigator.current == DiscoveryTab || searching),
+                    activeHome && (tabNavigator.current == DiscoveryTab || searching),
                 )
             LaunchedEffect(searching) {
                 if (searching && newsSearch && !news.state.value.searching) news.openSearch()
@@ -223,7 +222,7 @@ object HomeScreen : Screen() {
                 if (!searching && unifiedSearch.state.value.open) unifiedSearch.close()
             }
             val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
-            BackHandler(enabled = searching && !imeVisible, onBack = closeUnifiedSearch)
+            BackHandler(enabled = activeHome && searching && !imeVisible, onBack = closeUnifiedSearch)
             if (
                 upgradeNoticeState == UnifiedSearchUpgradeNotice.PENDING &&
                 navigator.lastItem == HomeScreen
@@ -267,7 +266,6 @@ object HomeScreen : Screen() {
                     }
                     val privacy = context.baseActivity()?.privacyDisplayController?.configuration?.collectAsState()?.value
                     val privacyRequested = privacy?.let { it.enabled || true in it.temporaryOverrides.values } == true
-                    val explores = tabNavigator.current == eu.kanade.tachiyomi.ui.explore.ExploreTab
                     val contentBackdrop = if (
                         modern && showNavigation && !searching && supportsGlass && !privacyRequested &&
                         navigator.lastItem == HomeScreen && LocalView.current.isHardwareAccelerated
@@ -328,7 +326,7 @@ object HomeScreen : Screen() {
                                         motion,
                                         tabNavigator.current,
                                         navStyle.visibleTabs,
-                                        ownsMiniControllers = ownsMiniControllers,
+                                        ownsMiniControllers = activeHome,
                                     )
                                 }
                             },
@@ -342,8 +340,7 @@ object HomeScreen : Screen() {
                             ) {
                                 AnimatedContent(
                                     targetState = tabNavigator.current,
-                                    // Android video surfaces must be composited directly into the window.
-                                    modifier = if (contentBackdrop == null || explores) {
+                                    modifier = if (contentBackdrop == null) {
                                         Modifier
                                     } else {
                                         Modifier.layerBackdrop(contentBackdrop)
@@ -422,13 +419,8 @@ object HomeScreen : Screen() {
                                 motion,
                                 tabNavigator.current,
                                 navStyle.visibleTabs,
-                                ownsMiniControllers = ownsMiniControllers,
-                                backdrop = if (contentBackdrop != null && explores) {
-                                    val fill = MaterialTheme.colorScheme.background
-                                    rememberCanvasBackdrop { drawRect(fill) }
-                                } else {
-                                    contentBackdrop
-                                },
+                                ownsMiniControllers = activeHome,
+                                backdrop = contentBackdrop,
                                 modifier =
                                 Modifier.align(Alignment.BottomCenter).onSizeChanged {
                                     measuredFooter = with(density) { it.height.toDp() }
@@ -437,7 +429,7 @@ object HomeScreen : Screen() {
                         }
                         NotificationAccessEdgeGlow(
                             visible =
-                            ownsMiniControllers &&
+                            activeHome &&
                                 tabNavigator.current == DiscoveryTab &&
                                 notificationAccess.blocked,
                             modifier = Modifier.matchParentSize(),
@@ -450,8 +442,8 @@ object HomeScreen : Screen() {
                 tabNavigator.current = defaultTab
             }
             BackHandler(
-                enabled =
-                tabNavigator.current != defaultTab && tabNavigator.current != UnifiedSearchTab,
+                enabled = activeHome && tabNavigator.current != defaultTab &&
+                    tabNavigator.current != UnifiedSearchTab,
                 onBack = goToStartScreen,
             )
 
@@ -473,10 +465,9 @@ object HomeScreen : Screen() {
                         tabNavigator.current =
                             when (it) {
                                 is Tab.Home -> eu.kanade.tachiyomi.ui.discovery.DiscoveryTab
-                                is Tab.Explore -> eu.kanade.tachiyomi.ui.explore.ExploreTab
                                 is Tab.AnimeLib -> LibrariesTab.also { LibrariesTab.showAnime() }
                                 is Tab.Library -> LibrariesTab.also { LibrariesTab.showManga() }
-                                is Tab.Releases -> eu.kanade.tachiyomi.ui.releases.ReleasesTab
+                                is Tab.Releases -> ReleasesTab
                                 is Tab.Updates -> UpdatesTab
                                 is Tab.History -> HistoriesTab
                                 is Tab.Browse -> {
@@ -583,7 +574,7 @@ object HomeScreen : Screen() {
         showNavigation: Boolean,
         modern: Boolean,
         motion: Boolean,
-        currentTab: cafe.adriel.voyager.navigator.tab.Tab,
+        currentTab: eu.kanade.presentation.util.Tab,
         tabs: List<eu.kanade.presentation.util.Tab>,
         ownsMiniControllers: Boolean,
         modifier: Modifier = Modifier,
@@ -932,10 +923,9 @@ object HomeScreen : Screen() {
         }
     }
 
-    private fun navigationTag(tab: cafe.adriel.voyager.navigator.tab.Tab) =
+    private fun navigationTag(tab: eu.kanade.presentation.util.Tab) =
         when (tab) {
-            eu.kanade.tachiyomi.ui.explore.ExploreTab -> "explore"
-            eu.kanade.tachiyomi.ui.releases.ReleasesTab -> "releases"
+            ReleasesTab -> "releases"
             LibrariesTab -> "libraries"
             AnimeLibraryTab -> "library_anime"
             MangaLibraryTab -> "library_manga"
@@ -960,8 +950,6 @@ object HomeScreen : Screen() {
 
     sealed interface Tab {
         data object Home : Tab
-
-        data object Explore : Tab
 
         data class AnimeLib(val animeIdToOpen: Long? = null) : Tab
 

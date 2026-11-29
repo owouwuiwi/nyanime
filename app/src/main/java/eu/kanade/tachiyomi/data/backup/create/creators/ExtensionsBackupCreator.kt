@@ -17,7 +17,7 @@ class ExtensionsBackupCreator(
 ) {
 
     operator fun invoke(): List<BackupExtension> {
-        val storage = eu.kanade.tachiyomi.data.rin.RinStorage(context)
+        val storage = eu.kanade.tachiyomi.data.imported.ImportedApkStorage(context)
         val records = storage.records().filter { it.format == "apk" }.associateBy { it.manifest.packageName }
         val features = ExtensionApkValidator.Kind.entries.map { it.feature }.toSet() + ExtensionPackageArchive.LAYER_FEATURE
         val systems = context.packageManager.getInstalledPackages(
@@ -52,7 +52,7 @@ class ExtensionsBackupCreator(
                         val source = File(requireNotNull(system.applicationInfo?.sourceDir))
                         val inspected = ExtensionPackageArchive.inspect(context, source)
                         val metadata = eu.kanade.tachiyomi.extension.ExtensionPackageInspector.inspect(system) { 0 }
-                        eu.kanade.tachiyomi.data.rin.RinRepository.compatible(inspected.manifest, "apk") &&
+                        eu.kanade.tachiyomi.data.imported.ImportedApkRepository.compatible(inspected.manifest, "apk") &&
                             eu.kanade.tachiyomi.extension.ExtensionPackageChoice.samePublisher(
                                 record.publisherSigners,
                                 eu.kanade.tachiyomi.extension.ExtensionPackageChoice.Candidate(
@@ -83,7 +83,7 @@ class ExtensionsBackupCreator(
                 BackupExtension(
                     name,
                     source.readBytes(),
-                    rinRepository = record?.repository.orEmpty(),
+                    importedRepository = record?.repository.orEmpty(),
                     rinEnabled = record?.enabled ?: true,
                     privatelyInstalled = private,
                     automaticUpdates = record?.automaticUpdates ?: true,

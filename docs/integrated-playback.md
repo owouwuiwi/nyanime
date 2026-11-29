@@ -124,7 +124,7 @@ Native events capture the playback generation before dispatching to Main. Dispat
 also checks closing and destroyed state. Closing cancels preparation, timers,
 observers, handler callbacks and ViewModel work before releasing the native lease.
 Surface callbacks operate only through the already-closed lease after teardown.
-Updates to installed RIN packages and incompatible processing remain blocked for
+Updates to imported APKs and incompatible processing remain blocked for
 the entire playback session, including mini player and background playback.
 
 ## Rooms

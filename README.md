@@ -11,8 +11,9 @@ le licenze, il changelog e gli APK firmati. Ogni nuova release include anche un
 archivio dei sorgenti della versione distribuita. Gli aggiornamenti OTA restano
 disponibili anche alle installazioni precedenti.
 
-**Nyanime** è un fork di AniYomi che aggiunge una nuova esperienza video e conserva
-le funzioni di gestione e lettura manga. La ModernUI offre un aspetto scuro con
+**Nyanime** è nato da AniYomi e integra direttamente il core di Animetail.
+La sua interfaccia, la libreria video e manga e il lettore restano quelli di Nyanime.
+La ModernUI offre un aspetto scuro con
 marchio rosso e uno chiaro con accenti Arancio solare, oppure segue il sistema.
 Al primo avvio viene chiesto quale usare; puoi cambiarlo in Impostazioni → Aspetto.
 Lo sfondo del lettore manga resta configurabile indipendentemente.
@@ -203,8 +204,10 @@ la documentazione e i test usano esempi generici.
 
 ## Crediti e licenze
 
-Nyanime deriva da [AniYomi](https://github.com/aniyomiorg/aniyomi) e conserva il
-lavoro di [Mihon](https://github.com/mihonapp/mihon), Tachiyomi e dei loro contributori.
+Nyanime integra il core di [Animetail](https://github.com/Animetailapp/Animetail) e
+conserva correzioni di [AnimeNY](https://github.com/owouwuiwi/animeNY). La sua storia include
+[AniYomi](https://github.com/aniyomiorg/aniyomi), [Mihon](https://github.com/mihonapp/mihon),
+Tachiyomi e i loro contributori.
 Usa mpv e la relativa integrazione Android, FFmpeg, gli shader Anime4K e altre
 librerie con le rispettive licenze. Il riferimento visivo del restyling è indicato
 nella [guida all'interfaccia](docs/nyanime-ui.md).

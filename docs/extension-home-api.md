@@ -1,6 +1,6 @@
 # Home dichiarative delle estensioni — API v1
 
-L'app non contiene adattatori, package, nomi di fonti o filtri specifici di un sito. Una fonte opzionale pubblica le proprie capacità nel suo APK, nell'asset `assets/aniyomi/home-v1.json` (nel progetto Android: `src/main/assets/aniyomi/home-v1.json`). Le estensioni senza questo asset continuano a funzionare in Esplora senza aggiungere una Home.
+L'app non contiene adattatori, package, nomi di fonti o filtri specifici di un sito. Una fonte opzionale pubblica le proprie capacità nel suo APK, nell'asset `assets/aniyomi/home-v1.json` (nel progetto Android: `src/main/assets/aniyomi/home-v1.json`). Le estensioni senza questo asset restano utilizzabili in Sfoglia e nella ricerca.
 
 ## Contratto
 

@@ -43,10 +43,10 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import cafe.adriel.voyager.core.model.ScreenModel
-import cafe.adriel.voyager.core.model.rememberScreenModel
-import cafe.adriel.voyager.core.model.screenModelScope
-import cafe.adriel.voyager.core.screen.Screen
+import eu.kanade.presentation.navigation.ScreenModel
+import eu.kanade.presentation.navigation.rememberScreenModel
+import eu.kanade.presentation.navigation.screenModelScope
+import eu.kanade.presentation.navigation.Screen
 import eu.kanade.presentation.components.TabbedDialogPaddings
 import eu.kanade.presentation.motion.animateModernContentSize
 import eu.kanade.tachiyomi.animesource.AnimeSource
@@ -141,7 +141,7 @@ class EpisodeOptionsDialogScreenModel(
     episodeId: Long,
     animeId: Long,
     sourceId: Long,
-) : ScreenModel {
+) : ScreenModel() {
     private val sourceManager: AnimeSourceManager = Injekt.get()
 
     private val _hosterState = MutableStateFlow<Result<List<HosterState>>?>(null)
@@ -539,9 +539,8 @@ private fun VideoList(
                                 context,
                                 anime.id,
                                 episode.id,
-                                true,
-                                anime.source,
-                                currentVideo,
+                                extPlayer = true,
+                                video = currentVideo,
                             )
                         }
                     },
@@ -551,12 +550,11 @@ private fun VideoList(
                                 context,
                                 anime.id,
                                 episode.id,
-                                false,
-                                anime.source,
-                                currentVideo,
-                                selectedHosterVideoIndex.first,
-                                selectedHosterVideoIndex.second,
-                                getHosterList(),
+                                extPlayer = false,
+                                video = currentVideo,
+                                hosterIndex = selectedHosterVideoIndex.first,
+                                videoIndex = selectedHosterVideoIndex.second,
+                                hosterList = getHosterList(),
                             )
                         }
                     },

@@ -39,6 +39,7 @@ class PlayerActivity : BaseActivity() {
 
     companion object {
         internal const val SHARED_START = "nyanime.shared.start_ms"
+        internal const val REPEAT_SESSION = "nyanime.player.repeat_session"
         internal const val MPV_DIR = "mpv"
 
         fun newIntent(
@@ -49,10 +50,12 @@ class PlayerActivity : BaseActivity() {
             hostIndex: Int? = null,
             vidIndex: Int? = null,
             startPositionMs: Long? = null,
+            repeatSessionId: String? = null,
         ): Intent = Intent(context, PlayerActivity::class.java).apply {
             putExtra("animeId", animeId)
             putExtra("episodeId", episodeId)
             startPositionMs?.let { putExtra(SHARED_START, it) }
+            repeatSessionId?.let { putExtra(REPEAT_SESSION, it) }
             hostIndex?.let { putExtra("hostIndex", it) }
             vidIndex?.let { putExtra("vidIndex", it) }
             hostList?.let { putExtra("hostList", it.serialize()) }

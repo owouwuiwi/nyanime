@@ -4,8 +4,8 @@ package eu.kanade.tachiyomi.ui.main
 internal object NavigationRestorePolicy {
     const val KEY = "nyanime_navigation_schema"
 
-    // Search screen classes changed in 0.55; older snapshots may contain retired types.
-    const val SCHEMA = 2
+    // Voyager saved a different stack representation, including the retired Explore tab.
+    const val SCHEMA = 3
 
     fun canRestore(schema: Int?) = schema == SCHEMA
 }

@@ -63,6 +63,7 @@ internal object TitleDetailsIcons {
     val Clock = icon("Clock", "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM12 6v6l4 2")
     val Sparkles = icon("Sparkles", "m12 3 2.7 6.3L21 12l-6.3 2.7L12 21l-2.7-6.3L3 12l6.3-2.7ZM20 2v4M18 4h4")
     val Refresh = icon("Refresh", "M20 7a9 9 0 1 0 1 9M20 3v5h-5")
+    val Edit = icon("Edit", "m4 16-1 5 5-1L20 8a2.8 2.8 0 1 0-4-4L4 16Zm10-10 4 4")
     val Globe = icon("Globe", "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM2 12h20M12 2c-5 5-5 15 0 20 5-5 5-15 0-20Z")
     val Info = icon("Info", "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM12 11v6M12 7h.01")
     val Trash = icon("Trash", "M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7")

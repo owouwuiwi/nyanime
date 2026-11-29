@@ -5,6 +5,9 @@ import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.source.anime.interactor.GetAnimeIncognitoState
 import eu.kanade.domain.track.anime.interactor.TrackEpisode
 import eu.kanade.domain.track.service.TrackPreferences
+import eu.kanade.tachiyomi.data.track.repeat.RepeatEntry
+import eu.kanade.tachiyomi.data.track.repeat.RepeatKind
+import eu.kanade.tachiyomi.data.track.repeat.RepeatSessions
 import eu.kanade.tachiyomi.ui.player.settings.PlayerPreferences
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -12,6 +15,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import tachiyomi.domain.entries.anime.interactor.GetAnime
 import tachiyomi.domain.history.anime.interactor.UpsertAnimeHistory
 import tachiyomi.domain.history.anime.model.AnimeHistoryUpdate
 import tachiyomi.domain.items.episode.interactor.GetEpisode
@@ -26,20 +30,29 @@ import java.util.Date
 class CastProgressWriter(private val context: Context) {
     private val trackingScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val tracking = Mutex()
-    private var lastSaved: Triple<Long, Long, Long>? = null
+    private var lastSaved: Pair<String?, Triple<Long, Long, Long>>? = null
     suspend fun save(media: CastMedia, playback: CastPlayback) {
         if (media.live != null || playback.durationMs <= 0 || playback.buffering) return
         val episodeId = media.episodeId ?: return
         val animeId = media.animeId ?: return
-        val snapshot = Triple(episodeId, playback.positionMs, playback.durationMs)
+        val snapshot = media.repeatSessionId to Triple(episodeId, playback.positionMs, playback.durationMs)
         if (snapshot == lastSaved) return
         val episode = Injekt.get<GetEpisode>().await(episodeId) ?: return
         if (episode.animeId != animeId) return
         val incognito = Injekt.get<GetAnimeIncognitoState>().await(media.sourceId)
-        val tracks = Injekt.get<GetAnimeTracks>().await(animeId)
         val threshold = Injekt.get<PlayerPreferences>().progressPreference().get()
         val position = playback.positionMs.coerceIn(0, playback.durationMs)
         val completed = position >= playback.durationMs * threshold
+        media.repeatSessionId?.let { repeatId ->
+            if (!incognito) {
+                val anime = Injekt.get<GetAnime>().await(animeId) ?: return
+                val entry = RepeatEntry(RepeatKind.Anime, anime.source, anime.url)
+                Injekt.get<RepeatSessions>().record(entry, repeatId, episode.url, position, completed)
+            }
+            lastSaved = snapshot
+            return
+        }
+        val tracks = Injekt.get<GetAnimeTracks>().await(animeId)
         if (!incognito || tracks.isNotEmpty()) {
             Injekt.get<UpdateEpisode>().await(
                 EpisodeUpdate(

@@ -14,10 +14,16 @@ delle copertine o dei dati di terzi.
 
 ## Codice ereditato e componenti inclusi
 
-AniYomi, Mihon e Tachiyomi mantengono i propri autori, copyright e avvisi.
+AnimeNY, Animetail, AniYomi, Mihon e Tachiyomi mantengono i propri autori,
+copyright e avvisi.
 I [crediti](credits.md), le intestazioni dei file e la cronologia dei progetti
 conservano la provenienza del codice. Le modifiche Nyanime devono essere
 riconoscibili senza cancellare gli avvisi originali.
+
+Metro, AndroidX Navigation 3 e AndroidX SQLite sono componenti Apache-2.0.
+Il [driver AndroidX per SQLDelight 0.2.2](https://github.com/eygraber/sqldelight-androidx-driver/blob/0.2.2/LICENSE) usa la licenza MIT.
+SQLite è [di pubblico dominio](https://sqlite.org/copyright.html). L'inventario e i testi
+delle licenze sono consultabili offline nell'app.
 
 Apache 2.0 non sostituisce le licenze dei componenti inclusi nell'APK. In
 particolare, le build che incorporano componenti GPL o LGPL devono rispettare

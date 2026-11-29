@@ -7,9 +7,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.util.fastMap
-import cafe.adriel.voyager.core.model.rememberScreenModel
-import cafe.adriel.voyager.navigator.LocalNavigator
-import cafe.adriel.voyager.navigator.currentOrThrow
+import eu.kanade.presentation.navigation.rememberScreenModel
+import eu.kanade.presentation.navigation.LocalNavigator
+import eu.kanade.presentation.navigation.currentOrThrow
 import eu.kanade.presentation.more.settings.screen.player.custombutton.components.CustomButtonCreateDialog
 import eu.kanade.presentation.more.settings.screen.player.custombutton.components.CustomButtonDeleteDialog
 import eu.kanade.presentation.more.settings.screen.player.custombutton.components.CustomButtonEditDialog

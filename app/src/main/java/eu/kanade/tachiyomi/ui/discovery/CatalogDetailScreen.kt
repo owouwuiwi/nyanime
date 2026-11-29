@@ -36,9 +36,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import cafe.adriel.voyager.core.model.rememberScreenModel
-import cafe.adriel.voyager.navigator.LocalNavigator
-import cafe.adriel.voyager.navigator.currentOrThrow
+import eu.kanade.presentation.navigation.rememberScreenModel
+import eu.kanade.presentation.navigation.LocalNavigator
+import eu.kanade.presentation.navigation.currentOrThrow
 import eu.kanade.presentation.discovery.CatalogDetailsContent
 import eu.kanade.presentation.discovery.LoadNotice
 import eu.kanade.presentation.discovery.PosterCard
@@ -51,7 +51,6 @@ import eu.kanade.presentation.theme.nyanimeBrandColors
 import eu.kanade.presentation.util.Screen
 import eu.kanade.tachiyomi.ui.browse.anime.source.browse.BrowseAnimeSourceScreen
 import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreen
-import eu.kanade.tachiyomi.ui.explore.exploreJson
 import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.ui.player.settings.PlayerPreferences
 import tachiyomi.domain.discovery.CatalogId
@@ -59,24 +58,12 @@ import tachiyomi.domain.entries.anime.model.asAnimeCover
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
-class CatalogDetailScreen(
-    private val catalogId: Long,
-    private val provider: String = "anilist",
-    private val explorePreview: String? = null,
-    private val openEpisodes: Boolean = false,
-) : Screen(), PosterDetailsScreen {
+class CatalogDetailScreen(private val catalogId: Long, private val provider: String = "anilist") :
+    Screen(), PosterDetailsScreen {
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable
     override fun Content() {
-        val model = rememberScreenModel {
-            CatalogDetailScreenModel(
-                CatalogId(provider, catalogId),
-                explorePreview = explorePreview?.let {
-                    exploreJson.decodeFromString<tachiyomi.domain.discovery.CatalogAnime>(it)
-                },
-                openEpisodes = openEpisodes,
-            )
-        }
+        val model = rememberScreenModel { CatalogDetailScreenModel(CatalogId(provider, catalogId)) }
         val state by model.state.collectAsState()
         val navigator = LocalNavigator.currentOrThrow
         val context = LocalContext.current
@@ -203,7 +190,7 @@ class CatalogDetailScreen(
                                 Modifier.fillMaxWidth(),
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                if (explorePreview == null && state.next != null) {
+                                if (state.next != null) {
                                     Button(
                                         onClick = { model.open(CatalogDetailScreenModel.Action.RESUME) },
                                         enabled = !state.busy,

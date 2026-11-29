@@ -350,7 +350,7 @@ class KitsuApi(private val client: OkHttpClient, interceptor: KitsuInterceptor) 
         }
     }
 
-    suspend fun getLibManga(track: MangaTrack): MangaTrack {
+    suspend fun getLibManga(track: MangaTrack): MangaTrack? {
         return withIOContext {
             val url = "${BASE_URL}library-entries".toUri().buildUpon()
                 .encodedQuery("filter[id]=${track.remote_id}")
@@ -364,14 +364,14 @@ class KitsuApi(private val client: OkHttpClient, interceptor: KitsuInterceptor) 
                         if (it.data.isNotEmpty() && it.included.isNotEmpty()) {
                             it.firstToMangaTrack()
                         } else {
-                            throw Exception("Could not find manga")
+                            null
                         }
                     }
             }
         }
     }
 
-    suspend fun getLibAnime(track: AnimeTrack): AnimeTrack {
+    suspend fun getLibAnime(track: AnimeTrack): AnimeTrack? {
         return withIOContext {
             val url = "${BASE_URL}library-entries".toUri().buildUpon()
                 .encodedQuery("filter[id]=${track.remote_id}")
@@ -385,7 +385,7 @@ class KitsuApi(private val client: OkHttpClient, interceptor: KitsuInterceptor) 
                         if (it.data.isNotEmpty() && it.included.isNotEmpty()) {
                             it.firstToAnimeTrack()
                         } else {
-                            throw Exception("Could not find manga")
+                            null
                         }
                     }
             }

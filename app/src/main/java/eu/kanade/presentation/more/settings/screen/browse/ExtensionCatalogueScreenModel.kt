@@ -1,8 +1,8 @@
 package eu.kanade.presentation.more.settings.screen.browse
 
 import android.app.Application
-import cafe.adriel.voyager.core.model.StateScreenModel
-import cafe.adriel.voyager.core.model.screenModelScope
+import eu.kanade.presentation.navigation.StateScreenModel
+import eu.kanade.presentation.navigation.screenModelScope
 import eu.kanade.domain.extension.ExtensionCatalogueLink
 import eu.kanade.domain.extension.ExtensionCatalogueTrust
 import eu.kanade.domain.extension.ImportExtensionCatalogue

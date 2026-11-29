@@ -25,12 +25,14 @@ extensions.configure<com.android.build.api.dsl.LibraryExtension>("android") {
                 dialect(libs.sqldelight.dialects.sql)
                 schemaOutputDirectory.set(project.file("./src/main/sqldelight"))
                 srcDirs.from(project.file("./src/main/sqldelight"))
+                generateAsync.set(true)
             }
             create("AnimeDatabase") {
                 packageName.set("tachiyomi.mi.data")
                 dialect(libs.sqldelight.dialects.sql)
                 schemaOutputDirectory.set(project.file("./src/main/sqldelightanime"))
                 srcDirs.from(project.file("./src/main/sqldelightanime"))
+                generateAsync.set(true)
             }
         }
     }
@@ -52,4 +54,5 @@ dependencies {
     implementation(kotlinx.serialization.protobuf)
 
     api(libs.bundles.sqldelight)
+    api(libs.sqldelight.async)
 }

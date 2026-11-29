@@ -9,6 +9,31 @@ Le vecchie revisioni `rNNNN` restano riconosciute dal sistema OTA. Gli hash qui 
 identificano modifiche nel repository, non garantiscono che ogni commit sia stato
 distribuito come APK.
 
+## 29 novembre 2026 — 0.84.0.0
+
+### Novità
+
+- Puoi creare categorie dentro altre categorie e collegare nella libreria le edizioni di un'opera provenienti da più fonti. Ogni capitolo ed episodio si apre attraverso la sua fonte, e i raggruppamenti vengono inclusi nel backup completo.
+- La scheda anime permette di abbinare episodi MP4 o MKV dal dispositivo. Puoi controllare gli abbinamenti prima della copia.
+- Puoi assegnare un titolo personale a un episodio e avviare una revisione o una rilettura con progressi separati. La scheda permette anche di impostare la lingua audio per un anime.
+- La ricerca dentro una fonte può salvare query e filtri. Il filtro lingue dello Store include anche le lingue degli APK già caricati.
+- Nelle impostazioni del tracking puoi attivare l'importazione dei progressi dalla lista del tracker. Viene eseguita quando aggiorni manualmente una scheda collegata.
+
+### Interfaccia
+
+- Uscite torna nella barra in basso e apre il calendario.
+- Le schede anime e manga mostrano subito gli episodi o i capitoli e mantengono visibili i filtri dei gruppi. Tocca la ⓘ accanto al tracking per vedere sinossi, autore, cast, titoli correlati, sigle e orari di uscita quando disponibili. Quando esci dalla scheda, ritrovi la sezione da cui l'hai aperta. In Aspetto puoi tornare alla grafica precedente.
+
+### Correzioni
+
+- Il player mantiene i sottotitoli associati alla traccia audio quando può identificarli. Le aperture nel player esterno tengono separati l'episodio scelto e gli header della sua fonte.
+- Se il download usa FFmpeg, la percentuale segue il video anche in presenza di sottotitoli. I messaggi distinguono i problemi di collegamento da quelli di spazio disponibile.
+
+### Compatibilità
+
+- Nyanime integra direttamente il core ufficiale di Animetail con Metro, Navigation 3 e SQLDelight asincrono. L'aggiornamento mantiene librerie, progressi, preferenze e APK già presenti.
+- Il calendario sostituisce il feed di trailer. Lo Store riconosce gli APK installati e importati, comprese le fonti con bridge.
+
 ## 28 novembre 2026 — 0.83.0.3
 
 ### Correzioni

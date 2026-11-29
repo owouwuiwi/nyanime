@@ -8,6 +8,7 @@ import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.category.manga.repository.MangaCategoryRepository
 import tachiyomi.domain.category.model.Category
 import tachiyomi.domain.category.model.CategoryUpdate
+import tachiyomi.domain.category.model.moveCategoryAmongSiblings
 
 class ReorderMangaCategory(
     private val categoryRepository: MangaCategoryRepository,
@@ -15,21 +16,18 @@ class ReorderMangaCategory(
 
     private val mutex = Mutex()
 
-    suspend fun await(category: Category, newIndex: Int) = withNonCancellableContext {
+    suspend fun await(category: Category, target: Category) = withNonCancellableContext {
         mutex.withLock {
             val categories = categoryRepository.getAllMangaCategories()
                 .filterNot(Category::isSystemCategory)
-                .toMutableList()
 
-            val currentIndex = categories.indexOfFirst { it.id == category.id }
-            if (currentIndex == -1) {
+            val reordered = categories.moveCategoryAmongSiblings(category.id, target.id)
+            if (reordered === categories) {
                 return@withNonCancellableContext Result.Unchanged
             }
 
             try {
-                categories.add(newIndex, categories.removeAt(currentIndex))
-
-                val updates = categories.mapIndexed { index, category ->
+                val updates = reordered.mapIndexed { index, category ->
                     CategoryUpdate(
                         id = category.id,
                         order = index.toLong(),

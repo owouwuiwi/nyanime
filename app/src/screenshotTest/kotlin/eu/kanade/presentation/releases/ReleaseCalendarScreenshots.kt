@@ -2,11 +2,11 @@ package eu.kanade.presentation.releases
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
-import cafe.adriel.voyager.navigator.Navigator
 import com.android.tools.screenshot.PreviewTest
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.domain.ui.model.AppTheme
 import eu.kanade.presentation.components.releases.ReleaseCalendarContent
+import eu.kanade.presentation.navigation.Navigator
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import eu.kanade.presentation.util.Screen
 import eu.kanade.tachiyomi.data.releases.AiringEvent
@@ -51,7 +51,7 @@ private fun AgendaPreview(modern: Boolean = true, empty: Boolean = false, calend
         modernUi = modern,
         darkTheme = modern,
     ) {
-        Navigator(AgendaScreen(empty, calendar))
+        Navigator(AgendaScreen(empty, calendar)) { it.lastItem.Content() }
     }
 }
 

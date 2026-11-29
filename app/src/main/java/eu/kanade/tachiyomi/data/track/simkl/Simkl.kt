@@ -4,7 +4,7 @@ import android.graphics.Color
 import dev.icerock.moko.resources.StringResource
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.database.models.anime.AnimeTrack
-import eu.kanade.tachiyomi.data.track.AnimeTracker
+import eu.kanade.tachiyomi.data.track.AnimeTrackProgressReader
 import eu.kanade.tachiyomi.data.track.BaseTracker
 import eu.kanade.tachiyomi.data.track.model.AnimeTrackSearch
 import eu.kanade.tachiyomi.data.track.simkl.dto.SimklOAuth
@@ -17,7 +17,7 @@ import tachiyomi.i18n.aniyomi.AYMR
 import uy.kohesive.injekt.injectLazy
 import tachiyomi.domain.track.anime.model.AnimeTrack as DomainAnimeTrack
 
-class Simkl(id: Long) : BaseTracker(id, "Simkl"), AnimeTracker {
+class Simkl(id: Long) : BaseTracker(id, "Simkl"), AnimeTrackProgressReader {
 
     companion object {
         const val WATCHING = 1L
@@ -61,6 +61,10 @@ class Simkl(id: Long) : BaseTracker(id, "Simkl"), AnimeTracker {
         return api.updateLibAnime(track)
     }
 
+    override suspend fun updateEditedEpisodeProgress(track: AnimeTrack, previousProgress: Double): AnimeTrack {
+        return api.updateLibAnime(track, previousProgress)
+    }
+
     override suspend fun bind(track: AnimeTrack, hasSeenEpisodes: Boolean): AnimeTrack {
         val remoteTrack = api.findLibAnime(track)
         return if (remoteTrack != null) {
@@ -86,11 +90,12 @@ class Simkl(id: Long) : BaseTracker(id, "Simkl"), AnimeTracker {
             api.searchAnime(query, "movie")
     }
 
-    override suspend fun refresh(track: AnimeTrack): AnimeTrack {
-        api.findLibAnime(track)?.let { remoteTrack ->
-            track.copyPersonalFrom(remoteTrack)
-            track.total_episodes = remoteTrack.total_episodes
-        }
+    override suspend fun refresh(track: AnimeTrack): AnimeTrack = fetchTrackProgress(track) ?: track
+
+    override suspend fun fetchTrackProgress(track: AnimeTrack): AnimeTrack? {
+        val remoteTrack = api.findLibAnime(track) ?: return null
+        track.copyPersonalFrom(remoteTrack)
+        track.total_episodes = remoteTrack.total_episodes
         return track
     }
 

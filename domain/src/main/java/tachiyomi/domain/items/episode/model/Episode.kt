@@ -23,7 +23,11 @@ data class Episode(
     val lastModifiedAt: Long,
     val version: Long,
     val memo: JsonObject,
+    val customTitle: String? = null,
 ) {
+    val displayName: String
+        get() = customTitle ?: name
+
     val isRecognizedNumber: Boolean
         get() = episodeNumber >= 0f
 

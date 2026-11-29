@@ -4,10 +4,10 @@ import android.content.Context
 import android.content.Intent
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.extension.ExtensionExecutionTrust
-import eu.kanade.tachiyomi.data.rin.RinEntry
-import eu.kanade.tachiyomi.data.rin.RinLocalImport
-import eu.kanade.tachiyomi.data.rin.RinRepository
-import eu.kanade.tachiyomi.data.rin.RinUpdatePolicy
+import eu.kanade.tachiyomi.data.imported.ApkCatalogueEntry
+import eu.kanade.tachiyomi.data.imported.LocalApkImport
+import eu.kanade.tachiyomi.data.imported.ImportedApkRepository
+import eu.kanade.tachiyomi.data.imported.ApkRevisionPolicy
 import eu.kanade.tachiyomi.extension.ExtensionApkValidator
 import eu.kanade.tachiyomi.extension.ExtensionPackageArchive
 import eu.kanade.tachiyomi.extension.ExtensionPackageInspector
@@ -30,27 +30,26 @@ enum class StoreInstallMode { SYSTEM, PRIVATE }
 internal class AndroidInstallRequired : Exception()
 
 /** One verified artifact, two backends. Download/verification cannot execute unapproved code. */
-internal class ExtensionPackageInstaller(private val context: Context, private val rin: RinRepository) {
+internal class ExtensionPackageInstaller(private val context: Context, private val imported: ImportedApkRepository) {
     suspend fun install(
         entry: StoreEntry,
         mode: StoreInstallMode,
         progress: (Float?) -> Unit,
         catalogueConsent: String? = null,
-        reviewedBridgeUpdate: RinEntry? = null,
+        reviewedBridgeUpdate: ApkCatalogueEntry? = null,
         beforeActivation: () -> Unit = {},
         automatic: Boolean = false,
-        provisionExplore: Boolean = false,
     ): Boolean = withContext(Dispatchers.IO) {
         check(!Injekt.get<BasePreferences>().downloadedOnly().get())
         require(mode == StoreInstallMode.SYSTEM || entry.canImport)
         require(!entry.privateOnly || mode == StoreInstallMode.PRIVATE && catalogueConsent == null)
         val url = requireNotNull(entry.candidateUrl)
-        require(eu.kanade.tachiyomi.data.rin.RinArchive.validBundleUrl(url))
-        val previous = rin.storage.record(entry.packageName)
-        require(entry.rinRecord == null || previous?.sha256 == entry.rinRecord.sha256)
+        require(eu.kanade.tachiyomi.data.imported.ExtensionPackageMetadata.validBundleUrl(url))
+        val previous = imported.storage.record(entry.packageName)
+        require(entry.importedRecord == null || previous?.sha256 == entry.importedRecord.sha256)
         if (reviewedBridgeUpdate != null) {
-            require(entry.privateOnly && previous != null && entry.rinRecord == previous)
-            require(RinUpdatePolicy.matchesScopeApproval(requireNotNull(entry.rinCandidate), previous, reviewedBridgeUpdate))
+            require(entry.privateOnly && previous != null && entry.importedRecord == previous)
+            require(ApkRevisionPolicy.matchesScopeApproval(requireNotNull(entry.packageCandidate), previous, reviewedBridgeUpdate))
         }
         if (automatic) {
             require(mode == StoreInstallMode.PRIVATE)
@@ -62,13 +61,7 @@ internal class ExtensionPackageInstaller(private val context: Context, private v
         val file = File.createTempFile("extension-", ".apk", context.cacheDir)
         var handedToAndroid = false
         try {
-            val network = Injekt.get<NetworkHelper>()
-            val client = if (provisionExplore || entry.rinCandidate?.manifest?.addon?.isExploreFeed == true) {
-                network.catalogueClient
-            } else {
-                network.client
-            }
-            client.newCall(GET(url)).awaitSuccess().use { response ->
+            Injekt.get<NetworkHelper>().client.newCall(GET(url)).awaitSuccess().use { response ->
                 val total = response.body.contentLength()
                 require(total <= ExtensionPackageArchive.MAX_BYTES)
                 response.body.byteStream().use { input ->
@@ -89,13 +82,13 @@ internal class ExtensionPackageInstaller(private val context: Context, private v
             }
             entry.candidateHash?.let { require(ExtensionPackageArchive.sha256(file) == it) }
             val inspected = ExtensionPackageArchive.inspect(context, file)
-            val unchanged = rin.storage.record(entry.packageName) == previous &&
+            val unchanged = imported.storage.record(entry.packageName) == previous &&
                 systemIdentity(entry.packageName) == originalSystem
             require(unchanged) {
                 "The extension changed while downloading"
             }
             val installed = previous?.let {
-                val path = rin.storage.file(it).absolutePath
+                val path = imported.storage.file(it).absolutePath
                 val contracts = ExtensionPackageInspector.inspectContracts(path) { home -> home.sections.size }
                 contracts.copy(signers = it.publisherSigners, signerHistory = it.publisherHistory)
             } ?: entry.installedMetadata
@@ -141,10 +134,10 @@ internal class ExtensionPackageInstaller(private val context: Context, private v
                 .distinct()
             require(keys.size == 1 && (catalogueConsent == null || keys.single() == catalogueConsent))
             if (entry.privateOnly) {
-                val candidate = requireNotNull(entry.rinCandidate)
+                val candidate = requireNotNull(entry.packageCandidate)
                 require(inspected.manifest == candidate.manifest)
-                if (previous != null && reviewedBridgeUpdate == null) require(RinUpdatePolicy.accepts(candidate, previous))
-                val staged = rin.storage.stage(
+                if (previous != null && reviewedBridgeUpdate == null) require(ApkRevisionPolicy.accepts(candidate, previous))
+                val staged = imported.storage.stage(
                     file,
                     candidate.signer,
                     candidate.sha256,
@@ -153,28 +146,16 @@ internal class ExtensionPackageInstaller(private val context: Context, private v
                 if (reviewedBridgeUpdate != null) {
                     requireNotNull(previous)
                     require(staged.publisherSigners == previous.publisherSigners)
-                    require(rin.trusted(candidate) && candidate in rin.entries.value)
-                    rin.activateLocal(RinLocalImport(staged, previous))
+                    require(imported.trusted(candidate) && candidate in imported.entries.value)
+                    imported.activateLocal(LocalApkImport(staged, previous))
                 } else if (previous == null) {
-                    rin.activateLocal(RinLocalImport(staged, null))
+                    imported.activateLocal(LocalApkImport(staged, null))
                 } else {
-                    rin.activate(staged, previous, requireUnchanged = true)
+                    imported.activate(staged, previous, requireUnchanged = true)
                 }
                 return@withContext true
             }
             if (mode == StoreInstallMode.PRIVATE && inspected.requiresAndroid) throw AndroidInstallRequired()
-            if (provisionExplore) {
-                val candidate = requireNotNull(entry.rinCandidate)
-                require(previous == null && originalSystem == null && !inspected.requiresAndroid)
-                require(inspected.manifest == candidate.manifest && inspected.manifest.addon?.isExploreFeed == true)
-                require(metadata.signers == setOf(candidate.signer))
-                require(
-                    catalogueConsent == candidate.signer &&
-                        eu.kanade.domain.extension.ExtensionCatalogueTrust(Injekt.get()).permits(entry.repository, catalogueConsent) ||
-                        DefaultExtensionCatalogue.permitsExplore(context, candidate),
-                )
-                check(!rin.exploreProviderRemoved(entry.packageName))
-            }
             if (!automatic) {
                 ExtensionExecutionTrust(Injekt.get()).approve(
                     entry.packageName,
@@ -184,13 +165,13 @@ internal class ExtensionPackageInstaller(private val context: Context, private v
                 )
             }
             if (mode == StoreInstallMode.SYSTEM && !inspected.requiresAndroid) {
-                val staged = rin.storage.stage(
+                val staged = imported.storage.stage(
                     file,
                     metadata.signers.first(),
                     ExtensionPackageArchive.sha256(file),
                     entry.repository.orEmpty(),
                 ).copy(trusted = true, catalogueConsent = catalogueConsent)
-                val sources = eu.kanade.tachiyomi.data.rin.RinLoader.instantiate(context, staged)
+                val sources = eu.kanade.tachiyomi.data.imported.ImportedApkLoader.instantiate(context, staged)
                 val actualIds = sources.mapNotNull {
                     when (it) {
                         is eu.kanade.tachiyomi.animesource.AnimeSource -> it.id
@@ -220,7 +201,7 @@ internal class ExtensionPackageInstaller(private val context: Context, private v
             if (mode == StoreInstallMode.PRIVATE) {
                 val signer = ExtensionPackageInspector.inspect(inspected.info) { 0 }.signers.first()
                 val catalogueKey = catalogueConsent
-                val staged = rin.storage.stage(
+                val staged = imported.storage.stage(
                     file,
                     signer,
                     ExtensionPackageArchive.sha256(file),
@@ -228,7 +209,7 @@ internal class ExtensionPackageInstaller(private val context: Context, private v
                 )
                     .copy(catalogueConsent = if (previous == null) catalogueKey else previous.catalogueConsent)
                 beforeActivation()
-                rin.activate(staged, previous, requireUnchanged = true)
+                imported.activate(staged, previous, requireUnchanged = true)
                 true
             } else {
                 check(file.setReadOnly())

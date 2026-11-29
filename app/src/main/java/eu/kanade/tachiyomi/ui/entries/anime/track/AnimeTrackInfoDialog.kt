@@ -30,13 +30,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
-import cafe.adriel.voyager.core.model.ScreenModel
-import cafe.adriel.voyager.core.model.StateScreenModel
-import cafe.adriel.voyager.core.model.rememberScreenModel
-import cafe.adriel.voyager.core.model.screenModelScope
-import cafe.adriel.voyager.navigator.LocalNavigator
-import cafe.adriel.voyager.navigator.Navigator
-import cafe.adriel.voyager.navigator.currentOrThrow
+import eu.kanade.presentation.navigation.ScreenModel
+import eu.kanade.presentation.navigation.StateScreenModel
+import eu.kanade.presentation.navigation.rememberScreenModel
+import eu.kanade.presentation.navigation.screenModelScope
+import eu.kanade.presentation.navigation.LocalNavigator
+import eu.kanade.presentation.navigation.Navigator
+import eu.kanade.presentation.navigation.currentOrThrow
 import dev.icerock.moko.resources.StringResource
 import eu.kanade.domain.track.anime.interactor.RefreshAnimeTracks
 import eu.kanade.domain.track.anime.model.toDbTrack
@@ -579,7 +579,7 @@ private data class TrackDateSelectorScreen(
         private val track: DbAnimeTrack,
         private val tracker: Tracker,
         private val start: Boolean,
-    ) : ScreenModel {
+    ) : ScreenModel() {
 
         // In UTC
         val initialSelection: Long
@@ -683,7 +683,7 @@ private data class TrackDateRemoverScreen(
         private val track: DbAnimeTrack,
         private val tracker: Tracker,
         private val start: Boolean,
-    ) : ScreenModel {
+    ) : ScreenModel() {
 
         fun getName() = tracker.name
 
@@ -874,7 +874,7 @@ private data class TrackerAnimeRemoveScreen(
         private val track: AnimeTrack,
         private val tracker: Tracker,
         private val deleteTrack: DeleteAnimeTrack = Injekt.get(),
-    ) : ScreenModel {
+    ) : ScreenModel() {
 
         fun getName() = tracker.name
 
