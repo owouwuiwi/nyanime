@@ -77,7 +77,7 @@ non sostituiscono la verifica dei sorgenti corrispondenti.
 
 ## Inventario e testi consultabili offline
 
-In **Altro → Info → Licenze delle librerie** sono disponibili l'inventario
+In **Altro → Info → Licenze open source** sono disponibili l'inventario
 Java/Kotlin e i testi dei componenti inclusi direttamente: player, shader,
 audio, riconoscimento dei pannelli, download e voce nelle stanze.
 La consultazione dei testi non richiede una connessione.

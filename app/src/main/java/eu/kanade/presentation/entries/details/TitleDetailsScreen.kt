@@ -829,13 +829,11 @@ internal fun TitleDetailsScreen(
                             item(DetailListLayout.EMPTY_ROW) {
                                 Column(rowModifier(DetailListLayout.EMPTY_ROW).padding(vertical = 24.dp)) {
                                     Text(
-                                        stringResource(
-                                            if (parts.isEmpty()) {
-                                                R.string.detail_empty_parts
-                                            } else {
-                                                R.string.detail_empty
-                                            },
-                                        ),
+                                        when {
+                                            parts.isNotEmpty() -> stringResource(R.string.detail_empty)
+                                            refreshing -> sharedStringResource(MR.strings.loading)
+                                            else -> stringResource(R.string.detail_empty_parts)
+                                        },
                                     )
                                     if (query.isNotBlank()) {
                                         Text(stringResource(R.string.detail_empty_help), fontSize = 12.sp)

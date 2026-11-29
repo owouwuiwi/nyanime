@@ -666,6 +666,7 @@ private fun AnimeScreenSmallImpl(
                                     FetchType.Seasons -> seasons.size
                                     FetchType.Episodes -> episodeGroups?.episodes?.size ?: episodes.size
                                 },
+                                refreshing = state.isRefreshingData,
                                 missingItemsCount = if (episodeGroups == null) {
                                     maxOf(missingEpisodesCount, missingSeasonsCount)
                                 } else {
@@ -997,6 +998,7 @@ private fun AnimeScreenLargeImpl(
                                             FetchType.Seasons -> seasons.size
                                             FetchType.Episodes -> episodeGroups?.episodes?.size ?: episodes.size
                                         },
+                                        refreshing = state.isRefreshingData,
                                         missingItemsCount = if (episodeGroups == null) {
                                             maxOf(missingEpisodesCount, missingSeasonsCount)
                                         } else {

@@ -23,6 +23,7 @@ import tachiyomi.presentation.core.i18n.stringResource
 fun ItemHeader(
     enabled: Boolean,
     itemCount: Int?,
+    refreshing: Boolean,
     missingItemsCount: Int,
     onClick: () -> Unit,
     isManga: Boolean,
@@ -40,19 +41,20 @@ fun ItemHeader(
         verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.extraSmall),
     ) {
         Text(
-            text = if (itemCount == null) {
-                val count = if (isManga) MR.strings.chapters else AYMR.strings.episodes
-                stringResource(count)
-            } else {
-                val pluralCount = if (isManga) {
-                    MR.plurals.manga_num_chapters
-                } else {
-                    when (fetchType) {
-                        FetchType.Seasons -> AYMR.plurals.anime_num_seasons
-                        FetchType.Episodes -> AYMR.plurals.anime_num_episodes
+            text = when {
+                refreshing && itemCount == 0 -> stringResource(MR.strings.loading)
+                itemCount == null -> stringResource(if (isManga) MR.strings.chapters else AYMR.strings.episodes)
+                else -> {
+                    val pluralCount = if (isManga) {
+                        MR.plurals.manga_num_chapters
+                    } else {
+                        when (fetchType) {
+                            FetchType.Seasons -> AYMR.plurals.anime_num_seasons
+                            FetchType.Episodes -> AYMR.plurals.anime_num_episodes
+                        }
                     }
+                    pluralStringResource(pluralCount, count = itemCount, itemCount)
                 }
-                pluralStringResource(pluralCount, count = itemCount, itemCount)
             },
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onBackground,

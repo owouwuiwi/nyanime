@@ -165,15 +165,6 @@ object AboutScreen : Screen() {
                 item {
                     TextPreferenceWidget(
                         title = stringResource(MR.strings.licenses),
-                        onPreferenceClick = {
-                            uriHandler.openUri("https://github.com/owouwuiwi/nyanime/blob/main/docs/credits.md")
-                        },
-                    )
-                }
-
-                item {
-                    TextPreferenceWidget(
-                        title = stringResource(MR.strings.library_licenses),
                         onPreferenceClick = { navigator.push(OpenSourceLicensesScreen()) },
                     )
                 }

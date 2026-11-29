@@ -806,6 +806,7 @@ private fun MangaChapterHeader(
         ItemHeader(
             enabled = !hasSelection,
             itemCount = chapters.size,
+            refreshing = state.isRefreshingData,
             missingItemsCount = missingCount,
             onClick = onFilter,
             isManga = true,

@@ -9,6 +9,12 @@ Le vecchie revisioni `rNNNN` restano riconosciute dal sistema OTA. Gli hash qui 
 identificano modifiche nel repository, non garantiscono che ogni commit sia stato
 distribuito come APK.
 
+## 29 novembre 2026 — 0.84.0.2
+
+### Correzioni
+
+- Da Altro → Info → Licenze open source puoi leggere le licenze e le attribuzioni direttamente in Nyanime, anche offline.
+- Nelle schede anime e manga compare «Caricamento…» mentre arriva la prima lista di episodi o capitoli. Il conteggio compare quando la lista è disponibile.
 ## 29 novembre 2026 — 0.84.0.1
 
 ### Interfaccia
