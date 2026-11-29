@@ -9,6 +9,11 @@ Le vecchie revisioni `rNNNN` restano riconosciute dal sistema OTA. Gli hash qui 
 identificano modifiche nel repository, non garantiscono che ogni commit sia stato
 distribuito come APK.
 
+## 29 novembre 2026 — 0.84.0.3
+
+### Interfaccia
+
+- Il selettore della barra in basso si muove con la stessa animazione quando tocchi una scheda o lo trascini. La goccia si allunga e si assottiglia in base alla velocità e alla direzione, poi torna gradualmente alla forma di riposo. Il bordo riflette di più e il vetro rifrange il rosso sottostante.
 ## 29 novembre 2026 — 0.84.0.2
 
 ### Correzioni

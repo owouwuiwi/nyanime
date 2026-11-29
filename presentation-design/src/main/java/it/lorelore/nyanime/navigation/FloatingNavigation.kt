@@ -24,12 +24,14 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.AbsoluteRoundedCornerShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -38,6 +40,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -85,6 +89,7 @@ import com.kyant.backdrop.shadow.InnerShadow
 import com.kyant.backdrop.shadow.Shadow
 import kotlin.math.absoluteValue
 import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.collect
 
 private const val ACTIVE_COLOR_MAX_OFFSET = .48f
 private const val LIGHT_GLASS_TINT_OPACITY = .68f
@@ -94,16 +99,16 @@ private const val UNDERLAY_TOP_OPACITY = .61f
 private const val UNDERLAY_BOTTOM_OPACITY = .77f
 private const val LIFT_WIDTH_RATIO = .16f
 private const val LIFT_HEIGHT_RATIO = .13f
-private const val ELASTIC_WIDTH_RATIO = .22f
-private const val ELASTIC_HEIGHT_RATIO = .18f
-private const val ELASTIC_ORIGIN_SHIFT = .23f
+private const val ELASTIC_WIDTH_RATIO = .43f
+private const val ELASTIC_HEIGHT_RATIO = .36f
+private const val ELASTIC_ORIGIN_SHIFT = .19f
+private const val TRAILING_CORNER_NARROWING = .42f
 private const val TRAVEL_LIFT = .72f
-private const val LIFT_RELEASE_TENSION = .35f
-private const val FULL_STRETCH_DISTANCE_IN_TABS = .22f
+private const val HALF_TRAVEL_LIFT_STRETCH = .09f
 private const val LANDING_EDGE_OVERTRAVEL_IN_TABS = .05f
 private const val RELEASE_LOOK_AHEAD_SECONDS = .08f
 private const val MAX_RELEASE_TRAVEL_IN_TABS = .45f
-private const val RESTING_HIGHLIGHT_OPACITY = .74f
+private const val RESTING_HIGHLIGHT_OPACITY = .81f
 private const val SELECTOR_LIGHT_ANGLE = 48f
 private const val SELECTOR_LIGHT_SWEEP = 32f
 
@@ -119,13 +124,14 @@ private val indicatorSpacing = 2.dp
 private val indicatorCornerRadius = 20.dp
 private val liftedCornerRadius = 34.dp
 private val indicatorShape = RoundedCornerShape(indicatorCornerRadius)
-private val indicatorUnderlayInset = 3.dp
-private val selectorRefractionDepth = 14.dp
-private val selectorRefractionDistance = 17.dp
-private val selectorLiftRefraction = 7.dp
+private val indicatorUnderlayInset = 4.dp
+private val selectorRefractionDepth = 16.dp
+private val selectorRefractionDistance = 20.dp
+private val selectorLiftRefraction = 8.dp
+private val selectorMotionRefraction = 5.dp
 private val selectorLight = HighlightStyle.Default(angle = SELECTOR_LIGHT_ANGLE)
-private val selectorHighlight = Highlight(width = 1.5.dp, style = selectorLight)
-private val selectorInnerShadow = InnerShadow(radius = 5.dp, color = Color.Black.copy(alpha = .26f))
+private val selectorHighlight = Highlight(width = 1.8.dp, style = selectorLight)
+private val selectorInnerShadow = InnerShadow(radius = 6.dp, color = Color.Black.copy(alpha = .21f))
 private val selectorShadow = Shadow(radius = 9.dp, color = Color.Black.copy(alpha = .31f))
 private val deepRed = Color(0xFF790E26)
 private val lensRed = Color(0xFFA72137)
@@ -133,8 +139,6 @@ private val redUnderlay = Brush.verticalGradient(
     listOf(lensRed.copy(alpha = UNDERLAY_TOP_OPACITY), deepRed.copy(alpha = UNDERLAY_BOTTOM_OPACITY)),
 )
 private val solidTint = Brush.verticalGradient(listOf(lensRed, deepRed))
-private val fingerTracking = spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 820f)
-private val lensRelease = spring<Float>(dampingRatio = .84f, stiffness = Spring.StiffnessMediumLow)
 private val lensLift = spring<Float>(dampingRatio = .85f, stiffness = Spring.StiffnessMediumLow)
 
 class FloatingNavigationItem(
@@ -212,36 +216,42 @@ fun FloatingNavigationItems(
     val direction = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f
     val currentItems by rememberUpdatedState(items)
     val dragTarget = dragPosition ?: (pressedIndex ?: selectedIndex).coerceAtLeast(0).toFloat()
-    val indicatorPosition = animateFloatAsState(
-        targetValue = dragTarget,
-        animationSpec = when {
-            !elasticMotion -> snap()
-            dragPosition != null -> fingerTracking
-            else -> lensRelease
-        },
-        label = "navigationIndicator",
-    )
     val target by rememberUpdatedState(dragTarget)
-    val rawTension = remember(indicatorPosition, direction, elasticMotion) {
-        derivedStateOf {
-            if (!elasticMotion) return@derivedStateOf 0f
-            val distance = direction * (target - indicatorPosition.value)
-            (distance / FULL_STRETCH_DISTANCE_IN_TABS).coerceIn(-1f, 1f)
+    val travel = remember(elasticMotion) { mutableStateOf(SelectorMotion(dragTarget)) }
+    LaunchedEffect(elasticMotion) {
+        if (!elasticMotion) return@LaunchedEffect
+        snapshotFlow { target }.collect {
+            if (travel.value.isStillAt(target)) return@collect
+            var previousFrame = withFrameNanos { it }
+            while (!travel.value.isStillAt(target)) {
+                withFrameNanos { frame ->
+                    travel.value = travel.value.advance(target, frame - previousFrame)
+                    previousFrame = frame
+                }
+            }
         }
     }
-    val traveling by remember(rawTension) { derivedStateOf { rawTension.value.absoluteValue > LIFT_RELEASE_TENSION } }
-    val lift = animateFloatAsState(
-        targetValue = when {
-            !elasticMotion -> 0f
-            pressedIndex != null || dragPosition != null -> 1f
-            traveling -> TRAVEL_LIFT
-            else -> 0f
-        },
+    val indicatorPosition = remember(travel, elasticMotion) {
+        derivedStateOf { if (elasticMotion) travel.value.position else target }
+    }
+    val stretch = remember(travel, direction, elasticMotion) {
+        derivedStateOf {
+            if (elasticMotion) direction * travel.value.stretch else 0f
+        }
+    }
+    val touchLift = animateFloatAsState(
+        targetValue = if (elasticMotion && (pressedIndex != null || dragPosition != null)) 1f else 0f,
         animationSpec = if (elasticMotion) lensLift else snap(),
         label = "navigationLensLift",
     )
-    // Both inputs are already animated, so the lens can deform without restarting a spring per frame.
-    val stretch = remember(rawTension, lift) { derivedStateOf { rawTension.value * lift.value } }
+    val lift = remember(touchLift, stretch) {
+        derivedStateOf {
+            val strain = stretch.value.absoluteValue
+            val weight = strain / (strain + HALF_TRAVEL_LIFT_STRETCH)
+            val press = touchLift.value
+            press + (TRAVEL_LIFT - press) * weight
+        }
+    }
     val press = Modifier.pointerInput(step, direction, items.size) {
         if (step <= 0f) return@pointerInput
         awaitEachGesture {
@@ -286,7 +296,7 @@ fun FloatingNavigationItems(
     }
     Box(Modifier.fillMaxWidth().onSizeChanged { width = it.width }.then(press).then(drag)) {
         if (selectedIndex in items.indices) {
-            val edgeOvertravel = if (elasticMotion && dragPosition == null) LANDING_EDGE_OVERTRAVEL_IN_TABS else 0f
+            val edgeOvertravel = if (elasticMotion) LANDING_EDGE_OVERTRAVEL_IN_TABS else 0f
             val lensBackdrop = backdrop?.let { content ->
                 val underlay = rememberCanvasBackdrop {
                     val inset = indicatorUnderlayInset.toPx()
@@ -340,14 +350,22 @@ private fun Modifier.redGlassIndicator(
     tension: State<Float>,
 ): Modifier {
     val shape = {
-        if (lift.value <= 0f) indicatorShape else RoundedCornerShape(selectorCorner(lift.value))
+        val speed = tension.value
+        if (speed == 0f && lift.value <= 0f) {
+            indicatorShape
+        } else {
+            val radius = selectorCorner(lift.value)
+            val left = radius * (1f - TRAILING_CORNER_NARROWING * speed.coerceAtLeast(0f))
+            val right = radius * (1f - TRAILING_CORNER_NARROWING * (-speed).coerceAtLeast(0f))
+            AbsoluteRoundedCornerShape(topLeft = left, topRight = right, bottomRight = right, bottomLeft = left)
+        }
     }
     val deform: GraphicsLayerScope.() -> Unit = {
         val liftProgress = lift.value.coerceIn(0f, 1f)
-        val stretch = tension.value * liftProgress
-        scaleX = 1f + LIFT_WIDTH_RATIO * liftProgress + ELASTIC_WIDTH_RATIO * stretch.absoluteValue
-        scaleY = 1f + LIFT_HEIGHT_RATIO * liftProgress - ELASTIC_HEIGHT_RATIO * stretch.absoluteValue
-        transformOrigin = TransformOrigin(.5f - ELASTIC_ORIGIN_SHIFT * stretch, .5f)
+        val speed = tension.value
+        scaleX = 1f + LIFT_WIDTH_RATIO * liftProgress + ELASTIC_WIDTH_RATIO * speed.absoluteValue
+        scaleY = 1f + LIFT_HEIGHT_RATIO * liftProgress - ELASTIC_HEIGHT_RATIO * speed.absoluteValue
+        transformOrigin = TransformOrigin(.5f - ELASTIC_ORIGIN_SHIFT * speed, .5f)
     }
     if (backdrop == null) {
         return graphicsLayer {
@@ -362,7 +380,9 @@ private fun Modifier.redGlassIndicator(
         effects = {
             lens(
                 refractionHeight = selectorRefractionDepth.toPx(),
-                refractionAmount = selectorRefractionDistance.toPx() + selectorLiftRefraction.toPx() * lift.value.coerceIn(0f, 1f),
+                refractionAmount = selectorRefractionDistance.toPx() +
+                    selectorLiftRefraction.toPx() * lift.value.coerceIn(0f, 1f) +
+                    selectorMotionRefraction.toPx() * tension.value.absoluteValue,
                 depthEffect = true,
                 chromaticAberration = true,
             )
