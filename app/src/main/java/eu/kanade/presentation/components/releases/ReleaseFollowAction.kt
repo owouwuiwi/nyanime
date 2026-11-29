@@ -12,11 +12,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -24,7 +21,6 @@ import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.NotificationsNone
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Switch
@@ -42,9 +38,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
+import eu.kanade.presentation.entries.components.EntryActionButton
 import eu.kanade.presentation.entries.details.DetailQuickAction
 import eu.kanade.presentation.motion.ModernMotion
 import eu.kanade.tachiyomi.R
@@ -125,27 +121,13 @@ fun RowScope.ReleaseFollowAction(
             enabled = !saving,
         )
     } else {
-        TextButton(
-            modifier = Modifier.weight(1f),
-            enabled = !saving,
+        EntryActionButton(
+            title = stringResource(if (followed) R.string.release_following else R.string.release_follow),
+            icon = if (followed) Icons.Outlined.NotificationsActive else Icons.Outlined.NotificationsNone,
+            color = color,
             onClick = onClick,
-        ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(
-                    if (followed) Icons.Outlined.NotificationsActive else Icons.Outlined.NotificationsNone,
-                    null,
-                    tint = color,
-                    modifier = Modifier.size(20.dp),
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    stringResource(if (followed) R.string.release_following else R.string.release_follow),
-                    color = color,
-                    style = MaterialTheme.typography.labelMedium,
-                    textAlign = TextAlign.Center,
-                )
-            }
-        }
+            enabled = !saving,
+        )
     }
     if (open) {
         ModalBottomSheet(onDismissRequest = { open = false }) {

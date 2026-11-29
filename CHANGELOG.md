@@ -9,6 +9,11 @@ Le vecchie revisioni `rNNNN` restano riconosciute dal sistema OTA. Gli hash qui 
 identificano modifiche nel repository, non garantiscono che ogni commit sia stato
 distribuito come APK.
 
+## 29 novembre 2026 — 0.84.0.1
+
+### Interfaccia
+
+- Nelle schede anime e manga le cinque azioni sono allineate. Il pulsante **Info** mostra il nome sotto l'icona e apre le informazioni sul titolo. **Info** e **WebView** usano il colore delle azioni attive, con etichette più compatte sugli schermi stretti.
 ## 29 novembre 2026 — 0.84.0.0
 
 ### Novità

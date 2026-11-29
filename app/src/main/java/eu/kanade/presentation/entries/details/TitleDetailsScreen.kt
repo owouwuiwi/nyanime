@@ -470,7 +470,7 @@ internal fun TitleDetailsScreen(
                                         loading || primaryLoading,
                                     )
                                     Spacer(Modifier.height(9.dp))
-                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
                                         DetailQuickAction(
                                             libraryLabel,
 
@@ -489,8 +489,11 @@ internal fun TitleDetailsScreen(
                                             )
                                         }
                                         if (showInformationAction && enabled) {
-                                            eu.kanade.presentation.entries.components.EntryInformationButton(
+                                            DetailQuickAction(
+                                                stringResource(R.string.entry_information),
+                                                TitleDetailsIcons.Info,
                                                 onClick = { changeTab(1) },
+                                                active = true,
                                             )
                                         }
                                         follow()
@@ -1271,7 +1274,7 @@ internal fun RowScope.DetailQuickAction(
             label,
             fontSize = 12.sp,
             lineHeight = 16.sp,
-            color = colors.onSurface.copy(alpha = if (enabled) 1f else .38f),
+            color = (if (active) colors.primary else colors.onSurface).copy(alpha = if (enabled) 1f else .38f),
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         )
     }
