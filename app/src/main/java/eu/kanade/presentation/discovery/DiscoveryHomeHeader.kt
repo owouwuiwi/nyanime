@@ -46,7 +46,6 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -236,6 +235,7 @@ private fun HomeContentSwitch(
     val direction = LocalLayoutDirection.current
     val currentChoices by rememberUpdatedState(choices)
     val currentSelect by rememberUpdatedState(onSelect)
+    val currentSelection by rememberUpdatedState(selectedHome)
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val pageWidth = (maxWidth - 32.dp).coerceAtLeast(1.dp)
         val widths = remember(choices, pageWidth, density, labelStyle, textMeasurer) {
@@ -251,10 +251,12 @@ private fun HomeContentSwitch(
         }
         val contentCoordinates = remember { mutableStateOf<LayoutCoordinates?>(null) }
         val identities = remember(choices) { choices.mapTo(hashSetOf()) { it.id } }
-        val categoryBounds = remember(identities) { mutableStateMapOf<String?, Rect>() }
+        val categoryBounds = remember(identities) { mutableMapOf<String?, Rect>() }
         val gesture = remember(identities) { CategoryGlassGesture() }
-        val selectedBounds = categoryBounds[selectedHome]
-        var coveredBounds by remember { mutableStateOf<Rect?>(null) }
+        var lastMeasuredSelection by remember(identities) { mutableStateOf<Rect?>(null) }
+        val latestSelectionBounds = lastMeasuredSelection
+        val selectedBounds = categoryBounds[selectedHome] ?: latestSelectionBounds
+        var coveredCategory by remember(identities) { mutableStateOf<String?>(null) }
         Box(
             Modifier.fillMaxWidth()
                 .horizontalScroll(rememberScrollState())
@@ -269,12 +271,14 @@ private fun HomeContentSwitch(
                 modifier = Modifier.matchParentSize(),
                 refractionEnabled = refractionEnabled,
                 onCoveredTargetChange = { coverage ->
-                    coveredBounds = if (gesture.target == null || coverage == null) {
-                        coverage
-                    } else {
-                        categoryBounds.values.asSequence()
-                            .filter { coverage.contains(it.center) }
-                            .minByOrNull { it.distanceSquaredTo(coverage.center) }
+                    coveredCategory = coverage?.let {
+                        currentChoices.asSequence()
+                            .filter { category ->
+                                val chip = categoryBounds[category.id] ?: return@filter false
+                                if (gesture.target == null) chip == coverage else coverage.contains(chip.center)
+                            }
+                            .minByOrNull { categoryBounds.getValue(it.id).distanceSquaredTo(coverage.center) }
+                            ?.orderKey
                     }
                 },
             )
@@ -347,8 +351,9 @@ private fun HomeContentSwitch(
                                                 .onGloballyPositioned { chip ->
                                                     val container = contentCoordinates.value
                                                     if (container?.isAttached == true && chip.isAttached) {
-                                                        categoryBounds[category.id] =
-                                                            container.localBoundingBoxOf(chip, clipBounds = false)
+                                                        val bounds = container.localBoundingBoxOf(chip, clipBounds = false)
+                                                        categoryBounds[category.id] = bounds
+                                                        if (currentSelection == category.id) lastMeasuredSelection = bounds
                                                     }
                                                 }
                                                 .then(dragModifier)
@@ -385,7 +390,7 @@ private fun HomeContentSwitch(
                                             Text(
                                                 category.title,
                                                 modifier = Modifier.padding(horizontal = 8.dp),
-                                                color = if (coveredBounds != null && coveredBounds == categoryBounds[category.id]) {
+                                                color = if (coveredCategory == category.orderKey) {
                                                     Color.White
                                                 } else {
                                                     MaterialTheme.colorScheme.onSurfaceVariant

@@ -132,6 +132,40 @@ enum class UnifiedSearchPanel {
     SETTINGS,
 }
 
+private data class ExploreVisibility(
+    val incognito: Boolean,
+    val privateAnimePackages: Set<String>,
+    val privateMangaPackages: Set<String>,
+    val hideAnimeFavorites: Boolean,
+    val hideMangaFavorites: Boolean,
+    val showAdult: Boolean,
+) {
+    fun allowsSource(medium: SearchMedium, packageName: String, adult: Boolean): Boolean {
+        val privatePackages = when (medium) {
+            SearchMedium.VIDEO -> privateAnimePackages
+            SearchMedium.MANGA -> privateMangaPackages
+            SearchMedium.NOVEL -> emptySet()
+        }
+        return packageName !in privatePackages && (!adult || showAdult)
+    }
+
+    fun allows(entry: UnifiedSearchEntry) = when (entry.medium) {
+        SearchMedium.VIDEO -> !hideAnimeFavorites || entry.anime?.favorite != true
+        SearchMedium.MANGA -> !hideMangaFavorites || entry.manga?.favorite != true
+        SearchMedium.NOVEL -> true
+    }
+}
+
+internal fun publicExploreEntries(
+    cached: List<UnifiedSearchEntry>,
+    sources: Set<Pair<SearchMedium, Long>>,
+    category: String?,
+    visible: (UnifiedSearchEntry) -> Boolean,
+): List<UnifiedSearchEntry> = cached.asSequence()
+    .filter { (it.medium to it.source) in sources && (category == null || it.category == category) && visible(it) }
+    .map { it.restrictTargets(sources) }
+    .toList()
+
 /** One presentation session, distinct media engines and one shared external allowance. */
 class UnifiedSearchScreenModel : StateScreenModel<UnifiedSearchState>(UnifiedSearchState()) {
     private val videoRegistry: ExtensionHomeRegistry = Injekt.get()
@@ -859,13 +893,7 @@ class UnifiedSearchScreenModel : StateScreenModel<UnifiedSearchState>(UnifiedSea
                     }
                 }
                 if (state.value.exploring) {
-                    val old =
-                        state.value.cards.flatMap { it.variants }.filter { it.tvChannel == null }
-                    val live =
-                        state.value.routes.filter { it.tv }.flatMap { received[it.key].orEmpty() }
-                    mutableState.update {
-                        it.copy(cards = UnifiedSearchCards.merge(old + live, it.cards))
-                    }
+                    showExplore(refreshLive = false)
                 } else {
                     publishCards()
                 }
@@ -887,34 +915,71 @@ class UnifiedSearchScreenModel : StateScreenModel<UnifiedSearchState>(UnifiedSea
             }
             ?.source
 
-    private fun showExplore() {
+    private fun exploreVisibility() = ExploreVisibility(
+        incognito = base.incognitoMode().get(),
+        privateAnimePackages = preferences.incognitoAnimeExtensions().get(),
+        privateMangaPackages = preferences.incognitoMangaExtensions().get(),
+        hideAnimeFavorites = preferences.hideInAnimeLibraryItems().get(),
+        hideMangaFavorites = preferences.hideInMangaLibraryItems().get(),
+        showAdult = preferences.showNsfwSource().get(),
+    )
+
+    private fun showExplore(refreshLive: Boolean = true) {
         val current = state.value
+        if (!current.open) return
         if (!current.exploring || current.offline) {
             if (current.offline) {
+                ranking?.cancel()
                 mutableState.update {
                     it.copy(cards = emptyList())
                 }
             }
             return
         }
-        val extensionSources = current.extensionRoutes.map { it.medium to it.source }.toSet()
-        val public =
-            UnifiedSearchExploreCache.snapshots.value
-                .filter { entry ->
-                    (entry.medium to entry.source) in extensionSources &&
-                        (current.category == null || current.category == entry.category) &&
-                        !isPrivate(entry.medium, entry.source) &&
-                        visibleEntry(entry)
+        val ticket = revision
+        val policy = exploreVisibility()
+        val installedAnime = animeExtensions.installedExtensionsFlow.value
+        val installedManga = mangaExtensions.installedExtensionsFlow.value
+        val cached = UnifiedSearchExploreCache.snapshots.value
+        val liveRoutes = current.scopedRoutes.filter { it.tv }
+        val liveEntries = liveRoutes.flatMap { received[it.key].orEmpty() }
+        ranking?.cancel()
+        ranking = screenModelScope.launch {
+            val cards = withContext(Dispatchers.Default) {
+                val sources = if (policy.incognito) {
+                    emptySet()
+                } else {
+                    current.extensionRoutes.asSequence().filterNot(UnifiedSearchRoute::tv)
+                        .filter { route ->
+                            when (route.medium) {
+                                SearchMedium.VIDEO -> installedAnime.firstOrNull { extension ->
+                                    extension.sources.any { it.id == route.source }
+                                }?.let { policy.allowsSource(route.medium, it.pkgName, it.isNsfw) } == true
+                                SearchMedium.MANGA -> installedManga.firstOrNull { extension ->
+                                    extension.sources.any { it.id == route.source }
+                                }?.let { policy.allowsSource(route.medium, it.pkgName, it.isNsfw) } == true
+                                SearchMedium.NOVEL -> true
+                            }
+                        }
+                        .map { it.medium to it.source }
+                        .toSet()
                 }
-                .map { it.restrictTargets(extensionSources) }
-        val live = current.scopedRoutes.filter { it.tv }
-        mutableState.update {
-            it.copy(
-                cards =
-                UnifiedSearchCards.merge(public + live.flatMap { received[it.key].orEmpty() }),
-            )
+                val public = publicExploreEntries(cached, sources, current.category, policy::allows)
+                val live = liveEntries.filter { policy.showAdult || it.tvChannel?.adult != true }
+                UnifiedSearchCards.merge(public + live, if (refreshLive) emptyList() else current.cards)
+            }
+            val latest = state.value
+            if (ticket == revision && latest.open && latest.exploring && !latest.offline &&
+                !base.downloadedOnly().get() && policy == exploreVisibility() &&
+                installedAnime === animeExtensions.installedExtensionsFlow.value &&
+                installedManga === mangaExtensions.installedExtensionsFlow.value
+            ) {
+                mutableState.update { it.copy(cards = cards) }
+            }
         }
-        if (current.open && live.isNotEmpty()) fetchTv(current, live, append = false)
+        if (refreshLive && liveRoutes.isNotEmpty()) {
+            fetchTv(current, liveRoutes, append = false)
+        }
     }
 
     private fun visibleEntry(entry: UnifiedSearchEntry) =

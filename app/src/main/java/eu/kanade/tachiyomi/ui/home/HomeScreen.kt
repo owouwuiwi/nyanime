@@ -293,7 +293,8 @@ object HomeScreen : Screen() {
                             with(LocalDensity.current) {
                                 WindowInsets.navigationBars.getBottom(this).toDp()
                             }
-                        var measuredFooter by remember { mutableStateOf(0.dp) }
+                        val measuredSearchFooter = remember(searching) { mutableStateOf(0.dp) }
+                        var auxiliaryFooterHeight by remember { mutableStateOf(0.dp) }
                         val density = LocalDensity.current
                         var measuredHeader by remember { mutableStateOf(0.dp) }
                         val headerInset =
@@ -304,12 +305,10 @@ object HomeScreen : Screen() {
                         val showHeader =
                             modern && (tabNavigator.current == DiscoveryTab || searching)
                         val floatingInset =
-                            if (modern && showNavigation && measuredFooter > 0.dp) {
-                                measuredFooter
-                            } else if (modern && showNavigation) {
+                            if (modern && showNavigation) {
                                 FloatingNavigationLayout.itemMinHeight(compactNavigation) +
                                     FloatingNavigationLayout.verticalInset +
-                                    systemNavigationInset
+                                    systemNavigationInset + auxiliaryFooterHeight
                             } else {
                                 0.dp
                             }
@@ -377,11 +376,16 @@ object HomeScreen : Screen() {
                                         return@AnimatedContent
                                     }
                                     tabNavigator.saveableState(key = "currentTab", it) {
+                                        val pinned = modern && it == UnifiedSearchTab
                                         CompositionLocalProvider(
                                             LocalHomeContentActive provides
                                                 (it == tabNavigator.current),
                                             LocalHomeLiveGlass provides liveGlass,
-                                            LocalFloatingNavigationInset provides floatingInset,
+                                            LocalFloatingNavigationInset provides if (pinned) {
+                                                measuredSearchFooter.value.takeIf { height -> height > 0.dp } ?: floatingInset
+                                            } else {
+                                                floatingInset
+                                            },
                                             LocalHomeContinuity provides
                                                 if (modern) continuity else null,
                                             LocalHomeLogoInset provides
@@ -391,7 +395,6 @@ object HomeScreen : Screen() {
                                                     0.dp
                                                 },
                                         ) {
-                                            val pinned = modern && it == UnifiedSearchTab
                                             Box(
                                                 Modifier.fillMaxSize()
                                                     .padding(
@@ -436,9 +439,12 @@ object HomeScreen : Screen() {
                                 ownsMiniControllers = activeHome,
                                 imeVisible = imeVisible,
                                 backdrop = contentBackdrop,
+                                onAuxiliaryHeightChanged = { height ->
+                                    auxiliaryFooterHeight = with(density) { height.toDp() }
+                                },
                                 modifier =
                                 Modifier.align(Alignment.BottomCenter).onSizeChanged {
-                                    measuredFooter = with(density) { it.height.toDp() }
+                                    if (searching) measuredSearchFooter.value = with(density) { it.height.toDp() }
                                 },
                             )
                         }
@@ -595,6 +601,7 @@ object HomeScreen : Screen() {
         imeVisible: Boolean,
         modifier: Modifier = Modifier,
         backdrop: Backdrop? = null,
+        onAuxiliaryHeightChanged: ((Int) -> Unit)? = null,
     ) {
         val searching = currentTab == UnifiedSearchTab
         var retainSearchImePadding by remember { mutableStateOf(searching) }
@@ -608,12 +615,16 @@ object HomeScreen : Screen() {
                 .posterForeground(zIndex = 3f)
                 .then(if (padForIme) Modifier.imePadding() else Modifier),
         ) {
-            if (currentTab != MoreTab) ReadyAppUpdateSurface(allowDismiss = true)
-            if (ownsMiniControllers) {
-                eu.kanade.tachiyomi.ui.watch.WatchMiniController(
-                    includeNavigationInsets = !showNavigation,
-                )
-                CastMiniController(includeNavigationInsets = !showNavigation)
+            Column(
+                if (onAuxiliaryHeightChanged == null) Modifier else Modifier.onSizeChanged {
+                    onAuxiliaryHeightChanged(it.height)
+                },
+            ) {
+                if (currentTab != MoreTab) ReadyAppUpdateSurface(allowDismiss = true)
+                if (ownsMiniControllers) {
+                    eu.kanade.tachiyomi.ui.watch.WatchMiniController(includeNavigationInsets = !showNavigation)
+                    CastMiniController(includeNavigationInsets = !showNavigation)
+                }
             }
             AnimatedVisibility(
                 visible = showNavigation,

@@ -9,6 +9,13 @@ Le vecchie revisioni `rNNNN` restano riconosciute dal sistema OTA. Gli hash qui 
 identificano modifiche nel repository, non garantiscono che ogni commit sia stato
 distribuito come APK.
 
+## 29 novembre 2026 — 0.84.0.7
+
+### Prestazioni
+
+- Aprendo Cerca, Nyanime prepara in background i risultati salvati mentre la goccia si allarga.
+- Tornando in Home, le categorie già caricate conservano la loro disposizione, anche su due righe. La chiusura di Cerca e della tastiera non sposta il contenuto della Home.
+
 ## 29 novembre 2026 — 0.84.0.6
 
 ### Interfaccia

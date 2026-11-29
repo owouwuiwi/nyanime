@@ -73,7 +73,6 @@ import eu.kanade.presentation.motion.appMotionEnabled
 import eu.kanade.presentation.util.Tab
 import eu.kanade.tachiyomi.data.discovery.ContinueWatchingRefresher
 import eu.kanade.tachiyomi.data.discovery.MangaHomeCategories
-import eu.kanade.tachiyomi.data.discovery.MangaHomeRegistry
 import eu.kanade.tachiyomi.ui.browse.anime.source.browse.BrowseAnimeSourceScreen
 import eu.kanade.tachiyomi.ui.discovery.manga.MangaHomeTabContent
 import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreen
@@ -94,7 +93,6 @@ import tachiyomi.domain.discovery.CatalogFailureReason
 import tachiyomi.domain.discovery.CatalogFeed
 import tachiyomi.domain.discovery.SectionState
 import tachiyomi.domain.discovery.SourceHomeGroup
-import tachiyomi.domain.discovery.SourceHomeListing
 import tachiyomi.domain.entries.anime.model.asAnimeCover
 import tachiyomi.domain.source.anime.interactor.GetRemoteAnime
 import tachiyomi.presentation.core.components.material.PullRefresh
@@ -134,8 +132,7 @@ data object DiscoveryTab : Tab {
             ) {
                 mutableStateOf<String?>(null)
             }
-        val mangaRegistry = remember { Injekt.get<MangaHomeRegistry>() }
-        val mangaListing by mangaRegistry.observe().collectAsState(initial = SourceHomeListing())
+        val mangaListing by model.mangaListing.collectAsState()
         val newsModel = requireNotNull(eu.kanade.tachiyomi.ui.news.LocalNewsModel.current)
         val newsExtensions by newsModel.repository.registry.state.collectAsState()
         val hasNews = newsExtensions.any { it.source != null }
@@ -148,10 +145,10 @@ data object DiscoveryTab : Tab {
         val tvTitle = androidx.compose.ui.res.stringResource(eu.kanade.tachiyomi.R.string.tv_title)
         val novelTitle =
             androidx.compose.ui.res.stringResource(eu.kanade.tachiyomi.R.string.novel_library)
-        val localNovels = it.lorelore.nyanime.novel.ui.rememberNovelShelf("", 1, 0)
+        val localNovels by model.localNovels.collectAsState()
         val novelSources = remember { Injekt.get<it.lorelore.nyanime.novel.source.NovelSources>() }
         val novelAvailable by novelSources.available().collectAsState()
-        val hasNovels = localNovels.total > 0 || novelAvailable
+        val hasNovels = localNovels == true || novelAvailable
         val headerHomes =
             remember(
                 availability.homes,
@@ -200,7 +197,7 @@ data object DiscoveryTab : Tab {
             HomeCategories.choices(headerHomes, categoryOrder, availability.nativeFallback)
         }
         val initializing =
-            availability.loading || mangaListing.loading || !tvInitialized || localNovels.loading
+            availability.loading || mangaListing.loading || !tvInitialized || localNovels == null
         val effectiveSelection =
             if (initializing) {
                 selected

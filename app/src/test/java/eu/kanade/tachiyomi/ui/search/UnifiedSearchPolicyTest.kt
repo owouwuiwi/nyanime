@@ -33,6 +33,21 @@ class UnifiedSearchPolicyTest {
     )
 
     @Test
+    fun exploreKeepsOnlyPublicResultsAndTargetsInTheCurrentScope() {
+        val allowed = entry(1)
+        val privateEntry = entry(2)
+        val mixed = allowed.copy(targets = allowed.targets + privateEntry.targets)
+        val entries = publicExploreEntries(
+            cached = listOf(mixed, privateEntry, entry(3).copy(category = "other"), entry(4)),
+            sources = setOf(SearchMedium.VIDEO to 1L, SearchMedium.VIDEO to 3L, SearchMedium.VIDEO to 4L),
+            category = allowed.category,
+            visible = { it.source != 4L },
+        )
+
+        assertEquals(listOf(allowed), entries)
+    }
+
+    @Test
     fun identicalNamesDoNotMergeWithoutVerifiedIdentity() {
         assertEquals(2, UnifiedSearchCards.merge(listOf(entry(1), entry(2))).size)
         assertEquals(1, UnifiedSearchCards.merge(listOf(entry(1), entry(1))).size)
