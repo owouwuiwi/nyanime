@@ -106,11 +106,11 @@ class ReleaseCalendarScreenModel(private val scope: ReleaseMedium? = null) :
     }
 
     fun setMonth(month: YearMonth) {
-        publish { it.copy(month = month, date = null) }
+        mutableState.update { it.copy(month = month, date = null) }
     }
 
     fun setDate(date: LocalDate?) {
-        publish { it.copy(date = date) }
+        mutableState.update { it.copy(date = date) }
     }
 
     fun setMedium(medium: ReleaseMedium?) {

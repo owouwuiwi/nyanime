@@ -174,7 +174,7 @@ internal fun updateNoteEntries(markdown: String): List<String>? {
 }
 
 /**
- * Seed notes render immediately. Optional history adds older versions without replacing the seed.
+ * The offered body seeds its own version immediately. Other version identities come from release history.
  */
 internal fun mergeUpdateTimeline(
     installedVersion: String,
@@ -184,23 +184,27 @@ internal fun mergeUpdateTimeline(
 ): List<UpdateVersionNotes> {
     val installed = ReleaseVersion.installed(installedVersion)
     val target = ReleaseVersion.parse(targetVersion)
+    val targetName = targetVersion.removePrefix("v")
     val metadata = history.associateBy { it.version.removePrefix("v") }
-    val entries =
-        parseUpdateTimeline(targetVersion, seed) +
-            history.flatMap { parseUpdateTimeline(it.version, it.info) }
-    return entries
-        .filter { entry ->
-            val numeric = ReleaseVersion.parse(entry.version)
-            installed == null ||
-                target == null ||
-                numeric == null ||
-                (numeric > installed && numeric <= target)
-        }
-        .distinctBy { it.version }
-        .map {
-            it.copy(prerelease = metadata[it.version]?.prerelease ?: false)
-        }
-        .sortedWith(compareByDescending { ReleaseVersion.parse(it.version) })
+    val seedNotes = parseUpdateTimeline(targetName, seed).associateBy { it.version }
+    val intermediates = metadata.keys
+        .mapNotNull(ReleaseVersion::parse)
+        .filter { installed != null && target != null && it > installed && it < target }
+        .sortedDescending()
+        .map(ReleaseVersion::toString)
+    return (listOf(targetName) + intermediates).map { version ->
+        val published = metadata[version]
+        val seeded = seedNotes[version]?.takeIf { it.groups.isNotEmpty() }
+        val notes = seeded.takeIf { version == targetName }
+            ?: published?.let {
+                parseUpdateTimeline(version, it.info).lastOrNull { notes ->
+                    notes.version == version && notes.groups.isNotEmpty()
+                }
+            }
+            ?: seeded
+            ?: UpdateVersionNotes(version, null, emptyList())
+        notes.copy(prerelease = published?.prerelease == true)
+    }
 }
 
 /** All documented changes, including historical revisions whose APK is no longer published. */

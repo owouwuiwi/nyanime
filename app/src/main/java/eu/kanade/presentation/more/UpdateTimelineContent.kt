@@ -187,6 +187,8 @@ internal fun UpdateVersionCard(
     notes: UpdateVersionNotes,
     initiallyExpanded: Boolean,
     last: Boolean,
+    highlighted: Boolean = initiallyExpanded,
+    summarize: Boolean = true,
 ) {
     val colors = MaterialTheme.colorScheme
     val motion = appMotionEnabled()
@@ -213,7 +215,7 @@ internal fun UpdateVersionCard(
                     1.dp.toPx(),
                 )
                 drawCircle(
-                    if (initiallyExpanded) colors.primary else colors.outline,
+                    if (highlighted) colors.primary else colors.outline,
                     4.dp.toPx(),
                     Offset(x, y),
                 )
@@ -288,10 +290,20 @@ internal fun UpdateVersionCard(
                     androidx.compose.animation.ExitTransition.None
                 },
             ) {
-                UpdateNoteGroups(
-                    notes,
-                    modifier = Modifier.padding(top = 6.dp),
-                )
+                if (notes.groups.isEmpty()) {
+                    Text(
+                        stringResource(R.string.app_update_installed_no_notes),
+                        modifier = Modifier.padding(top = 6.dp),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.onSurfaceVariant,
+                    )
+                } else {
+                    UpdateNoteGroups(
+                        notes,
+                        modifier = Modifier.padding(top = 6.dp),
+                        summarize = summarize,
+                    )
+                }
             }
         }
     }

@@ -46,6 +46,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -57,6 +58,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -84,6 +86,7 @@ import eu.kanade.presentation.discovery.HomeContinuityState
 import eu.kanade.presentation.discovery.LocalDiscoveryHeaderHost
 import eu.kanade.presentation.discovery.LocalHomeContentActive
 import eu.kanade.presentation.discovery.LocalHomeContinuity
+import eu.kanade.presentation.discovery.LocalHomeLiveGlass
 import eu.kanade.presentation.discovery.LocalHomeLogoInset
 import eu.kanade.presentation.discovery.SourceHomeWordmark
 import eu.kanade.presentation.motion.ModernMotion
@@ -221,7 +224,11 @@ object HomeScreen : Screen() {
                 }
                 if (!searching && unifiedSearch.state.value.open) unifiedSearch.close()
             }
-            val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+            val imeInsets = WindowInsets.ime
+            val imeDensity = LocalDensity.current
+            val imeVisible by remember(imeInsets, imeDensity) {
+                derivedStateOf { imeInsets.getBottom(imeDensity) > 0 }
+            }
             BackHandler(enabled = activeHome && searching && !imeVisible, onBack = closeUnifiedSearch)
             if (
                 upgradeNoticeState == UnifiedSearchUpgradeNotice.PENDING &&
@@ -267,7 +274,7 @@ object HomeScreen : Screen() {
                     val privacy = context.baseActivity()?.privacyDisplayController?.configuration?.collectAsState()?.value
                     val privacyRequested = privacy?.let { it.enabled || true in it.temporaryOverrides.values } == true
                     val contentBackdrop = if (
-                        modern && showNavigation && !searching && supportsGlass && !privacyRequested &&
+                        modern && showNavigation && supportsGlass && !privacyRequested &&
                         navigator.lastItem == HomeScreen && LocalView.current.isHardwareAccelerated
                     ) {
                         val background = MaterialTheme.colorScheme.background
@@ -278,6 +285,7 @@ object HomeScreen : Screen() {
                     } else {
                         null
                     }
+                    val liveGlass = contentBackdrop != null
                     BoxWithConstraints(Modifier.fillMaxSize()) {
                         val compactNavigation =
                             maxWidth - 24.dp < 350.dp || LocalDensity.current.fontScale > 1.3f
@@ -327,6 +335,7 @@ object HomeScreen : Screen() {
                                         tabNavigator.current,
                                         navStyle.visibleTabs,
                                         ownsMiniControllers = activeHome,
+                                        imeVisible = imeVisible,
                                     )
                                 }
                             },
@@ -343,11 +352,12 @@ object HomeScreen : Screen() {
                                     modifier = if (contentBackdrop == null) {
                                         Modifier
                                     } else {
-                                        Modifier.layerBackdrop(contentBackdrop)
+                                        // Both the visible screen and the backdrop draw the same recorded content.
+                                        Modifier.layerBackdrop(contentBackdrop).graphicsLayer()
                                     },
                                     transitionSpec = {
                                         if (modern) {
-                                            ModernMotion.transform(motion).using(null)
+                                            ModernMotion.transform(motion && !liveGlass).using(null)
                                         } else {
                                             val exit =
                                                 materialFadeThroughOut(
@@ -363,10 +373,14 @@ object HomeScreen : Screen() {
                                     },
                                     label = "tabContent",
                                 ) {
+                                    if (liveGlass && it != tabNavigator.current) {
+                                        return@AnimatedContent
+                                    }
                                     tabNavigator.saveableState(key = "currentTab", it) {
                                         CompositionLocalProvider(
                                             LocalHomeContentActive provides
                                                 (it == tabNavigator.current),
+                                            LocalHomeLiveGlass provides liveGlass,
                                             LocalFloatingNavigationInset provides floatingInset,
                                             LocalHomeContinuity provides
                                                 if (modern) continuity else null,
@@ -420,6 +434,7 @@ object HomeScreen : Screen() {
                                 tabNavigator.current,
                                 navStyle.visibleTabs,
                                 ownsMiniControllers = activeHome,
+                                imeVisible = imeVisible,
                                 backdrop = contentBackdrop,
                                 modifier =
                                 Modifier.align(Alignment.BottomCenter).onSizeChanged {
@@ -577,15 +592,21 @@ object HomeScreen : Screen() {
         currentTab: eu.kanade.presentation.util.Tab,
         tabs: List<eu.kanade.presentation.util.Tab>,
         ownsMiniControllers: Boolean,
+        imeVisible: Boolean,
         modifier: Modifier = Modifier,
         backdrop: Backdrop? = null,
     ) {
         val searching = currentTab == UnifiedSearchTab
+        var retainSearchImePadding by remember { mutableStateOf(searching) }
+        LaunchedEffect(searching, imeVisible) {
+            if (searching || !imeVisible) retainSearchImePadding = searching
+        }
+        val padForIme = searching || (modern && retainSearchImePadding && imeVisible)
         val unifiedSearch = LocalUnifiedSearch.current
         Column(
             modifier
                 .posterForeground(zIndex = 3f)
-                .then(if (searching) Modifier.imePadding() else Modifier),
+                .then(if (padForIme) Modifier.imePadding() else Modifier),
         ) {
             if (currentTab != MoreTab) ReadyAppUpdateSurface(allowDismiss = true)
             if (ownsMiniControllers) {
@@ -666,42 +687,8 @@ object HomeScreen : Screen() {
 
     @Composable
     private fun FloatingNavigationBar(tabs: List<eu.kanade.presentation.util.Tab>, backdrop: Backdrop?) {
-        val motion = modernMotionEnabled()
-        val selectTab = LocalSelectHomeTab.current
         FloatingNavigationSurface(backdrop) { compact, railBackdrop ->
-            AnimatedContent(
-                targetState = LocalTabNavigator.current.current == UnifiedSearchTab,
-                transitionSpec = { ModernMotion.transform(motion).using(null) },
-                label = "unifiedSearchNavigationMorph",
-            ) { searching ->
-                if (searching) {
-                    if (eu.kanade.tachiyomi.ui.news.LocalNewsSearch.current) {
-                        val newsModel =
-                            requireNotNull(
-                                eu.kanade.tachiyomi.ui.news.LocalNewsModel.current,
-                            )
-                        val newsState by newsModel.state.collectAsState()
-                        eu.kanade.tachiyomi.ui.search.UnifiedSearchQueryBar(
-                            newsState.query,
-                            newsModel::edit,
-                            newsModel::submit,
-                            compact,
-                            LocalCloseUnifiedSearch.current,
-                            { selectTab(BrowseTab) },
-                            stringResource(R.string.news_search_hint),
-                        )
-                    } else {
-                        UnifiedSearchBar(
-                            requireNotNull(LocalUnifiedSearch.current),
-                            compact,
-                            LocalCloseUnifiedSearch.current,
-                            onBrowse = { selectTab(BrowseTab) },
-                        )
-                    }
-                } else {
-                    FloatingNavigationTabs(tabs, compact, railBackdrop)
-                }
-            }
+            FloatingNavigationTabs(tabs, compact, railBackdrop)
         }
     }
 
@@ -717,6 +704,7 @@ object HomeScreen : Screen() {
         val current = LocalTabNavigator.current.current
         val selectedTab = if (current == BrowseTab) MoreTab else current
         val selectedIndex = tabs.indexOfFirst { it::class == selectedTab::class }
+        val searchIndex = tabs.indexOf(UnifiedSearchTab).takeIf { it >= 0 } ?: tabs.size / 2
         val browseTitle = BrowseTab.options.title
         val items = tabs.map { tab ->
             val isSearch = tab == UnifiedSearchTab
@@ -741,7 +729,35 @@ object HomeScreen : Screen() {
             compact = compact,
             elasticMotion = modernMotionEnabled(),
             backdrop = backdrop,
+            expansionIndex = searchIndex,
+            expanded = current == UnifiedSearchTab,
+            expandedContent = { FloatingSearchQuery(compact, onBrowse = { selectTab(BrowseTab) }) },
         )
+    }
+
+    @Composable
+    private fun FloatingSearchQuery(compact: Boolean, onBrowse: () -> Unit) {
+        val close = LocalCloseUnifiedSearch.current
+        if (eu.kanade.tachiyomi.ui.news.LocalNewsSearch.current) {
+            val newsModel = requireNotNull(eu.kanade.tachiyomi.ui.news.LocalNewsModel.current)
+            val newsState by newsModel.state.collectAsState()
+            eu.kanade.tachiyomi.ui.search.UnifiedSearchQueryBar(
+                newsState.query,
+                newsModel::edit,
+                newsModel::submit,
+                compact,
+                close,
+                onBrowse,
+                stringResource(R.string.news_search_hint),
+            )
+        } else {
+            UnifiedSearchBar(
+                requireNotNull(LocalUnifiedSearch.current),
+                compact,
+                close,
+                onBrowse,
+            )
+        }
     }
 
     @Composable

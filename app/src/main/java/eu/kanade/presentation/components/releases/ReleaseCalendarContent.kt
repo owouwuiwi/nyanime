@@ -100,7 +100,11 @@ fun ReleaseCalendarContent(
     var calendarVisible by rememberSaveable { mutableStateOf(initialCalendar) }
     val scope = rememberCoroutineScope()
     val focusDate = selectedDate ?: if (calendarVisible && month != YearMonth.from(today)) month.atDay(1) else today
-    val timeline = remember(items, today, focusDate) { ReleaseAgendaTimeline(items, today, focusDate) }
+    val timelineAnchor = if (calendarVisible) today else focusDate
+    val timeline = remember(items, today, timelineAnchor) { ReleaseAgendaTimeline(items, today, timelineAnchor) }
+    val visibleRows = remember(timeline, calendarVisible, focusDate) {
+        if (calendarVisible) timeline.rowsOn(focusDate) else timeline.rows
+    }
     Scaffold(topBar = {
         AppBar(
             title = stringResource(R.string.release_title),
@@ -189,19 +193,8 @@ fun ReleaseCalendarContent(
                                 Calendar(month, events, onMonth, { onDate(it) }, selectedDate = focusDate)
                             }
                         }
-                        val rows = if (calendarVisible) {
-                            timeline.rows.filter { row ->
-                                when (row) {
-                                    is ReleaseAgendaTimeline.Row.Day -> row.date == focusDate
-                                    is ReleaseAgendaTimeline.Row.Empty -> row.date == focusDate
-                                    is ReleaseAgendaTimeline.Row.Release -> row.item.date == focusDate
-                                }
-                            }
-                        } else {
-                            timeline.rows
-                        }
-                        val terminal = timeline.terminalEmptyDay(focusDate).takeUnless { calendarVisible }
-                        val regularRows = if (terminal == null) rows else rows.dropLast(2)
+                        val terminal = if (calendarVisible) null else timeline.terminalEmptyDay(focusDate)
+                        val regularRows = if (terminal == null) visibleRows else visibleRows.dropLast(2)
                         items(regularRows, key = { it.key }, contentType = {
                             when (it) {
                                 is ReleaseAgendaTimeline.Row.Day -> "day"
@@ -342,6 +335,7 @@ private fun LazyItemScope.ReleaseCard(
                 data = item.cover,
                 modifier = Modifier.width(64.dp).height(96.dp),
                 shape = RoundedCornerShape(8.dp),
+                crossfade = false,
             )
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (showMediaFilter) {

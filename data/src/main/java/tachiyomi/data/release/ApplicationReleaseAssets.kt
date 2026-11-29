@@ -4,6 +4,10 @@ import it.lorelore.nyanime.update.ReleaseGraph
 
 /** Select application packages only: extension APKs, checksums and source archives are not app updates. */
 object ApplicationReleaseAssets {
+    fun containsAppUpdate(assets: List<GitHubAsset>, prefix: String, version: String): Boolean =
+        selectUpdate(assets, abis, prefix, version) != null ||
+            (prefix == "Nyanime-Production" && select(assets, abis) != null)
+
     fun selectUpdate(
         assets: List<GitHubAsset>,
         supportedAbis: List<String>,

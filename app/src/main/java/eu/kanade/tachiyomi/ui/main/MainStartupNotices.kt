@@ -13,11 +13,14 @@ import eu.kanade.tachiyomi.data.migration.MigrationInstallDialog
 import eu.kanade.tachiyomi.data.migration.MigrationInstallOffer
 import eu.kanade.tachiyomi.data.migration.MigrationRemovalDialog
 import eu.kanade.tachiyomi.data.migration.MigrationRemovalOffer
+import eu.kanade.tachiyomi.data.updater.InstalledUpdateNotes
 import eu.kanade.tachiyomi.ui.more.InstalledUpdateDialog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import uy.kohesive.injekt.Injekt
+import uy.kohesive.injekt.api.get
 
 @Composable
 internal fun MainStartupNotices(
@@ -26,7 +29,13 @@ internal fun MainStartupNotices(
     wasConfigured: Boolean,
     didMigration: Boolean,
 ) {
-    var showChangelog by rememberSaveable { mutableStateOf(didMigration && wasConfigured && !BuildConfig.DEBUG) }
+    val installedNotes = remember { InstalledUpdateNotes(Injekt.get()) }
+    val fromVersionCode = remember(didMigration) {
+        installedNotes.fromVersionCode(BuildConfig.VERSION_CODE, migratedThisLaunch = didMigration)
+    }
+    var showChangelog by rememberSaveable {
+        mutableStateOf((didMigration || fromVersionCode != null) && wasConfigured && !BuildConfig.DEBUG)
+    }
     val installOffer = rememberSaveable {
         showChangelog && MigrationInstallOffer.shouldOffer(context, wasConfigured, didMigration)
     }
@@ -74,7 +83,10 @@ internal fun MainStartupNotices(
                 },
             )
         } else {
-            InstalledUpdateDialog { showChangelog = false }
+            InstalledUpdateDialog(fromVersionCode) {
+                installedNotes.acknowledge(BuildConfig.VERSION_CODE)
+                showChangelog = false
+            }
         }
     }
 }

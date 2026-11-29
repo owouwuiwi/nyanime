@@ -42,6 +42,7 @@ import eu.kanade.tachiyomi.data.coil.artworkTimeout
 import eu.kanade.tachiyomi.data.coil.useBackground
 import eu.kanade.tachiyomi.data.discovery.SourceHomeArtworkResolver
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import tachiyomi.domain.discovery.homeItemKey
 import tachiyomi.domain.entries.anime.model.Anime
@@ -82,9 +83,10 @@ fun SourceHomeArtwork(
     refreshKey: Int = 0,
     imageLoader: ImageLoader = SingletonImageLoader.get(LocalContext.current),
     initialPainter: Painter? = null,
+    animateAppearance: Boolean = true,
     onPainterReady: (Painter) -> Unit = {},
 ) {
-    val reduceMotion = !appMotionEnabled()
+    val reduceMotion = !animateAppearance || !appMotionEnabled()
     key(sourceHomeArtworkIdentity(data), background) {
         var previousPainter by remember { mutableStateOf(initialPainter) }
         key(sourceHomeArtworkRevision(data, background)) {
@@ -101,6 +103,7 @@ fun SourceHomeArtwork(
             val active = lifecycle.isAtLeast(Lifecycle.State.STARTED)
             val request = remember(artwork, useBackground, attempt, context) {
                 ImageRequest.Builder(context).data(artwork).useBackground(useBackground)
+                    .interceptorCoroutineContext(Dispatchers.IO)
                     .artworkTimeout(ArtworkRequestPolicy.HOME_TIMEOUT_MILLIS)
                     // A failed decode must not keep rereading an unusable disk entry on retry.
                     .diskCachePolicy(if (attempt == 0) CachePolicy.ENABLED else CachePolicy.WRITE_ONLY)

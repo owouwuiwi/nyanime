@@ -9,11 +9,15 @@ Le vecchie revisioni `rNNNN` restano riconosciute dal sistema OTA. Gli hash qui 
 identificano modifiche nel repository, non garantiscono che ogni commit sia stato
 distribuito come APK.
 
-## 29 novembre 2026 — 0.84.0.3
+## 29 novembre 2026 — 0.84.0.6
 
 ### Interfaccia
 
-- Il selettore della barra in basso si muove con la stessa animazione quando tocchi una scheda o lo trascini. La goccia si allunga e si assottiglia in base alla velocità e alla direzione, poi torna gradualmente alla forma di riposo. Il bordo riflette di più e il vetro rifrange il rosso sottostante.
+- La goccia della barra in basso raggiunge un po’ più in fretta la scheda scelta con un tap. Segue il dito alla stessa velocità di prima, con una forma più stabile nei trascinamenti lenti e un ritorno graduale a riposo. Il bordo riflette di più e il vetro rifrange il rosso sottostante.
+- In alto nella Home puoi trascinare la goccia rossa tra categorie, anche su righe diverse. Il tap usa lo stesso effetto del vetro senza riquadro luminoso e la goccia si solleva intera quando la tieni premuta. Quando cambi scheda o categoria, il nuovo contenuto compare mentre la goccia si sposta.
+- Aprendo Cerca, la goccia si allarga fino a diventare il campo di ricerca. Quando esci, si richiude e torna alla scheda da cui eri partito.
+- In Libreria e Uscite le miniature appaiono appena pronte. I controlli sulla cache avvengono in background e il calendario riusa l’elenco delle uscite quando cambi giorno.
+- Se salti più versioni, la proposta di aggiornamento e il riepilogo al primo avvio mostrano le note di ogni release pubblicata nel salto. Il riepilogo si legge anche offline.
 ## 29 novembre 2026 — 0.84.0.2
 
 ### Correzioni

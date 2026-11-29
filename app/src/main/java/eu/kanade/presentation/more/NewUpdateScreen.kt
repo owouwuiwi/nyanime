@@ -116,16 +116,14 @@ fun NewUpdateScreen(
                     UpdateHistoryStatus(historyLoading, onOpenInBrowser)
                 }
             }
-            if (timeline.all { it.groups.isEmpty() }) {
-                item(key = "empty-notes") {
-                    Text(
-                        stringResource(R.string.app_update_no_notes),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
             itemsIndexed(timeline, key = { _, notes -> "notes-${notes.version}" }) { index, notes ->
-                UpdateVersionCard(notes, initiallyExpanded = index == 0, last = index == timeline.lastIndex)
+                UpdateVersionCard(
+                    notes,
+                    initiallyExpanded = true,
+                    last = index == timeline.lastIndex,
+                    highlighted = index == 0,
+                    summarize = false,
+                )
             }
         }
     }

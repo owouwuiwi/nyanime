@@ -25,13 +25,20 @@ internal class ReleaseAgendaTimeline(
         }
     }
 
-    val rows: List<Row> = buildList {
-        val days = items.sortedWith(compareBy({ it.at }, { it.key })).groupBy { it.date }
-        (days.keys + today + focusDate).sorted().forEach { date ->
-            add(Row.Day(date))
-            val releases = days[date].orEmpty()
-            if (releases.isEmpty()) add(Row.Empty(date)) else releases.forEach { add(Row.Release(it)) }
+    private val releasesByDate = items.sortedWith(compareBy({ it.at }, { it.key })).groupBy { it.date }
+
+    val rows: List<Row> by lazy {
+        buildList {
+            (releasesByDate.keys + today + focusDate).sorted().forEach { addDate(it) }
         }
+    }
+
+    fun rowsOn(date: LocalDate): List<Row> = buildList { addDate(date) }
+
+    private fun MutableList<Row>.addDate(date: LocalDate) {
+        add(Row.Day(date))
+        val releases = releasesByDate[date].orEmpty()
+        if (releases.isEmpty()) add(Row.Empty(date)) else releases.forEach { add(Row.Release(it)) }
     }
 
     fun indexOf(date: LocalDate): Int = rows.indexOfFirst { it is Row.Day && it.date == date }.coerceAtLeast(0)

@@ -88,6 +88,26 @@ class ReleaseAgendaTimelineTest {
         assertEquals(ReleaseAgendaTimeline(items, today).rows, ReleaseAgendaTimeline(items.reversed(), today).rows)
     }
 
+    @Test fun calendarCanReadDifferentDaysFromOneTimeline() {
+        val selected = today.plusDays(1)
+        val empty = today.plusDays(2)
+        val later = item("later", 1, 18)
+        val first = item("first", 1, 10)
+        val timeline = ReleaseAgendaTimeline(listOf(later, item("today", 0), first), today)
+        assertEquals(
+            listOf(
+                ReleaseAgendaTimeline.Row.Day(selected),
+                ReleaseAgendaTimeline.Row.Release(first),
+                ReleaseAgendaTimeline.Row.Release(later),
+            ),
+            timeline.rowsOn(selected),
+        )
+        assertEquals(
+            listOf(ReleaseAgendaTimeline.Row.Day(empty), ReleaseAgendaTimeline.Row.Empty(empty)),
+            timeline.rowsOn(empty),
+        )
+    }
+
     @Test fun liveUpdatesKeepStableKeysForSavedVisibleRows() {
         val first = ReleaseAgendaTimeline(listOf(item("old", -3), item("today", 0)), today)
         val updated =

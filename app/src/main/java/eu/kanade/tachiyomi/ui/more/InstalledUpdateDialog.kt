@@ -8,8 +8,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -41,16 +41,19 @@ internal fun Context.readUpdateArchive(): List<UpdateVersionNotes> =
     }
 
 @Composable
-internal fun InstalledUpdateDialog(onContinue: () -> Unit) {
+internal fun InstalledUpdateDialog(fromVersionCode: Int?, onContinue: () -> Unit) {
     val context = LocalContext.current
     val version = BuildConfig.VERSION_NAME
-    val notes by produceState<UpdateVersionNotes?>(null, version) {
+    val notes by produceState<List<UpdateVersionNotes>?>(null, version, fromVersionCode) {
         value = withContext(Dispatchers.IO) {
-            runCatching { context.readUpdateArchive().firstOrNull { it.version == version } }
-                .getOrNull() ?: UpdateVersionNotes(version, null, emptyList())
+            val archive = runCatching { context.readUpdateArchive() }.getOrDefault(emptyList())
+            val published = runCatching {
+                context.assets.open("nyanime-release-history.tsv").bufferedReader().use { it.readLines() }
+            }.getOrDefault(emptyList())
+            installedUpdateTimeline(archive, published, fromVersionCode, BuildConfig.VERSION_CODE, version)
         }
     }
-    val release = notes ?: return
+    val releases = notes ?: return
 
     Dialog(
         onDismissRequest = onContinue,
@@ -67,36 +70,59 @@ internal fun InstalledUpdateDialog(onContinue: () -> Unit) {
                 Modifier.padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                Column(
-                    Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        NyanimeMark(Modifier.size(40.dp))
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(
-                                text = stringResource(R.string.app_update_installed_heading),
-                                style = MaterialTheme.typography.titleLarge,
-                                modifier = Modifier.semantics { heading() },
-                            )
-                            Text(
-                                text = version,
-                                style = MaterialTheme.typography.labelLarge,
-                                color = colors.onSurfaceVariant,
-                            )
-                        }
-                    }
-                    if (release.groups.isEmpty()) {
+                    NyanimeMark(Modifier.size(40.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
-                            text = stringResource(R.string.app_update_installed_no_notes),
-                            style = MaterialTheme.typography.bodyMedium,
+                            text = stringResource(R.string.app_update_installed_heading),
+                            style = MaterialTheme.typography.titleLarge,
+                            modifier = Modifier.semantics { heading() },
+                        )
+                        Text(
+                            text = version,
+                            style = MaterialTheme.typography.labelLarge,
                             color = colors.onSurfaceVariant,
                         )
-                    } else {
-                        UpdateNoteGroups(release, summarize = false)
+                    }
+                }
+                LazyColumn(
+                    Modifier.weight(1f, fill = false),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    itemsIndexed(releases, key = { _, release -> release.version }) { index, release ->
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (index > 0) {
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = release.version,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        modifier = Modifier.semantics { heading() },
+                                    )
+                                    if (release.prerelease) {
+                                        Text(
+                                            text = stringResource(R.string.app_update_preview_badge),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = colors.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                            }
+                            if (release.groups.isEmpty()) {
+                                Text(
+                                    text = stringResource(R.string.app_update_installed_no_notes),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = colors.onSurfaceVariant,
+                                )
+                            } else {
+                                UpdateNoteGroups(release, summarize = false)
+                            }
+                        }
                     }
                 }
                 Button(onClick = onContinue, modifier = Modifier.fillMaxWidth()) {

@@ -1,5 +1,6 @@
 package it.lorelore.nyanime.navigation
 
+import androidx.compose.ui.geometry.Rect
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -9,46 +10,70 @@ class SelectorMotionTest {
     @Test
     fun deformationGrowsWithSpeedAndMirrorsTheDirection() {
         val still = SelectorMotion(0f)
-        val slow = SelectorMotion(position = 0f, velocity = 1f)
-        val fast = SelectorMotion(position = 0f, velocity = 8f)
+        val slow = SelectorMotion(position = 0f, deformationVelocity = 1f)
+        val fast = SelectorMotion(position = 0f, deformationVelocity = 8f)
 
         assertEquals(0f, still.stretch)
         assertTrue(slow.stretch > 0f)
         assertTrue(fast.stretch > slow.stretch)
-        assertEquals(-fast.stretch, fast.copy(velocity = -fast.velocity).stretch)
+        assertEquals(-fast.stretch, fast.copy(deformationVelocity = -fast.deformationVelocity).stretch)
     }
 
     @Test
-    fun distantTapAndMovingTargetUseTheSameSpeedLimit() {
+    fun tapTravelsSlightlyFasterAndBothLandOnTheSameTarget() {
         val frame = 16_000_000L
         var tap = SelectorMotion(0f)
         var drag = SelectorMotion(0f)
-        repeat(50) { index ->
-            val nextTap = tap.advance(4f, frame)
-            val nextDrag = drag.advance((index * .12f).coerceAtMost(4f), frame)
-            for ((before, after) in listOf(tap to nextTap, drag to nextDrag)) {
-                assertTrue((after.position - before.position).absoluteValue <= .162f)
-                assertTrue(after.velocity.absoluteValue <= 10f)
-            }
+        var tapArrival = 0
+        var dragArrival = 0
+        repeat(80) { index ->
+            val nextTap = tap.advance(4f, frame, fromDrag = false)
+            val nextDrag = drag.advance(4f, frame, fromDrag = true)
+            assertTrue((nextTap.position - tap.position).absoluteValue <= .194f)
+            assertTrue((nextDrag.position - drag.position).absoluteValue <= .162f)
             tap = nextTap
             drag = nextDrag
+            if (tapArrival == 0 && (tap.position - 4f).absoluteValue < .06f) tapArrival = index + 1
+            if (dragArrival == 0 && (drag.position - 4f).absoluteValue < .06f) dragArrival = index + 1
         }
-        repeat(60) {
-            tap = tap.advance(4f, frame)
-            drag = drag.advance(4f, frame)
-        }
+        assertTrue(tapArrival > 0 && dragArrival - tapArrival in 2..8, "tap: $tapArrival frames, drag: $dragArrival frames")
         assertTrue(tap.isStillAt(4f))
         assertEquals(tap, drag)
     }
 
     @Test
+    fun slowDragMaintainsAnEvenShapeBetweenTouchSamples() {
+        var motion = SelectorMotion(0f)
+        val stretchSamples = List(80) { frame ->
+            val touch = (frame / 4) * .08f
+            motion = motion.advance(touch, 16_000_000L, fromDrag = true)
+            motion.stretch
+        }.drop(32)
+        assertTrue(stretchSamples.min() > .06f)
+        assertTrue(stretchSamples.max() - stretchSamples.min() < .015f)
+    }
+
+    @Test
     fun draggingBackKeepsMomentumUntilTheSpringChangesDirection() {
-        val movingRight = SelectorMotion(position = 1f, velocity = 6f)
-        val firstReturnFrame = movingRight.advance(0f, 4_000_000L)
+        val movingRight = SelectorMotion(position = 1f, velocity = 6f, deformationVelocity = 6f)
+        val firstReturnFrame = movingRight.advance(0f, 4_000_000L, fromDrag = true)
         assertTrue(firstReturnFrame.stretch > 0f)
         assertTrue(firstReturnFrame.stretch < movingRight.stretch)
         var motion = firstReturnFrame
-        repeat(10) { motion = motion.advance(0f, 16_000_000L) }
-        assertTrue(motion.velocity < 0f)
+        repeat(10) { motion = motion.advance(0f, 16_000_000L, fromDrag = true) }
+        assertTrue(motion.stretch < 0f)
+    }
+
+    @Test
+    fun categorySelectionCanTravelToADifferentRowAndWidth() {
+        val firstRow = Rect(0f, 0f, 1f, 1f)
+        val secondRow = Rect(1f, 1.125f, 2.5f, 2.125f)
+        var motion = CategoryMotion(firstRow).advance(secondRow, 16_000_000L)
+        assertTrue(motion.bounds.center.x in firstRow.center.x..secondRow.center.x)
+        assertTrue(motion.bounds.center.y > firstRow.center.y)
+        assertTrue(motion.bounds.width > firstRow.width)
+        repeat(80) { motion = motion.advance(secondRow, 16_000_000L) }
+        assertTrue(motion.isStillAt(secondRow))
+        assertEquals(secondRow, motion.bounds)
     }
 }

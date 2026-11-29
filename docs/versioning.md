@@ -47,6 +47,14 @@ Use `--channel recommended` for reviewed everyday releases. CI refuses to replac
 an existing version with different code or to publish a version/code that did not
 increase. Rerunning the same commit keeps already published APK bytes unchanged.
 
+Before signing an OTA candidate, refresh the offline release history from an
+up-to-date checkout of the public app repository and commit the generated asset.
+The script uses the public release list to exclude drafts and source-only tags.
+
+```sh
+python3 scripts/refresh_release_history.py --public-checkout /path/to/public/nyanime
+```
+
 ## The one-time choice
 
 On first launch of a version with this system, new and existing installations choose:

@@ -196,8 +196,9 @@ data object DiscoveryTab : Tab {
         val orderPreference = remember { Injekt.get<UiPreferences>().homeCategoryOrder() }
         val categoryOrder by
             orderPreference.changes().collectAsState(initial = orderPreference.get())
-        val choices =
+        val choices = remember(headerHomes, categoryOrder, availability.nativeFallback) {
             HomeCategories.choices(headerHomes, categoryOrder, availability.nativeFallback)
+        }
         val initializing =
             availability.loading || mangaListing.loading || !tvInitialized || localNovels.loading
         val effectiveSelection =

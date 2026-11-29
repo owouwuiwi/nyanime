@@ -2,38 +2,33 @@ package tachiyomi.data.release
 
 import tachiyomi.domain.release.model.ReleaseHistoryEntry
 import tachiyomi.domain.release.model.ReleaseVersion
-import tachiyomi.domain.release.model.UpdateChannel
 
-/** History excludes compatibility aliases and releases this installation cannot consume. */
+/** Includes published app changes between the installed and offered versions, across both channels. */
 object ApplicationReleaseHistory {
     fun select(
         releases: List<GithubRelease>,
         installedVersion: String,
         throughVersion: String,
-        channel: UpdateChannel,
-        supportedAbis: List<String>,
         assetPrefix: String,
     ): List<ReleaseHistoryEntry> {
         val installed = ReleaseVersion.installed(installedVersion) ?: return emptyList()
         val through = ReleaseVersion.parse(throughVersion) ?: return emptyList()
         return releases.asSequence()
-            .filter { !it.draft && (channel == UpdateChannel.INCLUDING_PREVIEWS || !it.prerelease) }
+            .filter { !it.draft }
             .mapNotNull { release -> ReleaseVersion.parse(release.version)?.let { it to release } }
             .filter { (version, release) ->
                 version > installed &&
                     version <= through &&
-                    ApplicationReleaseAssets.selectUpdate(
+                    ApplicationReleaseAssets.containsAppUpdate(
                         release.assets,
-                        supportedAbis,
                         assetPrefix,
                         release.version,
-                    ) !=
-                    null
+                    )
             }
             .distinctBy { it.first }
             .sortedByDescending { it.first }
             .map { (version, release) ->
-                ReleaseHistoryEntry(version.toString(), release.info, release.prerelease, release.publishedAt)
+                ReleaseHistoryEntry(version.toString(), release.info.orEmpty(), release.prerelease, release.publishedAt)
             }.toList()
     }
 }

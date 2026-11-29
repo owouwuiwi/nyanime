@@ -52,8 +52,6 @@ class ReleaseServiceImpl(
             candidates,
             arguments.versionName,
             throughVersion,
-            arguments.channel,
-            supportedAbis,
             arguments.assetPrefix,
         )
     }
@@ -143,7 +141,7 @@ class ReleaseServiceImpl(
 
         return Release(
             version = release.version.removePrefix("v"),
-            info = release.info.replace(gitHubUsernameMentionRegex) { mention ->
+            info = release.info.orEmpty().replace(gitHubUsernameMentionRegex) { mention ->
                 "[${mention.value}](https://github.com/${mention.value.substring(1)})"
             },
             releaseLink = release.releaseLink,

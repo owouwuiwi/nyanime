@@ -114,6 +114,7 @@ internal fun LibraryEntryRow(
                     cover,
                     Modifier.fillMaxSize(),
                     initialPainter = poster.painter,
+                    animateAppearance = false,
                     onPainterReady = { poster.painter = it },
                 )
             }

@@ -36,6 +36,8 @@ import eu.kanade.tachiyomi.data.library.anime.AnimeLibraryUpdateJob
 import eu.kanade.tachiyomi.data.notification.Notifications
 import eu.kanade.tachiyomi.data.track.LibraryAutoTracking
 import eu.kanade.tachiyomi.data.track.RetroactiveTracking
+import eu.kanade.tachiyomi.data.updater.InstalledUpdateNotes
+import eu.kanade.tachiyomi.data.updater.lastMigratedVersionCode
 import eu.kanade.tachiyomi.di.NyanimeAppGraph
 import eu.kanade.tachiyomi.di.initializeNyanimeGraph
 import eu.kanade.tachiyomi.ui.base.delegate.SecureActivityDelegate
@@ -59,7 +61,6 @@ import mihon.core.migration.Migrator
 import mihon.core.migration.migrations.migrations
 import org.conscrypt.Conscrypt
 import tachiyomi.core.common.i18n.stringResource
-import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.util.system.ImageUtil
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.i18n.MR
@@ -269,12 +270,16 @@ internal class App : Application(), DefaultLifecycleObserver, SingletonImageLoad
 
     private fun initializeMigrator(beforeMigration: suspend () -> Unit) {
         val preferenceStore = graph.preferenceStore
-        val preference = preferenceStore.getInt(Preference.appStateKey("last_version_code"), 0)
-        eu.kanade.tachiyomi.ui.player.settings.preserveSmartAutoStartOnUpgrade(preferenceStore, preference.get())
-        eu.kanade.tachiyomi.ui.search.UnifiedSearchUpgradeNotice(preferenceStore).initialize(preference.get())
-        logcat { "Migration from ${preference.get()} to ${BuildConfig.VERSION_CODE}" }
+        val preference = preferenceStore.lastMigratedVersionCode()
+        val previousCode = preference.get()
+        if (!BuildConfig.DEBUG) {
+            InstalledUpdateNotes(preferenceStore).recordUpgrade(previousCode, BuildConfig.VERSION_CODE)
+        }
+        eu.kanade.tachiyomi.ui.player.settings.preserveSmartAutoStartOnUpgrade(preferenceStore, previousCode)
+        eu.kanade.tachiyomi.ui.search.UnifiedSearchUpgradeNotice(preferenceStore).initialize(previousCode)
+        logcat { "Migration from $previousCode to ${BuildConfig.VERSION_CODE}" }
         Migrator.initialize(
-            old = preference.get(),
+            old = previousCode,
             new = BuildConfig.VERSION_CODE,
             migrations = migrations,
             beforeMigration = beforeMigration,

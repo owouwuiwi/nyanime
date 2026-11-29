@@ -53,13 +53,22 @@ class UpdateReleaseTimelineTest {
     }
 
     @Test
-    fun `old release notes still separate intermediate versions and exclude installed changes`() {
+    fun `old aggregate supplies notes only for independently listed release versions`() {
         val seed = "## Novità di Nyanime 0.41.0.6\n### 12 ottobre — 0.41.0.6: New\n- New.\n" +
+            "### 11 ottobre — 0.41.0.5: Draft\n- Unpublished.\n" +
             "### 11 ottobre — 0.41.0.2: Older\n- Old.\n### 10 ottobre — 0.40.0.0\n- Installed."
-        val notes = mergeUpdateTimeline("0.40.0.0", "0.41.0.6", seed, emptyList())
+        val notes = mergeUpdateTimeline(
+            "0.40.0.0",
+            "0.41.0.6",
+            seed,
+            listOf(ReleaseHistoryEntry("0.41.0.2", "")),
+        )
         assertEquals(listOf("0.41.0.6", "0.41.0.2"), notes.map { it.version })
         assertTrue(notes.all { it.groups.single().category == UpdateNoteCategory.ORIGINAL })
-        assertTrue(notes.flatMap { it.groups }.none { it.markdown.contains("Installed.") })
+        assertTrue(notes.flatMap { it.groups }.none {
+            it.markdown.contains("Installed.") || it.markdown.contains("Unpublished.")
+        })
+        assertEquals(listOf("0.41.0.6"), mergeUpdateTimeline("0.40.0.0", "0.41.0.6", seed, emptyList()).map { it.version })
     }
 
     @Test
@@ -106,13 +115,21 @@ class UpdateReleaseTimelineTest {
             seed,
             listOf(
                 ReleaseHistoryEntry("0.42.0.0", "Duplicate latest."),
-                ReleaseHistoryEntry("0.41.0.7", "Duplicate intermediate."),
-                ReleaseHistoryEntry("0.41.0.6", "Older included."),
+                ReleaseHistoryEntry(
+                    "0.41.0.7",
+                    "$UPDATE_NOTES_FORMAT\n### 0.41.0.7\n#### Correzioni\n- Official.\n" +
+                        "### 0.41.0.8\n#### Correzioni\n- Unpublished heading.",
+                    prerelease = true,
+                ),
+                ReleaseHistoryEntry("v0.41.0.6", "Older included."),
                 ReleaseHistoryEntry("0.41.0.2", "Already installed."),
+                ReleaseHistoryEntry("0.42.0.1", "After this update."),
             ),
         )
         assertEquals(listOf("0.42.0.0", "0.41.0.7", "0.41.0.6"), result.map { it.version })
         assertTrue(result.first().groups.first().markdown.contains("- New."))
+        assertTrue(result[1].prerelease)
+        assertEquals("- Official.", result[1].groups.single().markdown)
         assertTrue(result.flatMap { it.groups }.none { it.markdown.contains("Duplicate") })
     }
 
