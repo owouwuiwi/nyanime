@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="category_move">Sposta categoria</string>
+    <string name="category_move_title">Sposta %1$s</string>
+    <string name="category_move_root">Primo livello</string>
+</resources>
