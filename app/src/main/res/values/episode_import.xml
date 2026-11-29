@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="episode_import_action">Import local episodes</string>
+    <string name="episode_import_confirm">Import (%1$d)</string>
+    <string name="episode_import_unknown_file">Unnamed file</string>
+    <string name="episode_import_exists">Episode already downloaded</string>
+    <string name="episode_import_unmatched">No unique matching episode</string>
+    <string name="episode_import_unsupported">Choose an MP4 or MKV video</string>
+    <string name="episode_import_read_error">Could not read the selected files.</string>
+    <string name="episode_import_result">Imported %1$d · Failed %2$d</string>
+</resources>
