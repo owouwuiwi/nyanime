@@ -30,15 +30,42 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import eu.kanade.presentation.components.MediaGlassSelector
+import eu.kanade.presentation.components.MediaSelectorPalette
 import eu.kanade.presentation.motion.ModernMotion
 import eu.kanade.presentation.motion.appMotionEnabled
+import eu.kanade.presentation.theme.LocalNyanimeStyle
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.releases.ReleaseMedium
+import it.lorelore.nyanime.navigation.FloatingNavigationItem
+
+private val allReleaseMedia: List<ReleaseMedium?> = listOf(null) + ReleaseMedium.entries
 
 @Composable
 internal fun ReleaseMediaFilters(medium: ReleaseMedium?, allowAllMedia: Boolean, onMedium: (ReleaseMedium?) -> Unit) {
+    val modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+    if (allowAllMedia && LocalNyanimeStyle.current) {
+        MediaGlassSelector(
+            items = allReleaseMedia.map { value ->
+                FloatingNavigationItem(
+                    label = stringResource(value.labelResource()),
+                    testTag = "release_medium_${value?.name?.lowercase() ?: "all"}",
+                    tint = when (value) {
+                        null -> MediaSelectorPalette.all
+                        ReleaseMedium.ANIME -> MediaSelectorPalette.anime
+                        ReleaseMedium.MANGA -> MediaSelectorPalette.manga
+                    },
+                    onClick = { onMedium(value) },
+                )
+            },
+            selectedIndex = allReleaseMedia.indexOf(medium),
+            modifier = modifier,
+        )
+        return
+    }
+
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        Modifier.fillMaxWidth().then(modifier),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
     ) {
         if (allowAllMedia) {
@@ -91,13 +118,7 @@ private fun ReleaseMediaFilter(medium: ReleaseMedium?, isSelected: Boolean, onCl
             contentAlignment = Alignment.Center,
         ) {
             Text(
-                stringResource(
-                    when (medium) {
-                        null -> R.string.release_all
-                        ReleaseMedium.ANIME -> R.string.release_anime
-                        ReleaseMedium.MANGA -> R.string.release_manga
-                    },
-                ),
+                stringResource(medium.labelResource()),
                 style = MaterialTheme.typography.labelLarge,
                 color = cue,
                 textAlign = TextAlign.Center,
@@ -106,4 +127,10 @@ private fun ReleaseMediaFilter(medium: ReleaseMedium?, isSelected: Boolean, onCl
             )
         }
     }
+}
+
+private fun ReleaseMedium?.labelResource(): Int = when (this) {
+    null -> R.string.release_all
+    ReleaseMedium.ANIME -> R.string.release_anime
+    ReleaseMedium.MANGA -> R.string.release_manga
 }

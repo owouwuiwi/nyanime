@@ -41,15 +41,18 @@ internal fun UpdateInstallationEffect(
         if (resumed) AppUpdateRepository.get(context).refresh()
     }
     LaunchedEffect(gate, ready?.id, resumed, validationFinished) {
-        val verified = validationFinished && ready != null && AppUpdateRepository.get(context).isValidated(ready)
-        when (model.claim(verified, resumed, context.canInstallAppUpdates(), ready?.id)) {
+        if (!resumed || gate.stage != UpdateInstallGate.Stage.REQUESTED || !validationFinished || ready == null) {
+            return@LaunchedEffect
+        }
+        if (!AppUpdateRepository.get(context).isValidated(ready)) return@LaunchedEffect
+        when (model.claim(true, resumed, context.canInstallAppUpdates(), ready.id)) {
             UpdateInstallGate.Action.PERMISSION -> try {
                 permission.launch(context.appUpdatePermissionIntent())
             } catch (_: Exception) {
                 model.failed(context.getString(R.string.app_update_install_error))
             }
             UpdateInstallGate.Action.INSTALLER -> {
-                val error = installReadyAppUpdate(context, checkNotNull(ready).apk)
+                val error = installReadyAppUpdate(context, ready.apk)
                 if (error != null) model.failed(error)
             }
             null -> Unit

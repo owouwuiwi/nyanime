@@ -9,12 +9,22 @@ Le vecchie revisioni `rNNNN` restano riconosciute dal sistema OTA. Gli hash qui 
 identificano modifiche nel repository, non garantiscono che ogni commit sia stato
 distribuito come APK.
 
-## 29 novembre 2026 — 0.84.0.7
+## 30 novembre 2026 — 0.84.0.8
+
+### Interfaccia
+
+- Libreria e Uscite condividono il selettore di vetro con una goccia viola per Tutti, arancione per Anime e azzurra per Manga. In Libreria la goccia è rossa su Romanzi. La goccia segue il dito durante il trascinamento ed è l’unico evidenziatore al tocco.
+- Trascinando la goccia su Cerca, il campo si apre dalla posizione di rilascio.
+
+### Correzioni
+
+- Il carosello delle copertine si ricentra su un titolo se il movimento viene interrotto da Cerca o da un cambio di categoria. La goccia delle categorie segue la posizione del chip anche quando le categorie si dispongono su due righe.
 
 ### Prestazioni
 
 - Aprendo Cerca, Nyanime prepara in background i risultati salvati mentre la goccia si allarga.
-- Tornando in Home, le categorie già caricate conservano la loro disposizione, anche su due righe. La chiusura di Cerca e della tastiera non sposta il contenuto della Home.
+- Nei passaggi tra Home e Altro, Nyanime mantiene pronta la schermata già visitata. Anche al ritorno da Cerca ritrovi le categorie e la posizione di scorrimento della Home.
+- L’avvio riusa la lista degli APK importati già letta durante la pulizia. Elenco e Griglia in Libreria saltano il raggruppamento dello Scaffale. Uscite prepara l’indice in background e lo riusa quando cambi data o filtro.
 
 ## 29 novembre 2026 — 0.84.0.6
 

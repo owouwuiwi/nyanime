@@ -28,6 +28,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import eu.kanade.presentation.discovery.LocalHomeContentActive
 import eu.kanade.tachiyomi.data.addon.AddonRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -43,9 +44,11 @@ fun AddonMoreActions() {
     val bundles by imported.installed.collectAsState()
     val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
     val scope = rememberCoroutineScope()
-    LifecycleResumeEffect(repository) {
-        repository.refreshInstalled()
-        onPauseOrDispose { }
+    if (LocalHomeContentActive.current) {
+        LifecycleResumeEffect(repository) {
+            repository.refreshInstalled()
+            onPauseOrDispose { }
+        }
     }
     Column {
         bundles.filter {

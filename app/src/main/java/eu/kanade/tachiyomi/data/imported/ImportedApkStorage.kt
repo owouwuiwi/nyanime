@@ -44,10 +44,11 @@ class ImportedApkStorage(private val context: Context) {
 
     private fun retiredPrivateExploreFeed(record: ImportedApkRecord) = !record.isShared && record.manifest.isRetiredExploreFeed
 
-    internal fun retireExploreFeeds(): Unit = synchronized(lock) {
+    internal fun retireExploreFeeds(): List<ImportedApkRecord> = synchronized(lock) {
         val stored = readApks()
         val kept = stored.filterNot(::retiredPrivateExploreFeed)
         if (kept.size != stored.size) write(kept)
+        kept
     }
 
     private fun readRawRecords(): JsonArray = try {

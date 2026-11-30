@@ -7,16 +7,11 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CollectionsBookmark
 import androidx.compose.material3.MaterialTheme
@@ -28,20 +23,20 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import eu.kanade.presentation.navigation.TabOptions
+import eu.kanade.presentation.components.MediaGlassSelector
+import eu.kanade.presentation.components.MediaSelectorPalette
 import eu.kanade.presentation.motion.ModernMotion
 import eu.kanade.presentation.motion.appMotionEnabled
+import eu.kanade.presentation.navigation.TabOptions
 import eu.kanade.presentation.theme.LocalNyanimeStyle
 import eu.kanade.tachiyomi.ui.library.anime.AnimeLibraryTab
 import eu.kanade.tachiyomi.ui.library.manga.MangaLibraryTab
+import it.lorelore.nyanime.navigation.FloatingNavigationItem
 import kotlinx.coroutines.flow.MutableStateFlow
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
@@ -111,11 +106,20 @@ data object LibrariesTab : AppTab {
     }
 }
 
-private enum class LibraryMedium {
-    All,
-    Anime,
-    Manga,
-    Novel,
+private enum class LibraryMedium(val tint: Color) {
+    All(MediaSelectorPalette.all),
+    Anime(MediaSelectorPalette.anime),
+    Manga(MediaSelectorPalette.manga),
+    Novel(MediaSelectorPalette.novel),
+    ;
+
+    @Composable
+    fun label(): String = when (this) {
+        All -> androidx.compose.ui.res.stringResource(eu.kanade.tachiyomi.R.string.library_medium_all)
+        Anime -> "Anime"
+        Manga -> "Manga"
+        Novel -> androidx.compose.ui.res.stringResource(eu.kanade.tachiyomi.R.string.novel_library)
+    }
 }
 
 @Composable
@@ -126,6 +130,20 @@ private fun ModernLibraryHeader(
     onManga: () -> Unit,
     onNovel: () -> Unit,
 ) {
+    val tabs = LibraryMedium.entries.map { option ->
+        FloatingNavigationItem(
+            label = option.label(),
+            testTag = "library_medium_${option.name.lowercase()}",
+            tint = option.tint,
+            onClick = when (option) {
+                LibraryMedium.All -> onAll
+                LibraryMedium.Anime -> onAnime
+                LibraryMedium.Manga -> onManga
+                LibraryMedium.Novel -> onNovel
+            },
+        )
+    }
+
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp)) {
         Text(
             androidx.compose.ui.res.stringResource(eu.kanade.tachiyomi.R.string.library_your_space),
@@ -139,64 +157,7 @@ private fun ModernLibraryHeader(
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.ExtraBold,
         )
-        Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-            Row(Modifier.fillMaxWidth().padding(4.dp)) {
-                LibraryMediumButton(
-                    androidx.compose.ui.res.stringResource(eu.kanade.tachiyomi.R.string.library_medium_all),
-                    medium == LibraryMedium.All,
-                    onAll,
-                    Modifier.weight(1f),
-                )
-                LibraryMediumButton(
-                    "Anime",
-                    medium == LibraryMedium.Anime,
-                    onAnime,
-                    Modifier.weight(1f),
-                )
-                LibraryMediumButton(
-                    "Manga",
-                    medium == LibraryMedium.Manga,
-                    onManga,
-                    Modifier.weight(1f),
-                )
-                LibraryMediumButton(
-                    androidx.compose.ui.res.stringResource(eu.kanade.tachiyomi.R.string.novel_library),
-                    medium == LibraryMedium.Novel,
-                    onNovel,
-                    Modifier.weight(1f),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun LibraryMediumButton(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val shape = RoundedCornerShape(13.dp)
-    Surface(
-        modifier = modifier.clip(shape).selectable(selected = selected, role = Role.Tab, onClick = onClick),
-        shape = shape,
-        color = if (selected) MaterialTheme.colorScheme.surfaceContainerLowest else Color.Transparent,
-        contentColor = if (selected) {
-            MaterialTheme.colorScheme.onSurface
-        } else {
-            MaterialTheme.colorScheme.onSurfaceVariant
-        },
-        border = null,
-        tonalElevation = if (selected) 2.dp else 0.dp,
-    ) {
-        Text(
-            text = label,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-        )
+        MediaGlassSelector(tabs, medium.ordinal)
     }
 }
 

@@ -324,11 +324,12 @@ internal fun LibrariesTab.AllLibrariesContent() {
             }
             else -> {
                 Column(Modifier.fillMaxSize().padding(top = contentPadding.calculateTopPadding())) {
+                    val animeAndMangaCount = remember(filteredEntries) {
+                        filteredEntries.count { it !is UnifiedLibraryEntry.Novel }
+                    }
                     AllLibraryControls(
                         query = query,
-                        count =
-                        filteredEntries.count { it !is UnifiedLibraryEntry.Novel } +
-                            novelShelf.total,
+                        count = animeAndMangaCount + novelShelf.total,
                         displayMode = displayMode,
                         onDisplayMode = displayPreference::set,
                         onQueryChange = { query = it },
@@ -635,7 +636,6 @@ private fun AllLibraryShelf(
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     val haptic = LocalHapticFeedback.current
     val motion = appMotionEnabled()
-    val (news, library) = remember(entries) { entries.partition { it.status.newReleaseCount > 0 } }
 
     LaunchedEffect(Unit) {
         while (isActive) {
@@ -681,6 +681,7 @@ private fun AllLibraryShelf(
     }
 
     if (displayMode == LibraryDisplayMode.Shelf) {
+        val (news, library) = remember(entries) { entries.partition { it.status.newReleaseCount > 0 } }
         FastScrollLazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = contentPadding + PaddingValues(horizontal = 12.dp, vertical = 7.dp),

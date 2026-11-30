@@ -76,7 +76,7 @@ fun ReleaseCalendarContent(
     month: YearMonth,
     selectedDate: LocalDate?,
     events: ImmutableMap<LocalDate, Int>,
-    items: List<ReleaseAgendaItem>,
+    agenda: ReleaseAgendaIndex,
     loading: Boolean,
     warning: String?,
     onMonth: (YearMonth) -> Unit,
@@ -101,7 +101,7 @@ fun ReleaseCalendarContent(
     val scope = rememberCoroutineScope()
     val focusDate = selectedDate ?: if (calendarVisible && month != YearMonth.from(today)) month.atDay(1) else today
     val timelineAnchor = if (calendarVisible) today else focusDate
-    val timeline = remember(items, today, timelineAnchor) { ReleaseAgendaTimeline(items, today, timelineAnchor) }
+    val timeline = remember(agenda, today, timelineAnchor) { ReleaseAgendaTimeline(agenda, today, timelineAnchor) }
     val visibleRows = remember(timeline, calendarVisible, focusDate) {
         if (calendarVisible) timeline.rowsOn(focusDate) else timeline.rows
     }
@@ -194,7 +194,7 @@ fun ReleaseCalendarContent(
                             }
                         }
                         val terminal = if (calendarVisible) null else timeline.terminalEmptyDay(focusDate)
-                        val regularRows = if (terminal == null) visibleRows else visibleRows.dropLast(2)
+                        val regularRows = if (terminal == null) visibleRows else visibleRows.subList(0, visibleRows.size - 2)
                         items(regularRows, key = { it.key }, contentType = {
                             when (it) {
                                 is ReleaseAgendaTimeline.Row.Day -> "day"
@@ -204,7 +204,7 @@ fun ReleaseCalendarContent(
                         }) { row ->
                             when (row) {
                                 is ReleaseAgendaTimeline.Row.Day -> ReleaseDayHeading(row.date)
-                                is ReleaseAgendaTimeline.Row.Empty -> EmptyReleaseDay(items.isEmpty())
+                                is ReleaseAgendaTimeline.Row.Empty -> EmptyReleaseDay(agenda.isEmpty)
                                 is ReleaseAgendaTimeline.Row.Release -> ReleaseCard(
                                     row.item,
                                     showMediaFilter,
@@ -224,7 +224,7 @@ fun ReleaseCalendarContent(
                                     verticalArrangement = Arrangement.spacedBy(12.dp),
                                 ) {
                                     ReleaseDayHeading(terminal)
-                                    EmptyReleaseDay(items.isEmpty())
+                                    EmptyReleaseDay(agenda.isEmpty)
                                     if (warning != null) AiringStatusNotice(warning, onStatus)
                                     Spacer(Modifier.weight(1f))
                                     ReleaseTimelineEnd()

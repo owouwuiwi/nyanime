@@ -16,35 +16,49 @@ import eu.kanade.tachiyomi.data.releases.ReleaseMonitor
 import eu.kanade.tachiyomi.data.releases.ReleasePreferences
 import eu.kanade.tachiyomi.data.releases.ReleaseReminders
 import eu.kanade.tachiyomi.data.releases.ReleaseStore
-import kotlinx.collections.immutable.ImmutableMap
-import kotlinx.collections.immutable.persistentMapOf
-import kotlinx.collections.immutable.toImmutableMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.time.LocalDate
 import java.time.YearMonth
+import java.time.ZoneId
 
 /** Reads local snapshots only. Source and catalog requests belong to the durable monitor. */
 class ReleaseCalendarScreenModel(private val scope: ReleaseMedium? = null) :
     StateScreenModel<ReleaseCalendarScreenModel.State>(State(medium = scope)) {
     private val store = ReleaseStore()
     private val app: Application = Injekt.get()
-    private var allItems = emptyList<ReleaseAgendaItem>()
+    private val zone = MutableStateFlow(ZoneId.systemDefault())
     val snackbarHostState = SnackbarHostState()
     private val dismissedAgenda = ReleasePreferences().dismissedAgenda
 
     init {
         screenModelScope.launch(Dispatchers.IO) {
-            ReleaseAgendaRepository().snapshots(scope).collectLatest {
-                allItems = it.items.sortedBy { item -> item.at }
-                val warnings = it.warnings
-                publish { state -> state.copy(loading = false, warnings = warnings, issues = it.issues) }
-            }
+            var previousItems = emptyList<ReleaseAgendaItem>()
+            var previousZone: ZoneId? = null
+            var agendas = emptyMap<ReleaseMedium?, ReleaseAgendaIndex>()
+            ReleaseAgendaRepository().snapshots(scope).combine(zone, ::Pair)
+                .collectLatest { (snapshot, zone) ->
+                    if (snapshot.items != previousItems || zone != previousZone) {
+                        agendas = ReleaseAgendaIndex.byMedium(snapshot.items, scope, zone)
+                        previousItems = snapshot.items
+                        previousZone = zone
+                    }
+                    mutableState.update {
+                        it.copy(
+                            agendas = agendas,
+                            loading = false,
+                            warnings = snapshot.warnings,
+                            issues = snapshot.issues,
+                        )
+                    }
+                }
         }
         refresh()
     }
@@ -115,30 +129,23 @@ class ReleaseCalendarScreenModel(private val scope: ReleaseMedium? = null) :
 
     fun setMedium(medium: ReleaseMedium?) {
         if (scope != null) return
-        publish { it.copy(medium = medium) }
+        mutableState.update { it.copy(medium = medium) }
     }
 
-    private fun publish(transform: (State) -> State) {
-        mutableState.update { previous ->
-            val state = transform(previous)
-            val filtered = allItems.filter { state.medium == null || it.medium == state.medium }
-            state.copy(
-                items = filtered,
-                events = filtered.groupingBy { it.date }.eachCount().toImmutableMap(),
-            )
-        }
+    fun setZone(zone: ZoneId) {
+        this.zone.value = zone
     }
 
     data class State(
         val month: YearMonth = YearMonth.now(),
         val date: LocalDate? = null,
         val medium: ReleaseMedium? = null,
-        val items: List<ReleaseAgendaItem> = emptyList(),
-        val events: ImmutableMap<LocalDate, Int> = persistentMapOf(),
+        private val agendas: Map<ReleaseMedium?, ReleaseAgendaIndex> = emptyMap(),
         val loading: Boolean = true,
         val warnings: Map<ReleaseMedium, AiringIssue.Reason> = emptyMap(),
         val issues: List<AiringIssue> = emptyList(),
     ) {
+        val agenda: ReleaseAgendaIndex get() = agendas[medium] ?: ReleaseAgendaIndex.Empty
         val warning: AiringIssue.Reason? get() = if (medium == null) warnings.values.firstOrNull() else warnings[medium]
     }
 }

@@ -104,12 +104,12 @@ class ApkImportDeviceProbe : Instrumentation() {
 
         check(storage.records() == listOf(android, active))
         check(runCatching { storage.file(old) }.isFailure)
-        storage.retireExploreFeeds()
+        check(storage.retireExploreFeeds() == listOf(android, active))
         val rewritten = index.readText()
         val entries = json.parseToJsonElement(rewritten).jsonArray
         check(entries == JsonArray(listOf(android, active, old).map { json.encodeToJsonElement(it) } + noFormat))
         check(storage.file(feed).isFile)
-        storage.retireExploreFeeds()
+        check(storage.retireExploreFeeds() == listOf(android, active))
         check(index.readText() == rewritten)
     }
 }

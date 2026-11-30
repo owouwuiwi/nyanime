@@ -44,12 +44,15 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -125,7 +128,9 @@ fun DiscoveryHomeHeader(
     }
     val host = LocalDiscoveryHeaderHost.current
     val continuity = LocalHomeContinuity.current
-    if (host != null) SideEffect { host.update(logo, artworkRefreshKey, hasUpdates, onUpdates) }
+    if (host != null && LocalHomeContentActive.current) {
+        SideEffect { host.update(logo, artworkRefreshKey, hasUpdates, onUpdates) }
+    }
     val colors = MaterialTheme.colorScheme
     val headerColor = if (continuity != null) Color.Transparent else colors.background
     val background = if (headerColor == colors.surface && LocalTonalElevationEnabled.current) {
@@ -236,6 +241,7 @@ private fun HomeContentSwitch(
     val currentChoices by rememberUpdatedState(choices)
     val currentSelect by rememberUpdatedState(onSelect)
     val currentSelection by rememberUpdatedState(selectedHome)
+    val contentActive = LocalHomeContentActive.current
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val pageWidth = (maxWidth - 32.dp).coerceAtLeast(1.dp)
         val widths = remember(choices, pageWidth, density, labelStyle, textMeasurer) {
@@ -251,12 +257,27 @@ private fun HomeContentSwitch(
         }
         val contentCoordinates = remember { mutableStateOf<LayoutCoordinates?>(null) }
         val identities = remember(choices) { choices.mapTo(hashSetOf()) { it.id } }
-        val categoryBounds = remember(identities) { mutableMapOf<String?, Rect>() }
+        val categoryBounds = remember(identities) { mutableStateMapOf<String?, Rect>() }
         val gesture = remember(identities) { CategoryGlassGesture() }
-        var lastMeasuredSelection by remember(identities) { mutableStateOf<Rect?>(null) }
-        val latestSelectionBounds = lastMeasuredSelection
-        val selectedBounds = categoryBounds[selectedHome] ?: latestSelectionBounds
-        var coveredCategory by remember(identities) { mutableStateOf<String?>(null) }
+        val selectedBounds by remember(categoryBounds) {
+            derivedStateOf(structuralEqualityPolicy()) { categoryBounds[currentSelection] }
+        }
+        var coveredBounds by remember(identities) { mutableStateOf<Rect?>(null) }
+        val coveredCategory by remember(categoryBounds, gesture) {
+            derivedStateOf(structuralEqualityPolicy()) {
+                val coverage = coveredBounds ?: return@derivedStateOf null
+                if (gesture.target == null) {
+                    currentChoices
+                        .firstOrNull { it.id == currentSelection && categoryBounds[it.id] == coverage }
+                        ?.orderKey
+                } else {
+                    currentChoices.asSequence()
+                        .filter { category -> categoryBounds[category.id]?.center?.let(coverage::contains) == true }
+                        .minByOrNull { categoryBounds.getValue(it.id).distanceSquaredTo(coverage.center) }
+                        ?.orderKey
+                }
+            }
+        }
         Box(
             Modifier.fillMaxWidth()
                 .horizontalScroll(rememberScrollState())
@@ -267,20 +288,10 @@ private fun HomeContentSwitch(
             HomeCategoryGlass(
                 gesture = gesture,
                 selectedBounds = selectedBounds,
-                motionEnabled = motion,
+                motionEnabled = motion && contentActive,
                 modifier = Modifier.matchParentSize(),
                 refractionEnabled = refractionEnabled,
-                onCoveredTargetChange = { coverage ->
-                    coveredCategory = coverage?.let {
-                        currentChoices.asSequence()
-                            .filter { category ->
-                                val chip = categoryBounds[category.id] ?: return@filter false
-                                if (gesture.target == null) chip == coverage else coverage.contains(chip.center)
-                            }
-                            .minByOrNull { categoryBounds.getValue(it.id).distanceSquaredTo(coverage.center) }
-                            ?.orderKey
-                    }
-                },
+                onCoveredTargetChange = { coveredBounds = it },
             )
             Row {
                 pages.forEach { page ->
@@ -299,10 +310,11 @@ private fun HomeContentSwitch(
                                     key(category.orderKey) {
                                         val bringIntoView = remember { BringIntoViewRequester() }
                                         val isSelected = selectedHome == category.id
-                                        LaunchedEffect(isSelected, pageWidth, index) {
-                                            if (isSelected) bringIntoView.bringIntoView()
+                                        val anchor = if (isSelected) selectedBounds else null
+                                        LaunchedEffect(anchor, pageWidth, index, contentActive) {
+                                            if (anchor != null && contentActive) bringIntoView.bringIntoView()
                                         }
-                                        val dragModifier = if (isSelected) {
+                                        val dragModifier = if (isSelected && contentActive) {
                                             Modifier.pointerInput(category.orderKey, widths, pages, direction) {
                                                 awaitEachGesture {
                                                     val down = awaitFirstDown(requireUnconsumed = false)
@@ -352,8 +364,11 @@ private fun HomeContentSwitch(
                                                     val container = contentCoordinates.value
                                                     if (container?.isAttached == true && chip.isAttached) {
                                                         val bounds = container.localBoundingBoxOf(chip, clipBounds = false)
-                                                        categoryBounds[category.id] = bounds
-                                                        if (currentSelection == category.id) lastMeasuredSelection = bounds
+                                                        if (bounds.width > 0f && bounds.height > 0f) {
+                                                            categoryBounds[category.id] = bounds
+                                                        } else {
+                                                            categoryBounds.remove(category.id)
+                                                        }
                                                     }
                                                 }
                                                 .then(dragModifier)

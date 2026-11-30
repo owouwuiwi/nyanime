@@ -408,6 +408,7 @@ data object DiscoveryTab : Tab {
             navigator.push(CatalogDetailScreen(it.id.value, it.id.provider))
         }
         var sourceMenu by rememberSaveable { mutableStateOf(false) }
+        LaunchedEffect(active) { if (!active) sourceMenu = false }
         val selected = state.sources.firstOrNull { it.id == state.selectedSource }
         Box(Modifier.fillMaxSize()) {
             PullRefresh(
@@ -589,20 +590,22 @@ data object DiscoveryTab : Tab {
                                 }
                                 Text(sourceLabel ?: "Nessuna fonte abilitata")
                             }
-                            DropdownMenu(
-                                expanded = sourceMenu,
-                                onDismissRequest = { sourceMenu = false },
-                            ) {
-                                state.sources.forEach { source ->
-                                    DropdownMenuItem(
-                                        text = {
-                                            Text("${source.name} (${source.language.uppercase()})")
-                                        },
-                                        onClick = {
-                                            sourceMenu = false
-                                            model.selectSource(source.id)
-                                        },
-                                    )
+                            if (active) {
+                                DropdownMenu(
+                                    expanded = sourceMenu,
+                                    onDismissRequest = { sourceMenu = false },
+                                ) {
+                                    state.sources.forEach { source ->
+                                        DropdownMenuItem(
+                                            text = {
+                                                Text("${source.name} (${source.language.uppercase()})")
+                                            },
+                                            onClick = {
+                                                sourceMenu = false
+                                                model.selectSource(source.id)
+                                            },
+                                        )
+                                    }
                                 }
                             }
                         }

@@ -99,11 +99,7 @@ class ImportedApkRepository private constructor(private val context: Context) {
         RetiredDocumentData.cleanRegistry(context)
     }
 
-    val storage = ImportedApkStorage(context).also { registry ->
-        runCatching(registry::retireExploreFeeds).onFailure { error ->
-            logcat(LogPriority.WARN, error) { "Could not retire imported Explore feed add-ons" }
-        }
-    }
+    val storage = ImportedApkStorage(context)
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val refreshMutex = Mutex()
     private val preferences = context.getSharedPreferences(ImportedApkLegacyState.CATALOGUE_PREFS, Context.MODE_PRIVATE)
@@ -112,7 +108,10 @@ class ImportedApkRepository private constructor(private val context: Context) {
     private val mutableUnavailableRepositories = MutableStateFlow<Set<String>>(emptySet())
     val unavailableRepositories = mutableUnavailableRepositories.asStateFlow()
     private val mutableInstalled = MutableStateFlow(
-        storage.records().filterNot { it.manifest.isRetiredExploreFeed }
+        runCatching(storage::retireExploreFeeds).getOrElse { error ->
+            logcat(LogPriority.WARN, error) { "Could not retire imported Explore feed add-ons" }
+            storage.records()
+        }.filterNot { it.manifest.isRetiredExploreFeed }
             .map { it.copy(trusted = ExtensionPackageConsent.trusted(it)) },
     )
     val installed = mutableInstalled.asStateFlow()

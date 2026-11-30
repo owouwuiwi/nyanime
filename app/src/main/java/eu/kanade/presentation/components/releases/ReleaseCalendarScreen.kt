@@ -21,6 +21,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -41,6 +42,8 @@ import eu.kanade.tachiyomi.ui.player.PlayerActivity
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import kotlinx.coroutines.launch
 import tachiyomi.presentation.core.util.collectAsState
+import java.time.LocalDate
+import java.time.ZoneId
 
 class ReleaseCalendarScreen(
     private val entryPoint: ReleaseMedium = ReleaseMedium.ANIME,
@@ -64,6 +67,9 @@ fun eu.kanade.presentation.navigation.Screen.ReleaseCalendar(
     val scope = if (unified) null else selected
     val model = rememberScreenModel(tag = "releases-$scope") { ReleaseCalendarScreenModel(scope) }
     val state by model.state.collectAsState()
+    val agenda = state.agenda
+    val zone = ZoneId.systemDefault()
+    SideEffect { model.setZone(zone) }
     val navigator = LocalNavigator.currentOrThrow
     val context = LocalContext.current
     var choice by remember { mutableStateOf<ReleaseAgendaItem?>(null) }
@@ -85,7 +91,7 @@ fun eu.kanade.presentation.navigation.Screen.ReleaseCalendar(
         }
     }
     ReleaseCalendarContent(
-        state.month, state.date, state.events, state.items,
+        state.month, state.date, agenda.events, agenda,
         state.loading,
         state.warning?.let { stringResource(it.agendaWarningResource()) },
         model::setMonth, model::setDate, model::refresh,
@@ -104,6 +110,7 @@ fun eu.kanade.presentation.navigation.Screen.ReleaseCalendar(
             }
         },
         allowAllMedia = unified,
+        today = LocalDate.now(zone),
         onStatus = { showIssues = true },
         onSchedule = { navigator.push(AnimeScheduleScreen()) },
         onLongItem = { actions = it },

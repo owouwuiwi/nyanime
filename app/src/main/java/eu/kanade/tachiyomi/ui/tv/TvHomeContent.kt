@@ -139,6 +139,10 @@ fun TvHomeContent(
                 now = System.currentTimeMillis()
                 model.refreshVisibleGuide()
             }
+        } else {
+            menu = null
+            programmeChannel = null
+            facets = false
         }
     }
     val channelKeys =
@@ -433,8 +437,8 @@ fun TvHomeContent(
             }
         }
     }
-    if (facets) TvFilterSheet(state, model, onDismiss = { facets = false })
-    menu?.let { channel ->
+    if (active && facets) TvFilterSheet(state, model, onDismiss = { facets = false })
+    menu?.takeIf { active }?.let { channel ->
         TvChannelSheet(
             channel, state.personal.favourites.contains(channel.ref), { menu = null },
             onFavourite = {
@@ -470,7 +474,7 @@ fun TvHomeContent(
             },
         )
     }
-    programmeChannel?.let { channel ->
+    programmeChannel?.takeIf { active }?.let { channel ->
         TvProgrammeSheet(channel, state, now, { programmeChannel = null }, { onPlay(channel) })
     }
 }

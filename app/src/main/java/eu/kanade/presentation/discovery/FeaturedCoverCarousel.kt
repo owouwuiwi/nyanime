@@ -24,7 +24,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PageSize
-import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -77,7 +77,6 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.absoluteValue
@@ -159,12 +158,14 @@ internal fun <T : Any> FeaturedCoverCarousel(
     if (items.isEmpty()) return
     val keys = remember(items, itemKey) { items.map(itemKey) }
     var selectedKey by rememberSaveable { mutableStateOf(keys.first()) }
-    // Preserve the selected work when an extension refreshes, adds or reorders its featured titles.
     key(keys) {
-        val pager = rememberPagerState(
-            initialPage = FeaturedCarouselPages.initial(items.size, keys.indexOf(selectedKey).coerceAtLeast(0)),
-            pageCount = { if (items.size == 1) 1 else FeaturedCarouselPages.WINDOW },
-        )
+        // Persist the selected work, since a gesture or an interrupted rotation can leave a fractional offset.
+        val pager = remember {
+            PagerState(
+                currentPage = FeaturedCarouselPages.initial(keys.size, keys.indexOf(selectedKey)),
+                pageCount = { if (keys.size == 1) 1 else FeaturedCarouselPages.WINDOW },
+            )
+        }
         val motion = appMotionEnabled()
         val navigating = posterNavigationRunning()
         val active = LocalHomeContentActive.current
@@ -184,8 +185,17 @@ internal fun <T : Any> FeaturedCoverCarousel(
             items.size > 1 &&
             lifecycle.isAtLeast(Lifecycle.State.RESUMED)
         LaunchedEffect(pager) {
-            snapshotFlow { pager.settledPage }.distinctUntilChanged().collect {
-                selectedKey = keys[FeaturedCarouselPages.index(it, items.size)]
+            snapshotFlow {
+                if (touching || pager.isScrollInProgress) null
+                else pager.currentPage to (pager.currentPageOffsetFraction == 0f)
+            }.collect { settled ->
+                if (settled == null || touching || pager.isScrollInProgress) return@collect
+                val (page, snapped) = settled
+                if (snapped) {
+                    selectedKey = keys[FeaturedCarouselPages.index(page, keys.size)]
+                } else {
+                    pager.requestScrollToPage(page)
+                }
             }
         }
         LaunchedEffect(pager, canRotate) {
@@ -214,7 +224,7 @@ internal fun <T : Any> FeaturedCoverCarousel(
                     pageSize = PageSize.Fixed(coverWidth),
                     contentPadding = PaddingValues(horizontal = inset, vertical = FeaturedCarouselPages.stagePadding),
                     pageSpacing = FeaturedCarouselPages.pageSpacing,
-                    userScrollEnabled = items.size > 1 && !navigating,
+                    userScrollEnabled = active && items.size > 1 && !navigating,
                     key = { it },
                     modifier = Modifier.fillMaxWidth().height(FeaturedCarouselPages.stageHeight(maxWidth))
                         .semantics {

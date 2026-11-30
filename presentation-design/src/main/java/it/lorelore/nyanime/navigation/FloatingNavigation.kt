@@ -77,12 +77,14 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp as lerpDp
 import com.kyant.backdrop.Backdrop
+import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.rememberCanvasBackdrop
 import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
@@ -102,9 +104,13 @@ import kotlinx.coroutines.flow.first
 private const val ACTIVE_COLOR_MAX_OFFSET = .48f
 private const val LIGHT_GLASS_TINT_OPACITY = .68f
 private const val DARK_GLASS_TINT_OPACITY = .63f
-private const val BAR_BORDER_RED_BLEND = .16f
+private const val TRACK_BORDER_TINT_BLEND = .16f
 private const val UNDERLAY_TOP_OPACITY = .61f
 private const val UNDERLAY_BOTTOM_OPACITY = .77f
+private const val TINTED_UNDERLAY_TOP_OPACITY = .80f
+private const val TINTED_UNDERLAY_BOTTOM_OPACITY = .85f
+private const val TRACK_GRADIENT_CONTRAST = .18f
+private const val TINTED_SELECTOR_DEPTH = .28f
 private const val LIFT_WIDTH_RATIO = .16f
 private const val LIFT_HEIGHT_RATIO = .13f
 private const val ELASTIC_WIDTH_RATIO = .43f
@@ -132,6 +138,7 @@ private val barRefractionDistance = 20.dp
 private val barHighlight = Highlight(width = glassEdgeWidth, style = HighlightStyle.Default(angle = 55f))
 private val barShadow = Shadow(radius = 16.dp, color = Color.Black.copy(alpha = .24f))
 private val indicatorSpacing = 2.dp
+private val textTabMinHeight = 48.dp
 private val indicatorCornerRadius = 20.dp
 private val liftedCornerRadius = 34.dp
 private val indicatorShape = RoundedCornerShape(indicatorCornerRadius)
@@ -156,15 +163,14 @@ class FloatingNavigationItem(
     val label: String,
     val testTag: String,
     val onClick: () -> Unit,
-    val onLongClick: (() -> Unit)?,
-    val longClickLabel: String?,
-    val icon: @Composable () -> Unit,
+    val onLongClick: (() -> Unit)? = null,
+    val longClickLabel: String? = null,
+    val tint: Color = Color.Unspecified,
+    val icon: (@Composable () -> Unit)? = null,
 )
 
 @Composable
 fun FloatingNavigationSurface(backdrop: Backdrop?, content: @Composable (Boolean, Backdrop?) -> Unit) {
-    val colorScheme = MaterialTheme.colorScheme
-    val body = colorScheme.surfaceContainerHigh
     val railBackdrop = if (backdrop != null) rememberLayerBackdrop() else null
     Box(
         Modifier.fillMaxWidth()
@@ -178,27 +184,7 @@ fun FloatingNavigationSurface(backdrop: Backdrop?, content: @Composable (Boolean
     ) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val compact = maxWidth < 350.dp || LocalDensity.current.fontScale > 1.3f
-            val surface = if (backdrop != null) {
-                val opacity = if (body.luminance() > .5f) LIGHT_GLASS_TINT_OPACITY else DARK_GLASS_TINT_OPACITY
-                Modifier.drawBackdrop(
-                    backdrop = backdrop,
-                    shape = { barShape },
-                    effects = {
-                        vibrancy()
-                        blur(barBlur.toPx())
-                        lens(barRefractionDepth.toPx(), barRefractionDistance.toPx(), depthEffect = true)
-                    },
-                    highlight = { barHighlight },
-                    shadow = { barShadow },
-                    exportedBackdrop = railBackdrop,
-                    onDrawSurface = { drawRect(body.copy(alpha = opacity)) },
-                )
-            } else {
-                Modifier.shadow(barElevation, barShape, clip = false)
-                    .background(body, barShape)
-                    .border(glassEdgeWidth, lerp(colorScheme.outlineVariant, lensRed, BAR_BORDER_RED_BLEND), barShape)
-            }
-            Box(Modifier.matchParentSize().then(surface))
+            Box(Modifier.matchParentSize().navigationGlassRail(backdrop, railBackdrop, lensRed))
             Row(
                 Modifier.fillMaxWidth().padding(FloatingNavigationLayout.contentPadding),
                 horizontalArrangement = Arrangement.spacedBy(indicatorSpacing),
@@ -210,6 +196,55 @@ fun FloatingNavigationSurface(backdrop: Backdrop?, content: @Composable (Boolean
     }
 }
 
+/** A floating glass track with a local backdrop for selectors that do not overlay screen content. */
+@Composable
+fun Modifier.navigationGlassTrack(refractionEnabled: Boolean): Modifier {
+    val colors = MaterialTheme.colorScheme
+    val backdrop = if (refractionEnabled) {
+        val gradient = remember(colors) {
+            Brush.verticalGradient(
+                listOf(
+                    lerp(colors.surfaceContainerHigh, colors.onSurface, TRACK_GRADIENT_CONTRAST),
+                    colors.surfaceContainerLow,
+                ),
+            )
+        }
+        rememberCanvasBackdrop { drawRect(gradient) }
+    } else {
+        null
+    }
+    return navigationGlassRail(backdrop, null, colors.outlineVariant)
+}
+
+@Composable
+private fun Modifier.navigationGlassRail(
+    backdrop: Backdrop?,
+    railBackdrop: LayerBackdrop?,
+    borderTint: Color,
+): Modifier {
+    val colors = MaterialTheme.colorScheme
+    val body = colors.surfaceContainerHigh
+    if (backdrop == null) {
+        return shadow(barElevation, barShape, clip = false)
+            .background(body, barShape)
+            .border(glassEdgeWidth, lerp(colors.outlineVariant, borderTint, TRACK_BORDER_TINT_BLEND), barShape)
+    }
+    val opacity = if (body.luminance() > .5f) LIGHT_GLASS_TINT_OPACITY else DARK_GLASS_TINT_OPACITY
+    return drawBackdrop(
+        backdrop = backdrop,
+        shape = { barShape },
+        effects = {
+            vibrancy()
+            blur(barBlur.toPx())
+            lens(barRefractionDepth.toPx(), barRefractionDistance.toPx(), depthEffect = true)
+        },
+        highlight = { barHighlight },
+        shadow = { barShadow },
+        exportedBackdrop = railBackdrop,
+        onDrawSurface = { drawRect(body.copy(alpha = opacity)) },
+    )
+}
+
 @Composable
 fun FloatingNavigationItems(
     items: List<FloatingNavigationItem>,
@@ -219,6 +254,7 @@ fun FloatingNavigationItems(
     backdrop: Backdrop?,
     expansionIndex: Int? = null,
     expanded: Boolean = false,
+    refractionEnabled: Boolean = backdrop != null,
     expandedContent: (@Composable () -> Unit)? = null,
 ) {
     if (items.isEmpty()) {
@@ -227,6 +263,7 @@ fun FloatingNavigationItems(
     }
     var pressedIndex by remember { mutableStateOf<Int?>(null) }
     var dragPosition by remember { mutableStateOf<Float?>(null) }
+    var dragExpansionStart by remember { mutableStateOf<Float?>(null) }
     var moveFromDrag by remember { mutableStateOf(false) }
     var width by remember { mutableIntStateOf(0) }
     val gap = with(LocalDensity.current) { indicatorSpacing.roundToPx() }
@@ -235,14 +272,23 @@ fun FloatingNavigationItems(
     val currentItems by rememberUpdatedState(items)
     val currentSelection by rememberUpdatedState(selectedIndex)
     val currentExpansionIndex by rememberUpdatedState((expansionIndex ?: selectedIndex).coerceIn(items.indices))
+    val dragExpansionIndex by rememberUpdatedState(expansionIndex.takeIf { expandedContent != null })
     val expanding by rememberUpdatedState(expanded)
     val expansion = remember { Animatable(if (expanded) 1f else 0f) }
     val tabsLocked by remember { derivedStateOf { expanding || expansion.value > 0f } }
     val target by remember {
         derivedStateOf {
-            if (tabsLocked) currentExpansionIndex.toFloat()
-            else dragPosition ?: (pressedIndex ?: currentSelection).coerceAtLeast(0).toFloat()
+            when {
+                expanding -> dragExpansionStart ?: currentExpansionIndex.toFloat()
+                tabsLocked -> currentExpansionIndex.toFloat()
+                else -> dragPosition ?: (pressedIndex ?: currentSelection).coerceAtLeast(0).toFloat()
+            }
         }
+    }
+    val tint = if (items.any { it.tint != Color.Unspecified }) {
+        remember { derivedStateOf { currentItems.getOrNull(target.roundToInt())?.tint ?: Color.Unspecified } }
+    } else {
+        null
     }
     val travel = remember(elasticMotion) {
         mutableStateOf(SelectorMotion((if (expanded) currentExpansionIndex else selectedIndex.coerceAtLeast(0)).toFloat()))
@@ -266,11 +312,12 @@ fun FloatingNavigationItems(
         derivedStateOf { if (elasticMotion) travel.value.position else target }
     }
     LaunchedEffect(expanded, elasticMotion, currentExpansionIndex) {
+        if (!expanded) dragExpansionStart = null
         if (!elasticMotion) {
             expansion.snapTo(if (expanded) 1f else 0f)
             return@LaunchedEffect
         }
-        if (expanded) {
+        if (expanded && dragExpansionStart == null) {
             snapshotFlow { (indicatorPosition.value - currentExpansionIndex).absoluteValue }
                 .first { it <= EXPANSION_ARRIVAL_TOLERANCE_IN_TABS }
         }
@@ -292,6 +339,7 @@ fun FloatingNavigationItems(
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
             val x = if (direction > 0f) down.position.x else size.width - down.position.x
             moveFromDrag = false
+            dragExpansionStart = null
             pressedIndex = (x / step).toInt().coerceIn(items.indices)
             try {
                 // Move the lens on touch-down while the button owns selection and long press.
@@ -317,8 +365,13 @@ fun FloatingNavigationItems(
                         val releaseTravel = (direction * velocity.calculateVelocity().x / step * RELEASE_LOOK_AHEAD_SECONDS)
                             .coerceIn(-MAX_RELEASE_TRAVEL_IN_TABS, MAX_RELEASE_TRAVEL_IN_TABS)
                         val destination = dragPosition?.let { (it + releaseTravel).roundToInt().coerceIn(currentItems.indices) }
+                        if (destination != null && destination == dragExpansionIndex) {
+                            dragExpansionStart = indicatorPosition.value
+                        }
                         dragPosition = null
-                        if (destination != null && destination != selectedIndex) currentItems[destination].onClick()
+                        if (destination != null && destination != selectedIndex) {
+                            currentItems[destination].onClick()
+                        }
                     },
                     onDragCancel = { dragPosition = null },
                 ) { change, amount ->
@@ -351,7 +404,7 @@ fun FloatingNavigationItems(
                             indicator.placeRelative(offset.roundToInt(), 0)
                         }
                     }
-                    .glassSelection(backdrop, backdrop != null, lift, stretch),
+                    .glassSelection(backdrop, refractionEnabled, lift, stretch, tint?.value ?: Color.Unspecified),
             )
         }
         Row(
@@ -392,13 +445,26 @@ internal fun Modifier.glassSelection(
     refractionEnabled: Boolean,
     lift: State<Float>,
     stretch: State<Float>,
+    tint: Color = Color.Unspecified,
 ): Modifier {
+    val depth = remember(tint) {
+        if (tint == Color.Unspecified) deepRed else lerp(tint, Color.Black, TINTED_SELECTOR_DEPTH)
+    }
     val lensBackdrop = if (refractionEnabled) {
+        val fill = remember(tint) {
+            if (tint != Color.Unspecified) {
+                Brush.verticalGradient(
+                    listOf(tint.copy(alpha = TINTED_UNDERLAY_TOP_OPACITY), depth.copy(alpha = TINTED_UNDERLAY_BOTTOM_OPACITY)),
+                )
+            } else {
+                redUnderlay
+            }
+        }
         val underlay = rememberCanvasBackdrop {
             val inset = indicatorUnderlayInset.toPx()
             if (size.minDimension > inset * 2) {
                 drawRoundRect(
-                    brush = redUnderlay,
+                    brush = fill,
                     topLeft = Offset(inset, inset),
                     size = Size(size.width - inset * 2, size.height - inset * 2),
                     cornerRadius = CornerRadius((selectorCorner(lift.value) - indicatorUnderlayInset).toPx()),
@@ -409,7 +475,10 @@ internal fun Modifier.glassSelection(
     } else {
         null
     }
-    return redGlassIndicator(lensBackdrop, lift, stretch)
+    val fallback = remember(tint) {
+        if (tint != Color.Unspecified) Brush.verticalGradient(listOf(tint, depth)) else solidTint
+    }
+    return glassIndicator(lensBackdrop, lift, stretch, fallback)
 }
 
 @Composable
@@ -428,10 +497,11 @@ internal fun rememberSelectorLift(pressed: Boolean, motionEnabled: Boolean, stre
     }
 }
 
-private fun Modifier.redGlassIndicator(
+private fun Modifier.glassIndicator(
     backdrop: Backdrop?,
     lift: State<Float>,
     tension: State<Float>,
+    fallback: Brush,
 ): Modifier {
     val shape = {
         val speed = tension.value
@@ -456,7 +526,7 @@ private fun Modifier.redGlassIndicator(
             deform()
             this.shape = shape()
             clip = true
-        }.background(solidTint)
+        }.background(fallback)
     }
     return drawBackdrop(
         backdrop = backdrop,
@@ -493,16 +563,19 @@ private fun RowScope.FloatingNavigationButton(
     indicator: State<Float>?,
 ) {
     val colorScheme = MaterialTheme.colorScheme
+    val icon = item.icon
+    val textOnly = icon == null
     val highlighted by remember(indicator, index) {
         derivedStateOf { indicator != null && (indicator.value - index).absoluteValue <= ACTIVE_COLOR_MAX_OFFSET }
     }
     val contentColor = if (highlighted) Color.White else colorScheme.onSurface
     val interactions = remember { MutableInteractionSource() }
     val focused by interactions.collectIsFocusedAsState()
-    val focusRing = if (focused) Modifier.border(glassEdgeWidth, colorScheme.primary, indicatorShape) else Modifier
+    val focusColor = if (textOnly && highlighted) Color.White else colorScheme.primary
+    val focusRing = if (focused) Modifier.border(glassEdgeWidth, focusColor, indicatorShape) else Modifier
     Column(
         Modifier.weight(1f)
-            .heightIn(min = FloatingNavigationLayout.itemMinHeight(compact))
+            .heightIn(min = if (textOnly) textTabMinHeight else FloatingNavigationLayout.itemMinHeight(compact))
             .clip(indicatorShape)
             .then(focusRing)
             .combinedClickable(
@@ -516,25 +589,37 @@ private fun RowScope.FloatingNavigationButton(
             .semantics {
                 role = Role.Tab
                 this.selected = selected
-                contentDescription = item.label
+                if (!textOnly) contentDescription = item.label
             }
             .testTag(item.testTag),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        CompositionLocalProvider(LocalContentColor provides contentColor) {
-            Box(Modifier.size(30.dp), contentAlignment = Alignment.Center) {
-                item.icon()
+        if (icon != null) {
+            CompositionLocalProvider(LocalContentColor provides contentColor) {
+                Box(Modifier.size(30.dp), contentAlignment = Alignment.Center) {
+                    icon()
+                }
             }
         }
         Text(
             item.label,
-            modifier = Modifier.padding(horizontal = 3.dp),
+            modifier = if (textOnly) {
+                Modifier.padding(horizontal = 4.dp, vertical = 6.dp)
+            } else {
+                Modifier.padding(horizontal = 3.dp)
+            },
             color = contentColor,
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+            style = if (textOnly) MaterialTheme.typography.labelLarge else MaterialTheme.typography.labelSmall,
+            fontWeight = when {
+                textOnly && selected -> FontWeight.Bold
+                textOnly -> FontWeight.Medium
+                selected -> FontWeight.SemiBold
+                else -> FontWeight.Normal
+            },
+            maxLines = if (textOnly) Int.MAX_VALUE else 1,
+            overflow = if (textOnly) TextOverflow.Clip else TextOverflow.Ellipsis,
+            textAlign = if (textOnly) TextAlign.Center else null,
         )
     }
 }

@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import eu.kanade.domain.ui.UiPreferences
+import eu.kanade.presentation.discovery.LocalHomeContentActive
 import eu.kanade.presentation.motion.ModernMotion
 import eu.kanade.presentation.motion.appMotionEnabled
 import eu.kanade.tachiyomi.data.updater.AppUpdateRepository
@@ -52,7 +53,7 @@ fun ReadyAppUpdateSurface(allowDismiss: Boolean, modifier: Modifier = Modifier) 
     val gate by model.state.collectAsState()
     val error by model.installError.collectAsState()
     // Keep the permission round trip alive while a foreground file recheck is pending.
-    UpdateInstallationEffect(model, ready, true, snapshot.latest?.phase == UpdateScreenPhase.READY)
+    UpdateInstallationEffect(model, ready, LocalHomeContentActive.current, snapshot.latest?.phase == UpdateScreenPhase.READY)
 
     AnimatedVisibility(
         visible = visible,

@@ -44,6 +44,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
@@ -59,6 +60,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -76,6 +78,7 @@ import eu.kanade.presentation.navigation.LocalNavigator
 import eu.kanade.presentation.navigation.currentOrThrow
 import eu.kanade.presentation.navigation.LocalTabNavigator
 import eu.kanade.presentation.navigation.TabNavigator
+import eu.kanade.presentation.navigation.TabOptions
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
@@ -213,6 +216,8 @@ object HomeScreen : Screen() {
                 tabNavigator.current = tab
             }
             val searching = tabNavigator.current == UnifiedSearchTab
+            val discoverySelected = tabNavigator.current == DiscoveryTab
+            val moreSelected = tabNavigator.current == MoreTab
             val notificationAccess by
                 rememberNotificationAccess(
                     activeHome && (tabNavigator.current == DiscoveryTab || searching),
@@ -304,6 +309,18 @@ object HomeScreen : Screen() {
                                 }
                         val showHeader =
                             modern && (tabNavigator.current == DiscoveryTab || searching)
+                        var discoveryComposed by remember { mutableStateOf(false) }
+                        var moreComposed by remember { mutableStateOf(false) }
+                        val searchKeepsDiscovery = searching && !newsSearch &&
+                            (originTag == navigationTag(DiscoveryTab) || originTag == navigationTag(MoreTab))
+                        val retainDiscovery = liveGlass && (
+                            discoverySelected || discoveryComposed && (moreSelected || searchKeepsDiscovery)
+                            )
+                        val retainMore = liveGlass && (moreSelected || moreComposed && discoverySelected)
+                        SideEffect {
+                            discoveryComposed = retainDiscovery
+                            moreComposed = retainMore
+                        }
                         val floatingInset =
                             if (modern && showNavigation) {
                                 FloatingNavigationLayout.itemMinHeight(compactNavigation) +
@@ -346,40 +363,11 @@ object HomeScreen : Screen() {
                                     .padding(contentPadding)
                                     .consumeWindowInsets(contentPadding),
                             ) {
-                                AnimatedContent(
-                                    targetState = tabNavigator.current,
-                                    modifier = if (contentBackdrop == null) {
-                                        Modifier
-                                    } else {
-                                        // Both the visible screen and the backdrop draw the same recorded content.
-                                        Modifier.layerBackdrop(contentBackdrop).graphicsLayer()
-                                    },
-                                    transitionSpec = {
-                                        if (modern) {
-                                            ModernMotion.transform(motion && !liveGlass).using(null)
-                                        } else {
-                                            val exit =
-                                                materialFadeThroughOut(
-                                                    durationMillis = TAB_FADE_DURATION,
-                                                )
-                                            val fade =
-                                                materialFadeThroughIn(
-                                                    initialScale = 1f,
-                                                    durationMillis = TAB_FADE_DURATION,
-                                                ) togetherWith exit
-                                            fade
-                                        }
-                                    },
-                                    label = "tabContent",
-                                ) {
-                                    if (liveGlass && it != tabNavigator.current) {
-                                        return@AnimatedContent
-                                    }
-                                    tabNavigator.saveableState(key = "currentTab", it) {
-                                        val pinned = modern && it == UnifiedSearchTab
+                                val showTab: @Composable (eu.kanade.presentation.util.Tab, Boolean, Modifier) -> Unit = { tab, active, modifier ->
+                                    tabNavigator.saveableState(key = "currentTab", tab) {
+                                        val pinned = modern && tab == UnifiedSearchTab
                                         CompositionLocalProvider(
-                                            LocalHomeContentActive provides
-                                                (it == tabNavigator.current),
+                                            LocalHomeContentActive provides active,
                                             LocalHomeLiveGlass provides liveGlass,
                                             LocalFloatingNavigationInset provides if (pinned) {
                                                 measuredSearchFooter.value.takeIf { height -> height > 0.dp } ?: floatingInset
@@ -389,21 +377,61 @@ object HomeScreen : Screen() {
                                             LocalHomeContinuity provides
                                                 if (modern) continuity else null,
                                             LocalHomeLogoInset provides
-                                                if (modern && it == DiscoveryTab) {
+                                                if (modern && tab == DiscoveryTab) {
                                                     headerInset
                                                 } else {
                                                     0.dp
                                                 },
                                         ) {
                                             Box(
-                                                Modifier.fillMaxSize()
+                                                modifier.fillMaxSize()
                                                     .padding(
                                                         top = if (pinned) headerInset else 0.dp,
                                                     )
-                                                    .testTag("content_${navigationTag(it)}"),
+                                                    .testTag("content_${navigationTag(tab)}"),
                                             ) {
-                                                it.Content()
+                                                tab.Content()
                                             }
+                                        }
+                                    }
+                                }
+                                Box(
+                                    Modifier.fillMaxSize().then(
+                                        if (contentBackdrop == null) {
+                                            Modifier
+                                        } else {
+                                            // The visible screen and backdrop use the same recorded content.
+                                            Modifier.layerBackdrop(contentBackdrop).graphicsLayer()
+                                        },
+                                    ),
+                                ) {
+                                    val unplaced = Modifier.layout { _, constraints ->
+                                        layout(constraints.maxWidth, constraints.maxHeight) {}
+                                    }
+                                    // Retained tabs stay composed with no drawing or hit-testing until visible again.
+                                    if (retainDiscovery) {
+                                        showTab(DiscoveryTab, discoverySelected, if (discoverySelected) Modifier else unplaced)
+                                    }
+                                    if (retainMore) {
+                                        showTab(MoreTab, moreSelected, if (moreSelected) Modifier else unplaced)
+                                    }
+                                    if (!(retainDiscovery && discoverySelected || retainMore && moreSelected)) {
+                                        AnimatedContent(
+                                            targetState = tabNavigator.current,
+                                            transitionSpec = {
+                                                if (modern) {
+                                                    ModernMotion.transform(motion && !liveGlass).using(null)
+                                                } else {
+                                                    materialFadeThroughIn(
+                                                        initialScale = 1f,
+                                                        durationMillis = TAB_FADE_DURATION,
+                                                    ) togetherWith materialFadeThroughOut(durationMillis = TAB_FADE_DURATION)
+                                                }
+                                            },
+                                            label = "tabContent",
+                                        ) { tab ->
+                                            val active = tab == tabNavigator.current
+                                            if (!liveGlass || active) showTab(tab, active, Modifier)
                                         }
                                     }
                                 }
@@ -719,8 +747,9 @@ object HomeScreen : Screen() {
         val browseTitle = BrowseTab.options.title
         val items = tabs.map { tab ->
             val isSearch = tab == UnifiedSearchTab
+            val options = tab.options
             FloatingNavigationItem(
-                label = tab.options.title,
+                label = options.title,
                 testTag = navigationTag(tab),
                 onClick = {
                     if (current::class == tab::class) {
@@ -731,7 +760,7 @@ object HomeScreen : Screen() {
                 },
                 onLongClick = if (isSearch) ({ selectTab(BrowseTab) }) else null,
                 longClickLabel = browseTitle.takeIf { isSearch },
-                icon = { NavigationIconItem(tab) },
+                icon = { NavigationIconItem(tab, options) },
             )
         }
         FloatingNavigationItems(
@@ -778,6 +807,7 @@ object HomeScreen : Screen() {
         val scope = rememberCoroutineScope()
         val selectTab = LocalSelectHomeTab.current
         val selected = tabNavigator.current::class == tab::class
+        val options = tab.options
         NavigationBarItem(
             colors =
             if (LocalNyanimeStyle.current) {
@@ -801,10 +831,10 @@ object HomeScreen : Screen() {
                     scope.launch { tab.onReselect(navigator) }
                 }
             },
-            icon = { NavigationIconItem(tab) },
+            icon = { NavigationIconItem(tab, options) },
             label = {
                 Text(
-                    text = tab.options.title,
+                    text = options.title,
                     style =
                     if (LocalNyanimeStyle.current) {
                         MaterialTheme.typography.labelMedium
@@ -826,6 +856,7 @@ object HomeScreen : Screen() {
         val scope = rememberCoroutineScope()
         val selectTab = LocalSelectHomeTab.current
         val selected = tabNavigator.current::class == tab::class
+        val options = tab.options
         NavigationRailItem(
             colors =
             if (LocalNyanimeStyle.current) {
@@ -847,10 +878,10 @@ object HomeScreen : Screen() {
                     scope.launch { tab.onReselect(navigator) }
                 }
             },
-            icon = { NavigationIconItem(tab) },
+            icon = { NavigationIconItem(tab, options) },
             label = {
                 Text(
-                    text = tab.options.title,
+                    text = options.title,
                     style =
                     if (LocalNyanimeStyle.current) {
                         MaterialTheme.typography.labelMedium
@@ -866,7 +897,7 @@ object HomeScreen : Screen() {
     }
 
     @Composable
-    private fun NavigationIconItem(tab: eu.kanade.presentation.util.Tab) {
+    private fun NavigationIconItem(tab: eu.kanade.presentation.util.Tab, options: TabOptions) {
         BadgedBox(
             badge = {
                 when {
@@ -932,8 +963,8 @@ object HomeScreen : Screen() {
             },
         ) {
             Icon(
-                painter = tab.options.icon!!,
-                contentDescription = tab.options.title,
+                painter = options.icon!!,
+                contentDescription = options.title,
             )
         }
     }

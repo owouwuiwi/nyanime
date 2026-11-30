@@ -5,6 +5,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.android.tools.screenshot.PreviewTest
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.domain.ui.model.AppTheme
+import eu.kanade.presentation.components.releases.ReleaseAgendaIndex
 import eu.kanade.presentation.components.releases.ReleaseCalendarContent
 import eu.kanade.presentation.navigation.Navigator
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
@@ -69,22 +70,24 @@ private class AgendaScreen(val empty: Boolean, val calendar: Boolean) : Screen()
         )
         ReleaseCalendarContent(
             YearMonth.from(date), if (calendar || empty) date else null, persistentMapOf(date to 2),
-            if (empty) {
-                emptyList()
-            } else {
-                listOf(
-                    event.copy(key = "past", at = event.at - 10 * 86_400_000L),
-                    event,
-                    event.copy(
-                        key = "manga-available",
-                        title = "Le avventure oltre l’orizzonte",
-                        label = ReleaseAgendaLabel.Available("Capitolo 12"),
-                        itemId = 1,
-                        medium = ReleaseMedium.MANGA,
-                    ),
-                    event.copy(key = "future", at = event.at + 12 * 86_400_000L),
-                )
-            },
+            ReleaseAgendaIndex(
+                if (empty) {
+                    emptyList()
+                } else {
+                    listOf(
+                        event.copy(key = "past", at = event.at - 10 * 86_400_000L),
+                        event,
+                        event.copy(
+                            key = "manga-available",
+                            title = "Le avventure oltre l’orizzonte",
+                            label = ReleaseAgendaLabel.Available("Capitolo 12"),
+                            itemId = 1,
+                            medium = ReleaseMedium.MANGA,
+                        ),
+                        event.copy(key = "future", at = event.at + 12 * 86_400_000L),
+                    )
+                },
+            ),
             false, null, {}, {}, {}, {},
             initialCalendar = calendar, showMediaFilter = true, today = date,
         )
