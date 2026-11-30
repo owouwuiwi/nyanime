@@ -3,6 +3,9 @@ package eu.kanade.presentation.discovery
 import android.content.Context
 import android.view.accessibility.AccessibilityManager
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -24,6 +27,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PageSize
+import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -37,6 +41,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -86,6 +91,7 @@ import androidx.compose.ui.res.stringResource as androidStringResource
 internal object FeaturedCarouselPages {
     const val WINDOW = 1_000_000
     const val INTERVAL_MILLIS = 6_000L
+    const val SWIPE_THRESHOLD = 0.35f
     val pageSpacing = 10.dp
     val stagePadding = 12.dp
     fun index(page: Int, count: Int): Int = Math.floorMod(page, count.coerceAtLeast(1))
@@ -173,34 +179,30 @@ internal fun <T : Any> FeaturedCoverCarousel(
         val touchExploration = featuredCarouselTouchExploration()
         val windowFocused = LocalWindowInfo.current.isWindowFocused
         var touching by remember { mutableStateOf(false) }
-        val current by remember { derivedStateOf { FeaturedCarouselPages.index(pager.currentPage, items.size) } }
+        val current by remember { derivedStateOf { FeaturedCarouselPages.index(pager.settledPage, items.size) } }
         val scrolling by remember { derivedStateOf { pager.isScrollInProgress } }
-        val canRotate = autoplay &&
-            active &&
+        val autoplayVisible by rememberUpdatedState(autoplay)
+        val onScreen = active &&
             windowFocused &&
-            motion &&
             !navigating &&
-            !touching &&
-            !touchExploration &&
-            items.size > 1 &&
             lifecycle.isAtLeast(Lifecycle.State.RESUMED)
+        val canRotate = onScreen && motion && !touchExploration && items.size > 1
         LaunchedEffect(pager) {
             snapshotFlow {
-                if (touching || pager.isScrollInProgress) null
-                else pager.currentPage to (pager.currentPageOffsetFraction == 0f)
-            }.collect { settled ->
-                if (settled == null || touching || pager.isScrollInProgress) return@collect
-                val (page, snapped) = settled
-                if (snapped) {
-                    selectedKey = keys[FeaturedCarouselPages.index(page, keys.size)]
-                } else {
-                    pager.requestScrollToPage(page)
-                }
+                pager.settledPage.takeIf { !pager.isScrollInProgress && pager.currentPageOffsetFraction == 0f }
+            }.collect { page ->
+                if (page != null) selectedKey = keys[FeaturedCarouselPages.index(page, keys.size)]
+            }
+        }
+        LaunchedEffect(pager, onScreen) {
+            if (!onScreen && pager.currentPageOffsetFraction != 0f) {
+                // Recover an interrupted animation only while the carousel cannot receive a gesture.
+                pager.requestScrollToPage(pager.currentPage)
             }
         }
         LaunchedEffect(pager, canRotate) {
             if (canRotate) {
-                runFeaturedAutoplay(snapshotFlow { pager.isScrollInProgress }) {
+                runFeaturedAutoplay(snapshotFlow { !autoplayVisible || touching || pager.isScrollInProgress }) {
                     if (pager.currentPage >= FeaturedCarouselPages.WINDOW - items.size * 2 ||
                         pager.currentPage < items.size * 2
                     ) {
@@ -224,6 +226,11 @@ internal fun <T : Any> FeaturedCoverCarousel(
                     pageSize = PageSize.Fixed(coverWidth),
                     contentPadding = PaddingValues(horizontal = inset, vertical = FeaturedCarouselPages.stagePadding),
                     pageSpacing = FeaturedCarouselPages.pageSpacing,
+                    flingBehavior = PagerDefaults.flingBehavior(
+                        state = pager,
+                        snapAnimationSpec = if (motion) spring(stiffness = Spring.StiffnessLow, visibilityThreshold = 1f) else snap(),
+                        snapPositionalThreshold = FeaturedCarouselPages.SWIPE_THRESHOLD,
+                    ),
                     userScrollEnabled = active && items.size > 1 && !navigating,
                     key = { it },
                     modifier = Modifier.fillMaxWidth().height(FeaturedCarouselPages.stageHeight(maxWidth))
@@ -251,7 +258,7 @@ internal fun <T : Any> FeaturedCoverCarousel(
                     val item = items[FeaturedCarouselPages.index(page, items.size)]
                     val poster = rememberPosterSource(artworkData(item), RoundedCornerShape(24.dp))
                     val open = posterOpen(poster, title(item)) { onOpen(item) }
-                    val centered = page == pager.currentPage
+                    val centered = page == pager.settledPage
                     Box(
                         Modifier.fillMaxSize().then(privacyModifier(item)).graphicsLayer {
                             val offset = ((pager.currentPage - page) + pager.currentPageOffsetFraction)

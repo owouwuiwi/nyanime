@@ -262,6 +262,7 @@ fun FloatingNavigationItems(
         return
     }
     var pressedIndex by remember { mutableStateOf<Int?>(null) }
+    var pendingSelection by remember { mutableStateOf<Int?>(null) }
     var dragPosition by remember { mutableStateOf<Float?>(null) }
     var dragExpansionStart by remember { mutableStateOf<Float?>(null) }
     var moveFromDrag by remember { mutableStateOf(false) }
@@ -271,6 +272,11 @@ fun FloatingNavigationItems(
     val direction = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f
     val currentItems by rememberUpdatedState(items)
     val currentSelection by rememberUpdatedState(selectedIndex)
+    val selectItem: (Int) -> Unit = { index ->
+        if (index != currentSelection) pendingSelection = index
+        currentItems[index].onClick()
+    }
+    LaunchedEffect(selectedIndex, items.size) { pendingSelection = null }
     val currentExpansionIndex by rememberUpdatedState((expansionIndex ?: selectedIndex).coerceIn(items.indices))
     val dragExpansionIndex by rememberUpdatedState(expansionIndex.takeIf { expandedContent != null })
     val expanding by rememberUpdatedState(expanded)
@@ -281,7 +287,7 @@ fun FloatingNavigationItems(
             when {
                 expanding -> dragExpansionStart ?: currentExpansionIndex.toFloat()
                 tabsLocked -> currentExpansionIndex.toFloat()
-                else -> dragPosition ?: (pressedIndex ?: currentSelection).coerceAtLeast(0).toFloat()
+                else -> dragPosition ?: (pressedIndex ?: pendingSelection ?: currentSelection).coerceAtLeast(0).toFloat()
             }
         }
     }
@@ -344,7 +350,7 @@ fun FloatingNavigationItems(
             try {
                 // Move the lens on touch-down while the button owns selection and long press.
                 do {
-                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                    val event = awaitPointerEvent(PointerEventPass.Final)
                 } while (event.changes.any { it.pressed })
             } finally {
                 pressedIndex = null
@@ -370,7 +376,7 @@ fun FloatingNavigationItems(
                         }
                         dragPosition = null
                         if (destination != null && destination != selectedIndex) {
-                            currentItems[destination].onClick()
+                            selectItem(destination)
                         }
                     },
                     onDragCancel = { dragPosition = null },
@@ -421,6 +427,7 @@ fun FloatingNavigationItems(
                     enabled = !tabsLocked,
                     index = index,
                     indicator = indicatorPosition.takeIf { selectedIndex in items.indices },
+                    onClick = { selectItem(index) },
                 )
             }
         }
@@ -561,6 +568,7 @@ private fun RowScope.FloatingNavigationButton(
     enabled: Boolean,
     index: Int,
     indicator: State<Float>?,
+    onClick: () -> Unit,
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val icon = item.icon
@@ -584,7 +592,7 @@ private fun RowScope.FloatingNavigationButton(
                 indication = null,
                 onLongClick = item.onLongClick,
                 onLongClickLabel = item.longClickLabel,
-                onClick = item.onClick,
+                onClick = onClick,
             )
             .semantics {
                 role = Role.Tab

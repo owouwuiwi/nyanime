@@ -6,4 +6,5 @@ import tachiyomi.domain.items.episode.model.Episode
 data class RemoteAnimeEpisodeUpdate(
     val anime: Anime,
     val newEpisodes: List<Episode>,
+    val contentEmpty: Boolean,
 )

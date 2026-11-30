@@ -47,6 +47,8 @@ import eu.kanade.tachiyomi.data.download.anime.EpisodeImportStatus
 import eu.kanade.tachiyomi.data.download.anime.model.AnimeDownload
 import eu.kanade.tachiyomi.data.episodeguide.EpisodeClassification
 import eu.kanade.tachiyomi.data.episodeguide.GuideSnapshot
+import eu.kanade.tachiyomi.data.workinfo.SourceWorkIdentity
+import eu.kanade.tachiyomi.data.workinfo.WorkKind
 import eu.kanade.tachiyomi.data.library.anime.AnimeForegroundRefreshGate
 import eu.kanade.tachiyomi.data.releases.ReleaseMedium
 import eu.kanade.tachiyomi.data.releases.ReleasePolicy
@@ -63,26 +65,31 @@ import eu.kanade.tachiyomi.util.AniChartApi
 import eu.kanade.tachiyomi.util.removeCovers
 import eu.kanade.tachiyomi.util.system.toast
 import it.lorelore.nyanime.sources.DetailRefreshes
+import it.lorelore.nyanime.sources.EntryContentStatus
 import it.lorelore.nyanime.sources.LoadedSourceRevisions
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.serialization.json.JsonObject
 import logcat.LogPriority
 import mihon.domain.items.episode.interactor.FilterEpisodesForDownload
@@ -136,6 +143,7 @@ import java.util.Calendar
 import java.util.concurrent.TimeUnit
 import kotlin.math.floor
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class AnimeScreenModel(
     private val context: Context,
     lifecycle: Lifecycle,
@@ -423,6 +431,8 @@ class AnimeScreenModel(
     }
 
     private val episodeGuides = eu.kanade.tachiyomi.data.episodeguide.EpisodeGuideRepository.get(context)
+    private val detailRefreshLock = Mutex()
+    private val contentRevision = MutableStateFlow(0)
 
     init {
         screenModelScope.launchIO {
@@ -432,7 +442,9 @@ class AnimeScreenModel(
         }
         screenModelScope.launchIO {
             combine(
-                getAnimeAndEpisodesAndSeasons.subscribe(animeId).distinctUntilChanged(),
+                contentRevision.flatMapLatest {
+                    getAnimeAndEpisodesAndSeasons.subscribe(animeId).distinctUntilChanged()
+                },
                 downloadCache.changes,
                 downloadManager.queueState,
             ) { animeAndEpisodesAndSeasons, _, _ -> animeAndEpisodesAndSeasons }
@@ -495,91 +507,91 @@ class AnimeScreenModel(
             observeTrackers()
 
             observeRelatedAnime()
-            syncRelatedAnime()
-
             if (screenModelScope.isActive) {
-                refreshOpenedDetails()
+                loadEntryContent()
             }
-
-            // Initial loading finished
-            updateSuccessState { it.copy(isRefreshingData = false) }
         }
     }
 
     fun fetchAllFromSource(manualFetch: Boolean = true) {
         screenModelScope.launch {
-            updateSuccessState { it.copy(isRefreshingData = true) }
-            try {
-                refreshOpenedDetails(force = true, manualFetch = manualFetch)
-                if (manualFetch) withIOContext { refreshTrackers(standardProgressOnly = true) }
-            } finally {
-                updateSuccessState { it.copy(isRefreshingData = false) }
-            }
+            loadEntryContent(force = true, manualFetch = manualFetch)
+            if (manualFetch) withIOContext { refreshTrackers(standardProgressOnly = true) }
             successState?.let { updateAiringTime(it.anime, it.trackItems, manualFetch) }
         }
     }
 
-    private suspend fun refreshOpenedDetails(force: Boolean = false, manualFetch: Boolean = false) {
+    private suspend fun loadEntryContent(force: Boolean = false, manualFetch: Boolean = false) = detailRefreshLock.withLock {
+        updateSuccessState { it.copy(isRefreshingData = true, contentStatus = EntryContentStatus.Loading) }
+        try {
+            val result = withIOContext { refreshOpenedDetails(force, manualFetch) }
+            updateSuccessState { it.copy(contentStatus = result) }
+            if (result == EntryContentStatus.Ready || result == EntryContentStatus.Empty) {
+                // Reopen the query after commit so an in-flight snapshot cannot mask the new rows.
+                contentRevision.update { it + 1 }
+                syncRelatedAnime(forceRefresh = manualFetch)
+            }
+        } finally {
+            updateSuccessState { it.copy(isRefreshingData = false) }
+        }
+    }
+
+    private suspend fun refreshOpenedDetails(force: Boolean, manualFetch: Boolean): EntryContentStatus {
         repeat(2) {
             try {
-                val state = successState ?: return
+                val state = successState ?: return EntryContentStatus.Failed
                 val preferences = Injekt.get<BasePreferences>()
-                if (!manualFetch && preferences.downloadedOnly().get() && !state.anime.isLocal()) return
-                if (kotlinx.coroutines.withTimeoutOrNull(15_000) { sourceManager.isInitialized.first { it } } !=
-                    true
-                ) {
-                    return
+                if (!manualFetch && preferences.downloadedOnly().get() && !state.anime.isLocal()) {
+                    return EntryContentStatus.Offline
                 }
-                val source = sourceManager.get(state.anime.source) ?: return
-                val revision = LoadedSourceRevisions.registry.capture("anime", source.id, source) ?: return
+                val source = sourceManager.get(state.anime.source) ?: kotlinx.coroutines.withTimeoutOrNull(15_000) {
+                    sourceManager.isInitialized.first { it }
+                    sourceManager.get(state.anime.source)
+                } ?: return EntryContentStatus.Failed
+                val revision = LoadedSourceRevisions.registry.capture("anime", source.id, source) ?: return EntryContentStatus.Failed
                 updateSuccessState { it.copy(source = source) }
-                DetailRefreshes.get(context).refresh(
+                return DetailRefreshes.get(context).refresh(
                     key = DetailRefreshes.key("anime", animeId, source.id, state.anime.url),
                     sourceKey = "anime:${source.id}",
                     revision = revision.revision,
                     force = force,
                     persistent = !preferences.incognitoMode().get(),
                     current = { LoadedSourceRevisions.registry.current("anime", revision) },
+                    hasLocalContent = {
+                        when (state.anime.fetchType) {
+                            FetchType.Episodes -> state.episodes.isNotEmpty() || getAnimeAndEpisodesAndSeasons.awaitEpisodes(animeId).isNotEmpty()
+                            FetchType.Seasons -> state.seasons.isNotEmpty() || getAnimeAndEpisodesAndSeasons.awaitSeasons(animeId).isNotEmpty()
+                        }
+                    },
                 ) {
                     fetchAllFromSource(
                         manualFetch = manualFetch,
-                        fetchDetails = true,
-                        fetchEpisodes = true,
-                        fetchSeasons = true,
-                        showErrors = manualFetch || !state.anime.initialized,
+                        showErrors = manualFetch && state.hasContent,
                     )
                 }
-                return
             } catch (_: it.lorelore.nyanime.sources.SourceReplacedException) {
                 kotlinx.coroutines.yield()
             }
         }
+        return EntryContentStatus.Failed
     }
 
     private suspend fun fetchAllFromSource(
         manualFetch: Boolean,
-        fetchDetails: Boolean,
-        fetchEpisodes: Boolean,
-        fetchSeasons: Boolean,
-        showErrors: Boolean = true,
-    ): Boolean {
-        val state = successState ?: return false
-
-        startTorrentServer(state.source)
-
-        if (fetchDetails) {
-            syncRelatedAnime(forceRefresh = manualFetch)
-        }
+        showErrors: Boolean,
+    ): EntryContentStatus {
+        val state = successState ?: return EntryContentStatus.Failed
 
         try {
-            withUIContext {
+            startTorrentServer(state.source)
+            val contentEmpty = withIOContext {
                 when (state.anime.fetchType) {
                     FetchType.Episodes -> {
                         val update = updateAnimeFromRemote.awaitEpisodesUpdate(
                             source = state.source,
                             anime = state.anime,
-                            fetchDetails = fetchDetails,
-                            fetchEpisodes = fetchEpisodes,
+                            fetchDetails = true,
+                            fetchEpisodes = true,
                             manualFetch = manualFetch,
                         )
                             .getOrThrow()
@@ -587,13 +599,14 @@ class AnimeScreenModel(
                         if (manualFetch) {
                             downloadNewEpisodes(update.newEpisodes)
                         }
+                        update.contentEmpty
                     }
                     FetchType.Seasons -> {
                         val update = updateAnimeFromRemote.awaitSeasonsUpdate(
                             source = state.source,
                             anime = state.anime,
-                            fetchDetails = fetchDetails,
-                            fetchSeasons = fetchSeasons,
+                            fetchDetails = true,
+                            fetchSeasons = true,
                             manualFetch = manualFetch,
                         )
                             .getOrThrow()
@@ -603,35 +616,21 @@ class AnimeScreenModel(
                                 expandEpisodeSeason(it, retry = manualFetch)
                             }
                         }
+                        update.contentEmpty
                     }
                 }
             }
             AnimeForegroundRefreshGate.recordSuccess(animeId, detailRefreshClock())
-            return true
+            return if (contentEmpty) EntryContentStatus.Empty else EntryContentStatus.Ready
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (e: Exception) {
-            if (!showErrors) {
-                logcat(LogPriority.WARN, e) { "Could not refresh the episode list in the background" }
-                return false
+            if (e is NoEpisodesException || e is NoSeasonsException) return EntryContentStatus.Empty
+            logcat(LogPriority.WARN, e) { "Could not refresh the episode list" }
+            if (showErrors) {
+                screenModelScope.launch { snackbarHostState.showSnackbar(message = with(context) { e.formattedMessage }) }
             }
-            val message = when (e) {
-                is NoEpisodesException -> {
-                    context.stringResource(AYMR.strings.no_episodes_error)
-                }
-                is NoSeasonsException -> {
-                    context.stringResource(AYMR.strings.no_seasons_error)
-                }
-                else -> {
-                    logcat(LogPriority.ERROR, e)
-                    with(context) { e.formattedMessage }
-                }
-            }
-
-            screenModelScope.launch {
-                snackbarHostState.showSnackbar(message = message)
-            }
-            return false
+            return EntryContentStatus.Failed
         }
     }
 
@@ -2009,6 +2008,7 @@ class AnimeScreenModel(
             val isLoadingRelatedAnime: Boolean = false,
             val mangaContinuity: AnimeMangaContinuity.Result? = null,
             val isRefreshingData: Boolean = false,
+            val contentStatus: EntryContentStatus = EntryContentStatus.Loading,
             val isImportingEpisodes: Boolean = false,
             val dialog: Dialog? = null,
             val hasPromptedToAddBefore: Boolean = false,
@@ -2018,6 +2018,17 @@ class AnimeScreenModel(
                 anime.nextEpisodeAiringAt,
             ),
         ) : State {
+
+            val hasContent: Boolean
+                get() = when (anime.fetchType) {
+                    FetchType.Episodes -> episodes.isNotEmpty()
+                    FetchType.Seasons -> seasons.isNotEmpty()
+                }
+
+            val isFilm: Boolean by lazy {
+                anime.fetchType == FetchType.Episodes &&
+                    SourceWorkIdentity.declaredKind(anime.memo["nyanime.work.v1"] as? JsonObject) == WorkKind.FILM
+            }
 
             internal val canImportEpisodes: Boolean
                 get() = !isImportingEpisodes && source is AnimeHttpSource && episodes.isNotEmpty()

@@ -8,6 +8,9 @@ import kotlinx.serialization.json.JsonObject
 
 /** Optional nyanime.work.v1 memo. Unknown providers/fields are ignored, never inferred from source names. */
 object SourceWorkIdentity {
+    fun declaredKind(metadata: JsonObject?): WorkKind? =
+        metadata?.text("type")?.let { type -> WorkKind.entries.firstOrNull { it.name.equals(type, true) } }
+
     fun fromManga(sourceId: Long, source: eu.kanade.tachiyomi.source.model.SManga): WorkIdentity {
         val hints = eu.kanade.tachiyomi.data.track.SourceTrackingHints.from(source)
         return apply(
@@ -39,7 +42,7 @@ object SourceWorkIdentity {
         val imdb = metadata.objects("references").firstOrNull {
             it.text("provider").equals("imdb", true) && it.text("type") in listOf("film", "series")
         }?.text("id")?.takeIf { identity.kind != WorkKind.MANGA && Regex("tt[0-9]{7,12}").matches(it) }
-        val kind = WorkKind.entries.firstOrNull { it.name.equals(metadata.text("type"), true) }
+        val kind = declaredKind(metadata)
             ?.takeIf { identity.kind == WorkKind.VIDEO && it != WorkKind.MANGA } ?: identity.kind
         return identity.copy(
             kind = kind,

@@ -1,5 +1,8 @@
 package it.lorelore.nyanime.sources
 
+import it.lorelore.nyanime.sources.EntryContentStatus.Empty
+import it.lorelore.nyanime.sources.EntryContentStatus.Failed
+import it.lorelore.nyanime.sources.EntryContentStatus.Ready
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -8,7 +11,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -30,19 +32,19 @@ class DetailRefreshCoordinatorTest {
             async {
                 coordinator.refresh("entry", "source", "bytes-a") {
                     requests++
-                    true
+                    Ready
                 }
             }
         }.awaitAll()
         assertEquals(1, requests)
         DetailRefreshCoordinator(storage) { 1_000_001L }.refresh("entry", "source", "bytes-a") {
             requests++
-            true
+            Ready
         }
         assertEquals(1, requests)
         DetailRefreshCoordinator(storage) { 1_000_002L }.refresh("entry", "source", "bytes-b") {
             requests++
-            true
+            Ready
         }
         assertEquals(2, requests) // Same advertised version, different loaded bytes.
     }
@@ -54,17 +56,17 @@ class DetailRefreshCoordinatorTest {
         var requests = 0
         coordinator.refresh("entry", "source", "a") {
             requests++
-            false
+            Failed
         }
         now += 59_999
         coordinator.refresh("entry", "source", "a") {
             requests++
-            true
+            Ready
         }
         assertEquals(1, requests)
         coordinator.refresh("entry", "source", "b") {
             requests++
-            true
+            Ready
         }
         assertEquals(2, requests)
         assertTrue(DetailRefreshCoordinator.due(storage.read("entry"), "b", now - 1)) // Clock moved backwards.
@@ -77,7 +79,7 @@ class DetailRefreshCoordinatorTest {
         val job = launch {
             coordinator.refresh("entry", "source", "a") {
                 waiting.await()
-                true
+                Ready
             }
         }
         runCurrent()
@@ -87,7 +89,7 @@ class DetailRefreshCoordinatorTest {
         try {
             coordinator.refresh("entry", "source", "a", current = { current }) {
                 current = false
-                true
+                Ready
             }
         } catch (_: SourceReplacedException) { }
         assertNull(storage.read("entry"))
@@ -96,23 +98,40 @@ class DetailRefreshCoordinatorTest {
     @Test fun incognitoDoesNotPersistAndExplicitRefreshBypassesFreshness() = runTest {
         val storage = Storage()
         val coordinator = DetailRefreshCoordinator(storage)
-        coordinator.refresh("entry", "source", "a", persistent = false) { true }
+        coordinator.refresh("entry", "source", "a", persistent = false) { Ready }
         assertTrue(storage.records.isEmpty())
-        coordinator.refresh("entry", "source", "a") { true }
+        coordinator.refresh("entry", "source", "a") { Ready }
         var requests = 0
-        assertFalse(
+        assertEquals(
+            Ready,
             coordinator.refresh("entry", "source", "a") {
                 requests++
-                true
+                Ready
             },
         )
-        assertTrue(
+        assertEquals(
+            Ready,
             coordinator.refresh("entry", "source", "a", force = true) {
                 requests++
-                true
+                Ready
             },
         )
         assertEquals(1, requests)
+    }
+
+    @Test fun anEmptyResponseAndAFailureKeepTheirOwnStatusWhenReopened() = runTest {
+        val coordinator = DetailRefreshCoordinator(Storage()) { 1_000_000L }
+        assertEquals(Empty, coordinator.refresh("empty", "source", "a") { Empty })
+        assertEquals(Failed, coordinator.refresh("failed", "source", "a") { Failed })
+        assertEquals(Empty, coordinator.refresh("empty", "source", "a", hasLocalContent = { false }) { error("Refetched empty list") })
+        assertEquals(Failed, coordinator.refresh("failed", "source", "a", hasLocalContent = { false }) { error("Ignored backoff") })
+    }
+
+    @Test fun aFreshStampDoesNotStandInForMissingRows() = runTest {
+        val coordinator = DetailRefreshCoordinator(Storage()) { 1_000_000L }
+        coordinator.refresh("entry", "source", "a") { Ready }
+        val result = coordinator.refresh("entry", "source", "a", hasLocalContent = { false }) { Empty }
+        assertEquals(Empty, result)
     }
 
     @Test fun aSourceHasAtMostTwoConcurrentDetailRequests() = runTest {
@@ -127,7 +146,7 @@ class DetailRefreshCoordinatorTest {
                     peak = maxOf(peak, active)
                     release.await()
                     active--
-                    true
+                    Ready
                 }
             }
         }

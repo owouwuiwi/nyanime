@@ -7,12 +7,15 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.serialization.Serializable
 
+enum class EntryContentStatus { Loading, Ready, Empty, Failed, Offline }
+
 @Serializable
 internal data class DetailRefreshStamp(
     val revision: String,
     val attemptedAt: Long,
     val succeededAt: Long = 0,
     val failures: Int = 0,
+    val empty: Boolean = false,
 )
 
 internal interface DetailFreshnessStorage {
@@ -35,17 +38,26 @@ internal class DetailRefreshCoordinator(
         force: Boolean = false,
         persistent: Boolean = true,
         current: () -> Boolean = { true },
-        fetch: suspend () -> Boolean,
-    ): Boolean = entries[key.hashCode() and 255].withLock {
+        hasLocalContent: suspend () -> Boolean = { true },
+        fetch: suspend () -> EntryContentStatus,
+    ): EntryContentStatus = entries[key.hashCode() and 255].withLock {
+        if (!current()) throw SourceReplacedException()
         val before = if (persistent) storage.read(key) else null
-        if (!force && !due(before, revision, clock())) return@withLock false
+        if (!force && before != null && !due(before, revision, clock())) {
+            when {
+                before.failures > 0 || before.succeededAt == 0L -> return@withLock EntryContentStatus.Failed
+                before.empty -> return@withLock EntryContentStatus.Empty
+                hasLocalContent() -> return@withLock EntryContentStatus.Ready
+            }
+        }
         sources[sourceKey.hashCode() and 63].withPermit {
             if (!current()) throw SourceReplacedException()
             try {
-                val success = fetch()
+                val outcome = fetch()
                 if (!current()) throw SourceReplacedException()
                 if (persistent) {
                     val now = clock()
+                    val success = outcome != EntryContentStatus.Failed
                     storage.write(
                         key,
                         DetailRefreshStamp(
@@ -58,10 +70,11 @@ internal class DetailRefreshCoordinator(
                                 ((before?.takeIf { it.revision == revision }?.failures ?: 0) + 1)
                                     .coerceAtMost(5)
                             },
+                            empty = outcome == EntryContentStatus.Empty,
                         ),
                     )
                 }
-                success
+                outcome
             } catch (cancelled: CancellationException) {
                 // An abandoned screen or replaced source neither poisons the cache nor marks it fresh.
                 throw cancelled

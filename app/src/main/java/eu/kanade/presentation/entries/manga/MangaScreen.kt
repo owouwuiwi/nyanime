@@ -512,7 +512,7 @@ private fun MangaScreenSmallImpl(
                         key = EntryScreenItem.ITEM_HEADER,
                         contentType = EntryScreenItem.ITEM_HEADER,
                     ) {
-                        MangaChapterHeader(chapters, state, isAnySelected, onFilterClicked, chapterGroupControl)
+                        MangaChapterHeader(chapters, state, isAnySelected, onFilterClicked, onRefresh, chapterGroupControl)
                     }
 
                     sharedChapterItems(
@@ -734,7 +734,7 @@ private fun MangaScreenLargeImpl(
                                 contentType = EntryScreenItem.ITEM_HEADER,
                             ) {
                                 MangaChapterHeader(
-                                    chapters, state, isAnySelected, onFilterButtonClicked, chapterGroupControl,
+                                    chapters, state, isAnySelected, onFilterButtonClicked, onRefresh, chapterGroupControl,
                                 )
                             }
 
@@ -793,6 +793,7 @@ private fun MangaChapterHeader(
     state: MangaScreenModel.State.Success,
     hasSelection: Boolean,
     onFilter: () -> Unit,
+    onRefresh: () -> Unit,
     chapterGroupControl: (@Composable () -> Unit)?,
 ) {
     val missingCount = remember(chapters, state.scanlatorFilterActive) {
@@ -806,9 +807,11 @@ private fun MangaChapterHeader(
         ItemHeader(
             enabled = !hasSelection,
             itemCount = chapters.size,
-            refreshing = state.isRefreshingData,
+            status = state.contentStatus,
+            hasContent = state.hasContent,
             missingItemsCount = missingCount,
             onClick = onFilter,
+            onRetry = onRefresh,
             isManga = true,
         )
         chapterGroupControl?.let { control ->

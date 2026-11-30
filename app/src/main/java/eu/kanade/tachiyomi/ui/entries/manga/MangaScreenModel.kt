@@ -50,19 +50,25 @@ import eu.kanade.tachiyomi.util.chapter.getNextUnread
 import eu.kanade.tachiyomi.util.removeCovers
 import eu.kanade.tachiyomi.util.system.toast
 import it.lorelore.nyanime.sources.DetailRefreshes
+import it.lorelore.nyanime.sources.EntryContentStatus
 import it.lorelore.nyanime.sources.LoadedSourceRevisions
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import logcat.LogPriority
@@ -103,6 +109,7 @@ import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import kotlin.math.floor
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class MangaScreenModel(
     private val context: Context,
     lifecycle: Lifecycle,
@@ -237,10 +244,15 @@ class MangaScreenModel(
         }
     }
 
+    private val detailRefreshLock = Mutex()
+    private val contentRevision = MutableStateFlow(0)
+
     init {
         screenModelScope.launchIO {
             combine(
-                getMangaAndChapters.subscribe(mangaId, applyScanlatorFilter = true).distinctUntilChanged(),
+                contentRevision.flatMapLatest {
+                    getMangaAndChapters.subscribe(mangaId, applyScanlatorFilter = true).distinctUntilChanged()
+                },
                 downloadCache.changes,
                 downloadManager.queueState,
             ) { mangaAndChapters, _, _ -> mangaAndChapters }
@@ -267,7 +279,7 @@ class MangaScreenModel(
         }
 
         screenModelScope.launchIO {
-            getAvailableScanlators.subscribe(mangaId)
+            contentRevision.flatMapLatest { getAvailableScanlators.subscribe(mangaId) }
                 .whileStarted()
                 .distinctUntilChanged()
                 .collectLatest { availableScanlators ->
@@ -289,7 +301,9 @@ class MangaScreenModel(
             }
 
             val needRefreshInfo = !manga.initialized
-            val needRefreshChapter = chapters.isEmpty()
+            val availableScanlators = getAvailableScanlators.await(mangaId)
+            val excludedScanlators = getExcludedScanlators.await(mangaId)
+            val needRefreshChapter = chapters.isEmpty() && availableScanlators.isEmpty()
 
             // Show what we have earlier
             mutableState.update {
@@ -298,8 +312,8 @@ class MangaScreenModel(
                     source = Injekt.get<MangaSourceManager>().getOrStub(manga.source),
                     isFromSource = isFromSource,
                     chapters = chapters,
-                    availableScanlators = getAvailableScanlators.await(mangaId),
-                    excludedScanlators = getExcludedScanlators.await(mangaId),
+                    availableScanlators = availableScanlators,
+                    excludedScanlators = excludedScanlators,
                     isRefreshingData = needRefreshInfo || needRefreshChapter,
                     dialog = null,
                 )
@@ -309,23 +323,15 @@ class MangaScreenModel(
             observeTrackers()
 
             if (screenModelScope.isActive) {
-                refreshOpenedDetails()
+                loadEntryContent()
             }
-
-            // Initial loading finished
-            updateSuccessState { it.copy(isRefreshingData = false) }
         }
     }
 
     fun fetchAllFromSource(manualFetch: Boolean = true) {
         screenModelScope.launch {
-            updateSuccessState { it.copy(isRefreshingData = true) }
-            try {
-                refreshOpenedDetails(force = true, manualFetch = manualFetch)
-                if (manualFetch) withIOContext { refreshTrackers(standardProgressOnly = true) }
-            } finally {
-                updateSuccessState { it.copy(isRefreshingData = false) }
-            }
+            loadEntryContent(force = true, manualFetch = manualFetch)
+            if (manualFetch) withIOContext { refreshTrackers(standardProgressOnly = true) }
         }
     }
 
@@ -355,16 +361,33 @@ class MangaScreenModel(
         }
     }
 
-    private suspend fun refreshOpenedDetails(force: Boolean = false, manualFetch: Boolean = false) {
+    private suspend fun loadEntryContent(force: Boolean = false, manualFetch: Boolean = false) = detailRefreshLock.withLock {
+        updateSuccessState { it.copy(isRefreshingData = true, contentStatus = EntryContentStatus.Loading) }
+        try {
+            val result = withIOContext { refreshOpenedDetails(force, manualFetch) }
+            updateSuccessState { it.copy(contentStatus = result) }
+            if (result == EntryContentStatus.Ready || result == EntryContentStatus.Empty) {
+                contentRevision.update { it + 1 }
+            }
+        } finally {
+            updateSuccessState { it.copy(isRefreshingData = false) }
+        }
+    }
+
+    private suspend fun refreshOpenedDetails(force: Boolean, manualFetch: Boolean): EntryContentStatus {
         repeat(2) {
             try {
-                val state = successState ?: return
+                val state = successState ?: return EntryContentStatus.Failed
                 val preferences = Injekt.get<BasePreferences>()
-                if (!manualFetch && preferences.downloadedOnly().get() && !state.manga.isLocal()) return
+                if (!manualFetch && preferences.downloadedOnly().get() && !state.manga.isLocal()) {
+                    return EntryContentStatus.Offline
+                }
                 val manager = Injekt.get<MangaSourceManager>()
-                if (kotlinx.coroutines.withTimeoutOrNull(15_000) { manager.isInitialized.first { it } } != true) return
-                val source = manager.get(state.manga.source) ?: return
-                val revision = LoadedSourceRevisions.registry.capture("manga", source.id, source) ?: return
+                val source = manager.get(state.manga.source) ?: kotlinx.coroutines.withTimeoutOrNull(15_000) {
+                    manager.isInitialized.first { it }
+                    manager.get(state.manga.source)
+                } ?: return EntryContentStatus.Failed
+                val revision = LoadedSourceRevisions.registry.capture("manga", source.id, source) ?: return EntryContentStatus.Failed
                 updateSuccessState {
                     it.copy(
                         source = source,
@@ -372,26 +395,27 @@ class MangaScreenModel(
                         sourceRelatedMangaFailed = if (it.source === source) it.sourceRelatedMangaFailed else false,
                     )
                 }
-                DetailRefreshes.get(context).refresh(
+                return DetailRefreshes.get(context).refresh(
                     key = DetailRefreshes.key("manga", mangaId, source.id, state.manga.url),
                     sourceKey = "manga:${source.id}",
                     revision = revision.revision,
                     force = force,
                     persistent = !preferences.incognitoMode().get(),
                     current = { LoadedSourceRevisions.registry.current("manga", revision) },
+                    hasLocalContent = {
+                        state.hasContent || getAvailableScanlators.await(mangaId).isNotEmpty()
+                    },
                 ) {
                     fetchUpdateFromSource(
-                        fetchDetails = true,
-                        fetchChapters = true,
                         manualFetch = manualFetch,
-                        showErrors = manualFetch || !state.manga.initialized,
+                        showErrors = manualFetch && state.hasContent,
                     )
                 }
-                return
             } catch (_: it.lorelore.nyanime.sources.SourceReplacedException) {
                 kotlinx.coroutines.yield()
             }
         }
+        return EntryContentStatus.Failed
     }
 
     // Manga info - start
@@ -400,66 +424,47 @@ class MangaScreenModel(
      * Fetch manga information from source.
      */
     private suspend fun fetchUpdateFromSource(
-        fetchDetails: Boolean,
-        fetchChapters: Boolean,
-        manualFetch: Boolean = false,
-        showErrors: Boolean = true,
-    ): Boolean {
-        val state = successState ?: return false
+        manualFetch: Boolean,
+        showErrors: Boolean,
+    ): EntryContentStatus {
+        val state = successState ?: return EntryContentStatus.Failed
         val revision = LoadedSourceRevisions.registry.capture("manga", state.source.id, state.source)
         try {
-            ReleaseUpdateGate.withEntry(ReleaseMedium.MANGA, mangaId) {
+            val contentEmpty = ReleaseUpdateGate.withEntry(ReleaseMedium.MANGA, mangaId) {
                 withIOContext {
                     val update = MangaSourceUpdateGate.await(
                         state.source,
                         state.manga.toSManga(),
                         emptyList(),
-                        fetchDetails,
-                        fetchChapters,
+                        fetchDetails = true,
+                        fetchChapters = true,
                     )
                     LoadedSourceRevisions.registry.apply("manga", revision) {
-                        if (fetchDetails) {
-                            updateManga.awaitUpdateFromSource(state.manga, update.manga, manualFetch)
-                            val identity = runCatching {
-                                eu.kanade.tachiyomi.data.workinfo.SourceWorkIdentity.fromManga(
-                                    state.manga.source,
-                                    update.manga,
-                                )
-                            }.getOrNull()
-                            updateSuccessState { it.copy(sourceWorkIdentity = identity) }
-                        }
-                        if (fetchChapters) {
-                            val newChapters = syncChaptersWithSource.await(
-                                update.chapters,
-                                state.manga,
-                                state.source,
-                                manualFetch,
-                            )
-                            if (manualFetch) downloadNewChapters(newChapters)
-                        }
+                        updateManga.awaitUpdateFromSource(state.manga, update.manga, manualFetch)
+                        val identity = runCatching {
+                            eu.kanade.tachiyomi.data.workinfo.SourceWorkIdentity.fromManga(state.manga.source, update.manga)
+                        }.getOrNull()
+                        updateSuccessState { it.copy(sourceWorkIdentity = identity) }
+                        val newChapters = syncChaptersWithSource.await(update.chapters, state.manga, state.source, manualFetch)
+                        if (manualFetch) downloadNewChapters(newChapters)
+                        update.chapters.isEmpty()
                     }
                 }
             }
-            return true
+            return if (contentEmpty) EntryContentStatus.Empty else EntryContentStatus.Ready
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
-        } catch (e: Throwable) {
+        } catch (e: Exception) {
+            if (e is NoChaptersException) return EntryContentStatus.Empty
             ReleaseStore().markFailure(ReleaseMedium.MANGA, mangaId, System.currentTimeMillis())
             // Ignore early hints "errors" that aren't handled by OkHttp
-            if (!showErrors || e is HttpException && e.code == 103) return false
-
-            val message = if (e is NoChaptersException) {
-                context.stringResource(MR.strings.no_chapters_error)
-            } else {
-                logcat(LogPriority.ERROR, e)
-                with(context) { e.formattedMessage }
+            if (e !is HttpException || e.code != 103) {
+                logcat(LogPriority.WARN, e) { "Could not refresh the chapter list" }
+                if (showErrors) {
+                    screenModelScope.launch { snackbarHostState.showSnackbar(message = with(context) { e.formattedMessage }) }
+                }
             }
-            screenModelScope.launch { snackbarHostState.showSnackbar(message = message) }
-            if (fetchChapters) {
-                val newManga = mangaRepository.getMangaById(mangaId)
-                updateSuccessState { it.copy(manga = newManga, isRefreshingData = false) }
-            }
-            return false
+            return EntryContentStatus.Failed
         }
     }
 
@@ -1307,9 +1312,12 @@ class MangaScreenModel(
             val isLoadingSourceRelatedManga: Boolean = false,
             val sourceRelatedMangaFailed: Boolean = false,
             val isRefreshingData: Boolean = false,
+            val contentStatus: EntryContentStatus = EntryContentStatus.Loading,
             val dialog: Dialog? = null,
             val hasPromptedToAddBefore: Boolean = false,
         ) : State {
+            val hasContent: Boolean get() = chapters.isNotEmpty() || availableScanlators.isNotEmpty()
+
             val canFetchSourceRelatedManga: Boolean
                 get() = (source as? CatalogueSource)?.let { it.supportsRelatedMangas && !it.disableRelatedMangas } == true
 

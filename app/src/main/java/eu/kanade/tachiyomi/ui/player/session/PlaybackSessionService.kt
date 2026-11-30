@@ -196,11 +196,6 @@ class PlaybackSessionService : Service(), androidx.lifecycle.DefaultLifecycleObs
         super<Service>.onDestroy()
     }
 
-    override fun onTaskRemoved(rootIntent: Intent?) {
-        // Background audio is intentional. The notification is the explicit stop control.
-        super.onTaskRemoved(rootIntent)
-    }
-
     override fun onBind(intent: Intent?): IBinder? = null
 
     companion object {

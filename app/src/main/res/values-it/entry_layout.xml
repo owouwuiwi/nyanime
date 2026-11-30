@@ -12,4 +12,12 @@
     <string name="entry_related_manga_empty">Questa fonte non ha manga correlati per questo titolo.</string>
     <string name="entry_related_manga_retry">Ricarica i manga correlati</string>
     <string name="entry_related_manga_open_failed">Impossibile aprire questo manga.</string>
+    <string name="entry_content_film">Film</string>
+    <string name="entry_content_seasons">Stagioni</string>
+    <string name="entry_content_watch_film">Guarda il film</string>
+    <string name="entry_content_loading">Caricamento dalla fonte…</string>
+    <string name="entry_content_filtered">Nessun risultato con i filtri attivi.</string>
+    <string name="entry_content_failed">Impossibile caricare la lista.</string>
+    <string name="entry_content_empty">La fonte ha restituito una lista vuota.</string>
+    <string name="entry_content_offline">La modalità Solo scaricati è attiva.</string>
 </resources>

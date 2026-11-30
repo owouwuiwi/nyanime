@@ -557,9 +557,7 @@ private fun AnimeScreenSmallImpl(
                                 progressEpisodes.fastAny { it.episode.seen || it.episode.lastSecondSeen > 0 }
                             }
                             Text(
-                                text = stringResource(
-                                    if (isWatching) MR.strings.action_resume else MR.strings.action_start,
-                                ),
+                                text = watchActionLabel(isWatching, state.isFilm),
                             )
                         },
                         icon = {
@@ -666,15 +664,18 @@ private fun AnimeScreenSmallImpl(
                                     FetchType.Seasons -> seasons.size
                                     FetchType.Episodes -> episodeGroups?.episodes?.size ?: episodes.size
                                 },
-                                refreshing = state.isRefreshingData,
+                                status = state.contentStatus,
+                                hasContent = state.hasContent,
                                 missingItemsCount = if (episodeGroups == null) {
                                     maxOf(missingEpisodesCount, missingSeasonsCount)
                                 } else {
                                     0
                                 },
                                 onClick = onFilterClicked,
+                                onRetry = onRefresh,
                                 isManga = false,
                                 fetchType = state.anime.fetchType,
+                                film = state.isFilm,
                                 modifier = Modifier.ignorePadding(offsetGridPaddingPx),
                             )
                             episodeGroups?.let { groups ->
@@ -896,9 +897,7 @@ private fun AnimeScreenLargeImpl(
                                 progressEpisodes.fastAny { it.episode.seen || it.episode.lastSecondSeen > 0 }
                             }
                             Text(
-                                text = stringResource(
-                                    if (isWatching) MR.strings.action_resume else MR.strings.action_start,
-                                ),
+                                text = watchActionLabel(isWatching, state.isFilm),
                             )
                         },
                         icon = { Icon(imageVector = Icons.Filled.PlayArrow, contentDescription = null) },
@@ -998,15 +997,18 @@ private fun AnimeScreenLargeImpl(
                                             FetchType.Seasons -> seasons.size
                                             FetchType.Episodes -> episodeGroups?.episodes?.size ?: episodes.size
                                         },
-                                        refreshing = state.isRefreshingData,
+                                        status = state.contentStatus,
+                                        hasContent = state.hasContent,
                                         missingItemsCount = if (episodeGroups == null) {
                                             maxOf(missingEpisodesCount, missingSeasonsCount)
                                         } else {
                                             0
                                         },
                                         onClick = onFilterButtonClicked,
+                                        onRetry = onRefresh,
                                         isManga = false,
                                         fetchType = state.anime.fetchType,
+                                        film = state.isFilm,
                                         modifier = Modifier.ignorePadding(offsetGridPaddingPx),
                                     )
                                     episodeGroups?.let { groups ->
@@ -1280,6 +1282,13 @@ private fun onEpisodeItemClick(
         isAnyEpisodeSelected -> onToggleSelection(true)
         else -> onEpisodeClicked(episodeItem.episode, false)
     }
+}
+
+@Composable
+private fun watchActionLabel(watching: Boolean, film: Boolean): String = when {
+    watching -> stringResource(MR.strings.action_resume)
+    film -> androidx.compose.ui.res.stringResource(eu.kanade.tachiyomi.R.string.entry_content_watch_film)
+    else -> stringResource(MR.strings.action_start)
 }
 
 private fun formatTime(milliseconds: Long): String {

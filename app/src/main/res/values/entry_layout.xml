@@ -12,4 +12,12 @@
     <string name="entry_related_manga_empty">This source has no related manga for this title.</string>
     <string name="entry_related_manga_retry">Retry loading related manga</string>
     <string name="entry_related_manga_open_failed">Could not open this manga.</string>
+    <string name="entry_content_film">Film</string>
+    <string name="entry_content_seasons">Seasons</string>
+    <string name="entry_content_watch_film">Watch film</string>
+    <string name="entry_content_loading">Loading from the source…</string>
+    <string name="entry_content_filtered">No results with the current filters.</string>
+    <string name="entry_content_failed">Could not load the list.</string>
+    <string name="entry_content_empty">The source returned an empty list.</string>
+    <string name="entry_content_offline">Downloaded-only mode is active.</string>
 </resources>

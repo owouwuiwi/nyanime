@@ -89,7 +89,7 @@ class UpdateAnimeFromRemote(
                             fetchWindow = fetchWindow,
                         )
                         val updatedAnime = animeRepository.getAnimeById(anime.id)
-                        Result.success(RemoteAnimeEpisodeUpdate(anime = updatedAnime, newEpisodes = newEpisodes))
+                        Result.success(RemoteAnimeEpisodeUpdate(updatedAnime, newEpisodes, update.episodes.isEmpty()))
                     }
                 }
             } catch (e: CancellationException) {
@@ -151,7 +151,7 @@ class UpdateAnimeFromRemote(
                             fetchWindow = fetchWindow,
                         )
                         val updatedAnime = animeRepository.getAnimeById(anime.id)
-                        Result.success(RemoteAnimeSeasonUpdate(anime = updatedAnime, newSeasons = newSeasons))
+                        Result.success(RemoteAnimeSeasonUpdate(updatedAnime, newSeasons, update.seasons.isEmpty()))
                     }
                 }
             } catch (e: CancellationException) {

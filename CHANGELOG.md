@@ -9,6 +9,22 @@ Le vecchie revisioni `rNNNN` restano riconosciute dal sistema OTA. Gli hash qui 
 identificano modifiche nel repository, non garantiscono che ogni commit sia stato
 distribuito come APK.
 
+## 30 novembre 2026 — 0.84.0.9
+
+### Interfaccia
+
+- Le schede di anime e manga distinguono il caricamento, gli errori, le liste vuote e i risultati nascosti dai filtri. Le righe già salvate restano disponibili e puoi riprovare dalla scheda. I titoli dichiarati come film mostrano il comando Guarda il film.
+
+### Correzioni
+
+- Nel carosello Home, rilasciare la copertina a metà corsa completa il passaggio alla successiva con un movimento graduale. Il ricentraggio quando esci da Home resta disponibile.
+- Il tap su Cerca mantiene la destinazione della goccia anche mentre si apre la schermata.
+- Rimuovere Nyanime dalle app recenti di Android interrompe la riproduzione e chiude la notifica del player.
+
+### Prestazioni
+
+- La scheda dà precedenza all’elenco di episodi e stagioni rispetto ai titoli correlati e usa una fonte già disponibile senza attendere l’inizializzazione generale.
+
 ## 30 novembre 2026 — 0.84.0.8
 
 ### Interfaccia
