@@ -44,7 +44,6 @@ internal fun MediaGlassSelector(
                 selectedIndex = selectedIndex,
                 compact = false,
                 elasticMotion = motionEnabled,
-                backdrop = null,
                 refractionEnabled = refractionEnabled,
             )
         }

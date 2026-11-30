@@ -9,6 +9,17 @@ Le vecchie revisioni `rNNNN` restano riconosciute dal sistema OTA. Gli hash qui 
 identificano modifiche nel repository, non garantiscono che ogni commit sia stato
 distribuito come APK.
 
+## 30 novembre 2026 — 0.84.1.3
+
+### Interfaccia
+
+- Durante il movimento della goccia, la rifrazione ai bordi riprende le icone della barra in basso. Le icone restano nitide in primo piano e il vetro della barra continua a mostrare lo sfondo.
+
+### Prestazioni
+
+- Nei cambi tra Libreria, Cerca, Uscite e le altre schede, la barra in basso con vetro attivo prepara direttamente la schermata selezionata. Questo alleggerisce il lavoro dell’interfaccia durante il movimento della goccia.
+- La Home già visitata resta pronta quando passi a Libreria, Uscite o a un’altra scheda. Quando torni ritrovi la stessa categoria e lo stesso punto di scorrimento.
+
 ## 30 novembre 2026 — 0.84.1.1
 
 ### Interfaccia

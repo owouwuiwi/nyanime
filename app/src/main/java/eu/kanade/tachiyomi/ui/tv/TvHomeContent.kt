@@ -134,6 +134,7 @@ fun TvHomeContent(
     }
     LaunchedEffect(active) {
         if (active) {
+            now = System.currentTimeMillis()
             while (true) {
                 delay(30_000)
                 now = System.currentTimeMillis()

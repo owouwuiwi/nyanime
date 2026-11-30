@@ -195,6 +195,7 @@ object HomeScreen : Screen() {
             tabs = navStyle.visibleTabs + navStyle.overflowTabs,
         ) { tabNavigator ->
             var originTag by rememberSaveable { mutableStateOf(navigationTag(defaultTab)) }
+            var discoveryComposed by remember { mutableStateOf(false) }
             val closeUnifiedSearch: () -> Unit = {
                 if (newsSearch) news.closeSearch() else unifiedSearch.close()
                 tabNavigator.current =
@@ -309,13 +310,10 @@ object HomeScreen : Screen() {
                                 }
                         val showHeader =
                             modern && (tabNavigator.current == DiscoveryTab || searching)
-                        var discoveryComposed by remember { mutableStateOf(false) }
                         var moreComposed by remember { mutableStateOf(false) }
-                        val searchKeepsDiscovery = searching && !newsSearch &&
-                            (originTag == navigationTag(DiscoveryTab) || originTag == navigationTag(MoreTab))
-                        val retainDiscovery = liveGlass && (
-                            discoverySelected || discoveryComposed && (moreSelected || searchKeepsDiscovery)
-                            )
+                        // Keep the visited Home viewport; most tabs lead back to it.
+                        val retainDiscovery = liveGlass && !(searching && newsSearch) &&
+                            (discoverySelected || discoveryComposed)
                         val retainMore = liveGlass && (moreSelected || moreComposed && discoverySelected)
                         SideEffect {
                             discoveryComposed = retainDiscovery
@@ -415,12 +413,14 @@ object HomeScreen : Screen() {
                                     if (retainMore) {
                                         showTab(MoreTab, moreSelected, if (moreSelected) Modifier else unplaced)
                                     }
-                                    if (!(retainDiscovery && discoverySelected || retainMore && moreSelected)) {
-                                        AnimatedContent(
+                                    when {
+                                        retainDiscovery && discoverySelected || retainMore && moreSelected -> Unit
+                                        liveGlass -> showTab(tabNavigator.current, true, Modifier)
+                                        else -> AnimatedContent(
                                             targetState = tabNavigator.current,
                                             transitionSpec = {
                                                 if (modern) {
-                                                    ModernMotion.transform(motion && !liveGlass).using(null)
+                                                    ModernMotion.transform(motion).using(null)
                                                 } else {
                                                     materialFadeThroughIn(
                                                         initialScale = 1f,
@@ -430,8 +430,7 @@ object HomeScreen : Screen() {
                                             },
                                             label = "tabContent",
                                         ) { tab ->
-                                            val active = tab == tabNavigator.current
-                                            if (!liveGlass || active) showTab(tab, active, Modifier)
+                                            showTab(tab, tab == tabNavigator.current, Modifier)
                                         }
                                     }
                                 }
@@ -499,6 +498,7 @@ object HomeScreen : Screen() {
             LaunchedEffect(Unit) {
                 launch {
                     librarySearchEvent.receiveAsFlow().collectLatest {
+                        discoveryComposed = false
                         tabNavigator.current = LibrariesTab
                         if (startScreen == eu.kanade.domain.ui.model.StartScreen.MANGA) {
                             LibrariesTab.showManga()
@@ -511,6 +511,8 @@ object HomeScreen : Screen() {
                 }
                 launch {
                     openTabEvent.receiveAsFlow().collectLatest {
+                        // A launcher shortcut can switch tabs while a Home dialog is still open.
+                        discoveryComposed = false
                         tabNavigator.current =
                             when (it) {
                                 is Tab.Home -> eu.kanade.tachiyomi.ui.discovery.DiscoveryTab
@@ -726,8 +728,8 @@ object HomeScreen : Screen() {
 
     @Composable
     private fun FloatingNavigationBar(tabs: List<eu.kanade.presentation.util.Tab>, backdrop: Backdrop?) {
-        FloatingNavigationSurface(backdrop) { compact, railBackdrop ->
-            FloatingNavigationTabs(tabs, compact, railBackdrop)
+        FloatingNavigationSurface(backdrop) { compact ->
+            FloatingNavigationTabs(tabs, compact, refractionEnabled = backdrop != null)
         }
     }
 
@@ -735,7 +737,7 @@ object HomeScreen : Screen() {
     private fun FloatingNavigationTabs(
         tabs: List<eu.kanade.presentation.util.Tab>,
         compact: Boolean,
-        backdrop: Backdrop?,
+        refractionEnabled: Boolean,
     ) {
         val navigator = LocalNavigator.currentOrThrow
         val scope = rememberCoroutineScope()
@@ -768,7 +770,7 @@ object HomeScreen : Screen() {
             selectedIndex = selectedIndex,
             compact = compact,
             elasticMotion = modernMotionEnabled(),
-            backdrop = backdrop,
+            refractionEnabled = refractionEnabled,
             expansionIndex = searchIndex,
             expanded = current == UnifiedSearchTab,
             expandedContent = { FloatingSearchQuery(compact, onBrowse = { selectTab(BrowseTab) }) },

@@ -41,6 +41,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -85,6 +86,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp as lerpDp
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.LayerBackdrop
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberBackdrop
 import com.kyant.backdrop.backdrops.rememberCanvasBackdrop
 import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
@@ -170,8 +173,7 @@ class FloatingNavigationItem(
 )
 
 @Composable
-fun FloatingNavigationSurface(backdrop: Backdrop?, content: @Composable (Boolean, Backdrop?) -> Unit) {
-    val railBackdrop = if (backdrop != null) rememberLayerBackdrop() else null
+fun FloatingNavigationSurface(backdrop: Backdrop?, content: @Composable (Boolean) -> Unit) {
     Box(
         Modifier.fillMaxWidth()
             .navigationBarsPadding()
@@ -184,13 +186,13 @@ fun FloatingNavigationSurface(backdrop: Backdrop?, content: @Composable (Boolean
     ) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val compact = maxWidth < 350.dp || LocalDensity.current.fontScale > 1.3f
-            Box(Modifier.matchParentSize().navigationGlassRail(backdrop, railBackdrop, lensRed))
+            Box(Modifier.matchParentSize().navigationGlassRail(backdrop, lensRed))
             Row(
                 Modifier.fillMaxWidth().padding(FloatingNavigationLayout.contentPadding),
                 horizontalArrangement = Arrangement.spacedBy(indicatorSpacing),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                content(compact, railBackdrop)
+                content(compact)
             }
         }
     }
@@ -213,13 +215,12 @@ fun Modifier.navigationGlassTrack(refractionEnabled: Boolean): Modifier {
     } else {
         null
     }
-    return navigationGlassRail(backdrop, null, colors.outlineVariant)
+    return navigationGlassRail(backdrop, colors.outlineVariant)
 }
 
 @Composable
 private fun Modifier.navigationGlassRail(
     backdrop: Backdrop?,
-    railBackdrop: LayerBackdrop?,
     borderTint: Color,
 ): Modifier {
     val colors = MaterialTheme.colorScheme
@@ -240,7 +241,6 @@ private fun Modifier.navigationGlassRail(
         },
         highlight = { barHighlight },
         shadow = { barShadow },
-        exportedBackdrop = railBackdrop,
         onDrawSurface = { drawRect(body.copy(alpha = opacity)) },
     )
 }
@@ -251,10 +251,9 @@ fun FloatingNavigationItems(
     selectedIndex: Int,
     compact: Boolean,
     elasticMotion: Boolean,
-    backdrop: Backdrop?,
+    refractionEnabled: Boolean,
     expansionIndex: Int? = null,
     expanded: Boolean = false,
-    refractionEnabled: Boolean = backdrop != null,
     expandedContent: (@Composable () -> Unit)? = null,
 ) {
     if (items.isEmpty()) {
@@ -337,6 +336,22 @@ fun FloatingNavigationItems(
             if (elasticMotion) direction * travel.value.stretch * (1f - expansion.value) else 0f
         }
     }
+    val iconLayers = if (refractionEnabled && elasticMotion && items.any { it.icon != null }) {
+        items.map { item ->
+            key(item.testTag) { if (item.icon != null) rememberLayerBackdrop() else null }
+        }
+    } else {
+        emptyList()
+    }
+    val reflectedIcons = if (iconLayers.isNotEmpty()) {
+        val icons = rememberCombinedBackdrop(*iconLayers.filterNotNull().toTypedArray())
+        rememberBackdrop(icons) { drawIcons ->
+            // The shader bends the edge pixels. The sharp glyph is drawn in front of the lens.
+            if (stretch.value != 0f) drawIcons()
+        }
+    } else {
+        null
+    }
     val touched by remember { derivedStateOf { !tabsLocked && (pressedIndex != null || dragPosition != null) } }
     val lift = rememberSelectorLift(touched, elasticMotion, stretch)
     val press = if (tabsLocked) Modifier else Modifier.pointerInput(step, direction, items.size) {
@@ -410,7 +425,7 @@ fun FloatingNavigationItems(
                             indicator.placeRelative(offset.roundToInt(), 0)
                         }
                     }
-                    .glassSelection(backdrop, refractionEnabled, lift, stretch, tint?.value ?: Color.Unspecified),
+                    .glassSelection(reflectedIcons, refractionEnabled, lift, stretch, tint?.value ?: Color.Unspecified),
             )
         }
         Row(
@@ -427,6 +442,7 @@ fun FloatingNavigationItems(
                     enabled = !tabsLocked,
                     index = index,
                     indicator = indicatorPosition.takeIf { selectedIndex in items.indices },
+                    reflection = iconLayers.getOrNull(index),
                     onClick = { selectItem(index) },
                 )
             }
@@ -568,6 +584,7 @@ private fun RowScope.FloatingNavigationButton(
     enabled: Boolean,
     index: Int,
     indicator: State<Float>?,
+    reflection: LayerBackdrop?,
     onClick: () -> Unit,
 ) {
     val colorScheme = MaterialTheme.colorScheme
@@ -605,7 +622,8 @@ private fun RowScope.FloatingNavigationButton(
     ) {
         if (icon != null) {
             CompositionLocalProvider(LocalContentColor provides contentColor) {
-                Box(Modifier.size(30.dp), contentAlignment = Alignment.Center) {
+                val capture = if (reflection == null) Modifier else Modifier.layerBackdrop(reflection).graphicsLayer()
+                Box(Modifier.size(30.dp).then(capture), contentAlignment = Alignment.Center) {
                     icon()
                 }
             }

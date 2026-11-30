@@ -2,6 +2,7 @@ package tachiyomi.macrobenchmark
 
 import androidx.benchmark.macro.CompilationMode
 import androidx.benchmark.macro.FrameTimingMetric
+import androidx.benchmark.macro.MacrobenchmarkScope
 import androidx.benchmark.macro.junit4.MacrobenchmarkRule
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
@@ -23,7 +24,18 @@ class AppInteractionBenchmark {
 
     @Test fun unifiedLibraryScroll() = measure("libraries")
 
-    private fun measure(tab: String) = rule.measureRepeated(
+    @Test fun bottomNavigationSwitches() = measure("discovery") {
+        switchBottomNavigation()
+    }
+
+    @Test fun libraryMediaSwitches() = measure("libraries") {
+        switchLibraryMedia()
+    }
+
+    private fun measure(
+        tab: String,
+        interaction: MacrobenchmarkScope.() -> Unit = { scrollContent() },
+    ) = rule.measureRepeated(
         packageName = TARGET_PACKAGE,
         metrics = listOf(FrameTimingMetric()),
         compilationMode = CompilationMode.Partial(),
@@ -32,7 +44,8 @@ class AppInteractionBenchmark {
             startMainActivity()
             openTab(tab)
         },
-    ) { scrollContent() }
+        measureBlock = interaction,
+    )
 
     @Test fun searchLargeAnimeLibrary() = rule.measureRepeated(
         packageName = TARGET_PACKAGE,

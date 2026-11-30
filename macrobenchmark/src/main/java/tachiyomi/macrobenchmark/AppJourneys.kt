@@ -61,6 +61,19 @@ fun MacrobenchmarkScope.openTab(tag: String) = openTab(device, tag)
 fun openTab(device: UiDevice, tag: String) {
     val library = tag == "libraries" || tag.startsWith("library_")
     val destination = if (library) "libraries" else tag
+    selectBottomTab(device, destination)
+    if (library) {
+        val label = when (tag) {
+            "library_anime" -> "Anime"
+            "library_manga" -> "Manga"
+            else -> "All|Tutti"
+        }
+        clickFresh(device, By.text(Pattern.compile(label)).hasAncestor(By.res("content_libraries")))
+    }
+    awaitTabContent(device, destination)
+}
+
+private fun selectBottomTab(device: UiDevice, destination: String) {
     val navigation = when (destination) {
         "libraries" -> "Library|Libreria"
         "discovery" -> "Home"
@@ -71,15 +84,6 @@ fun openTab(device: UiDevice, tag: String) {
     }
     val taggedTab = By.res(destination)
     clickFresh(device, if (device.hasObject(taggedTab)) taggedTab else By.text(Pattern.compile(navigation)))
-    if (library) {
-        val label = when (tag) {
-            "library_anime" -> "Anime"
-            "library_manga" -> "Manga"
-            else -> "All|Tutti"
-        }
-        clickFresh(device, By.text(Pattern.compile(label)).hasAncestor(By.res("content_libraries")))
-    }
-    awaitTabContent(device, destination)
 }
 
 fun clickFresh(device: UiDevice, selector: BySelector) {
@@ -166,9 +170,33 @@ fun librarySearch(device: UiDevice) {
     }
 }
 
+fun MacrobenchmarkScope.switchBottomNavigation() {
+    for (destination in listOf("more", "libraries", "releases", "discovery")) {
+        selectBottomTab(device, destination)
+        if (!device.waitForFresh(By.res("content_$destination"), 10_000)) {
+            failJourney(device, "Bottom navigation did not show: $destination")
+        }
+        device.waitForIdle()
+    }
+}
+
+fun MacrobenchmarkScope.switchLibraryMedia() {
+    for (medium in listOf("anime", "manga", "all")) {
+        val selector = By.res("library_medium_$medium")
+        clickFresh(device, selector)
+        if (!device.waitForFresh(By.res("library_medium_$medium").selected(true), 5_000)) {
+            failJourney(device, "Library selector did not settle on: $medium")
+        }
+        awaitTabContent(device, "libraries")
+    }
+}
+
 fun MacrobenchmarkScope.coreJourneys() {
     startMainActivity()
     scrollContent()
+    switchBottomNavigation()
+    openTab("libraries")
+    switchLibraryMedia()
     openTab("library_anime")
     scrollContent()
     librarySearch(device)
