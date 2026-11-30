@@ -19,6 +19,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import com.kyant.backdrop.backdrops.LayerBackdrop
 import kotlin.math.roundToInt
 
 private val categoryMotionUnit = 64.dp
@@ -34,6 +35,7 @@ fun GlassCategorySelection(
     pressed: Boolean = false,
     fromDrag: Boolean = false,
     onSettled: () -> Unit = {},
+    reflectionSources: List<LayerBackdrop> = emptyList(),
     onCoveredTargetChange: (Rect?) -> Unit,
 ) {
     if (target == null) return
@@ -72,10 +74,21 @@ fun GlassCategorySelection(
         }.collect { onCoverageChange(it) }
     }
     val stretch = remember(unit, motionEnabled) { derivedStateOf { if (motionEnabled) travel.stretch else 0f } }
+    val opticsTravel by remember(unit, motionEnabled) {
+        derivedStateOf {
+            if (motionEnabled) {
+                val bounds = destination
+                reflectionTravel(travel.hasRefractionTravel(bounds), travel.isStillAt(bounds))
+            } else {
+                ReflectionTravel.Idle
+            }
+        }
+    }
+    val reflectedLabels = rememberGlassReflection(reflectionSources, motionEnabled && pressed, opticsTravel)
     val lift = rememberSelectorLift(pressed, motionEnabled, stretch)
     Box(modifier) {
-        Box(
-            Modifier.matchParentSize()
+        GlassSelection(
+            modifier = Modifier.matchParentSize()
                 .layout { measurable, constraints ->
                     val width = size.width.coerceIn(0, constraints.maxWidth)
                     val height = size.height.coerceIn(0, constraints.maxHeight)
@@ -84,8 +97,11 @@ fun GlassCategorySelection(
                         val bounds = displayed
                         lens.place((bounds.left * unit).roundToInt(), (bounds.top * unit).roundToInt())
                     }
-                }
-                .glassSelection(null, refractionEnabled, lift, stretch),
+                },
+            reflection = reflectedLabels,
+            refractionEnabled = refractionEnabled,
+            lift = lift,
+            stretch = stretch,
         )
     }
 }
@@ -120,6 +136,9 @@ internal data class CategoryMotion(
 
     fun isStillAt(bounds: Rect): Boolean = horizontal.isStillAt(bounds.center.x) && vertical.isStillAt(bounds.center.y) &&
         width.isStillAt(bounds.width) && height.isStillAt(bounds.height)
+
+    fun hasRefractionTravel(bounds: Rect): Boolean =
+        horizontal.hasRefractionTravel(bounds.center.x) || vertical.hasRefractionTravel(bounds.center.y)
 
     fun advance(bounds: Rect, elapsed: Long, fromDrag: Boolean = false): CategoryMotion = CategoryMotion(
         horizontal.advance(bounds.center.x, elapsed, fromDrag),

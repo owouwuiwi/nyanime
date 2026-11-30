@@ -50,7 +50,8 @@ def allowed_source(name):
         return False
     if path.name == 'local.properties' or path.suffix.lower() in {'.apk', '.jks', '.p12', '.keystore'}:
         return False
-    return allowed_document(name) or name in SOURCE_FILES or path.parts[0] in SOURCE_ROOTS
+    return (allowed_document(name) or name in SOURCE_FILES or path.parts[0] in SOURCE_ROOTS or
+            (path.parts[:2] == ('docs', 'third-party-notices') and path.suffix == '.txt'))
 
 def public_text(content):
     # Compatibility endpoint literals remain in private source; public prose uses

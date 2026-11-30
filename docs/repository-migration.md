@@ -16,9 +16,9 @@ Da 0.42.0.0 le nuove pubblicazioni comprendono soltanto la versione numerica
 `vX.Y.Z.W` e gli APK `Nyanime-Production-<versione>-<architettura>.apk`, firmati
 con il certificato di produzione per `it.owouwuiwi.nyanime`.
 
-Le vecchie release e gli alias `rNNNN` conservano i loro APK. La 0.41.0.6 resta
-l'ultimo ponte per trasferire i dati dal vecchio pacchetto alla nuova app.
-Non vengono costruiti nuovi APK con la vecchia firma.
+Le release storiche e gli alias `rNNNN` documentano le versioni precedenti.
+Il [trasferimento locale](identity-transfer.md) spiega come passare al pacchetto
+di produzione e come ripristinare un backup dalle installazioni legacy.
 
 ## Sorgenti e pubblicazione
 

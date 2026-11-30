@@ -34,6 +34,22 @@
     "notice": "licenses/player-NOTICE.txt"
   },
   {
+    "name": "Droid Sans Fallback — subtitle font",
+    "website": "https://github.com/mpv-android/mpv-android/commit/1faf835850c3453e05d26cbae50fe73f916ceaf0",
+    "licenseName": "Apache-2.0",
+    "asset": "licenses/Droid-Sans-Fallback-LICENSE.txt",
+    "assetSha256": "38751245389e1e23f73e6f5384b5cbe7fa972cc4410c5adc9c04b082a0b9561a",
+    "notice": "licenses/Droid-Sans-Fallback-NOTICE.txt"
+  },
+  {
+    "name": "Mozilla NSS — CA certificate bundle",
+    "website": "https://curl.se/docs/caextract.html",
+    "licenseName": "MPL-2.0",
+    "asset": "licenses/MPL-2.0.txt",
+    "assetSha256": "fab3dd6bdab226f1c08630b1dd917e11fcb4ec5e1e020e2c16f83a0a13863e85",
+    "notice": "licenses/Mozilla-CA-Bundle-NOTICE.txt"
+  },
+  {
     "name": "FFmpegKit — Android media bridge",
     "website": "https://github.com/jmir1/ffmpeg-kit/tree/1.18",
     "licenseName": "LGPL-3.0 · bundled FFmpeg: GPL-3.0-or-later",

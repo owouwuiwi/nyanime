@@ -9,6 +9,18 @@ Le vecchie revisioni `rNNNN` restano riconosciute dal sistema OTA. Gli hash qui 
 identificano modifiche nel repository, non garantiscono che ogni commit sia stato
 distribuito come APK.
 
+## 30 novembre 2026 — 0.84.1.7
+
+### Interfaccia
+
+- Home, Libreria, Cerca, Uscite e Altro hanno nuove icone satinate nella barra in basso. Le icone si adattano al tema chiaro o scuro e assumono un tono perlato quando la goccia le attraversa.
+- La goccia rifrange insieme icone e scritte nella barra in basso e nei selettori di Home, Libreria, Uscite e Download. Il riflesso comincia ad attenuarsi dal centro verso i bordi appena lasci la goccia o quando si avvicina alla scheda toccata. Il bordo del vetro resta morbido.
+- In Libreria, Uscite e Download la goccia prende il colore della voce che attraversa. Quando copre due voci, le due tinte si fondono nel punto in cui si incontrano.
+
+### Distribuzione
+
+- Le licenze di terze parti sono conservate nell’APK. In Altro → Info → Licenze open source sono consultabili anche gli avvisi del carattere dei sottotitoli e del bundle di certificati.
+
 ## 30 novembre 2026 — 0.84.1.4
 
 ### Interfaccia

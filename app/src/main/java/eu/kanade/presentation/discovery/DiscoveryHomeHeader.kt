@@ -84,6 +84,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import com.kyant.backdrop.backdrops.LayerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import eu.kanade.presentation.motion.appMotionEnabled
 import eu.kanade.presentation.motion.modernMotionEnabled
 import eu.kanade.presentation.motion.posterForeground
@@ -92,6 +94,7 @@ import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.util.system.DeviceUtil
 import it.lorelore.nyanime.navigation.GlassCategorySelection
+import it.lorelore.nyanime.navigation.glassReflectionSource
 import tachiyomi.domain.discovery.SourceHomeGroup
 import androidx.compose.ui.res.stringResource as androidStringResource
 
@@ -242,8 +245,10 @@ private fun HomeContentSwitch(
     val currentSelect by rememberUpdatedState(onSelect)
     val currentSelection by rememberUpdatedState(selectedHome)
     val contentActive = LocalHomeContentActive.current
+    val motionEnabled = motion && contentActive
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val pageWidth = (maxWidth - 32.dp).coerceAtLeast(1.dp)
+        val horizontalPadding = 16.dp
+        val pageWidth = (maxWidth - horizontalPadding * 2).coerceAtLeast(1.dp)
         val widths = remember(choices, pageWidth, density, labelStyle, textMeasurer) {
             choices.map { category ->
                 val labelWidth = with(density) {
@@ -254,6 +259,24 @@ private fun HomeContentSwitch(
         }
         val pages = remember(widths, pageWidth) {
             categoryPages(widths.map { it.value }, pageWidth.value, 8f)
+        }
+        val scroll = rememberScrollState()
+        val reflectionPages = if (refractionEnabled && motionEnabled) {
+            val pageWidthPx = with(density) { pageWidth.roundToPx().coerceAtLeast(1) }
+            val viewportWidthPx = with(density) { maxWidth.roundToPx() }
+            val horizontalPaddingPx = with(density) { horizontalPadding.roundToPx() }
+            val visiblePages by remember(scroll, pageWidthPx, viewportWidthPx, horizontalPaddingPx, pages.size) {
+                derivedStateOf(structuralEqualityPolicy()) {
+                    val start = scroll.value - horizontalPaddingPx
+                    val end = start + viewportWidthPx - 1
+                    val first = (start.coerceAtLeast(0) / pageWidthPx).coerceAtMost(pages.lastIndex)
+                    val last = (end.coerceAtLeast(0) / pageWidthPx).coerceAtMost(pages.lastIndex)
+                    first..last
+                }
+            }
+            visiblePages.associateWith { pageIndex -> key(pageIndex) { rememberLayerBackdrop() } }
+        } else {
+            emptyMap()
         }
         val contentCoordinates = remember { mutableStateOf<LayoutCoordinates?>(null) }
         val identities = remember(choices) { choices.mapTo(hashSetOf()) { it.id } }
@@ -280,23 +303,24 @@ private fun HomeContentSwitch(
         }
         Box(
             Modifier.fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
+                .horizontalScroll(scroll)
                 .selectableGroup()
-                .padding(horizontal = 16.dp)
+                .padding(horizontal = horizontalPadding)
                 .onPlaced { contentCoordinates.value = it },
         ) {
             HomeCategoryGlass(
                 gesture = gesture,
                 selectedBounds = selectedBounds,
-                motionEnabled = motion && contentActive,
+                motionEnabled = motionEnabled,
                 modifier = Modifier.matchParentSize(),
                 refractionEnabled = refractionEnabled,
+                reflectionSources = reflectionPages.values.toList(),
                 onCoveredTargetChange = { coveredBounds = it },
             )
             Row {
-                pages.forEach { page ->
+                pages.forEachIndexed { pageIndex, page ->
                     Column(
-                        Modifier.width(pageWidth),
+                        Modifier.width(pageWidth).glassReflectionSource(reflectionPages[pageIndex]),
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         page.forEach { row ->
@@ -440,6 +464,7 @@ private fun HomeCategoryGlass(
     motionEnabled: Boolean,
     modifier: Modifier,
     refractionEnabled: Boolean,
+    reflectionSources: List<LayerBackdrop>,
     onCoveredTargetChange: (Rect?) -> Unit,
 ) {
     GlassCategorySelection(
@@ -447,6 +472,7 @@ private fun HomeCategoryGlass(
         motionEnabled = motionEnabled,
         modifier = modifier,
         refractionEnabled = refractionEnabled,
+        reflectionSources = reflectionSources,
         pressed = gesture.pressed,
         fromDrag = gesture.fromDrag,
         onCoveredTargetChange = onCoveredTargetChange,

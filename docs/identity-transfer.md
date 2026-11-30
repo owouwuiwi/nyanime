@@ -5,14 +5,18 @@ production certificate. This is the default build identity. An explicit
 `-PproductionIdentity=false` is reserved for local migration diagnostics; it must
 not enter the release pipeline. Development/unit-test tasks need no release key.
 
-The previously published 0.41.0.6 remains the migration bridge for the old package.
-Its APKs, signatures and download URLs remain unchanged; no further releases are
-built with that old signing identity. If a very old installation lacks the transfer
-action, first install its [0.41.0.6 bridge](https://github.com/owouwuiwi/nyanime/releases/tag/v0.41.0.6).
-Then use the transfer action in Data settings to install the current production APK.
-Android cannot install a differently signed package as an in-place update: the new
-app is installed alongside the old one, verifies the transferred data, and only then
-offers removal of the old app through Android's confirmation.
+If the old app already offers local transfer in its data settings, use that action
+with the [current production installer](https://github.com/owouwuiwi/nyanime/releases/latest).
+Android installs the production package alongside the legacy one. After verifying
+the transferred data, Nyanime can offer to remove the old app through Android's
+confirmation.
+
+The historical 0.41.0.6 legacy bridge download is no longer available. The APKs
+named `Nyanime-Production-0.41.0.6-…` belong to the production package. If the
+transfer action is missing, create a backup in the old app, install the current
+production app alongside it, and choose **Restore backup**. Check the restored
+library and progress before removing the old app. The portable backup may omit
+private downloads, device-bound credentials and permissions for shared folders.
 
 After the bridge update, configured legacy installations receive a one-time optional
 offer to download or open the pinned production package. Deferring keeps the old app

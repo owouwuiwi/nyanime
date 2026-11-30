@@ -1,3 +1,4 @@
+// Modified by the Nyanime contributors for the Nyanime startup and navigation flow.
 package eu.kanade.tachiyomi.ui.main
 
 import android.animation.ValueAnimator

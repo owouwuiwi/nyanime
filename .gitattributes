@@ -33,3 +33,6 @@ vendor/maven/**/*.pom -text
 core/attention/src/main/assets/attention/** -text -whitespace
 presentation-player/third-party/** -text -whitespace
 app/src/main/assets/licenses/CameraX-LICENSE.txt -text -whitespace
+app/src/main/assets/licenses/Droid-Sans-Fallback-LICENSE.txt -text -whitespace
+app/src/main/assets/licenses/MPL-2.0.txt -text -whitespace
+docs/third-party-notices/** -text -whitespace

@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.benchmark
 
-import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -16,30 +15,32 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.entries.details.DetailPart
 import eu.kanade.presentation.entries.details.TitleDetailsScreen
-import eu.kanade.presentation.motion.ModernMotion
-import eu.kanade.presentation.motion.PosterNavigationTransition
+import eu.kanade.presentation.navigation.Navigator
+import eu.kanade.presentation.util.DefaultNavigatorScreenTransition
+import eu.kanade.presentation.util.Screen
 
 /** The production details page, resolving across separate composition branches like its model. */
 @Composable
 fun DetailsLoadingProbe(manga: Boolean) {
-    var loaded by remember { mutableStateOf(false) }
-    val transition = updateTransition(Unit, label = "details_probe")
-    Box(Modifier.fillMaxSize()) {
-        PosterNavigationTransition(
-            navigation = transition,
-            routeKey = { "detail_probe" },
-            retainedRoutes = setOf("detail_probe"),
-            enabled = true,
-            transitionSpec = { ModernMotion.transform(true) },
-        ) {
+    val screen = remember(manga) { DetailsProbeScreen(manga) }
+    Navigator(screen) { navigator ->
+        DefaultNavigatorScreenTransition(navigator, Modifier.fillMaxSize())
+    }
+}
+
+private class DetailsProbeScreen(private val manga: Boolean) : Screen() {
+    @Composable
+    override fun Content() {
+        var loaded by remember { mutableStateOf(false) }
+        Box(Modifier.fillMaxSize()) {
             if (loaded) {
                 DetailsFixture(manga, true)
             } else {
                 DetailsFixture(manga, false)
             }
-        }
-        Button(onClick = { loaded = !loaded }, modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp)) {
-            Text(if (loaded) "DETAIL_READY" else "Resolve details")
+            Button(onClick = { loaded = !loaded }, modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp)) {
+                Text(if (loaded) "DETAIL_READY" else "Resolve details")
+            }
         }
     }
 }

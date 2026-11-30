@@ -2,11 +2,50 @@ package it.lorelore.nyanime.navigation
 
 import androidx.compose.ui.geometry.Rect
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import kotlin.math.absoluteValue
 
 class SelectorMotionTest {
+    @Test
+    fun reflectionStartsFadingOnReleaseAndDoesNotFollowTheRestOfThatGesture() {
+        val pressed = ReflectionActivity().update(true, ReflectionTravel.Moving)
+        val released = pressed.update(false, ReflectionTravel.Moving)
+        val settling = released.update(false, ReflectionTravel.Settling)
+
+        assertTrue(pressed.reflects)
+        assertFalse(released.reflects)
+        assertFalse(settling.update(false, ReflectionTravel.Moving).reflects)
+        assertTrue(settling.update(true, ReflectionTravel.Moving).reflects)
+        assertTrue(settling.update(false, ReflectionTravel.Idle).update(false, ReflectionTravel.Moving).reflects)
+    }
+
+    @Test
+    fun programmaticReflectionEndsDuringTheLastVisibleApproach() {
+        val atTargetWithResidualDeformation = SelectorMotion(position = 1f, deformationVelocity = .5f)
+        val entering = ReflectionActivity().update(false, reflectionTravel(true, false))
+        val tail = reflectionTravel(
+            atTargetWithResidualDeformation.hasRefractionTravel(1f),
+            atTargetWithResidualDeformation.isStillAt(1f),
+        )
+
+        assertTrue(entering.reflects)
+        assertEquals(ReflectionTravel.Settling, tail)
+        assertFalse(entering.update(false, tail).reflects)
+    }
+
+    @Test
+    fun reflectionReleaseChangesFromTheFirstFrameAndEasesAtTheEnd() {
+        val frames = (0..15).map { reflectionReleaseEasing.transform(it / 15f) }
+
+        assertEquals(0f, frames.first())
+        assertEquals(1f, frames.last())
+        assertTrue(frames.zipWithNext().all { (earlier, later) -> earlier < later })
+        assertTrue(frames[1] > .06f)
+        assertTrue(1f - frames[14] < .01f)
+    }
+
     @Test
     fun deformationGrowsWithSpeedAndMirrorsTheDirection() {
         val still = SelectorMotion(0f)

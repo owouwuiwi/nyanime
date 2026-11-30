@@ -1,3 +1,4 @@
+// Modified by the Nyanime contributors for the Nyanime home and glass navigation.
 package eu.kanade.tachiyomi.ui.home
 
 import android.os.Build
@@ -750,6 +751,14 @@ object HomeScreen : Screen() {
         val items = tabs.map { tab ->
             val isSearch = tab == UnifiedSearchTab
             val options = tab.options
+            val satinGlyph = when (tab) {
+                DiscoveryTab -> SatinNavigationGlyph.Home
+                LibrariesTab -> SatinNavigationGlyph.Library
+                UnifiedSearchTab -> SatinNavigationGlyph.Search
+                ReleasesTab -> SatinNavigationGlyph.Releases
+                MoreTab -> SatinNavigationGlyph.More
+                else -> null
+            }
             FloatingNavigationItem(
                 label = options.title,
                 testTag = navigationTag(tab),
@@ -762,7 +771,7 @@ object HomeScreen : Screen() {
                 },
                 onLongClick = if (isSearch) ({ selectTab(BrowseTab) }) else null,
                 longClickLabel = browseTitle.takeIf { isSearch },
-                icon = { NavigationIconItem(tab, options) },
+                icon = { highlighted -> NavigationIconItem(tab, options, satinGlyph, highlighted) },
             )
         }
         FloatingNavigationItems(
@@ -899,7 +908,12 @@ object HomeScreen : Screen() {
     }
 
     @Composable
-    private fun NavigationIconItem(tab: eu.kanade.presentation.util.Tab, options: TabOptions) {
+    private fun NavigationIconItem(
+        tab: eu.kanade.presentation.util.Tab,
+        options: TabOptions,
+        satinGlyph: SatinNavigationGlyph? = null,
+        highlighted: Boolean = false,
+    ) {
         BadgedBox(
             badge = {
                 when {
@@ -964,10 +978,14 @@ object HomeScreen : Screen() {
                 }
             },
         ) {
-            Icon(
-                painter = options.icon!!,
-                contentDescription = options.title,
-            )
+            if (satinGlyph != null) {
+                SatinNavigationIcon(satinGlyph, options.title, highlighted)
+            } else {
+                Icon(
+                    painter = options.icon!!,
+                    contentDescription = options.title,
+                )
+            }
         }
     }
 

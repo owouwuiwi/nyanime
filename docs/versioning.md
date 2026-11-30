@@ -84,18 +84,15 @@ Existing asset names and published bytes remain immutable.
 The main Android workflow builds the production package and verifies its release certificate.
 Canonical releases use `vX.Y.Z.W` tags. From 0.42.0.0, they contain only
 `Nyanime-Production-X.Y.Z.W-<abi>.apk` assets for the production package and
-certificate. Previously published old-identity assets and `rNNNN` aliases remain
-unchanged as migration bridges; new releases do not recreate these aliases.
+certificate. Historical `rNNNN` tags record the retired updater protocol.
 Recommended releases are not GitHub prereleases; previews are. Both have a numeric
 title, per-release notes, checksums and compatible ABI/universal targets. A verified
 patch-only release reconstructs those exact signed targets from retained materials.
 
-The last existing compatibility alias remains first for the earliest clients,
-including those that inspect only the first suitable release. It still points to
-the unchanged 0.41.0.6 bridge, which can install the current production APK and
-offer the verified local transfer. New documentation snapshots stay below this
-frozen bridge in the legacy feed; the numeric Recommended release is explicitly
-selected as GitHub's latest release. No old-signed APK is rebuilt or replaced.
+The numeric full checkpoint is selected as GitHub's latest release. It provides
+a complete installer for each supported architecture, independent of earlier
+delta files. Use the identity transfer guide for installations of the legacy
+package.
 
 Numeric clients select assets for their own package identity. The new production
 APK cannot update the old package in place: Android installs it alongside the old

@@ -167,6 +167,32 @@ arguments "-DFETCHCONTENT_SOURCE_DIR_LCMS2=${codecs.resolve('lcms2')}",
     "-DFETCHCONTENT_SOURCE_DIR_LIBJXL=${codecs.resolve('libjxl')}"
 ```
 
+The archived CMake recipe uses relative build directories. With unpacked
+dependency sources, resolve the directories against each dependency's build
+directory so CMake can find generated headers. Create the dav1d directory
+before Meson runs. From `image-decoder`, run the following.
+
+```sh
+python3 - <<'PYTHON'
+from pathlib import Path
+import re
+
+root = Path("decoder/library/src/main/cpp")
+for recipe in (*root.rglob('CMakeLists.txt'), *root.rglob('*.cmake')):
+    source = recipe.read_bytes()
+    patched = re.sub(rb'^([ \t]*BINARY_DIR[ \t]+)([\w-]+)$',
+                     rb'\1"${CMAKE_CURRENT_BINARY_DIR}/\2"', source, flags=re.M)
+    if source != patched:
+        recipe.write_bytes(patched)
+recipe = root / 'libheif/dav1d.cmake'
+source = recipe.read_bytes()
+anchor = b'FetchContent_MakeAvailable(dav1d)\n'
+if b'file(MAKE_DIRECTORY "${dav1d_BINARY_DIR}")' not in source:
+    assert source.count(anchor) == 1
+    recipe.write_bytes(source.replace(anchor, anchor + b'file(MAKE_DIRECTORY "${dav1d_BINARY_DIR}")\n'))
+PYTHON
+```
+
 Run `sh gradlew :library:assembleRelease` from `decoder`. Copy the resulting
 `library/build/outputs/aar/library-release.aar` to `app/libs/image-decoder-local.aar`
 inside the extracted Nyanime application source. Replace
@@ -193,8 +219,8 @@ releases have this additional proof.
 The [old HLS maintenance recipe](historical-hls.md) documents `1.18-hls1`.
 It is no longer a dependency. Its original MPV snapshot had unrecorded moving
 branch dependencies; new source archives must not be described as the source
-of those old binaries. Old source records remain available, and the temporary
-migration bridge retains its original bytes and URLs.
+of those old binaries. For historical source records and the supported migration
+options, see the [identity transfer guide](../../docs/identity-transfer.md).
 
 ## Private build bootstrap
 

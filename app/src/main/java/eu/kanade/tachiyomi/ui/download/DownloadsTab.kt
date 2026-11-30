@@ -1,3 +1,4 @@
+// Modified by the Nyanime contributors for the Nyanime download queue and media selector.
 package eu.kanade.tachiyomi.ui.download
 
 import androidx.compose.animation.graphics.res.animatedVectorResource

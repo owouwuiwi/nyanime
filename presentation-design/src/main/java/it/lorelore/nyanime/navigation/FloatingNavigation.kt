@@ -41,7 +41,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,6 +51,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -60,6 +60,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
@@ -85,13 +86,11 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp as lerpDp
 import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.backdrops.LayerBackdrop
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberBackdrop
+import com.kyant.backdrop.BackdropEffectScope
 import com.kyant.backdrop.backdrops.rememberCanvasBackdrop
-import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.drawPlainBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.effects.vibrancy
@@ -110,10 +109,7 @@ private const val DARK_GLASS_TINT_OPACITY = .63f
 private const val TRACK_BORDER_TINT_BLEND = .16f
 private const val UNDERLAY_TOP_OPACITY = .61f
 private const val UNDERLAY_BOTTOM_OPACITY = .77f
-private const val TINTED_UNDERLAY_TOP_OPACITY = .80f
-private const val TINTED_UNDERLAY_BOTTOM_OPACITY = .85f
 private const val TRACK_GRADIENT_CONTRAST = .18f
-private const val TINTED_SELECTOR_DEPTH = .28f
 private const val LIFT_WIDTH_RATIO = .16f
 private const val LIFT_HEIGHT_RATIO = .13f
 private const val ELASTIC_WIDTH_RATIO = .43f
@@ -126,8 +122,6 @@ private const val LANDING_EDGE_OVERTRAVEL_IN_TABS = .05f
 private const val EXPANSION_ARRIVAL_TOLERANCE_IN_TABS = .085f
 private const val RAIL_EXPANSION_MILLIS = 190
 private const val EXPANDED_CONTENT_FADE_MILLIS = 110
-private const val ICON_REFLECTION_ENTER_MILLIS = 150
-private const val ICON_REFLECTION_EXIT_MILLIS = 240
 private const val RELEASE_LOOK_AHEAD_SECONDS = .08f
 private const val MAX_RELEASE_TRAVEL_IN_TABS = .45f
 private const val RESTING_HIGHLIGHT_OPACITY = .81f
@@ -149,6 +143,7 @@ private val liftedCornerRadius = 34.dp
 private val indicatorShape = RoundedCornerShape(indicatorCornerRadius)
 private val indicatorUnderlayInset = 4.dp
 private val selectorRefractionDepth = 16.dp
+private const val MINIMUM_REFLECTION_BAND = .65f
 private val selectorRefractionDistance = 20.dp
 private val selectorLiftRefraction = 8.dp
 private val selectorMotionRefraction = 5.dp
@@ -171,7 +166,7 @@ class FloatingNavigationItem(
     val onLongClick: (() -> Unit)? = null,
     val longClickLabel: String? = null,
     val tint: Color = Color.Unspecified,
-    val icon: (@Composable () -> Unit)? = null,
+    val icon: (@Composable (highlighted: Boolean) -> Unit)? = null,
 )
 
 @Composable
@@ -292,11 +287,6 @@ fun FloatingNavigationItems(
             }
         }
     }
-    val tint = if (items.any { it.tint != Color.Unspecified }) {
-        remember { derivedStateOf { currentItems.getOrNull(target.roundToInt())?.tint ?: Color.Unspecified } }
-    } else {
-        null
-    }
     val travel = remember(elasticMotion) {
         mutableStateOf(SelectorMotion((if (expanded) currentExpansionIndex else selectedIndex.coerceAtLeast(0)).toFloat()))
     }
@@ -339,37 +329,74 @@ fun FloatingNavigationItems(
         }
     }
     val touched by remember { derivedStateOf { !tabsLocked && (pressedIndex != null || dragPosition != null) } }
-    val iconLayers = if (refractionEnabled && elasticMotion && items.any { it.icon != null }) {
-        items.map { item ->
-            key(item.testTag) { if (item.icon != null) rememberLayerBackdrop() else null }
+    val foreground = if (refractionEnabled && elasticMotion) rememberLayerBackdrop() else null
+    val reflection = if (foreground != null) {
+        val opticsTravel by remember(travel) {
+            derivedStateOf {
+                val motion = travel.value
+                reflectionTravel(motion.hasRefractionTravel(target), motion.isStillAt(target))
+            }
         }
+        val sources = remember(foreground) { listOf(foreground) }
+        rememberGlassReflection(sources, touched, opticsTravel) { 1f - expansion.value }
     } else {
-        emptyList()
+        null
     }
-    val reflectedIcons = if (iconLayers.isNotEmpty()) {
-        val glyphLayers = remember(iconLayers) { iconLayers.filterNotNull() }
-        val icons = rememberCombinedBackdrop(*glyphLayers.toTypedArray())
-        val reflecting by remember { derivedStateOf { touched || stretch.value != 0f } }
-        val opacity = animateFloatAsState(
-            targetValue = if (reflecting) 1f else 0f,
-            animationSpec = tween(
-                if (reflecting) ICON_REFLECTION_ENTER_MILLIS else ICON_REFLECTION_EXIT_MILLIS,
-                easing = FastOutSlowInEasing,
-            ),
-            label = "navigationIconReflection",
-        )
-        rememberBackdrop(icons) { drawIcons ->
-            val alpha = opacity.value * (1f - expansion.value)
-            if (alpha > 0f) {
-                // Apply opacity only to the sampled glyphs; their foreground copy stays sharp.
-                glyphLayers.forEach { it.graphicsLayer.alpha = alpha }
-                drawIcons()
+    val lift = rememberSelectorLift(touched, elasticMotion, stretch)
+    val edgeOvertravel = if (elasticMotion) LANDING_EDGE_OVERTRAVEL_IN_TABS else 0f
+    val lastIndex = items.lastIndex
+    val lensOffset: (Float) -> Int = remember(indicatorPosition, edgeOvertravel, lastIndex) {
+        { cellStep ->
+            val position = indicatorPosition.value.coerceIn(-edgeOvertravel, lastIndex + edgeOvertravel)
+            (position * cellStep * (1f - expansion.value)).roundToInt()
+        }
+    }
+    val drawTint: (DrawScope.(Float, Float) -> Unit)? = if (items.any { it.tint != Color.Unspecified }) {
+        val palette = items.map { it.tint }
+        val brush = remember(palette, direction, step, gap) {
+            val colors = palette.map { if (it == Color.Unspecified) lensRed else it }
+            val orderedColors = if (direction > 0f) colors else colors.asReversed()
+            selectorColorField(orderedColors, step, gap)
+        }
+        remember(
+            brush,
+            width,
+            step,
+            direction,
+            lastIndex,
+            lensOffset,
+            refractionEnabled,
+            indicatorPosition,
+            lift,
+            stretch,
+        ) {
+            { inset, corner ->
+                val offset = lensOffset(step)
+                val left = if (direction > 0f) offset.toFloat() else width - size.width - offset
+                val strain = stretch.value
+                val liftProgress = lift.value
+                val scale = selectorScaleX(liftProgress, strain)
+                // Match the shader to the stationary rail even while the lens stretches about its pivot.
+                val origin = left + (1f - scale) * selectorPivotX(strain) * size.width
+                val position = indicatorPosition.value
+                val nearest = position.roundToInt().coerceIn(0, lastIndex)
+                val physicalIndex = if (direction > 0f) nearest else lastIndex - nearest
+                drawSelectorColorField(
+                    brush = brush,
+                    physicalOrigin = origin,
+                    physicalScale = scale,
+                    cellCenter = (physicalIndex + .5f) * step - gap / 2f,
+                    step = step,
+                    blend = selectorColorBlend(position - nearest, strain, liftProgress),
+                    inset = inset,
+                    corner = corner,
+                    refracting = refractionEnabled,
+                )
             }
         }
     } else {
         null
     }
-    val lift = rememberSelectorLift(touched, elasticMotion, stretch)
     val press = if (tabsLocked) Modifier else Modifier.pointerInput(step, direction, items.size) {
         if (step <= 0f) return@pointerInput
         awaitEachGesture {
@@ -426,9 +453,8 @@ fun FloatingNavigationItems(
     }
     Box(Modifier.fillMaxWidth().onSizeChanged { width = it.width }.then(press).then(drag)) {
         if (tabsLocked || selectedIndex in items.indices) {
-            val edgeOvertravel = if (elasticMotion) LANDING_EDGE_OVERTRAVEL_IN_TABS else 0f
-            Box(
-                Modifier.matchParentSize()
+            GlassSelection(
+                modifier = Modifier.matchParentSize()
                     .layout { measurable, constraints ->
                         val available = (constraints.maxWidth - gap * (items.size - 1)).coerceAtLeast(0)
                         val cellWidth = available.toFloat() / items.size
@@ -436,18 +462,21 @@ fun FloatingNavigationItems(
                         val lensWidth = (cellWidth + (constraints.maxWidth - cellWidth) * fill).roundToInt()
                         val indicator = measurable.measure(Constraints.fixed(lensWidth, constraints.maxHeight))
                         layout(constraints.maxWidth, constraints.maxHeight) {
-                            val position = indicatorPosition.value.coerceIn(-edgeOvertravel, items.lastIndex + edgeOvertravel)
-                            val offset = position * (cellWidth + gap) * (1f - fill)
-                            indicator.placeRelative(offset.roundToInt(), 0)
+                            indicator.placeRelative(lensOffset(cellWidth + gap), 0)
                         }
-                    }
-                    .glassSelection(reflectedIcons, refractionEnabled, lift, stretch, tint?.value ?: Color.Unspecified),
+                    },
+                reflection = reflection,
+                refractionEnabled = refractionEnabled,
+                lift = lift,
+                stretch = stretch,
+                drawTint = drawTint,
             )
         }
         Row(
             Modifier.fillMaxWidth()
                 .then(if (tabsLocked) Modifier.clearAndSetSemantics {} else Modifier.selectableGroup())
-                .graphicsLayer { alpha = 1f - expansion.value },
+                .graphicsLayer { alpha = 1f - expansion.value }
+                .glassReflectionSource(foreground),
             horizontalArrangement = Arrangement.spacedBy(indicatorSpacing),
         ) {
             items.forEachIndexed { index, item ->
@@ -458,7 +487,6 @@ fun FloatingNavigationItems(
                     enabled = !tabsLocked,
                     index = index,
                     indicator = indicatorPosition.takeIf { selectedIndex in items.indices },
-                    reflection = iconLayers.getOrNull(index),
                     onClick = { selectItem(index) },
                 )
             }
@@ -478,46 +506,43 @@ fun FloatingNavigationItems(
 
 private fun selectorCorner(lift: Float) = lerpDp(indicatorCornerRadius, liftedCornerRadius, lift.coerceIn(0f, 1f))
 
+private fun selectorScaleX(lift: Float, stretch: Float): Float =
+    1f + LIFT_WIDTH_RATIO * lift.coerceIn(0f, 1f) + ELASTIC_WIDTH_RATIO * stretch.absoluteValue
+
+private fun selectorPivotX(stretch: Float): Float = .5f - ELASTIC_ORIGIN_SHIFT * stretch
+
 @Composable
-internal fun Modifier.glassSelection(
-    backdrop: Backdrop?,
+internal fun GlassSelection(
+    modifier: Modifier,
+    reflection: GlassReflection?,
     refractionEnabled: Boolean,
     lift: State<Float>,
     stretch: State<Float>,
-    tint: Color = Color.Unspecified,
-): Modifier {
-    val depth = remember(tint) {
-        if (tint == Color.Unspecified) deepRed else lerp(tint, Color.Black, TINTED_SELECTOR_DEPTH)
-    }
+    drawTint: (DrawScope.(inset: Float, corner: Float) -> Unit)? = null,
+) {
+    val currentTint by rememberUpdatedState(drawTint)
     val lensBackdrop = if (refractionEnabled) {
-        val fill = remember(tint) {
-            if (tint != Color.Unspecified) {
-                Brush.verticalGradient(
-                    listOf(tint.copy(alpha = TINTED_UNDERLAY_TOP_OPACITY), depth.copy(alpha = TINTED_UNDERLAY_BOTTOM_OPACITY)),
-                )
-            } else {
-                redUnderlay
-            }
-        }
-        val underlay = rememberCanvasBackdrop {
+        rememberCanvasBackdrop {
             val inset = indicatorUnderlayInset.toPx()
             if (size.minDimension > inset * 2) {
-                drawRoundRect(
-                    brush = fill,
-                    topLeft = Offset(inset, inset),
-                    size = Size(size.width - inset * 2, size.height - inset * 2),
-                    cornerRadius = CornerRadius((selectorCorner(lift.value) - indicatorUnderlayInset).toPx()),
-                )
+                val corner = (selectorCorner(lift.value) - indicatorUnderlayInset).toPx()
+                val tint = currentTint
+                if (tint != null) {
+                    tint(inset, corner)
+                } else {
+                    drawRoundRect(
+                        brush = redUnderlay,
+                        topLeft = Offset(inset, inset),
+                        size = Size(size.width - inset * 2, size.height - inset * 2),
+                        cornerRadius = CornerRadius(corner),
+                    )
+                }
             }
         }
-        if (backdrop == null) underlay else rememberCombinedBackdrop(backdrop, underlay)
     } else {
         null
     }
-    val fallback = remember(tint) {
-        if (tint != Color.Unspecified) Brush.verticalGradient(listOf(tint, depth)) else solidTint
-    }
-    return glassIndicator(lensBackdrop, lift, stretch, fallback)
+    GlassIndicator(modifier, lensBackdrop, lift, stretch, drawTint, reflection)
 }
 
 @Composable
@@ -536,12 +561,15 @@ internal fun rememberSelectorLift(pressed: Boolean, motionEnabled: Boolean, stre
     }
 }
 
-private fun Modifier.glassIndicator(
+@Composable
+private fun GlassIndicator(
+    modifier: Modifier,
     backdrop: Backdrop?,
     lift: State<Float>,
     tension: State<Float>,
-    fallback: Brush,
-): Modifier {
+    drawTint: (DrawScope.(inset: Float, corner: Float) -> Unit)?,
+    reflection: GlassReflection?,
+) {
     val shape = {
         val speed = tension.value
         if (speed == 0f && lift.value <= 0f) {
@@ -556,39 +584,60 @@ private fun Modifier.glassIndicator(
     val deform: GraphicsLayerScope.() -> Unit = {
         val liftProgress = lift.value.coerceIn(0f, 1f)
         val speed = tension.value
-        scaleX = 1f + LIFT_WIDTH_RATIO * liftProgress + ELASTIC_WIDTH_RATIO * speed.absoluteValue
+        scaleX = selectorScaleX(liftProgress, speed)
         scaleY = 1f + LIFT_HEIGHT_RATIO * liftProgress - ELASTIC_HEIGHT_RATIO * speed.absoluteValue
-        transformOrigin = TransformOrigin(.5f - ELASTIC_ORIGIN_SHIFT * speed, .5f)
+        transformOrigin = TransformOrigin(selectorPivotX(speed), .5f)
     }
     if (backdrop == null) {
-        return graphicsLayer {
+        val clipped = modifier.graphicsLayer {
             deform()
             this.shape = shape()
             clip = true
-        }.background(fallback)
+        }
+        Box(if (drawTint == null) clipped.background(solidTint) else clipped.drawBehind { drawTint(0f, 0f) })
+        return
     }
-    return drawBackdrop(
-        backdrop = backdrop,
-        shape = shape,
-        effects = {
-            lens(
-                refractionHeight = selectorRefractionDepth.toPx(),
-                refractionAmount = selectorRefractionDistance.toPx() +
-                    selectorLiftRefraction.toPx() * lift.value.coerceIn(0f, 1f) +
-                    selectorMotionRefraction.toPx() * tension.value.absoluteValue,
-                depthEffect = true,
-                chromaticAberration = true,
+    Box(modifier) {
+        if (reflection != null) {
+            Box(
+                Modifier.matchParentSize().drawPlainBackdrop(
+                    backdrop = reflection.backdrop,
+                    shape = shape,
+                    effects = { selectorLens(lift.value, tension.value, reflection.strength.value) },
+                    layerBlock = deform,
+                ),
             )
-        },
-        highlight = {
-            selectorHighlight.copy(
-                alpha = RESTING_HIGHLIGHT_OPACITY + (1f - RESTING_HIGHLIGHT_OPACITY) * lift.value.coerceIn(0f, 1f),
-                style = selectorLight.copy(angle = SELECTOR_LIGHT_ANGLE + SELECTOR_LIGHT_SWEEP * tension.value),
-            )
-        },
-        shadow = { selectorShadow },
-        innerShadow = { selectorInnerShadow },
-        layerBlock = deform,
+        }
+        // Sibling draw layers preserve the original edge without clipping the tinted body.
+        Box(
+            Modifier.matchParentSize().drawBackdrop(
+                backdrop = backdrop,
+                shape = shape,
+                effects = { selectorLens(lift.value, tension.value) },
+                highlight = {
+                    selectorHighlight.copy(
+                        alpha = RESTING_HIGHLIGHT_OPACITY + (1f - RESTING_HIGHLIGHT_OPACITY) * lift.value.coerceIn(0f, 1f),
+                        style = selectorLight.copy(angle = SELECTOR_LIGHT_ANGLE + SELECTOR_LIGHT_SWEEP * tension.value),
+                    )
+                },
+                shadow = { selectorShadow },
+                innerShadow = { selectorInnerShadow },
+                layerBlock = deform,
+            ),
+        )
+    }
+}
+
+private fun BackdropEffectScope.selectorLens(lift: Float, tension: Float, strength: Float = 1f) {
+    val band = MINIMUM_REFLECTION_BAND + (1f - MINIMUM_REFLECTION_BAND) * strength
+    lens(
+        // Keep the optical band broad while its displacement recedes toward the rim.
+        refractionHeight = selectorRefractionDepth.toPx() * band,
+        refractionAmount = (selectorRefractionDistance.toPx() +
+            selectorLiftRefraction.toPx() * lift.coerceIn(0f, 1f) +
+            selectorMotionRefraction.toPx() * tension.absoluteValue) * strength,
+        depthEffect = true,
+        chromaticAberration = true,
     )
 }
 
@@ -600,7 +649,6 @@ private fun RowScope.FloatingNavigationButton(
     enabled: Boolean,
     index: Int,
     indicator: State<Float>?,
-    reflection: LayerBackdrop?,
     onClick: () -> Unit,
 ) {
     val colorScheme = MaterialTheme.colorScheme
@@ -638,9 +686,8 @@ private fun RowScope.FloatingNavigationButton(
     ) {
         if (icon != null) {
             CompositionLocalProvider(LocalContentColor provides contentColor) {
-                val capture = if (reflection == null) Modifier else Modifier.layerBackdrop(reflection).graphicsLayer()
-                Box(Modifier.size(30.dp).then(capture), contentAlignment = Alignment.Center) {
-                    icon()
+                Box(Modifier.size(30.dp), contentAlignment = Alignment.Center) {
+                    icon(highlighted)
                 }
             }
         }

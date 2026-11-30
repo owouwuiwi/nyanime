@@ -323,19 +323,28 @@ extensions.configure<com.android.build.api.dsl.ApplicationExtension>("android") 
                 .map { "**/$it.so" }
         }
         resources {
-            // Both Kuromoji modules include their contributors; retain both notices.
-            merges += setOf("META-INF/CONTRIBUTORS.md", "META-INF/LICENSE.md", "META-INF/NOTICE.md")
+            // Merge original dependency licenses and notices, including both Kuromoji contributor files.
+            merges += setOf(
+                "LICENSE",
+                "LICENSE.txt",
+                "NOTICE",
+                "NOTICE.txt",
+                "META-INF/CONTRIBUTORS.md",
+                "META-INF/LICENSE",
+                "META-INF/LICENSE.md",
+                "META-INF/LICENSE.txt",
+                "META-INF/NOTICE",
+                "META-INF/NOTICE.md",
+                "META-INF/NOTICE.txt",
+            )
             excludes += setOf(
                 "kotlin-tooling-metadata.json",
-                "LICENSE.txt",
                 "META-INF/**/*.properties",
                 "META-INF/**/LICENSE.txt",
                 "META-INF/*.properties",
                 "META-INF/*.version",
                 "META-INF/**/*.MF",
                 "META-INF/DEPENDENCIES",
-                "META-INF/LICENSE",
-                "META-INF/NOTICE",
                 "META-INF/README.md",
             )
         }
