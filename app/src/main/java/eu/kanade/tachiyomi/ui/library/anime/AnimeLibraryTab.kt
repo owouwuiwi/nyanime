@@ -97,6 +97,12 @@ data object AnimeLibraryTab : Tab {
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable
     override fun Content() {
+        LibraryContent()
+    }
+
+    @OptIn(ExperimentalMaterial3Api::class)
+    @Composable
+    internal fun LibraryContent(active: Boolean = true) {
         val navigator = LocalNavigator.currentOrThrow
         val context = LocalContext.current
         val scope = rememberCoroutineScope()
@@ -278,7 +284,7 @@ data object AnimeLibraryTab : Tab {
         }
 
         val onDismissRequest = screenModel::closeDialog
-        when (val dialog = state.dialog) {
+        when (val dialog = state.dialog.takeIf { active }) {
             is AnimeLibraryScreenModel.Dialog.SettingsSheet -> run {
                 val category = state.categories.getOrNull(screenModel.activeCategoryIndex)
                 if (category == null) {
@@ -319,15 +325,15 @@ data object AnimeLibraryTab : Tab {
             null -> {}
         }
 
-        BackHandler(enabled = state.selectionMode || state.searchQuery != null) {
+        BackHandler(enabled = active && (state.selectionMode || state.searchQuery != null)) {
             when {
                 state.selectionMode -> screenModel.clearSelection()
                 state.searchQuery != null -> screenModel.search(null)
             }
         }
 
-        LaunchedEffect(state.selectionMode, state.dialog) {
-            HomeScreen.showBottomNav(!state.selectionMode)
+        LaunchedEffect(active, state.selectionMode, state.dialog) {
+            if (active) HomeScreen.showBottomNav(!state.selectionMode)
         }
 
         LaunchedEffect(state.isLoading) {
@@ -336,7 +342,8 @@ data object AnimeLibraryTab : Tab {
             }
         }
 
-        LaunchedEffect(Unit) {
+        LaunchedEffect(active) {
+            if (!active) return@LaunchedEffect
             launch { queryEvent.receiveAsFlow().collect(screenModel::search) }
             launch { requestSettingsSheetEvent.receiveAsFlow().collectLatest { screenModel.showSettingsDialog() } }
         }

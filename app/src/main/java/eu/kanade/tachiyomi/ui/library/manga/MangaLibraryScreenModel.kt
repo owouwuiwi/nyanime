@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.ui.library.manga
 
 import tachiyomi.domain.entries.merge.interactor.ObserveMergedEntry
 import tachiyomi.domain.entries.merge.model.EntryMerge
+import tachiyomi.domain.entries.merge.interactor.MergedEntry
 import tachiyomi.domain.entries.merge.model.MergeEntryRef
 import tachiyomi.domain.entries.merge.model.MergeMedia
 import tachiyomi.domain.entries.merge.repository.EntryMergeRepository
@@ -11,7 +12,6 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.util.fastAny
-import androidx.compose.ui.util.fastDistinctBy
 import androidx.compose.ui.util.fastFilter
 import androidx.compose.ui.util.fastMap
 import androidx.compose.ui.util.fastMapNotNull
@@ -114,6 +114,43 @@ class MangaLibraryScreenModel(
     private val chapterScheduleRepository: ChapterScheduleRepository = ChapterScheduleRepository(),
 ) : StateScreenModel<MangaLibraryScreenModel.State>(State()) {
 
+    private data class LibraryProjection(
+        val all: MangaLibraryMap,
+        val linkedAll: MangaLibraryMap,
+        val visible: MangaLibraryMap,
+        val linkedVisible: MangaLibraryMap,
+    )
+
+    private suspend fun linkLibrary(
+        library: MangaLibraryMap,
+        links: Map<EntryMerge, MergedEntry<Manga, Chapter>>,
+    ): MangaLibraryMap =
+        projectLinkedLibrary(
+            library,
+            links,
+            { row ->
+                val title = row.libraryManga.manga
+                title.url.takeIf(String::isNotBlank)?.let { MergeEntryRef(title.source, it) }
+            },
+        ) { category, representative, _, group, snapshot ->
+            val parts = snapshot.parts.map { it.value }
+            val summary = representative.libraryManga.copy(
+                category = category.id,
+                totalChapters = parts.size.toLong(),
+                readCount = parts.count { it.read }.toLong(),
+                bookmarkCount = parts.count { it.bookmark }.toLong(),
+            )
+            MangaLibraryItem(
+                libraryManga = summary,
+                downloadCount = representative.downloadCount,
+                unreadCount = summary.unreadCount.takeIf { representative.unreadCount >= 0 } ?: -1,
+                isLocal = representative.isLocal,
+                sourceLanguage = representative.sourceLanguage,
+                shelfStatus = representative.shelfStatus,
+                linkedGroup = group,
+            )
+        }
+
     var activeCategoryIndex: Int by libraryPreferences.lastUsedMangaCategory().asState(
         screenModelScope,
     )
@@ -130,53 +167,31 @@ class MangaLibraryScreenModel(
                 library.applyFilters(tracks, trackingFilter)
                     .applySort(tracks, trackingFilter.keys, randomSeed)
             }
+            val shelves = sortedLibrary.combine(
+                Injekt.get<EntryMergeRepository>().observeLibraryLinks(MergeMedia.Manga, Injekt.get<ObserveMergedEntry>()::manga),
+            ) { library, links -> Triple(library, linkLibrary(library, links), links) }
             combine(
                 state.map { it.searchQuery }.distinctUntilChanged().debounce(SEARCH_DEBOUNCE_MILLIS),
-                sortedLibrary,
-                Injekt.get<EntryMergeRepository>().observeLibraryLinks(MergeMedia.Manga, Injekt.get<ObserveMergedEntry>()::manga),
-            ) { searchQuery, library, links ->
-                if (!searchQuery.isNullOrBlank()) {
+                shelves,
+            ) { search, (library, linked, links) ->
+                if (search.isNullOrBlank()) {
+                    LibraryProjection(library, linked, library, linked)
+                } else {
                     Injekt.get<eu.kanade.tachiyomi.data.search.SmartTitleSearch>().prepareLibrary()
+                    val matches = library.mapValues { (_, items) -> items.filter { it.matches(search) } }
+                    LibraryProjection(library, linked, matches, linkLibrary(matches, links))
                 }
-                val filtered = if (searchQuery == null) library else library.mapValues { (_, items) ->
-                    items.filter { it.matches(searchQuery) }
-                }
-                val linked = projectLinkedLibrary(
-                    filtered,
-                    links,
-                    { row ->
-                        val title = row.libraryManga.manga
-                        title.url.takeIf(String::isNotBlank)?.let { MergeEntryRef(title.source, it) }
-                    },
-                ) { category, representative, _, group, snapshot ->
-                    val parts = snapshot.parts.map { it.value }
-                    val summary = representative.libraryManga.copy(
-                        category = category.id,
-                        totalChapters = parts.size.toLong(),
-                        readCount = parts.count { it.read }.toLong(),
-                        bookmarkCount = parts.count { it.bookmark }.toLong(),
-                    )
-                    MangaLibraryItem(
-                        libraryManga = summary,
-                        downloadCount = representative.downloadCount,
-                        unreadCount = summary.unreadCount.takeIf { representative.unreadCount >= 0 } ?: -1,
-                        isLocal = representative.isLocal,
-                        sourceLanguage = representative.sourceLanguage,
-                        shelfStatus = representative.shelfStatus,
-                        linkedGroup = group,
+            }.collectLatest { projection ->
+                mutableState.update {
+                    it.copy(
+                        isLoading = false,
+                        library = projection.visible,
+                        linkedLibrary = projection.linkedVisible,
+                        unsearchedLibrary = projection.all,
+                        unsearchedLinkedLibrary = projection.linkedAll,
                     )
                 }
-                filtered to linked
             }
-                .collectLatest { (library, linkedLibrary) ->
-                    mutableState.update { state ->
-                        state.copy(
-                            isLoading = false,
-                            library = library,
-                            linkedLibrary = linkedLibrary,
-                        )
-                    }
-                }
         }
 
         combine(
@@ -829,6 +844,8 @@ class MangaLibraryScreenModel(
         val isLoading: Boolean = true,
         val library: MangaLibraryMap = emptyMap(),
         val linkedLibrary: MangaLibraryMap = library,
+        val unsearchedLibrary: MangaLibraryMap = library,
+        val unsearchedLinkedLibrary: MangaLibraryMap = linkedLibrary,
         val searchQuery: String? = null,
         val selection: PersistentList<LibraryManga> = persistentListOf(),
         val hasActiveFilters: Boolean = false,
@@ -843,13 +860,10 @@ class MangaLibraryScreenModel(
             .firstOrNull { it.libraryManga.id == id }?.linkedGroup
 
         private val libraryCount by lazy {
-            displayedLibrary.values
-                .flatten()
-                .fastDistinctBy { it.libraryManga.manga.id }
-                .size
+            displayedLibrary.values.asSequence().flatten().map { it.libraryManga.id }.toSet().size
         }
 
-        val isLibraryEmpty by lazy { libraryCount == 0 }
+        val isLibraryEmpty by lazy { displayedLibrary.values.all { it.isEmpty() } }
 
         val selectionMode = selection.isNotEmpty()
 
@@ -860,7 +874,7 @@ class MangaLibraryScreenModel(
         }
 
         fun getLibraryItemsByPage(page: Int): List<MangaLibraryItem> {
-            return displayedLibrary.values.toTypedArray().getOrNull(page).orEmpty()
+            return categories.getOrNull(page)?.let { displayedLibrary[it] }.orEmpty()
         }
 
         fun getMangaCountForCategory(category: Category): Int? {

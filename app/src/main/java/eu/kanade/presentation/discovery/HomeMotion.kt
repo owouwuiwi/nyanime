@@ -13,11 +13,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.zIndex
 import eu.kanade.presentation.motion.appMotionEnabled
+import eu.kanade.presentation.motion.blockInactiveContent
 import eu.kanade.presentation.motion.posterNavigationRunning
 
 internal object HomeMotion {
@@ -47,19 +45,8 @@ internal fun <T> HomeCategoryTransition(
     ) { displayed ->
         if (liveGlass && displayed != page) return@Crossfade
         val active = tabActive && displayed == page
-        val inactive = if (active) {
-            Modifier
-        } else {
-            Modifier.clearAndSetSemantics {}.pointerInput(Unit) {
-                awaitPointerEventScope {
-                    while (true) {
-                        awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
-                    }
-                }
-            }
-        }
         CompositionLocalProvider(LocalHomeContentActive provides active) {
-            Box(Modifier.fillMaxSize().zIndex(if (active) 1f else 0f).then(inactive)) {
+            Box(Modifier.fillMaxSize().zIndex(if (active) 1f else 0f).blockInactiveContent(active)) {
                 content(displayed, active)
             }
         }

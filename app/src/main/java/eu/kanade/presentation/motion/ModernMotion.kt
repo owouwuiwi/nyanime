@@ -10,6 +10,10 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.clearAndSetSemantics
 
 /** One timing contract for a page and everything lifted out of that page into the poster overlay. */
 internal object ModernMotion {
@@ -34,5 +38,17 @@ internal object ModernMotion {
         enter(duration) togetherWith exit()
     } else {
         EnterTransition.None togetherWith ExitTransition.None
+    }
+}
+
+internal fun Modifier.blockInactiveContent(active: Boolean): Modifier = if (active) {
+    this
+} else {
+    clearAndSetSemantics {}.pointerInput(Unit) {
+        awaitPointerEventScope {
+            while (true) {
+                awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+            }
+        }
     }
 }

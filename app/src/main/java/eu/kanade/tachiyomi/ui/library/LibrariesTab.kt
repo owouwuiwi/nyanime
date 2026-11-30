@@ -1,12 +1,11 @@
 package eu.kanade.tachiyomi.ui.library
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,18 +22,28 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.components.MediaGlassSelector
 import eu.kanade.presentation.components.MediaSelectorPalette
 import eu.kanade.presentation.motion.ModernMotion
 import eu.kanade.presentation.motion.appMotionEnabled
+import eu.kanade.presentation.motion.blockInactiveContent
 import eu.kanade.presentation.navigation.TabOptions
+import eu.kanade.presentation.navigation.rememberScreenModel
 import eu.kanade.presentation.theme.LocalNyanimeStyle
+import eu.kanade.tachiyomi.ui.home.HomeScreen
+import eu.kanade.tachiyomi.ui.library.anime.AnimeLibraryScreenModel
 import eu.kanade.tachiyomi.ui.library.anime.AnimeLibraryTab
+import eu.kanade.tachiyomi.ui.library.manga.MangaLibraryScreenModel
 import eu.kanade.tachiyomi.ui.library.manga.MangaLibraryTab
 import it.lorelore.nyanime.navigation.FloatingNavigationItem
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -205,25 +214,46 @@ private fun LegacyLibraryHeader(
 }
 
 @Composable
-private fun LibrariesTab.LibraryMediumContent(medium: LibraryMedium) {
+private fun LibraryMediumContent(medium: LibraryMedium) {
     val motion = appMotionEnabled()
-    val enterMillis = if (motion) ModernMotion.RESIZE_MILLIS else 0
-    val exitMillis = if (motion) ModernMotion.EXIT_MILLIS else 0
-    AnimatedContent(
-        targetState = medium,
+    val focus = LocalFocusManager.current
+    val pages = rememberSaveableStateHolder()
+    val animeModel = AnimeLibraryTab.rememberScreenModel { AnimeLibraryScreenModel() }
+    val mangaModel = MangaLibraryTab.rememberScreenModel { MangaLibraryScreenModel() }
+    var allVisited by rememberSaveable { mutableStateOf(medium == LibraryMedium.All) }
+    LaunchedEffect(medium) {
+        focus.clearFocus()
+        if (medium == LibraryMedium.All) allVisited = true
+        if (medium == LibraryMedium.All || medium == LibraryMedium.Novel) HomeScreen.showBottomNav(true)
+    }
+    // Keep the combined shelf's prepared data warm. Only visible lists are composed.
+    val all = if (allVisited || medium == LibraryMedium.All) rememberAllLibrariesContent(animeModel, mangaModel) else null
+    val pageTransition = updateTransition(medium, label = "personal-libraries")
+    pageTransition.AnimatedContent(
         transitionSpec = {
-            val enter = fadeIn(tween(enterMillis))
-            val exit = fadeOut(tween(exitMillis))
-            (enter togetherWith exit).using(SizeTransform(clip = false, sizeAnimationSpec = { _, _ -> snap() }))
+            (
+                if (motion) ModernMotion.enter(ModernMotion.RESIZE_MILLIS) togetherWith ExitTransition.KeepUntilTransitionsFinished
+                else EnterTransition.None togetherWith ExitTransition.None
+            ).using(null)
         },
         modifier = Modifier.fillMaxSize(),
-        label = "personal-libraries",
-    ) { target ->
-        when (target) {
-            LibraryMedium.All -> AllLibrariesContent()
-            LibraryMedium.Anime -> AnimeLibraryTab.Content()
-            LibraryMedium.Manga -> MangaLibraryTab.LibraryContent()
-            LibraryMedium.Novel -> it.lorelore.nyanime.novel.ui.NovelShelfContent()
+    ) { page ->
+        // Repeated taps may interrupt an enter animation. Measure just the settled and requested lists.
+        val active = page == medium
+        if (active || page == pageTransition.currentState) {
+            pages.SaveableStateProvider(page.name) {
+                Surface(
+                    Modifier.fillMaxSize().blockInactiveContent(active),
+                    color = MaterialTheme.colorScheme.background,
+                ) {
+                    when (page) {
+                        LibraryMedium.All -> all?.invoke(active)
+                        LibraryMedium.Anime -> AnimeLibraryTab.LibraryContent(active)
+                        LibraryMedium.Manga -> MangaLibraryTab.LibraryContent(active)
+                        LibraryMedium.Novel -> it.lorelore.nyanime.novel.ui.NovelShelfContent(active)
+                    }
+                }
+            }
         }
     }
 }

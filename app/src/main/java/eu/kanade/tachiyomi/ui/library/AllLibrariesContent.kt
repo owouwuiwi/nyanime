@@ -62,7 +62,6 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import eu.kanade.presentation.navigation.rememberScreenModel
 import eu.kanade.presentation.navigation.LocalNavigator
 import eu.kanade.presentation.navigation.currentOrThrow
 import eu.kanade.domain.ui.UiPreferences
@@ -124,18 +123,12 @@ import uy.kohesive.injekt.api.get
 import androidx.compose.foundation.lazy.grid.items as gridItems
 
 @Composable
-internal fun LibrariesTab.AllLibrariesContent() {
-    val navigator = LocalNavigator.currentOrThrow
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val animeModel =
-        rememberScreenModel(tag = "combined-library-anime") { AnimeLibraryScreenModel() }
-    val mangaModel =
-        rememberScreenModel(tag = "combined-library-manga") { MangaLibraryScreenModel() }
+internal fun rememberAllLibrariesContent(
+    animeModel: AnimeLibraryScreenModel,
+    mangaModel: MangaLibraryScreenModel,
+): @Composable (active: Boolean) -> Unit {
     val animeState by animeModel.state.collectAsState()
     val mangaState by mangaModel.state.collectAsState()
-    val playerPreferences = remember { Injekt.get<PlayerPreferences>() }
-    val snackbar = remember { SnackbarHostState() }
     var query by rememberSaveable { mutableStateOf<String?>(null) }
     var quickFilter by rememberSaveable { mutableStateOf(LibraryQuickFilter.ALL) }
     var collection by rememberSaveable { mutableStateOf<String?>(null) }
@@ -165,10 +158,6 @@ internal fun LibrariesTab.AllLibrariesContent() {
             collection = null
         }
     }
-    val displayPreference = remember { Injekt.get<LibraryPreferences>().allDisplayMode() }
-    val displayMode by displayPreference.collectAsState()
-    val viewedNotices = remember { Injekt.get<UiPreferences>().viewedLibraryShelfNotices() }
-
     var aliasesReady by remember { mutableStateOf(false) }
     LaunchedEffect(query != null) {
         if (query != null && !aliasesReady) {
@@ -178,8 +167,8 @@ internal fun LibrariesTab.AllLibrariesContent() {
     }
 
     // Reuse the sorted catalogue while the query changes. Novel pages already arrive filtered.
-    val animeLibrary = if (query.isNullOrBlank()) animeState.displayedLibrary else animeState.library
-    val mangaLibrary = if (query.isNullOrBlank()) mangaState.displayedLibrary else mangaState.library
+    val animeLibrary = if (query.isNullOrBlank()) animeState.unsearchedLinkedLibrary else animeState.unsearchedLibrary
+    val mangaLibrary = if (query.isNullOrBlank()) mangaState.unsearchedLinkedLibrary else mangaState.unsearchedLibrary
     val selectedCollection = collection
     val catalogue by key(selectedCollection) {
         produceState<List<Pair<String, UnifiedLibraryEntry>>?>(null, animeLibrary, mangaLibrary) {
@@ -259,217 +248,228 @@ internal fun LibrariesTab.AllLibrariesContent() {
             }
         }
 
-    fun refreshAll() {
-        val animeStarted = AnimeLibraryUpdateJob.startNow(context, null)
-        val mangaStarted = MangaLibraryUpdateJob.startNow(context, null)
-        scope.launch {
-            snackbar.showSnackbar(
-                context.getString(
-                    if (animeStarted || mangaStarted) {
-                        R.string.library_all_refresh_started
-                    } else {
-                        R.string.library_all_refresh_running
-                    },
-                ),
-            )
-        }
-    }
+    return { active ->
+        val navigator = LocalNavigator.currentOrThrow
+        val context = LocalContext.current
+        val scope = rememberCoroutineScope()
+        val playerPreferences = remember { Injekt.get<PlayerPreferences>() }
+        val snackbar = remember { SnackbarHostState() }
+        val displayPreference = remember { Injekt.get<LibraryPreferences>().allDisplayMode() }
+        val displayMode by displayPreference.collectAsState()
+        val viewedNotices = remember { Injekt.get<UiPreferences>().viewedLibraryShelfNotices() }
 
-    Scaffold(
-        modifier = Modifier.privacyRegion(PrivacyArea.LIBRARY),
-        snackbarHost = { SnackbarHost(snackbar) },
-    ) { contentPadding ->
-        when {
-            animeState.isLoading && mangaState.isLoading -> {
-                Box(
-                    Modifier.fillMaxSize().padding(contentPadding),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    CircularProgressIndicator()
-                }
+        fun refreshAll() {
+            val animeStarted = AnimeLibraryUpdateJob.startNow(context, null)
+            val mangaStarted = MangaLibraryUpdateJob.startNow(context, null)
+            scope.launch {
+                snackbar.showSnackbar(
+                    context.getString(
+                        if (animeStarted || mangaStarted) {
+                            R.string.library_all_refresh_started
+                        } else {
+                            R.string.library_all_refresh_running
+                        },
+                    ),
+                )
             }
-            entries.isEmpty() &&
-                query == null &&
-                collection == null &&
-                quickFilter == LibraryQuickFilter.ALL &&
-                preparedEntries != null &&
-                !animeState.isLoading &&
-                !mangaState.isLoading &&
-                !novelShelf.loading &&
-                !novelShelf.error -> {
-                Column(
-                    Modifier.fillMaxSize().padding(contentPadding).padding(horizontal = 32.dp),
-                    verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Icon(
-                        Icons.Outlined.CollectionsBookmark,
-                        contentDescription = null,
-                        modifier = Modifier.size(42.dp),
-                        tint = MaterialTheme.colorScheme.primary,
-                    )
-                    Text(
-                        text = stringResource(R.string.library_all_empty_title),
-                        modifier = Modifier.padding(top = 16.dp),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Text(
-                        text = stringResource(R.string.library_empty_hint),
-                        modifier = Modifier.padding(top = 8.dp),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-            else -> {
-                Column(Modifier.fillMaxSize().padding(top = contentPadding.calculateTopPadding())) {
-                    val animeAndMangaCount = remember(filteredEntries) {
-                        filteredEntries.count { it !is UnifiedLibraryEntry.Novel }
+        }
+
+        Scaffold(
+            modifier = Modifier.privacyRegion(PrivacyArea.LIBRARY),
+            snackbarHost = { SnackbarHost(snackbar) },
+        ) { contentPadding ->
+            when {
+                animeState.isLoading && mangaState.isLoading -> {
+                    Box(
+                        Modifier.fillMaxSize().padding(contentPadding),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        CircularProgressIndicator()
                     }
-                    AllLibraryControls(
-                        query = query,
-                        count = animeAndMangaCount + novelShelf.total,
-                        displayMode = displayMode,
-                        onDisplayMode = displayPreference::set,
-                        onQueryChange = { query = it },
-                        onRefresh = ::refreshAll,
-                        collections = collections,
-                        collection = collection,
-                        onCollection = { collection = it },
-                    )
-                    LibraryQuickFilters(quickFilter) { quickFilter = it }
-                    if (filteredEntries.isEmpty() && (preparedEntries == null || novelShelf.loading)) {
-                        Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
-                        }
-                    } else if (filteredEntries.isEmpty()) {
+                }
+                entries.isEmpty() &&
+                    query == null &&
+                    collection == null &&
+                    quickFilter == LibraryQuickFilter.ALL &&
+                    preparedEntries != null &&
+                    !animeState.isLoading &&
+                    !mangaState.isLoading &&
+                    !novelShelf.loading &&
+                    !novelShelf.error -> {
+                    Column(
+                        Modifier.fillMaxSize().padding(contentPadding).padding(horizontal = 32.dp),
+                        verticalArrangement = Arrangement.Center,
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Icon(
+                            Icons.Outlined.CollectionsBookmark,
+                            contentDescription = null,
+                            modifier = Modifier.size(42.dp),
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
                         Text(
-                            stringResource(R.string.library_quick_filter_empty),
-                            Modifier.padding(24.dp),
+                            text = stringResource(R.string.library_all_empty_title),
+                            modifier = Modifier.padding(top = 16.dp),
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            text = stringResource(R.string.library_empty_hint),
+                            modifier = Modifier.padding(top = 8.dp),
+                            style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    AllLibraryShelf(
-                        entries = filteredEntries,
-                        displayMode = displayMode,
-                        contentPadding =
-                        PaddingValues(
-                            bottom =
-                            contentPadding.calculateBottomPadding() +
-                                eu.kanade.tachiyomi.ui.home.LocalFloatingNavigationInset
-                                    .current,
-                        ),
-                        onOpen = { entry ->
-                            acknowledgeShelfNotices(viewedNotices, entry.status)
-                            when (entry) {
-                                is UnifiedLibraryEntry.Anime ->
-                                    navigator.push(entry.linkedGroup?.toGroupScreen() ?: AnimeScreen(entry.item.libraryAnime.id))
-                                is UnifiedLibraryEntry.Manga ->
-                                    navigator.push(entry.linkedGroup?.toGroupScreen() ?: MangaScreen(entry.item.libraryManga.id))
-                                is UnifiedLibraryEntry.Novel ->
-                                    context.startActivity(
-                                        NovelReaderActivity.intent(context, entry.shelf.id),
-                                    )
+                }
+                else -> {
+                    Column(Modifier.fillMaxSize().padding(top = contentPadding.calculateTopPadding())) {
+                        val animeAndMangaCount = remember(filteredEntries) {
+                            filteredEntries.count { it !is UnifiedLibraryEntry.Novel }
+                        }
+                        AllLibraryControls(
+                            query = query,
+                            count = animeAndMangaCount + novelShelf.total,
+                            displayMode = displayMode,
+                            onDisplayMode = displayPreference::set,
+                            onQueryChange = { query = it },
+                            onRefresh = ::refreshAll,
+                            collections = collections,
+                            collection = collection,
+                            onCollection = { collection = it },
+                        )
+                        LibraryQuickFilters(quickFilter) { quickFilter = it }
+                        if (filteredEntries.isEmpty() && (preparedEntries == null || novelShelf.loading)) {
+                            Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                                CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
                             }
-                        },
-                        onContinue = { entry ->
-                            acknowledgeShelfNotices(viewedNotices, entry.status)
-                            when (entry) {
-                                is UnifiedLibraryEntry.Anime ->
-                                    scope.launchIO {
-                                        val episode =
-                                            animeModel.getNextUnseenEpisode(
-                                                entry.item.libraryAnime.anime,
-                                            ) ?: return@launchIO
-                                        MainActivity.startPlayerActivity(
-                                            context,
-                                            episode.animeId,
-                                            episode.id,
-                                            playerPreferences.alwaysUseExternalPlayer().get(),
-                                        )
-                                    }
-                                is UnifiedLibraryEntry.Novel ->
-                                    context.startActivity(
-                                        NovelReaderActivity.intent(context, entry.shelf.id),
-                                    )
-                                is UnifiedLibraryEntry.Manga ->
-                                    scope.launchIO {
-                                        val chapter =
-                                            mangaModel.getNextUnreadChapter(
-                                                entry.item.libraryManga.manga,
-                                            ) ?: return@launchIO
+                        } else if (filteredEntries.isEmpty()) {
+                            Text(
+                                stringResource(R.string.library_quick_filter_empty),
+                                Modifier.padding(24.dp),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        AllLibraryShelf(
+                            entries = filteredEntries,
+                            displayMode = displayMode,
+                            contentPadding =
+                            PaddingValues(
+                                bottom =
+                                contentPadding.calculateBottomPadding() +
+                                    eu.kanade.tachiyomi.ui.home.LocalFloatingNavigationInset
+                                        .current,
+                            ),
+                            onOpen = { entry ->
+                                acknowledgeShelfNotices(viewedNotices, entry.status)
+                                when (entry) {
+                                    is UnifiedLibraryEntry.Anime ->
+                                        navigator.push(entry.linkedGroup?.toGroupScreen() ?: AnimeScreen(entry.item.libraryAnime.id))
+                                    is UnifiedLibraryEntry.Manga ->
+                                        navigator.push(entry.linkedGroup?.toGroupScreen() ?: MangaScreen(entry.item.libraryManga.id))
+                                    is UnifiedLibraryEntry.Novel ->
                                         context.startActivity(
-                                            ReaderActivity.newIntent(
-                                                context,
-                                                chapter.mangaId,
-                                                chapter.id,
-                                            ),
+                                            NovelReaderActivity.intent(context, entry.shelf.id),
                                         )
+                                }
+                            },
+                            onContinue = { entry ->
+                                acknowledgeShelfNotices(viewedNotices, entry.status)
+                                when (entry) {
+                                    is UnifiedLibraryEntry.Anime ->
+                                        scope.launchIO {
+                                            val episode =
+                                                animeModel.getNextUnseenEpisode(
+                                                    entry.item.libraryAnime.anime,
+                                                ) ?: return@launchIO
+                                            MainActivity.startPlayerActivity(
+                                                context,
+                                                episode.animeId,
+                                                episode.id,
+                                                playerPreferences.alwaysUseExternalPlayer().get(),
+                                            )
+                                        }
+                                    is UnifiedLibraryEntry.Novel ->
+                                        context.startActivity(
+                                            NovelReaderActivity.intent(context, entry.shelf.id),
+                                        )
+                                    is UnifiedLibraryEntry.Manga ->
+                                        scope.launchIO {
+                                            val chapter =
+                                                mangaModel.getNextUnreadChapter(
+                                                    entry.item.libraryManga.manga,
+                                                ) ?: return@launchIO
+                                            context.startActivity(
+                                                ReaderActivity.newIntent(
+                                                    context,
+                                                    chapter.mangaId,
+                                                    chapter.id,
+                                                ),
+                                            )
+                                        }
+                                }
+                            },
+                            onDownload = { entry ->
+                                when (entry) {
+                                    is UnifiedLibraryEntry.Anime -> {
+                                        animeModel.downloadAllUnseen(entry.item.libraryAnime.anime)
                                     }
-                            }
-                        },
-                        onDownload = { entry ->
-                            when (entry) {
-                                is UnifiedLibraryEntry.Anime -> {
-                                    animeModel.downloadAllUnseen(entry.item.libraryAnime.anime)
+                                    is UnifiedLibraryEntry.Manga -> {
+                                        mangaModel.downloadAllUnread(entry.item.libraryManga.manga)
+                                    }
+                                    is UnifiedLibraryEntry.Novel ->
+                                        Unit // Local documents are already present or require
+                                    // relinking.
                                 }
-                                is UnifiedLibraryEntry.Manga -> {
-                                    mangaModel.downloadAllUnread(entry.item.libraryManga.manga)
+                            },
+                            onMarkViewed = { entry, viewed ->
+                                when (entry) {
+                                    is UnifiedLibraryEntry.Anime ->
+                                        animeModel.markSeen(entry.item.libraryAnime, viewed)
+                                    is UnifiedLibraryEntry.Manga ->
+                                        mangaModel.markRead(entry.item.libraryManga, viewed)
+                                    is UnifiedLibraryEntry.Novel ->
+                                        Unit // The novel menu has structural reading actions.
                                 }
-                                is UnifiedLibraryEntry.Novel ->
-                                    Unit // Local documents are already present or require
-                                // relinking.
-                            }
-                        },
-                        onMarkViewed = { entry, viewed ->
-                            when (entry) {
-                                is UnifiedLibraryEntry.Anime ->
-                                    animeModel.markSeen(entry.item.libraryAnime, viewed)
-                                is UnifiedLibraryEntry.Manga ->
-                                    mangaModel.markRead(entry.item.libraryManga, viewed)
-                                is UnifiedLibraryEntry.Novel ->
-                                    Unit // The novel menu has structural reading actions.
-                            }
-                        },
-                        onRemoveNovel = { entry ->
-                            novelLibrary.commit {
-                                novelLibrary.store.setFavorite(entry.shelf.id, false)
-                            }
-                        },
-                        novelFooter =
-                        if (
-                            novelShelf.more ||
-                            novelShelf.error ||
-                            novelShelf.loading &&
-                            novelShelf.entries.isNotEmpty()
-                        ) {
-                            {
-                                NovelShelfFooter(
-                                    novelShelf,
-                                    { novelRequested += 40 },
-                                    { novelRetry++ },
-                                )
-                            }
-                        } else {
-                            null
-                        },
-                        onRefresh = { entry ->
-                            when (entry) {
-                                is UnifiedLibraryEntry.Anime ->
-                                    AnimeLibraryUpdateJob.startNow(context, null)
-                                is UnifiedLibraryEntry.Manga ->
-                                    MangaLibraryUpdateJob.startNow(context, null)
-                                is UnifiedLibraryEntry.Novel -> novelRetry++
-                            }
-                        },
-                    )
+                            },
+                            onRemoveNovel = { entry ->
+                                novelLibrary.commit {
+                                    novelLibrary.store.setFavorite(entry.shelf.id, false)
+                                }
+                            },
+                            novelFooter =
+                            if (
+                                novelShelf.more ||
+                                novelShelf.error ||
+                                novelShelf.loading &&
+                                novelShelf.entries.isNotEmpty()
+                            ) {
+                                {
+                                    NovelShelfFooter(
+                                        novelShelf,
+                                        { novelRequested += 40 },
+                                        { novelRetry++ },
+                                    )
+                                }
+                            } else {
+                                null
+                            },
+                            onRefresh = { entry ->
+                                when (entry) {
+                                    is UnifiedLibraryEntry.Anime ->
+                                        AnimeLibraryUpdateJob.startNow(context, null)
+                                    is UnifiedLibraryEntry.Manga ->
+                                        MangaLibraryUpdateJob.startNow(context, null)
+                                    is UnifiedLibraryEntry.Novel -> novelRetry++
+                                }
+                            },
+                        )
+                    }
                 }
             }
         }
-    }
 
-    BackHandler(enabled = query != null) { query = null }
+        BackHandler(enabled = active && query != null) { query = null }
+    }
 }
 
 @Composable

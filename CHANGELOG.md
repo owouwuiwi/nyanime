@@ -9,6 +9,16 @@ Le vecchie revisioni `rNNNN` restano riconosciute dal sistema OTA. Gli hash qui 
 identificano modifiche nel repository, non garantiscono che ogni commit sia stato
 distribuito come APK.
 
+## 30 novembre 2026 — 0.84.1.1
+
+### Interfaccia
+
+- Passare tra Tutti, Anime, Manga e Romanzi in Libreria usa una dissolvenza che mantiene visibile la sezione precedente durante il passaggio. Ogni sezione ricorda la posizione di scorrimento.
+
+### Prestazioni
+
+- Tutti riusa i cataloghi già preparati di Anime e Manga e conserva l’elenco pronto al ritorno. I tocchi ravvicinati mantengono in transizione soltanto la sezione di partenza e quella richiesta.
+
 ## 30 novembre 2026 — 0.84.1.0
 
 ### Interfaccia

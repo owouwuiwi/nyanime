@@ -45,7 +45,7 @@ import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
 @Composable
-internal fun NovelShelfContent() {
+internal fun NovelShelfContent(active: Boolean) {
     val context = LocalContext.current
     val navigator = LocalNavigator.current
     val library = remember { Injekt.get<NovelLibrary>() }
@@ -187,7 +187,7 @@ internal fun NovelShelfContent() {
             }
         }
     }
-    remove?.let { book ->
+    remove?.takeIf { active }?.let { book ->
         NovelRemoveDialog(
             book = book,
             onDismiss = { remove = null },

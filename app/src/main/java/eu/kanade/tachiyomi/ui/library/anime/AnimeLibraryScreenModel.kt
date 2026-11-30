@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.ui.library.anime
 
 import tachiyomi.domain.entries.merge.interactor.ObserveMergedEntry
 import tachiyomi.domain.entries.merge.model.EntryMerge
+import tachiyomi.domain.entries.merge.interactor.MergedEntry
 import tachiyomi.domain.entries.merge.model.MergeEntryRef
 import tachiyomi.domain.entries.merge.model.MergeMedia
 import tachiyomi.domain.entries.merge.repository.EntryMergeRepository
@@ -11,7 +12,6 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.util.fastAny
-import androidx.compose.ui.util.fastDistinctBy
 import androidx.compose.ui.util.fastFilter
 import androidx.compose.ui.util.fastMap
 import androidx.compose.ui.util.fastMapNotNull
@@ -118,6 +118,40 @@ class AnimeLibraryScreenModel(
     private val airingRepository: AiringRepository = AiringRepository(),
 ) : StateScreenModel<AnimeLibraryScreenModel.State>(State()) {
 
+    private data class LibraryProjection(
+        val all: AnimeLibraryMap,
+        val linkedAll: AnimeLibraryMap,
+        val visible: AnimeLibraryMap,
+        val linkedVisible: AnimeLibraryMap,
+    )
+
+    private suspend fun linkLibrary(
+        library: AnimeLibraryMap,
+        links: Map<EntryMerge, MergedEntry<Anime, Episode>>,
+    ): AnimeLibraryMap =
+        projectLinkedLibrary(
+            library,
+            links,
+            { row ->
+                val title = row.libraryAnime.anime
+                title.url.takeIf(String::isNotBlank)?.let { MergeEntryRef(title.source, it) }
+            },
+        ) { category, representative, _, group, snapshot ->
+            val parts = snapshot.parts.map { it.value }
+            val summary = representative.libraryAnime.copy(
+                category = category.id,
+                totalCount = parts.size.toLong(),
+                seenCount = parts.count { it.seen }.toLong(),
+                bookmarkCount = parts.count { it.bookmark }.toLong(),
+                fillermarkCount = parts.count { it.fillermark }.toLong(),
+            )
+            representative.copy(
+                libraryAnime = summary,
+                unseenCount = summary.unseenCount.takeIf { representative.unseenCount >= 0 } ?: -1,
+                linkedGroup = group,
+            )
+        }
+
     var activeCategoryIndex: Int by libraryPreferences.lastUsedAnimeCategory().asState(
         screenModelScope,
     )
@@ -134,50 +168,31 @@ class AnimeLibraryScreenModel(
                 library.applyFilters(tracks, trackingFilter)
                     .applySort(tracks, trackingFilter.keys, randomSeed)
             }
+            val shelves = sortedLibrary.combine(
+                Injekt.get<EntryMergeRepository>().observeLibraryLinks(MergeMedia.Anime, Injekt.get<ObserveMergedEntry>()::anime),
+            ) { library, links -> Triple(library, linkLibrary(library, links), links) }
             combine(
                 state.map { it.searchQuery }.distinctUntilChanged().debounce(SEARCH_DEBOUNCE_MILLIS),
-                sortedLibrary,
-                Injekt.get<EntryMergeRepository>().observeLibraryLinks(MergeMedia.Anime, Injekt.get<ObserveMergedEntry>()::anime),
-            ) { searchQuery, library, links ->
-                if (!searchQuery.isNullOrBlank()) {
+                shelves,
+            ) { search, (library, linked, links) ->
+                if (search.isNullOrBlank()) {
+                    LibraryProjection(library, linked, library, linked)
+                } else {
                     Injekt.get<eu.kanade.tachiyomi.data.search.SmartTitleSearch>().prepareLibrary()
+                    val matches = library.mapValues { (_, items) -> items.filter { it.matches(search) } }
+                    LibraryProjection(library, linked, matches, linkLibrary(matches, links))
                 }
-                val filtered = if (searchQuery == null) library else library.mapValues { (_, items) ->
-                    items.filter { it.matches(searchQuery) }
-                }
-                val linked = projectLinkedLibrary(
-                    filtered,
-                    links,
-                    { row ->
-                        val title = row.libraryAnime.anime
-                        title.url.takeIf(String::isNotBlank)?.let { MergeEntryRef(title.source, it) }
-                    },
-                ) { category, representative, _, group, snapshot ->
-                    val parts = snapshot.parts.map { it.value }
-                    val summary = representative.libraryAnime.copy(
-                        category = category.id,
-                        totalCount = parts.size.toLong(),
-                        seenCount = parts.count { it.seen }.toLong(),
-                        bookmarkCount = parts.count { it.bookmark }.toLong(),
-                        fillermarkCount = parts.count { it.fillermark }.toLong(),
-                    )
-                    representative.copy(
-                        libraryAnime = summary,
-                        unseenCount = summary.unseenCount.takeIf { representative.unseenCount >= 0 } ?: -1,
-                        linkedGroup = group,
+            }.collectLatest { projection ->
+                mutableState.update {
+                    it.copy(
+                        isLoading = false,
+                        library = projection.visible,
+                        linkedLibrary = projection.linkedVisible,
+                        unsearchedLibrary = projection.all,
+                        unsearchedLinkedLibrary = projection.linkedAll,
                     )
                 }
-                filtered to linked
             }
-                .collectLatest { (library, linkedLibrary) ->
-                    mutableState.update { state ->
-                        state.copy(
-                            isLoading = false,
-                            library = library,
-                            linkedLibrary = linkedLibrary,
-                        )
-                    }
-                }
         }
 
         combine(
@@ -839,6 +854,8 @@ class AnimeLibraryScreenModel(
         val isLoading: Boolean = true,
         val library: AnimeLibraryMap = emptyMap(),
         val linkedLibrary: AnimeLibraryMap = library,
+        val unsearchedLibrary: AnimeLibraryMap = library,
+        val unsearchedLinkedLibrary: AnimeLibraryMap = linkedLibrary,
         val searchQuery: String? = null,
         val selection: PersistentList<LibraryAnime> = persistentListOf(),
         val hasActiveFilters: Boolean = false,
@@ -853,13 +870,10 @@ class AnimeLibraryScreenModel(
             .firstOrNull { it.libraryAnime.id == id }?.linkedGroup
 
         private val libraryCount by lazy {
-            displayedLibrary.values
-                .flatten()
-                .fastDistinctBy { it.libraryAnime.anime.id }
-                .size
+            displayedLibrary.values.asSequence().flatten().map { it.libraryAnime.id }.toSet().size
         }
 
-        val isLibraryEmpty by lazy { libraryCount == 0 }
+        val isLibraryEmpty by lazy { displayedLibrary.values.all { it.isEmpty() } }
 
         val selectionMode = selection.isNotEmpty()
 
@@ -870,7 +884,7 @@ class AnimeLibraryScreenModel(
         }
 
         fun getAnimelibItemsByPage(page: Int): List<AnimeLibraryItem> {
-            return displayedLibrary.values.toTypedArray().getOrNull(page).orEmpty()
+            return categories.getOrNull(page)?.let { displayedLibrary[it] }.orEmpty()
         }
 
         fun getAnimeCountForCategory(category: Category): Int? {
