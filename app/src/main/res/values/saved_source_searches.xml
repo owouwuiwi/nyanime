@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="saved_source_searches">Saved searches</string>
+    <string name="saved_source_search_name">Search name</string>
+    <string name="saved_source_search_save">Save current search</string>
+    <string name="saved_source_search_remove">Remove %1$s</string>
+    <string name="saved_source_search_close">Close</string>
+    <string name="saved_source_search_changed">This source’s filters changed. Apply the new filters and save the search again.</string>
+</resources>
