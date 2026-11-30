@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="entry_merge_title">Opere collegate</string>
+    <string name="entry_merge_source_details">Dettagli delle fonti</string>
+    <string name="entry_merge_edit">Scegli le opere da collegare</string>
+    <string name="entry_merge_priority">Priorità delle fonti</string>
+    <string name="entry_merge_metadata">Scegli da quale opera prendere titolo e copertina.</string>
+    <string name="entry_merge_move_up">Sposta la fonte in alto</string>
+    <string name="entry_merge_move_down">Sposta la fonte in basso</string>
+    <string name="entry_merge_keep_all">Mostra tutti</string>
+    <string name="entry_merge_by_number">Nascondi i numeri duplicati</string>
+    <string name="entry_merge_by_title">Nascondi i titoli duplicati</string>
+    <string name="entry_merge_choose_library">Aggiungi un’altra versione alla libreria per collegarla qui.</string>
+    <string name="entry_merge_conflict">Un’opera appartiene già a un altro gruppo.</string>
+    <string name="entry_merge_unlink">Scollega le opere</string>
+    <string name="entry_merge_unlink_description">Rimuovere il gruppo? Le opere originali e i progressi restano disponibili.</string>
+    <string name="entry_merge_unavailable">Alcune opere collegate non sono disponibili.</string>
+    <string name="entry_merge_empty">Apri le opere originali per caricare episodi o capitoli.</string>
+    <string name="entry_merge_completed_part">Completato</string>
+    <string name="entry_merge_restore_skipped">Non è stato possibile ripristinare un gruppo di opere collegate.</string>
+    <string name="entry_merge_no_results">Nessuna corrispondenza in libreria</string>
+</resources>
