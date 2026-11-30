@@ -99,6 +99,7 @@ fun AnimeEpisodeListItem(
     onEpisodeSwipe: (LibraryPreferences.EpisodeSwipeAction) -> Unit,
     modifier: Modifier = Modifier,
     classificationBadge: (@Composable () -> Unit)? = null,
+    download: AnimeDownload? = null,
 ) {
     val start = getSwipeAction(
         action = episodeSwipeStartAction,
@@ -148,6 +149,7 @@ fun AnimeEpisodeListItem(
                     downloadIndicatorEnabled = downloadIndicatorEnabled,
                     downloadStateProvider = downloadStateProvider,
                     downloadProgressProvider = downloadProgressProvider,
+                    download = download,
                     onDownloadClick = onDownloadClick,
                     classificationBadge = classificationBadge,
                 )
@@ -184,6 +186,7 @@ fun AnimeEpisodeListItem(
                                     downloadIndicatorEnabled = downloadIndicatorEnabled,
                                     downloadStateProvider = downloadStateProvider,
                                     downloadProgressProvider = downloadProgressProvider,
+                                    download = download,
                                     onDownloadClick = onDownloadClick,
                                 )
                             }
@@ -217,6 +220,7 @@ fun AnimeEpisodeListItem(
                             downloadIndicatorEnabled = downloadIndicatorEnabled,
                             downloadStateProvider = downloadStateProvider,
                             downloadProgressProvider = downloadProgressProvider,
+                            download = download,
                             onDownloadClick = onDownloadClick,
                         )
                     }
@@ -241,6 +245,7 @@ private fun RowScope.SimpleEpisodeListItemImpl(
     onDownloadClick: ((EpisodeDownloadAction) -> Unit)?,
     modifier: Modifier = Modifier,
     classificationBadge: (@Composable () -> Unit)? = null,
+    download: AnimeDownload? = null,
 ) {
     Column(
         modifier = modifier.weight(1f),
@@ -272,6 +277,7 @@ private fun RowScope.SimpleEpisodeListItemImpl(
         downloadIndicatorEnabled = downloadIndicatorEnabled,
         downloadStateProvider = downloadStateProvider,
         downloadProgressProvider = downloadProgressProvider,
+        download = download,
         onDownloadClick = onDownloadClick,
     )
 }
@@ -580,6 +586,7 @@ private fun BookmarkDownloadIcons(
     downloadStateProvider: () -> AnimeDownload.State,
     downloadProgressProvider: () -> Int,
     onDownloadClick: ((EpisodeDownloadAction) -> Unit)?,
+    download: AnimeDownload?,
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         if (bookmark) {
@@ -599,6 +606,7 @@ private fun BookmarkDownloadIcons(
                 .padding(start = 4.dp),
             downloadStateProvider = downloadStateProvider,
             downloadProgressProvider = downloadProgressProvider,
+            download = download,
             onClick = { onDownloadClick?.invoke(it) },
         )
     }

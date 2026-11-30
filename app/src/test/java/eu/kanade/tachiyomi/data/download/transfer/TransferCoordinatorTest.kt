@@ -8,6 +8,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.util.concurrent.atomic.AtomicInteger
@@ -79,6 +80,25 @@ class TransferCoordinatorTest {
         assertEquals(3, selectDownloads(listOf(ongoing) + newItems, 0, Item::source, Item::active).size)
     }
 
+    @Test fun aStaleReorderUsesLiveRowsAndRetainsItemsQueuedMeanwhile() {
+        data class Item(val id: Long, val state: String)
+        val live = Item(1, "downloading")
+        val failed = Item(2, "failed")
+        val addedWhileOpen = Item(4, "queued")
+        val removed = Item(3, "queued")
+        val requested = listOf(failed, removed, live.copy(state = "queued"), live)
+        val current = listOf(live, failed, addedWhileOpen)
+
+        val reordered = applyDownloadOrder(current, requested, Item::id, addMissing = false)
+
+        assertEquals(listOf(failed, live, addedWhileOpen), reordered)
+        assertSame(live, reordered[1])
+        assertEquals(
+            listOf(removed, live, failed, addedWhileOpen),
+            applyDownloadOrder(current, listOf(removed, live), Item::id, addMissing = true),
+        )
+    }
+
     @Test fun noBenefitReducesConnectionsAndProbesAgainAfterNetworkConditionsMayChange() {
         var now = 0L
         val tuner = ConnectionTuner { now }
@@ -115,5 +135,30 @@ class TransferCoordinatorTest {
         runtime.phase(TransferPhase.WAITING, TransferWait.PLAYBACK)
         assertEquals(0L, runtime.state.value.bytesPerSecond)
         assertNull(runtime.state.value.secondsRemaining)
+    }
+
+    @Test fun waitingKeepsTheLastAcceptedBytesAndDiscardsLateCallbacks() {
+        var now = 0L
+        val runtime = TransferRuntime { now }
+        now = 1000
+        runtime.progress(1000, 5000)
+        now += 100
+        assertTrue(runtime.progress(1200, 5000))
+        runtime.phase(TransferPhase.WAITING, TransferWait.MANUAL)
+
+        now += 1000
+        assertFalse(runtime.progress(1500, 5000))
+        runtime.addBytes(500)
+        assertEquals(1200L, runtime.state.value.bytes)
+        assertEquals(5000L, runtime.state.value.total)
+        assertEquals(TransferWait.MANUAL, runtime.state.value.wait)
+
+        runtime.phase(TransferPhase.SAVING)
+        now += 1000
+        assertTrue(runtime.progress(5000, 5000))
+        assertEquals(TransferPhase.SAVING, runtime.state.value.phase)
+        runtime.phase(TransferPhase.COMPLETE)
+        assertFalse(runtime.progress(4900, 5000))
+        assertEquals(5000L, runtime.state.value.bytes)
     }
 }

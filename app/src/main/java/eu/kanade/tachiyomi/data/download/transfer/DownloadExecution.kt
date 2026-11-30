@@ -30,8 +30,10 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -48,10 +50,13 @@ object DownloadExecution {
     private val executionLocks = DownloadKind.entries.associateWith { Mutex() }
     private var observingPreferences = false
     private val running = MutableStateFlow(emptySet<DownloadKind>())
+    private val userJobsChanged = MutableStateFlow(0L)
     private fun scheduler(context: Context) = context.getSystemService(JobScheduler::class.java)
     fun isUserJob(context: Context, kind: DownloadKind) = Build.VERSION.SDK_INT >= 34 &&
         scheduler(context).getPendingJob(kind.jobId) != null
     fun userJobFlow(kind: DownloadKind) = running.map { kind in it }
+    fun userJobScheduledFlow(context: Context, kind: DownloadKind) =
+        userJobsChanged.map { isUserJob(context, kind) }.distinctUntilChanged()
 
     fun enqueue(context: Context, kind: DownloadKind, userInitiated: Boolean, fallback: () -> Unit) {
         observePreferences(context.applicationContext)
@@ -127,10 +132,12 @@ object DownloadExecution {
                 true,
             ).setPersisted(true).setRequiredNetwork(network).setRequiresStorageNotLow(true).build()
         return runCatching { scheduler(context).schedule(info) == JobScheduler.RESULT_SUCCESS }.getOrDefault(false)
+            .also { if (it) userJobsChanged.update { revision -> revision + 1 } }
     }
 
     fun stop(context: Context, kind: DownloadKind) {
         scheduler(context).cancel(kind.jobId)
+        userJobsChanged.update { it + 1 }
     }
 
     private fun waitingReason(context: Context): TransferWait? {
@@ -147,6 +154,7 @@ object DownloadExecution {
     fun running(kind: DownloadKind, value: Boolean) {
         running.value =
             if (value) running.value + kind else running.value - kind
+        userJobsChanged.update { it + 1 }
     }
 
     suspend fun run(context: Context, kind: DownloadKind) = executionLocks.getValue(kind).withLock {
@@ -220,9 +228,9 @@ class UserDownloadService : JobService() {
                 DownloadExecution.run(applicationContext, kind)
             } finally {
                 if (jobs[params.jobId] === currentCoroutineContext()[Job]) {
-                    DownloadExecution.running(kind, false)
                     jobs.remove(params.jobId)
                     jobFinished(params, false)
+                    DownloadExecution.running(kind, false)
                 }
             }
         }

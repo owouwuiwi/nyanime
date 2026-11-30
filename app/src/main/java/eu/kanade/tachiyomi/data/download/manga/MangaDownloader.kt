@@ -12,10 +12,12 @@ import eu.kanade.tachiyomi.data.cache.ChapterCache
 import eu.kanade.tachiyomi.data.download.anime.VideoStorageException
 import eu.kanade.tachiyomi.data.download.manga.model.MangaDownload
 import eu.kanade.tachiyomi.data.download.transfer.DownloadBandwidth
+import eu.kanade.tachiyomi.data.download.transfer.DownloadFileGate
 import eu.kanade.tachiyomi.data.download.transfer.MangaImageTransfer
 import eu.kanade.tachiyomi.data.download.transfer.TransferCoordinator
 import eu.kanade.tachiyomi.data.download.transfer.TransferPhase
 import eu.kanade.tachiyomi.data.download.transfer.TransferWait
+import eu.kanade.tachiyomi.data.download.transfer.applyDownloadOrder
 import eu.kanade.tachiyomi.data.download.transfer.selectDownloads
 import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.model.Page
@@ -36,7 +38,6 @@ import kotlinx.coroutines.flow.asFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapMerge
@@ -110,6 +111,7 @@ class MangaDownloader(
      */
     private val _queueState = MutableStateFlow<List<MangaDownload>>(emptyList())
     val queueState = _queueState.asStateFlow()
+    private val queueLock = Any()
 
     /**
      * Notifier for the downloader state and progress.
@@ -122,7 +124,10 @@ class MangaDownloader(
     private val throttler get() = DownloadBandwidth.throttler
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val downloadGate = DownloadFileGate()
+    @Volatile
     private var downloaderJob: Job? = null
+    @Volatile
     private var stoppingJob: Job? = null
     private val queueRevision = MutableStateFlow(0L)
     val ready = CompletableDeferred<Unit>()
@@ -148,11 +153,14 @@ class MangaDownloader(
                 sourceManager.catalogueSources.collect {
                     val candidates = store.restore()
                     val restored = withUIContext {
-                        candidates.filter { saved ->
-                            store.isQueued(saved) &&
-                                queueState.value.none { it.chapter.id == saved.chapter.id }
+                        synchronized(queueLock) {
+                            val current = queueState.value
+                            val ids = current.mapTo(mutableSetOf()) { it.chapter.id }
+                            val saved = candidates.filter { store.isQueued(it) && ids.add(it.chapter.id) }
+                            saved.forEach(::markQueued)
+                            _queueState.value = current + saved
+                            saved
                         }
-                            .also { addAllToQueue(it) }
                     }
                     ready.complete(Unit)
                     if (restored.isNotEmpty() && !downloadPreferences.downloadManuallyPaused(false).get()) {
@@ -174,13 +182,13 @@ class MangaDownloader(
      *
      * @return true if the downloader is started, false otherwise.
      */
-    fun start(): Boolean {
+    fun start(): Boolean = synchronized(queueLock) {
         if (isRunning || queueState.value.isEmpty()) {
-            return false
+            return@synchronized false
         }
 
         val pending = queueState.value.filter { it.status.value <= MangaDownload.State.DOWNLOADING.value }
-        if (pending.isEmpty()) return false
+        if (pending.isEmpty()) return@synchronized false
         pending.forEach {
             if (it.status != MangaDownload.State.QUEUE) it.status = MangaDownload.State.QUEUE
             it.transfer.phase(TransferPhase.QUEUED)
@@ -190,7 +198,7 @@ class MangaDownloader(
 
         launchDownloaderJob()
 
-        return pending.isNotEmpty()
+        true
     }
 
     /**
@@ -221,7 +229,7 @@ class MangaDownloader(
     /**
      * Pauses the downloader
      */
-    fun pause() {
+    fun pause() = synchronized(queueLock) {
         cancelDownloaderJob()
         queueState.value
             .filter { it.status == MangaDownload.State.DOWNLOADING }
@@ -229,17 +237,21 @@ class MangaDownloader(
         isPaused = true
     }
 
-    fun retryErrors() {
-        queueState.value.filter { it.status == MangaDownload.State.ERROR }.forEach {
-            it.status =
-                MangaDownload.State.QUEUE
+    fun retryErrors(chapterId: Long? = null): Boolean = synchronized(queueLock) {
+        val failed = queueState.value.filter {
+            it.status == MangaDownload.State.ERROR && (chapterId == null || it.chapter.id == chapterId)
         }
-        queueRevision.value++
+        failed.forEach {
+            it.status = MangaDownload.State.QUEUE
+            it.transfer.phase(TransferPhase.QUEUED)
+        }
+        if (failed.isNotEmpty()) queueRevision.update { it + 1 }
+        failed.isNotEmpty()
     }
 
-    fun waitFor(reason: TransferWait) {
+    fun waitFor(reason: TransferWait) = synchronized(queueLock) {
         val pending = queueState.value.filter { it.status.value <= MangaDownload.State.DOWNLOADING.value }
-        if (pending.isEmpty()) return
+        if (pending.isEmpty()) return@synchronized
         pause()
         pending.forEach { it.transfer.phase(TransferPhase.WAITING, reason) }
         notifier.onWaiting(reason)
@@ -280,23 +292,29 @@ class MangaDownloader(
                         }.filter { it }
                     activeDownloadsErroredFlow.first()
                 }
-            }.distinctUntilChanged()
+                if (areAllDownloadsFinished()) stop()
+            }
 
             // Use supervisorScope to cancel child jobs when the downloader job is cancelled
             supervisorScope {
-                val downloadJobs = mutableMapOf<Long, Job>()
+                val downloadJobs = mutableMapOf<MangaDownload, Job>()
 
                 activeDownloadsFlow.collectLatest { activeDownloads ->
-                    val activeIds = activeDownloads.map { it.chapter.id }.toSet()
-                    val downloadJobsToStop = downloadJobs.filter { it.key !in activeIds }
-                    downloadJobsToStop.forEach { (download, job) ->
-                        job.cancel()
-                        downloadJobs.remove(download)
+                    val stopped = downloadJobs.keys - activeDownloads.toSet()
+                    stopped.forEach { download ->
+                        downloadJobs.remove(download)?.cancel()
                     }
 
-                    val downloadsToStart = activeDownloads.filter { it.chapter.id !in downloadJobs }
-                    downloadsToStart.forEach { download ->
-                        downloadJobs[download.chapter.id] = launchDownloadJob(download)
+                    activeDownloads.forEach { download ->
+                        if (downloadJobs[download]?.isCompleted != false) {
+                            downloadJobs[download] = launchDownloadJob(download).apply {
+                                invokeOnCompletion {
+                                    if (download.status == MangaDownload.State.QUEUE) {
+                                        queueRevision.update { it + 1 }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -304,17 +322,23 @@ class MangaDownloader(
     }
 
     private fun CoroutineScope.launchDownloadJob(download: MangaDownload) = launchIO {
-        download.status = MangaDownload.State.DOWNLOADING
-        download.transfer.phase(TransferPhase.PREPARING)
         try {
-            downloadChapter(download)
+            downloadGate.run(download.chapter.id) {
+                val context = currentCoroutineContext()
+                synchronized(queueLock) {
+                    context.ensureActive()
+                    if (download.status != MangaDownload.State.QUEUE) return@run
+                    download.transfer.phase(TransferPhase.PREPARING)
+                    download.status = MangaDownload.State.DOWNLOADING
+                }
+                downloadChapter(download)
 
-            // Remove successful download from queue
-            if (download.status == MangaDownload.State.DOWNLOADED) {
-                removeFromQueue(download)
-            }
-            if (areAllDownloadsFinished()) {
-                stop()
+                if (download.status == MangaDownload.State.DOWNLOADED) {
+                    removeFromQueueIf {
+                        context.ensureActive()
+                        it === download
+                    }
+                }
             }
         } catch (e: Throwable) {
             if (e is CancellationException) throw e
@@ -431,8 +455,6 @@ class MangaDownloader(
             val images = existing.filter { it.extension != "tmp" && it.length() > 0 }
                 .groupBy { it.name.orEmpty().substringBefore('.').substringBefore("__") }
                 .mapValues { (_, files) -> files.minBy { it.name.orEmpty() } }
-
-            download.status = MangaDownload.State.DOWNLOADING
 
             // Start downloading images, consider we can have downloaded images already
             // The shared source budget grows only when measured throughput benefits.
@@ -764,42 +786,24 @@ class MangaDownloader(
     }
 
     private fun addAllToQueue(downloads: List<MangaDownload>) {
-        _queueState.update {
-            downloads.forEach { download ->
-                download.status = MangaDownload.State.QUEUE
-                if (downloadPreferences.downloadManuallyPaused(false).get()) {
-                    download.transfer.phase(TransferPhase.WAITING, TransferWait.MANUAL)
-                } else {
-                    download.transfer.phase(TransferPhase.QUEUED)
-                }
-            }
-            store.addAll(downloads)
-            it + downloads
-        }
-    }
-
-    private fun removeFromQueue(download: MangaDownload) {
-        _queueState.update {
-            store.remove(download)
-            if (download.status == MangaDownload.State.DOWNLOADING || download.status == MangaDownload.State.QUEUE) {
-                download.status = MangaDownload.State.NOT_DOWNLOADED
-            }
-            it - download
+        synchronized(queueLock) {
+            val current = queueState.value
+            val ids = current.mapTo(mutableSetOf()) { it.chapter.id }
+            val added = downloads.filter { ids.add(it.chapter.id) }
+            if (added.isEmpty()) return
+            store.addAll(added)
+            added.forEach(::markQueued)
+            _queueState.value = current + added
         }
     }
 
     private inline fun removeFromQueueIf(predicate: (MangaDownload) -> Boolean) {
-        _queueState.update { queue ->
-            val downloads = queue.filter { predicate(it) }
-            store.removeAll(downloads)
-            downloads.forEach { download ->
-                if (download.status == MangaDownload.State.DOWNLOADING ||
-                    download.status == MangaDownload.State.QUEUE
-                ) {
-                    download.status = MangaDownload.State.NOT_DOWNLOADED
-                }
-            }
-            queue - downloads
+        synchronized(queueLock) {
+            val (removed, remaining) = queueState.value.partition(predicate)
+            if (removed.isEmpty()) return
+            store.removeAll(removed)
+            removed.forEach(::resetQueued)
+            _queueState.value = remaining
         }
     }
 
@@ -808,39 +812,51 @@ class MangaDownloader(
         removeFromQueueIf { it.chapter.id in chapterIds }
     }
 
+    fun cancelQueued(downloads: List<MangaDownload>) {
+        val rows = downloads.associateBy { it.chapter.id }
+        removeFromQueueIf { rows[it.chapter.id] === it }
+    }
+
     fun removeFromQueue(manga: Manga) {
         removeFromQueueIf { it.manga.id == manga.id }
     }
 
     private fun internalClearQueue() {
-        _queueState.update {
-            it.forEach { download ->
-                if (download.status == MangaDownload.State.DOWNLOADING ||
-                    download.status == MangaDownload.State.QUEUE
-                ) {
-                    download.status = MangaDownload.State.NOT_DOWNLOADED
-                }
-            }
+        synchronized(queueLock) {
             store.clear()
-            emptyList()
+            queueState.value.forEach(::resetQueued)
+            _queueState.value = emptyList()
         }
     }
 
-    fun updateQueue(downloads: List<MangaDownload>) {
-        val wasRunning = isRunning
+    fun updateQueue(downloads: List<MangaDownload>, addMissing: Boolean = false, interruptActive: Boolean = false) {
+        synchronized(queueLock) {
+            val current = queueState.value
+            val reordered = applyDownloadOrder(current, downloads, { it.chapter.id }, addMissing)
+            if (current == reordered) return
 
-        if (downloads.isEmpty()) {
-            clearQueue()
-            stop()
-            return
+            val restart = interruptActive && isRunning
+            store.reorder(reordered)
+            if (restart) pause()
+            val currentIds = current.mapTo(hashSetOf()) { it.chapter.id }
+            reordered.filterNot { it.chapter.id in currentIds }.forEach(::markQueued)
+            _queueState.value = reordered
+            if (restart) start()
         }
+    }
 
-        pause()
-        internalClearQueue()
-        addAllToQueue(downloads)
+    private fun markQueued(download: MangaDownload) {
+        download.status = MangaDownload.State.QUEUE
+        if (downloadPreferences.downloadManuallyPaused(false).get()) {
+            download.transfer.phase(TransferPhase.WAITING, TransferWait.MANUAL)
+        } else {
+            download.transfer.phase(TransferPhase.QUEUED)
+        }
+    }
 
-        if (wasRunning) {
-            start()
+    private fun resetQueued(download: MangaDownload) {
+        if (download.status == MangaDownload.State.DOWNLOADING || download.status == MangaDownload.State.QUEUE) {
+            download.status = MangaDownload.State.NOT_DOWNLOADED
         }
     }
 

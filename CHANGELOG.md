@@ -9,6 +9,22 @@ Le vecchie revisioni `rNNNN` restano riconosciute dal sistema OTA. Gli hash qui 
 identificano modifiche nel repository, non garantiscono che ogni commit sia stato
 distribuito come APK.
 
+## 30 novembre 2026 — 0.84.1.0
+
+### Interfaccia
+
+- Episodi e capitoli mostrano stato e avanzamento del download direttamente nella riga. Il riepilogo nella scheda apre la coda del relativo contenuto o la gestione dei file offline.
+- La coda Download usa il vetro di Nyanime per passare tra Anime, Manga, Ultra e Romanzi. I trasferimenti mostrano i dati disponibili, tra cui dimensione, velocità, tempo residuo o pagine, con comandi per la pausa, la ripresa e il singolo elemento.
+- Le schede dei romanzi mantengono visibile l’avanzamento salvato anche in pausa.
+
+### Correzioni
+
+- Riprovare un elemento fallito agisce sul singolo download. Riordinare la coda conserva i tentativi e i trasferimenti già in corso.
+
+### Prestazioni
+
+- L’avanzamento aggiorna le righe visibili nelle schede e negli aggiornamenti, senza ricostruire l’intero elenco a ogni variazione.
+
 ## 30 novembre 2026 — 0.84.0.9
 
 ### Interfaccia

@@ -5,7 +5,6 @@ import androidx.core.content.edit
 import eu.kanade.tachiyomi.data.download.manga.model.MangaDownload
 import eu.kanade.tachiyomi.data.download.transfer.DownloadQueuePersistence
 import eu.kanade.tachiyomi.source.online.HttpSource
-import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -45,19 +44,23 @@ class MangaDownloadStore(
      */
     fun addAll(downloads: List<MangaDownload>) {
         preferences.edit {
-            downloads.forEach { putString(getKey(it), serialize(it)) }
+            downloads.forEach {
+                val entry = it.stored(counter.getAndIncrement())
+                putString(getKey(entry.chapterId), json.encodeToString(entry))
+            }
         }
     }
 
-    /**
-     * Removes a download from the store.
-     *
-     * @param download the download to remove.
-     */
-    fun remove(download: MangaDownload) {
+    fun reorder(downloads: List<MangaDownload>) {
+        val ids = downloads.mapTo(hashSetOf()) { it.chapter.id }
+        val dormant = storedDownloads().filterNot { it.chapterId in ids }
+        val reordered = downloads.mapIndexed { order, download -> download.stored(order) } + dormant
         preferences.edit {
-            remove(getKey(download))
+            reordered.forEachIndexed { order, download ->
+                putString(getKey(download.chapterId), json.encodeToString(download.copy(order = order)))
+            }
         }
+        counter.set(reordered.size)
     }
 
     /**
@@ -67,7 +70,7 @@ class MangaDownloadStore(
      */
     fun removeAll(downloads: List<MangaDownload>) {
         preferences.edit {
-            downloads.forEach { remove(getKey(it)) }
+            downloads.forEach { remove(getKey(it.chapter.id)) }
         }
     }
 
@@ -78,57 +81,40 @@ class MangaDownloadStore(
         preferences.edit {
             preferences.all.keys.filter { it.startsWith("manga:") }.forEach(::remove)
         }
+        counter.set(0)
     }
 
-    /**
-     * Returns the preference's key for the given download.
-     *
-     * @param download the download.
-     */
-    private fun getKey(download: MangaDownload): String {
-        return "manga:${download.chapter.id}"
-    }
+    private fun getKey(chapterId: Long): String = "manga:$chapterId"
 
-    fun isQueued(download: MangaDownload): Boolean = preferences.contains(getKey(download))
+    fun isQueued(download: MangaDownload): Boolean = preferences.contains(getKey(download.chapter.id))
 
     /**
      * Returns the list of downloads to restore. It should be called in a background thread.
      */
-    fun restore(): List<MangaDownload> {
+    suspend fun restore(): List<MangaDownload> {
         DownloadQueuePersistence.migrate(preferences, "manga") { deserialize(it)?.chapterId?.toString() }
-        val objs = preferences.all
-            .filterKeys { it.startsWith("manga:") }
-            .mapNotNull { it.value as? String }
-            .mapNotNull { deserialize(it) }
-            .sortedBy { it.order }
-        counter.updateAndGet { maxOf(it, (objs.maxOfOrNull { obj -> obj.order } ?: -1) + 1) }
-
-        val downloads = mutableListOf<MangaDownload>()
-        if (objs.isNotEmpty()) {
-            val cachedManga = mutableMapOf<Long, Manga?>()
-            for ((mangaId, chapterId) in objs) {
-                val manga = cachedManga.getOrPut(mangaId) {
-                    runBlocking { getManga.await(mangaId) }
-                } ?: continue
-                val source = sourceManager.get(manga.source) as? HttpSource ?: continue
-                val chapter = runBlocking { getChapter.await(chapterId) } ?: continue
-                downloads.add(MangaDownload(source, manga, chapter))
-            }
-        }
+        val stored = storedDownloads()
+        counter.updateAndGet { maxOf(it, (stored.lastOrNull()?.order ?: -1) + 1) }
 
         // Missing sources remain persisted and can be restored when their extension becomes ready.
-        return downloads
+        val cachedManga = mutableMapOf<Long, Manga?>()
+        return stored.mapNotNull { (mangaId, chapterId) ->
+            if (mangaId !in cachedManga) cachedManga[mangaId] = getManga.await(mangaId)
+            val manga = cachedManga[mangaId] ?: return@mapNotNull null
+            val source = sourceManager.get(manga.source) as? HttpSource ?: return@mapNotNull null
+            val chapter = getChapter.await(chapterId) ?: return@mapNotNull null
+            MangaDownload(source, manga, chapter)
+        }
     }
 
-    /**
-     * Converts a download to a string.
-     *
-     * @param download the download to serialize.
-     */
-    private fun serialize(download: MangaDownload): String {
-        val obj = DownloadObject(download.manga.id, download.chapter.id, counter.getAndIncrement())
-        return json.encodeToString(obj)
-    }
+    private fun storedDownloads(): List<DownloadObject> = preferences.all
+        .asSequence()
+        .filter { (key) -> key.startsWith("manga:") }
+        .mapNotNull { (_, value) -> (value as? String)?.let(::deserialize) }
+        .sortedBy { it.order }
+        .toList()
+
+    private fun MangaDownload.stored(order: Int) = DownloadObject(manga.id, chapter.id, order)
 
     /**
      * Restore a download from a string.

@@ -88,6 +88,12 @@ class AnimeDownloadManager(
     val isDownloaderRunning
         get() = AnimeDownloadJob.isRunningFlow(context)
 
+    val manuallyPaused: Flow<Boolean>
+        get() = downloadPreferences.downloadManuallyPaused(true).changes()
+
+    val queueScheduled: Flow<Boolean>
+        get() = AnimeDownloadJob.isScheduledFlow(context)
+
     /**
      * Tells the downloader to begin downloads.
      */
@@ -99,6 +105,12 @@ class AnimeDownloadManager(
         if (downloadPreferences.downloadManuallyPaused(true).get()) return
         if (downloader.isRunning) return
         AnimeDownloadJob.start(context, userInitiated)
+    }
+
+    fun retryDownload(episodeId: Long) {
+        if (!downloader.retryErrors(episodeId)) return
+        downloadPreferences.downloadManuallyPaused(true).set(false)
+        AnimeDownloadJob.start(context, userInitiated = true)
     }
 
     /**
@@ -244,11 +256,7 @@ class AnimeDownloadManager(
         val existingDownload = getQueuedDownloadOrNull(episodeId)
         // If not in queue try to start a new download
         val toAdd = existingDownload ?: runBlocking { AnimeDownload.fromEpisodeId(episodeId) } ?: return
-        queueState.value.toMutableList().apply {
-            existingDownload?.let { remove(it) }
-            add(0, toAdd)
-            reorderQueue(this)
-        }
+        downloader.updateQueue(listOf(toAdd), addMissing = existingDownload == null, interruptActive = true)
         startDownloads()
     }
 
@@ -287,10 +295,7 @@ class AnimeDownloadManager(
      */
     fun addDownloadsToStartOfQueue(downloads: List<AnimeDownload>) {
         if (downloads.isEmpty()) return
-        queueState.value.toMutableList().apply {
-            addAll(0, downloads)
-            reorderQueue(this)
-        }
+        downloader.updateQueue(downloads, addMissing = true)
         if (!AnimeDownloadJob.isRunning(context)) startDownloads()
     }
 
@@ -431,7 +436,7 @@ class AnimeDownloadManager(
     }
 
     fun cancelQueuedDownloads(downloads: List<AnimeDownload>) {
-        removeFromDownloadQueue(downloads.map { it.episode })
+        downloader.cancelQueued(downloads)
     }
 
     /**

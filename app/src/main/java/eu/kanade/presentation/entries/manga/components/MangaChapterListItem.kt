@@ -65,6 +65,7 @@ fun MangaChapterListItem(
     onDownloadClick: ((ChapterDownloadAction) -> Unit)?,
     onChapterSwipe: (LibraryPreferences.ChapterSwipeAction) -> Unit,
     modifier: Modifier = Modifier,
+    download: MangaDownload? = null,
 ) {
     val start = getSwipeAction(
         action = chapterSwipeStartAction,
@@ -178,6 +179,7 @@ fun MangaChapterListItem(
                 modifier = Modifier.padding(start = 4.dp),
                 downloadStateProvider = downloadStateProvider,
                 downloadProgressProvider = downloadProgressProvider,
+                download = download,
                 onClick = { onDownloadClick?.invoke(it) },
             )
         }

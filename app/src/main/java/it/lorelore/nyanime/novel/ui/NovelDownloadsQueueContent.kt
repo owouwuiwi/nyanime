@@ -25,6 +25,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import eu.kanade.presentation.navigation.LocalNavigator
 import eu.kanade.tachiyomi.R
+import eu.kanade.tachiyomi.ui.download.DownloadQueueEmpty
+import eu.kanade.tachiyomi.ui.download.DownloadQueueLoading
 import it.lorelore.nyanime.novel.NovelDownloadSummary
 import it.lorelore.nyanime.novel.NovelLibrary
 import it.lorelore.nyanime.novel.download.NovelDownloads
@@ -74,6 +76,18 @@ internal fun NovelDownloadsQueueContent(contentPadding: PaddingValues) {
             }
         }
     }
+    if (!loadFailed && rows == null) {
+        DownloadQueueLoading(Modifier.padding(contentPadding))
+        return
+    }
+    if (!loadFailed && rows.orEmpty().isEmpty()) {
+        DownloadQueueEmpty(
+            stringResource(R.string.novel_download_empty),
+            stringResource(R.string.novel_download_empty_detail),
+            Modifier.padding(contentPadding),
+        )
+        return
+    }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = contentPadding,
@@ -86,26 +100,6 @@ internal fun NovelDownloadsQueueContent(contentPadding: PaddingValues) {
                     TextButton({ retry++ }) { Text(stringResource(R.string.novel_retry)) }
                 }
             }
-        } else if (rows == null) {
-            item {
-                androidx.compose.material3.LinearProgressIndicator(
-                    modifier = Modifier.padding(24.dp),
-                )
-            }
-        } else if (rows.orEmpty().isEmpty()) {
-            item {
-                Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        stringResource(R.string.novel_download_empty),
-                        style = MaterialTheme.typography.headlineSmall,
-                    )
-                    Text(
-                        stringResource(R.string.novel_download_empty_detail),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
         }
         items(rows.orEmpty(), key = { it.progress.bookId }) { row ->
             val id = row.progress.bookId
@@ -113,7 +107,7 @@ internal fun NovelDownloadsQueueContent(contentPadding: PaddingValues) {
                 Modifier.padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Text(row.title, style = MaterialTheme.typography.titleLarge)
+                Text(row.title, style = MaterialTheme.typography.titleMedium)
                 val details = {
                     action(id) {
                         library.store.get(id)?.origin?.let {

@@ -77,6 +77,7 @@ import eu.kanade.presentation.entries.anime.components.rememberAnimetailEpisodeG
 import eu.kanade.presentation.entries.components.EntryBottomActionMenu
 import eu.kanade.presentation.entries.components.EntryInformationDialog
 import eu.kanade.presentation.entries.components.EntryToolbar
+import eu.kanade.presentation.entries.components.EntryDownloadsSummary
 import eu.kanade.presentation.entries.components.ItemHeader
 import eu.kanade.presentation.entries.components.MissingItemCountListItem
 import eu.kanade.presentation.entries.components.rememberRepeatMenuAction
@@ -678,6 +679,9 @@ private fun AnimeScreenSmallImpl(
                                 film = state.isFilm,
                                 modifier = Modifier.ignorePadding(offsetGridPaddingPx),
                             )
+                            if (!isAnySelected && onDownloadEpisode != null) {
+                                EntryDownloadsSummary(state.downloadCounts, manga = false, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+                            }
                             episodeGroups?.let { groups ->
                                 AnimetailEpisodeGroupFilter(
                                     groups,
@@ -1011,6 +1015,9 @@ private fun AnimeScreenLargeImpl(
                                         film = state.isFilm,
                                         modifier = Modifier.ignorePadding(offsetGridPaddingPx),
                                     )
+                                    if (!isAnySelected && onDownloadEpisode != null) {
+                                        EntryDownloadsSummary(state.downloadCounts, manga = false, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+                                    }
                                     episodeGroups?.let { groups ->
                                         AnimetailEpisodeGroupFilter(
                                             groups,
@@ -1227,6 +1234,7 @@ private fun LazyGridScope.sharedEpisodeItems(
                         downloadIndicatorEnabled = !isAnyEpisodeSelected && !anime.isLocal(),
                         downloadStateProvider = { episodeItem.downloadState },
                         downloadProgressProvider = { episodeItem.downloadProgress },
+                        download = episodeItem.download,
                         episodeSwipeStartAction = episodeSwipeStartAction,
                         episodeSwipeEndAction = episodeSwipeEndAction,
                         onLongClick = {

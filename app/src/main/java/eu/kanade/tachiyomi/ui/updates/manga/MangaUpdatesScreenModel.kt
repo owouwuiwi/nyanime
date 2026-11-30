@@ -28,7 +28,6 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -101,7 +100,7 @@ class MangaUpdatesScreenModel(
         }
 
         screenModelScope.launchIO {
-            merge(downloadManager.statusFlow(), downloadManager.progressFlow())
+            downloadManager.statusFlow()
                 .catch { logcat(LogPriority.ERROR, it) }
                 .collect(this@MangaUpdatesScreenModel::updateDownloadState)
         }
@@ -126,6 +125,7 @@ class MangaUpdatesScreenModel(
                     update = update,
                     downloadStateProvider = { downloadState },
                     downloadProgressProvider = { activeDownload?.progress ?: 0 },
+                    download = activeDownload,
                     selected = update.chapterId in selectedChapterIds,
                 )
             }
@@ -155,6 +155,7 @@ class MangaUpdatesScreenModel(
                 list[modifiedIndex] = item.copy(
                     downloadStateProvider = { download.status },
                     downloadProgressProvider = { download.progress },
+                    download = download,
                 )
             }
             state.copy(items = newItems)
@@ -174,6 +175,10 @@ class MangaUpdatesScreenModel(
                 ChapterDownloadAction.START_NOW -> {
                     val chapterId = items.singleOrNull()?.update?.chapterId ?: return@launch
                     startDownloadingNow(chapterId)
+                }
+                ChapterDownloadAction.RETRY -> {
+                    val id = items.singleOrNull()?.update?.chapterId ?: return@launch
+                    downloadManager.retryDownload(id)
                 }
                 ChapterDownloadAction.CANCEL -> {
                     val chapterId = items.singleOrNull()?.update?.chapterId ?: return@launch
@@ -406,5 +411,6 @@ data class MangaUpdatesItem(
     val update: MangaUpdatesWithRelations,
     val downloadStateProvider: () -> MangaDownload.State,
     val downloadProgressProvider: () -> Int,
+    val download: MangaDownload? = null,
     val selected: Boolean = false,
 )

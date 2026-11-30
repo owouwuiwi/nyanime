@@ -27,7 +27,6 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -98,7 +97,7 @@ class AnimeUpdatesScreenModel(
         }
 
         screenModelScope.launchIO {
-            merge(downloadManager.statusFlow(), downloadManager.progressFlow())
+            downloadManager.statusFlow()
                 .catch { logcat(LogPriority.ERROR, it) }
                 .collect(this@AnimeUpdatesScreenModel::updateDownloadState)
         }
@@ -123,6 +122,7 @@ class AnimeUpdatesScreenModel(
                     update = update,
                     downloadStateProvider = { downloadState },
                     downloadProgressProvider = { activeDownload?.progress ?: 0 },
+                    download = activeDownload,
                     selected = update.episodeId in selectedEpisodeIds,
                 )
             }
@@ -152,6 +152,7 @@ class AnimeUpdatesScreenModel(
                 list[modifiedIndex] = item.copy(
                     downloadStateProvider = { download.status },
                     downloadProgressProvider = { download.progress },
+                    download = download,
                 )
             }
             state.copy(items = newItems)
@@ -171,6 +172,10 @@ class AnimeUpdatesScreenModel(
                 EpisodeDownloadAction.START_NOW -> {
                     val episodeId = items.singleOrNull()?.update?.episodeId ?: return@launch
                     startDownloadingNow(episodeId)
+                }
+                EpisodeDownloadAction.RETRY -> {
+                    val id = items.singleOrNull()?.update?.episodeId ?: return@launch
+                    downloadManager.retryDownload(id)
                 }
                 EpisodeDownloadAction.CANCEL -> {
                     val episodeId = items.singleOrNull()?.update?.episodeId ?: return@launch
@@ -438,5 +443,6 @@ data class AnimeUpdatesItem(
     val update: AnimeUpdatesWithRelations,
     val downloadStateProvider: () -> AnimeDownload.State,
     val downloadProgressProvider: () -> Int,
+    val download: AnimeDownload? = null,
     val selected: Boolean = false,
 )

@@ -45,6 +45,7 @@ import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadManager
 import eu.kanade.tachiyomi.data.download.anime.EpisodeImportCandidate
 import eu.kanade.tachiyomi.data.download.anime.EpisodeImportStatus
 import eu.kanade.tachiyomi.data.download.anime.model.AnimeDownload
+import eu.kanade.tachiyomi.data.download.transfer.EntryDownloadCounts
 import eu.kanade.tachiyomi.data.episodeguide.EpisodeClassification
 import eu.kanade.tachiyomi.data.episodeguide.GuideSnapshot
 import eu.kanade.tachiyomi.data.workinfo.SourceWorkIdentity
@@ -450,12 +451,14 @@ class AnimeScreenModel(
             ) { animeAndEpisodesAndSeasons, _, _ -> animeAndEpisodesAndSeasons }
                 .whileStarted()
                 .collectLatest { (anime, episodes, seasons) ->
+                    val seasonItems = seasons.toAnimeSeasonItems()
                     updateSuccessState {
                         it.copy(
                             anime = anime,
                             nextAiringEpisode = anime.nextEpisodeToAir to anime.nextEpisodeAiringAt,
                             episodes = episodes.toEpisodeListItems(anime),
-                            seasons = seasons.toAnimeSeasonItems(),
+                            seasons = seasonItems,
+                            downloadCounts = downloadCounts(anime, seasonItems),
                         )
                     }
                 }
@@ -498,6 +501,7 @@ class AnimeScreenModel(
                     isFromSource = isFromSource,
                     episodes = episodes,
                     seasons = seasons,
+                    downloadCounts = downloadCounts(anime, seasons),
                     isRefreshingData = needRefreshInfo || needRefreshEpisode || needRefreshSeason,
                     dialog = null,
                 )
@@ -840,19 +844,11 @@ class AnimeScreenModel(
     private fun observeDownloads() {
         screenModelScope.launchIO {
             downloadManager.statusFlow()
-                .filter { successState?.owner(it.anime.id) != null }
-                .catch { error -> logcat(LogPriority.ERROR, error) }
-                .whileStarted()
-                .collect {
-                    withUIContext {
-                        updateDownloadState(it)
-                    }
+                .filter { transfer ->
+                    successState?.let { state ->
+                        state.anime.id == transfer.anime.id || state.seasons.any { it.seasonAnime.id == transfer.anime.id }
+                    } == true
                 }
-        }
-
-        screenModelScope.launchIO {
-            downloadManager.progressFlow()
-                .filter { successState?.owner(it.anime.id) != null }
                 .catch { error -> logcat(LogPriority.ERROR, error) }
                 .whileStarted()
                 .collect {
@@ -864,7 +860,8 @@ class AnimeScreenModel(
     }
 
     private fun updateDownloadState(download: AnimeDownload) {
-        updateSuccessState { successState ->
+        updateSuccessState { current ->
+            val successState = current.copy(downloadCounts = downloadCounts(current.anime, current.seasons))
             if (download.anime.id != successState.anime.id) {
                 val child = successState.seasonEpisodes[download.anime.id] ?: return@updateSuccessState successState
                 return@updateSuccessState successState.copy(
@@ -875,7 +872,7 @@ class AnimeScreenModel(
                                     if (it.id ==
                                         download.episode.id
                                     ) {
-                                        it.copy(downloadState = download.status, downloadProgress = download.progress)
+                                        it.copy(downloadState = download.status, downloadProgress = download.progress, download = download)
                                     } else {
                                         it
                                     }
@@ -889,11 +886,25 @@ class AnimeScreenModel(
 
             val newEpisodes = successState.episodes.toMutableList().apply {
                 val item = removeAt(modifiedIndex)
-                    .copy(downloadState = download.status, downloadProgress = download.progress)
+                    .copy(downloadState = download.status, downloadProgress = download.progress, download = download)
                 add(modifiedIndex, item)
             }
             successState.copy(episodes = newEpisodes)
         }
+    }
+
+    private fun downloadCounts(anime: Anime, seasons: List<AnimeSeasonItem>): EntryDownloadCounts {
+        val owners = seasons.mapTo(mutableSetOf(anime.id)) { it.seasonAnime.id }
+        val active = downloadManager.queueState.value.filter { it.anime.id in owners }
+        return EntryDownloadCounts(
+            queued = active.count { it.status == AnimeDownload.State.QUEUE || it.status == AnimeDownload.State.DOWNLOADING },
+            failed = active.count { it.status == AnimeDownload.State.ERROR },
+            offline = if (anime.fetchType == FetchType.Seasons) {
+                seasons.sumOf { it.downloadCount }.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+            } else {
+                downloadManager.getDownloadCount(anime)
+            },
+        )
     }
 
     private fun List<Episode>.toEpisodeListItems(anime: Anime): List<EpisodeList.Item> {
@@ -924,6 +935,7 @@ class AnimeScreenModel(
                 episode = episode,
                 downloadState = downloadState,
                 downloadProgress = activeDownload?.progress ?: 0,
+                download = activeDownload,
                 selected = episode.id in selectedEpisodeIds,
             )
         }
@@ -1115,6 +1127,10 @@ class AnimeScreenModel(
             EpisodeDownloadAction.START_NOW -> {
                 val episode = items.singleOrNull()?.episode ?: return
                 startDownload(listOf(episode), true)
+            }
+            EpisodeDownloadAction.RETRY -> {
+                val id = items.singleOrNull()?.id ?: return
+                downloadManager.retryDownload(id)
             }
             EpisodeDownloadAction.CANCEL -> {
                 val episodeId = items.singleOrNull()?.id ?: return
@@ -2009,6 +2025,7 @@ class AnimeScreenModel(
             val mangaContinuity: AnimeMangaContinuity.Result? = null,
             val isRefreshingData: Boolean = false,
             val contentStatus: EntryContentStatus = EntryContentStatus.Loading,
+            val downloadCounts: EntryDownloadCounts = EntryDownloadCounts(),
             val isImportingEpisodes: Boolean = false,
             val dialog: Dialog? = null,
             val hasPromptedToAddBefore: Boolean = false,
@@ -2211,6 +2228,7 @@ sealed class EpisodeList {
         val episode: Episode,
         val downloadState: AnimeDownload.State,
         val downloadProgress: Int,
+        val download: AnimeDownload? = null,
         val selected: Boolean = false,
     ) : EpisodeList() {
         val id = episode.id

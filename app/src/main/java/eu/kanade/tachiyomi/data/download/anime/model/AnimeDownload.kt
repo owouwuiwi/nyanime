@@ -15,7 +15,7 @@ import tachiyomi.domain.source.anime.service.AnimeSourceManager
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
-data class AnimeDownload(
+class AnimeDownload(
     val source: AnimeHttpSource,
     val anime: Anime,
     val episode: Episode,
@@ -56,9 +56,9 @@ data class AnimeDownload(
      * @param done whether progress has completed or not
      */
     override fun update(bytesRead: Long, contentLength: Long, done: Boolean) {
-        transfer.progress(bytesRead, contentLength)
+        if (!transfer.progress(bytesRead, contentLength)) return
         val newProgress = if (contentLength > 0) {
-            (100 * bytesRead / contentLength).toInt()
+            (100 * bytesRead.toDouble() / contentLength).toInt().coerceIn(0, 100)
         } else {
             -1
         }

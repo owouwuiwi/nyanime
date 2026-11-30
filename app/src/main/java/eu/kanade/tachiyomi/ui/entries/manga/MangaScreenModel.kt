@@ -35,6 +35,7 @@ import eu.kanade.presentation.util.formattedMessage
 import eu.kanade.tachiyomi.data.download.manga.MangaDownloadCache
 import eu.kanade.tachiyomi.data.download.manga.MangaDownloadManager
 import eu.kanade.tachiyomi.data.download.manga.model.MangaDownload
+import eu.kanade.tachiyomi.data.download.transfer.EntryDownloadCounts
 import eu.kanade.tachiyomi.data.releases.ReleaseMedium
 import eu.kanade.tachiyomi.data.releases.ReleaseStore
 import eu.kanade.tachiyomi.data.releases.ReleaseUpdateGate
@@ -262,6 +263,7 @@ class MangaScreenModel(
                         it.copy(
                             manga = manga,
                             chapters = chapters.toChapterListItems(manga),
+                            downloadCounts = downloadCounts(manga),
                         )
                     }
                 }
@@ -312,6 +314,7 @@ class MangaScreenModel(
                     source = Injekt.get<MangaSourceManager>().getOrStub(manga.source),
                     isFromSource = isFromSource,
                     chapters = chapters,
+                    downloadCounts = downloadCounts(manga),
                     availableScanlators = availableScanlators,
                     excludedScanlators = excludedScanlators,
                     isRefreshingData = needRefreshInfo || needRefreshChapter,
@@ -680,32 +683,30 @@ class MangaScreenModel(
                     }
                 }
         }
-
-        screenModelScope.launchIO {
-            downloadManager.progressFlow()
-                .filter { it.manga.id == successState?.manga?.id }
-                .catch { error -> logcat(LogPriority.ERROR, error) }
-                .whileStarted()
-                .collect {
-                    withUIContext {
-                        updateDownloadState(it)
-                    }
-                }
-        }
     }
 
     private fun updateDownloadState(download: MangaDownload) {
-        updateSuccessState { successState ->
+        updateSuccessState { current ->
+            val successState = current.copy(downloadCounts = downloadCounts(current.manga))
             val modifiedIndex = successState.chapters.indexOfFirst { it.id == download.chapter.id }
             if (modifiedIndex < 0) return@updateSuccessState successState
 
             val newChapters = successState.chapters.toMutableList().apply {
                 val item = removeAt(modifiedIndex)
-                    .copy(downloadState = download.status, downloadProgress = download.progress)
+                    .copy(downloadState = download.status, downloadProgress = download.progress, download = download)
                 add(modifiedIndex, item)
             }
             successState.copy(chapters = newChapters)
         }
+    }
+
+    private fun downloadCounts(manga: Manga): EntryDownloadCounts {
+        val active = downloadManager.queueState.value.filter { it.manga.id == manga.id }
+        return EntryDownloadCounts(
+            queued = active.count { it.status == MangaDownload.State.QUEUE || it.status == MangaDownload.State.DOWNLOADING },
+            failed = active.count { it.status == MangaDownload.State.ERROR },
+            offline = downloadManager.getDownloadCount(manga),
+        )
     }
 
     private fun List<Chapter>.toChapterListItems(manga: Manga): List<ChapterList.Item> {
@@ -736,6 +737,7 @@ class MangaScreenModel(
                 chapter = chapter,
                 downloadState = downloadState,
                 downloadProgress = activeDownload?.progress ?: 0,
+                download = activeDownload,
                 selected = chapter.id in selectedChapterIds,
             )
         }
@@ -853,6 +855,10 @@ class MangaScreenModel(
             ChapterDownloadAction.START_NOW -> {
                 val chapter = items.singleOrNull()?.chapter ?: return
                 startDownload(listOf(chapter), true)
+            }
+            ChapterDownloadAction.RETRY -> {
+                val id = items.singleOrNull()?.id ?: return
+                downloadManager.retryDownload(id)
             }
             ChapterDownloadAction.CANCEL -> {
                 val chapterId = items.singleOrNull()?.id ?: return
@@ -1313,6 +1319,7 @@ class MangaScreenModel(
             val sourceRelatedMangaFailed: Boolean = false,
             val isRefreshingData: Boolean = false,
             val contentStatus: EntryContentStatus = EntryContentStatus.Loading,
+            val downloadCounts: EntryDownloadCounts = EntryDownloadCounts(),
             val dialog: Dialog? = null,
             val hasPromptedToAddBefore: Boolean = false,
         ) : State {
@@ -1406,6 +1413,7 @@ sealed class ChapterList {
         val chapter: Chapter,
         val downloadState: MangaDownload.State,
         val downloadProgress: Int,
+        val download: MangaDownload? = null,
         val selected: Boolean = false,
     ) : ChapterList() {
         val id = chapter.id

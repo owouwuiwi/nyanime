@@ -132,7 +132,7 @@ internal fun LazyListScope.mangaUpdatesUiItems(
                     }.takeIf { !selectionMode },
                     onIgnore = onIgnore?.let { callback -> { callback(updatesItem) } }.takeIf { !selectionMode },
                     downloadStateProvider = updatesItem.downloadStateProvider,
-                    downloadProgressProvider = updatesItem.downloadProgressProvider,
+                    downloadProgressProvider = updatesItem.downloadProgressProvider,                    download = updatesItem.download,
                 )
             }
         }
@@ -152,6 +152,7 @@ private fun MangaUpdatesUiItem(
     // Download Indicator
     downloadStateProvider: () -> MangaDownload.State,
     downloadProgressProvider: () -> Int,
+    download: MangaDownload?,
     modifier: Modifier = Modifier,
 ) {
     val haptic = LocalHapticFeedback.current
@@ -241,6 +242,7 @@ private fun MangaUpdatesUiItem(
             modifier = Modifier.padding(start = 4.dp),
             downloadStateProvider = downloadStateProvider,
             downloadProgressProvider = downloadProgressProvider,
+            download = download,
             onClick = { onDownloadChapter?.invoke(it) },
         )
         if (onIgnore != null) {

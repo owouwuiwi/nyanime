@@ -1,5 +1,7 @@
 package eu.kanade.tachiyomi.data.download.anime
 
+import eu.kanade.tachiyomi.data.download.transfer.DownloadFileGate
+
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.NonCancellable
@@ -15,7 +17,7 @@ import org.junit.jupiter.api.Test
 class EpisodeDownloadGateTest {
     @Test
     fun `replacement waits for cleanup while unrelated episodes can start`() = runBlocking {
-        val gate = EpisodeDownloadGate()
+        val gate = DownloadFileGate()
         val cleaning = CompletableDeferred<Unit>()
         val finishCleanup = CompletableDeferred<Unit>()
         val previous = launch(start = CoroutineStart.UNDISPATCHED) {

@@ -1,5 +1,19 @@
 package eu.kanade.tachiyomi.data.download.transfer
 
+/** Apply an order to the live rows, preserving concurrent additions and ignoring stale removals. */
+internal fun <T> applyDownloadOrder(
+    current: List<T>,
+    requested: List<T>,
+    id: (T) -> Long,
+    addMissing: Boolean,
+): List<T> {
+    val remaining = current.associateByTo(linkedMapOf(), id)
+    val prioritized = requested.distinctBy(id).mapNotNull { download ->
+        remaining.remove(id(download)) ?: download.takeIf { addMissing }
+    }
+    return prioritized + remaining.values
+}
+
 /** Keep ongoing items first; fill remaining slots fairly across sources. */
 internal fun <T> selectDownloads(
     queue: List<T>,

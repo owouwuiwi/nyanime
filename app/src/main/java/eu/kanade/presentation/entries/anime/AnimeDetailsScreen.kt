@@ -20,6 +20,7 @@ import eu.kanade.presentation.navigation.currentOrThrow
 import eu.kanade.domain.entries.anime.model.episodesFiltered
 import eu.kanade.domain.entries.anime.model.seasonsFiltered
 import eu.kanade.presentation.components.releases.ReleaseFollowAction
+import eu.kanade.presentation.entries.components.EntryDownloadsSummary
 import eu.kanade.presentation.entries.DownloadAction
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.entries.anime.components.EpisodeDownloadAction
@@ -487,6 +488,7 @@ internal fun AnimeDetailsScreen(
             }
         },
         partLabel = androidStringResource(if (isSeasons) R.string.detail_seasons else R.string.detail_episodes),
+        partControls = if (onDownloadEpisode != null) ({ EntryDownloadsSummary(state.downloadCounts, manga = false) }) else null,
         actions = menu,
         partActions = { ids, clear ->
             val selected = episodes.filter { it.id in ids }
@@ -613,6 +615,7 @@ internal fun AnimeDetailsScreen(
                             enabled = true,
                             downloadStateProvider = { item.downloadState },
                             downloadProgressProvider = { item.downloadProgress },
+                            download = item.download,
                             onClick = { onDownload(listOf(item), it) },
                         )
                     }

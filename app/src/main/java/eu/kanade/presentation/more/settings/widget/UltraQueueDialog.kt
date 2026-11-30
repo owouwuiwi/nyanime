@@ -24,15 +24,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.entries.anime.components.UltraDeleteDialog
 import eu.kanade.presentation.entries.anime.components.UltraStatusRow
 import eu.kanade.presentation.entries.anime.components.UltraTaskSheet
+import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.download.anime.ultra.UltraDownloads
 import eu.kanade.tachiyomi.data.download.anime.ultra.UltraPhase
 import eu.kanade.tachiyomi.data.download.anime.ultra.UltraTask
 import eu.kanade.tachiyomi.data.notification.NotificationReceiver
+import eu.kanade.tachiyomi.ui.download.DownloadQueueCard
+import eu.kanade.tachiyomi.ui.download.DownloadQueueEmpty
+import eu.kanade.tachiyomi.ui.download.DownloadQueueLoading
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -55,6 +61,7 @@ internal fun UltraQueueContent(
     animeId: Long? = null,
     modifier: Modifier = Modifier,
     loadDownloads: (suspend () -> Unit)? = null,
+    inDownloadHub: Boolean = false,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -80,6 +87,18 @@ internal fun UltraQueueContent(
     }
         .sortedBy { if (it.active || it.phase == UltraPhase.PAUSED) 0 else 1 }
     var selected by remember { mutableStateOf<UltraTask?>(null) }
+    if (inDownloadHub && result == null) {
+        DownloadQueueLoading(modifier)
+        return
+    }
+    if (inDownloadHub && result?.isSuccess == true && jobs.isEmpty()) {
+        DownloadQueueEmpty(
+            stringResource(R.string.download_hub_ultra_empty),
+            stringResource(R.string.download_hub_ultra_hint),
+            modifier,
+        )
+        return
+    }
     Column(modifier.fillMaxWidth()) {
         if (jobs.isNotEmpty()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -112,21 +131,23 @@ internal fun UltraQueueContent(
             contentPadding = PaddingValues(20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            item {
+            if (!inDownloadHub || jobs.isNotEmpty()) item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         if (animeId == null) "Download Ultra" else "Sul tuo dispositivo",
                         style = MaterialTheme.typography.headlineSmall,
                     )
-                    Text(
-                        "Riproduci, esporta o libera spazio: gestisci tutto da qui.",
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    Text(
-                        "Il cestino permette di eliminare solo Ultra oppure l'intero download.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    if (!inDownloadHub) {
+                        Text(
+                            "Riproduci, esporta o libera spazio: gestisci tutto da qui.",
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        Text(
+                            "Il cestino permette di eliminare solo Ultra oppure l'intero download.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                     if (jobs.any { it.active || it.phase == UltraPhase.PAUSED }) {
                         TextButton(
                             enabled = !cancelling,
@@ -176,35 +197,42 @@ internal fun UltraQueueContent(
                 }
             }
             items(jobs, key = { it.key }) { task ->
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(task.title, style = MaterialTheme.typography.titleSmall)
-                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                        if (selecting) {
-                            Checkbox(checked = task.key in selection, onCheckedChange = {
-                                selection = if (it) selection + task.key else selection - task.key
-                            })
-                        }
-                        UltraStatusRow(
-                            task,
-                            onClick = {
-                                if (selecting) {
-                                    selection = if (task.key in selection) {
-                                        selection - task.key
+                val taskContent: @Composable (Modifier) -> Unit = { rowModifier ->
+                    Column(rowModifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(task.title, style = MaterialTheme.typography.titleSmall)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (selecting) {
+                                Checkbox(checked = task.key in selection, onCheckedChange = {
+                                    selection = if (it) selection + task.key else selection - task.key
+                                })
+                            }
+                            UltraStatusRow(
+                                task,
+                                onClick = {
+                                    if (selecting) {
+                                        selection = if (task.key in selection) {
+                                            selection - task.key
+                                        } else {
+                                            selection + task.key
+                                        }
                                     } else {
-                                        selection + task.key
+                                        selected = task
                                     }
+                                },
+                                modifier = Modifier.weight(1f),
+                                onDelete = if (selecting) {
+                                    null
                                 } else {
-                                    selected = task
-                                }
-                            },
-                            modifier = Modifier.weight(1f),
-                            onDelete = if (selecting) {
-                                null
-                            } else {
-                                { deleting = listOf(task) }
-                            },
-                        )
+                                    { deleting = listOf(task) }
+                                },
+                            )
+                        }
                     }
+                }
+                if (inDownloadHub) {
+                    DownloadQueueCard(highlighted = task.active) { taskContent(Modifier.padding(12.dp)) }
+                } else {
+                    taskContent(Modifier)
                 }
             }
         }

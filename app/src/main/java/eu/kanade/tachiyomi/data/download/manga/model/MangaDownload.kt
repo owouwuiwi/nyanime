@@ -6,14 +6,15 @@ import eu.kanade.tachiyomi.data.download.transfer.TransferPhase
 import eu.kanade.tachiyomi.data.download.transfer.TransferRuntime
 import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.source.online.HttpSource
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.emitAll
-import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import tachiyomi.domain.entries.manga.interactor.GetManga
 import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.domain.items.chapter.interactor.GetChapter
@@ -22,7 +23,7 @@ import tachiyomi.domain.source.manga.service.MangaSourceManager
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
-data class MangaDownload(
+class MangaDownload(
     val source: HttpSource,
     val manga: Manga,
     val chapter: Chapter,
@@ -30,7 +31,10 @@ data class MangaDownload(
     @Transient
     val transfer = TransferRuntime()
 
-    var pages: List<Page>? = null
+    private val loadedPages = MutableStateFlow<List<Page>?>(null)
+    var pages: List<Page>?
+        get() = loadedPages.value
+        set(value) { loadedPages.value = value }
     val reading by lazy { MangaLayerReading(source) }
 
     val totalProgress: Int
@@ -52,24 +56,17 @@ data class MangaDownload(
         }
 
     @Transient
-    val progressFlow = flow {
-        if (pages == null) {
-            emit(0)
-            while (pages == null) {
-                delay(50)
-            }
-        }
-
-        val progressFlows = pages!!.map(Page::progressFlow)
-        emitAll(combine(progressFlows) { it.average().toInt() })
+    @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
+    val progressFlow = loadedPages.flatMapLatest { pages ->
+        if (pages.isNullOrEmpty()) flowOf(0) else combine(pages.map(Page::progressFlow)) { it.average().toInt() }
     }
         .distinctUntilChanged()
         .debounce(50)
 
     val progress: Int
         get() {
-            val pages = pages ?: return 0
-            return pages.map(Page::progress).average().toInt()
+            val pages = pages.orEmpty()
+            return if (pages.isEmpty()) 0 else pages.sumOf(Page::progress) / pages.size
         }
 
     enum class State(val value: Int) {

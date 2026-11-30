@@ -31,12 +31,11 @@ import eu.kanade.tachiyomi.ui.setting.PlayerSettingsScreen
 import eu.kanade.tachiyomi.ui.setting.SettingsScreen
 import eu.kanade.tachiyomi.ui.stats.StatsTab
 import eu.kanade.tachiyomi.ui.storage.StorageTab
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
-import tachiyomi.core.common.util.lang.launchIO
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
 import uy.kohesive.injekt.Injekt
@@ -97,45 +96,40 @@ private class MoreScreenModel(
     var downloadedOnly by preferences.downloadedOnly().asState(screenModelScope)
     var incognitoMode by preferences.incognitoMode().asState(screenModelScope)
 
-    private var _downloadQueueState: MutableStateFlow<DownloadQueueState> = MutableStateFlow(
-        DownloadQueueState.Stopped,
-    )
-    val downloadQueueState: StateFlow<DownloadQueueState> = _downloadQueueState.asStateFlow()
-
-    init {
-        // Handle running/paused status change and queue progress updating
-        screenModelScope.launchIO {
-            combine(
-                downloadManager.isDownloaderRunning,
-                downloadManager.queueState,
-            ) { isRunningManga, mangaDownloadQueue -> Pair(isRunningManga, mangaDownloadQueue.size) }
-                .collectLatest { (isDownloadingManga, mangaDownloadQueueSize) ->
-                    combine(
-                        animeDownloadManager.isDownloaderRunning,
-                        animeDownloadManager.queueState,
-                    ) { isRunningAnime, animeDownloadQueue ->
-                        Pair(
-                            isRunningAnime,
-                            animeDownloadQueue.size,
-                        )
-                    }
-                        .collectLatest { (isDownloadingAnime, animeDownloadQueueSize) ->
-                            val isDownloading = isDownloadingAnime || isDownloadingManga
-                            val downloadQueueSize = mangaDownloadQueueSize + animeDownloadQueueSize
-                            val pendingDownloadExists = downloadQueueSize != 0
-                            _downloadQueueState.value = when {
-                                !pendingDownloadExists -> DownloadQueueState.Stopped
-                                !isDownloading -> DownloadQueueState.Paused(downloadQueueSize)
-                                else -> DownloadQueueState.Downloading(downloadQueueSize)
-                            }
-                        }
-                }
-        }
-    }
+    val downloadQueueState = combine(
+        queueSummary(
+            downloadManager.queueState.map { it.size },
+            downloadManager.isDownloaderRunning,
+            downloadManager.queueScheduled,
+            downloadManager.manuallyPaused,
+        ),
+        queueSummary(
+            animeDownloadManager.queueState.map { it.size },
+            animeDownloadManager.isDownloaderRunning,
+            animeDownloadManager.queueScheduled,
+            animeDownloadManager.manuallyPaused,
+        ),
+    ) { manga, anime ->
+        DownloadQueueState(manga.pending + anime.pending, maxOf(manga.phase, anime.phase))
+    }.stateIn(screenModelScope, SharingStarted.WhileSubscribed(5000), DownloadQueueState())
 }
 
-sealed interface DownloadQueueState {
-    data object Stopped : DownloadQueueState
-    data class Paused(val pending: Int) : DownloadQueueState
-    data class Downloading(val pending: Int) : DownloadQueueState
+private fun queueSummary(
+    count: Flow<Int>,
+    running: Flow<Boolean>,
+    scheduled: Flow<Boolean>,
+    paused: Flow<Boolean>,
+): Flow<DownloadQueueState> = combine(count, running, scheduled, paused) { pending, active, armed, suspended ->
+    val phase = when {
+        pending == 0 -> DownloadQueueState.Phase.Idle
+        suspended -> DownloadQueueState.Phase.Paused
+        active -> DownloadQueueState.Phase.Downloading
+        armed -> DownloadQueueState.Phase.Waiting
+        else -> DownloadQueueState.Phase.Queued
+    }
+    DownloadQueueState(pending, phase)
+}
+
+data class DownloadQueueState(val pending: Int = 0, val phase: Phase = Phase.Idle) {
+    enum class Phase { Idle, Paused, Queued, Waiting, Downloading }
 }

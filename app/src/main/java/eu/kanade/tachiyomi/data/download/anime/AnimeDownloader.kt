@@ -27,9 +27,11 @@ import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import eu.kanade.tachiyomi.data.download.anime.model.AnimeDownload
 import eu.kanade.tachiyomi.data.download.anime.ultra.UltraDownloadWorker
 import eu.kanade.tachiyomi.data.download.transfer.DownloadBandwidth
+import eu.kanade.tachiyomi.data.download.transfer.DownloadFileGate
 import eu.kanade.tachiyomi.data.download.transfer.TransferCoordinator
 import eu.kanade.tachiyomi.data.download.transfer.TransferPhase
 import eu.kanade.tachiyomi.data.download.transfer.TransferWait
+import eu.kanade.tachiyomi.data.download.transfer.applyDownloadOrder
 import eu.kanade.tachiyomi.data.download.transfer.selectDownloads
 import eu.kanade.tachiyomi.data.player.service.HttpServerService
 import eu.kanade.tachiyomi.data.torrent.service.TorrentServerService
@@ -51,10 +53,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.transformLatest
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -123,12 +125,14 @@ class AnimeDownloader(
      * Coroutine scope used for download job scheduling
      */
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val downloadGate = EpisodeDownloadGate()
+    private val downloadGate = DownloadFileGate()
 
     /**
      * Job object for download queue management
      */
+    @Volatile
     private var downloaderJob: Job? = null
+    @Volatile
     private var stoppingJob: Job? = null
     private val queueRevision = MutableStateFlow(0L)
     val ready = CompletableDeferred<Unit>()
@@ -185,13 +189,13 @@ class AnimeDownloader(
      *
      * @return true if the downloader is started, false otherwise.
      */
-    fun start(): Boolean {
+    fun start(): Boolean = synchronized(queueLock) {
         if (isRunning || queueState.value.isEmpty()) {
-            return false
+            return@synchronized false
         }
 
         val pending = queueState.value.filter { it.status.value <= AnimeDownload.State.DOWNLOADING.value }
-        if (pending.isEmpty()) return false
+        if (pending.isEmpty()) return@synchronized false
         pending.forEach {
             if (it.status != AnimeDownload.State.QUEUE) it.status = AnimeDownload.State.QUEUE
             it.transfer.phase(TransferPhase.QUEUED)
@@ -199,7 +203,7 @@ class AnimeDownloader(
 
         launchDownloaderJob()
 
-        return pending.isNotEmpty()
+        true
     }
 
     /**
@@ -228,24 +232,28 @@ class AnimeDownloader(
     /**
      * Pauses the downloader
      */
-    fun pause() {
+    fun pause() = synchronized(queueLock) {
         cancelDownloaderJob()
         queueState.value
             .filter { it.status == AnimeDownload.State.DOWNLOADING }
             .forEach { it.status = AnimeDownload.State.QUEUE }
     }
 
-    fun retryErrors() {
-        queueState.value.filter { it.status == AnimeDownload.State.ERROR }.forEach {
-            it.status =
-                AnimeDownload.State.QUEUE
+    fun retryErrors(episodeId: Long? = null): Boolean = synchronized(queueLock) {
+        val failed = queueState.value.filter {
+            it.status == AnimeDownload.State.ERROR && (episodeId == null || it.episode.id == episodeId)
         }
-        queueRevision.value++
+        failed.forEach {
+            it.status = AnimeDownload.State.QUEUE
+            it.transfer.phase(TransferPhase.QUEUED)
+        }
+        if (failed.isNotEmpty()) queueRevision.update { it + 1 }
+        failed.isNotEmpty()
     }
 
-    fun waitFor(reason: TransferWait) {
+    fun waitFor(reason: TransferWait) = synchronized(queueLock) {
         val pending = queueState.value.filter { it.status.value <= AnimeDownload.State.DOWNLOADING.value }
-        if (pending.isEmpty()) return
+        if (pending.isEmpty()) return@synchronized
         pause()
         pending.forEach { it.transfer.phase(TransferPhase.WAITING, reason) }
         notifier.onWaiting(reason)
@@ -289,23 +297,29 @@ class AnimeDownloader(
                 }
 
                 if (areAllAnimeDownloadsFinished()) stop()
-            }.distinctUntilChanged()
+            }
 
             // Use supervisorScope to cancel child jobs when the downloader job is cancelled
             supervisorScope {
-                val downloadJobs = mutableMapOf<Long, Job>()
+                val downloadJobs = mutableMapOf<AnimeDownload, Job>()
 
                 activeDownloadsFlow.collectLatest { activeDownloads ->
-                    val activeIds = activeDownloads.map { it.episode.id }.toSet()
-                    val downloadJobsToStop = downloadJobs.filter { it.key !in activeIds }
-                    downloadJobsToStop.forEach { (download, job) ->
-                        job.cancel()
-                        downloadJobs.remove(download)
+                    val stopped = downloadJobs.keys - activeDownloads.toSet()
+                    stopped.forEach { download ->
+                        downloadJobs.remove(download)?.cancel()
                     }
 
-                    val downloadsToStart = activeDownloads.filter { it.episode.id !in downloadJobs }
-                    downloadsToStart.forEach { download ->
-                        downloadJobs[download.episode.id] = launchDownloadJob(download)
+                    activeDownloads.forEach { download ->
+                        if (downloadJobs[download]?.isCompleted != false) {
+                            downloadJobs[download] = launchDownloadJob(download).apply {
+                                invokeOnCompletion {
+                                    // Retry can requeue this row before the failed attempt has unwound.
+                                    if (download.status == AnimeDownload.State.QUEUE) {
+                                        queueRevision.update { it + 1 }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -319,9 +333,13 @@ class AnimeDownloader(
         // This try-catch manages the job cancellation
         try {
             withEpisodeFiles(download.episode.id) {
-                currentCoroutineContext().ensureActive()
-                download.status = AnimeDownload.State.DOWNLOADING
-                download.transfer.phase(TransferPhase.PREPARING)
+                val context = currentCoroutineContext()
+                synchronized(queueLock) {
+                    context.ensureActive()
+                    if (download.status != AnimeDownload.State.QUEUE) return@withEpisodeFiles
+                    download.transfer.phase(TransferPhase.PREPARING)
+                    download.status = AnimeDownload.State.DOWNLOADING
+                }
                 downloadEpisode(download)
 
                 if (download.status == AnimeDownload.State.DOWNLOADED) {
@@ -528,7 +546,6 @@ class AnimeDownloader(
                 else -> {
                     notifier.onProgressChange(download)
 
-                    download.status = AnimeDownload.State.DOWNLOADING
                     download.progress = 0
 
                     // If videoFile is not existing then download it
@@ -774,8 +791,9 @@ class AnimeDownloader(
                     video.resolution,
                     video.bitrate,
                 ) { bytes, finished, total ->
-                    download.transfer.progress(bytes, -1)
-                    download.progress = (finished * 90 / total.coerceAtLeast(1)).coerceIn(0, 90)
+                    if (download.transfer.progress(bytes, -1)) {
+                        download.progress = (finished * 90 / total.coerceAtLeast(1)).coerceIn(0, 90)
+                    }
                 }
             } catch (_: UnsupportedHls) {
                 // Unsupported formats retain the extension's existing FFmpeg options.
@@ -830,7 +848,12 @@ class AnimeDownloader(
             }
         }
 
+        val remuxPhase = if (prepared != null) TransferPhase.SAVING else TransferPhase.TRANSFERRING
+        val attempt = currentCoroutineContext()[Job]
         val statCallback = StatisticsCallback { s ->
+            if (attempt?.isActive == false || download.transfer.state.value.phase != remuxPhase) {
+                return@StatisticsCallback
+            }
             if (prepared == null) {
                 probe?.progress(s.videoFrameNumber)?.let { download.progress = it }
             } else {
@@ -841,7 +864,7 @@ class AnimeDownloader(
             }
         }
 
-        download.transfer.phase(if (prepared != null) TransferPhase.SAVING else TransferPhase.TRANSFERRING)
+        download.transfer.phase(remuxPhase)
 
         suspend fun remux() {
             val output = NativeVideoOutput(context, videoFile.uri)
@@ -1188,6 +1211,11 @@ class AnimeDownloader(
         removeFromQueueIf { it.episode.id in episodeIds }
     }
 
+    fun cancelQueued(downloads: List<AnimeDownload>) {
+        val rows = downloads.associateBy { it.episode.id }
+        removeFromQueueIf { rows[it.episode.id] === it }
+    }
+
     fun removeFromQueue(anime: Anime) {
         removeFromQueueIf { it.anime.id == anime.id }
     }
@@ -1200,24 +1228,19 @@ class AnimeDownloader(
         }
     }
 
-    fun updateQueue(downloads: List<AnimeDownload>) {
+    fun updateQueue(downloads: List<AnimeDownload>, addMissing: Boolean = false, interruptActive: Boolean = false) {
         synchronized(queueLock) {
             val current = queueState.value
-            val reordered = downloads.distinctBy { it.episode.id }
-            if (reordered.isEmpty()) {
-                clearQueue()
-                stop()
-                return
-            }
+            val reordered = applyDownloadOrder(current, downloads, { it.episode.id }, addMissing)
             if (current == reordered) return
 
-            val wasRunning = isRunning
+            val restart = interruptActive && isRunning
             store.reorder(current, reordered)
-            pause()
-            current.forEach(::resetQueued)
-            reordered.forEach(::markQueued)
+            if (restart) pause()
+            val currentIds = current.mapTo(hashSetOf()) { it.episode.id }
+            reordered.filterNot { it.episode.id in currentIds }.forEach(::markQueued)
             _queueState.value = reordered
-            if (wasRunning) start()
+            if (restart) start()
         }
     }
 

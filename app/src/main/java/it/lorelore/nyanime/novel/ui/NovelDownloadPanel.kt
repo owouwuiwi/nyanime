@@ -24,7 +24,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -41,6 +40,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.motion.ModernMotion
 import eu.kanade.presentation.motion.appMotionEnabled
+import eu.kanade.presentation.theme.NyanimeFloatingSurface
 import eu.kanade.tachiyomi.R
 import it.lorelore.nyanime.novel.NovelDownloadProblem
 import it.lorelore.nyanime.novel.NovelDownloadProgress
@@ -73,10 +73,7 @@ internal fun NovelDownloadPanel(
             animationSpec = ModernMotion.controlResponse(motion),
             label = "novel-download-progress",
         )
-    Surface(
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-    ) {
+    NyanimeFloatingSurface(shape = MaterialTheme.shapes.large) {
         Column(
             Modifier.fillMaxWidth().padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -123,11 +120,13 @@ internal fun NovelDownloadPanel(
                     }
                 }
             }
-            if (active) {
+            if (active || progress?.state == NovelDownloadState.PAUSED) {
                 LinearProgressIndicator(
                     progress = { animated.coerceIn(0f, 1f) },
                     modifier = Modifier.fillMaxWidth(),
                 )
+            }
+            if (active) {
                 val chapter = progress?.activeChapter
                 Text(
                     if (

@@ -94,5 +94,12 @@ class AnimeDownloadJob(context: Context, workerParams: WorkerParameters) : Corou
                 .map { list -> list.any { it.state == WorkInfo.State.RUNNING } }
                 .combine(DownloadExecution.userJobFlow(DownloadKind.ANIME)) { worker, user -> worker || user }
         }
+
+        fun isScheduledFlow(context: Context): Flow<Boolean> =
+            WorkManager.getInstance(context).getWorkInfosForUniqueWorkLiveData(TAG).asFlow()
+                .map { list -> list.any { !it.state.isFinished } }
+                .combine(DownloadExecution.userJobScheduledFlow(context, DownloadKind.ANIME)) { worker, user ->
+                    worker || user
+                }
     }
 }

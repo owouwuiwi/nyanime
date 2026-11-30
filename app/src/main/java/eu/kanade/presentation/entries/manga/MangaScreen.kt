@@ -62,6 +62,7 @@ import eu.kanade.presentation.entries.EntryScreenItem
 import eu.kanade.presentation.entries.components.EntryBottomActionMenu
 import eu.kanade.presentation.entries.components.EntryInformationDialog
 import eu.kanade.presentation.entries.components.EntryToolbar
+import eu.kanade.presentation.entries.components.EntryDownloadsSummary
 import eu.kanade.presentation.entries.components.ItemHeader
 import eu.kanade.presentation.entries.components.MissingItemCountListItem
 import eu.kanade.presentation.entries.components.rememberRepeatMenuAction
@@ -512,7 +513,10 @@ private fun MangaScreenSmallImpl(
                         key = EntryScreenItem.ITEM_HEADER,
                         contentType = EntryScreenItem.ITEM_HEADER,
                     ) {
-                        MangaChapterHeader(chapters, state, isAnySelected, onFilterClicked, onRefresh, chapterGroupControl)
+                        MangaChapterHeader(
+                            chapters, state, isAnySelected, onFilterClicked, onRefresh, chapterGroupControl,
+                            downloadsAvailable = onDownloadChapter != null,
+                        )
                     }
 
                     sharedChapterItems(
@@ -735,6 +739,7 @@ private fun MangaScreenLargeImpl(
                             ) {
                                 MangaChapterHeader(
                                     chapters, state, isAnySelected, onFilterButtonClicked, onRefresh, chapterGroupControl,
+                                    downloadsAvailable = onDownloadChapter != null,
                                 )
                             }
 
@@ -795,6 +800,7 @@ private fun MangaChapterHeader(
     onFilter: () -> Unit,
     onRefresh: () -> Unit,
     chapterGroupControl: (@Composable () -> Unit)?,
+    downloadsAvailable: Boolean,
 ) {
     val missingCount = remember(chapters, state.scanlatorFilterActive) {
         if (state.scanlatorFilterActive) {
@@ -814,6 +820,9 @@ private fun MangaChapterHeader(
             onRetry = onRefresh,
             isManga = true,
         )
+        if (!hasSelection && downloadsAvailable) {
+            EntryDownloadsSummary(state.downloadCounts, manga = true, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+        }
         chapterGroupControl?.let { control ->
             Box(Modifier.padding(horizontal = 16.dp)) { control() }
         }
@@ -935,6 +944,7 @@ private fun LazyListScope.sharedChapterItems(
                     downloadIndicatorEnabled = !isAnyChapterSelected && !manga.isLocal(),
                     downloadStateProvider = { item.downloadState },
                     downloadProgressProvider = { item.downloadProgress },
+                    download = item.download,
                     chapterSwipeStartAction = chapterSwipeStartAction,
                     chapterSwipeEndAction = chapterSwipeEndAction,
                     onLongClick = {

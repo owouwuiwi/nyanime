@@ -31,8 +31,9 @@ import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.components.ScrollbarLazyColumn
 import tachiyomi.presentation.core.components.material.Scaffold
-import tachiyomi.presentation.core.i18n.pluralStringResource
 import tachiyomi.presentation.core.i18n.stringResource
+import androidx.compose.ui.res.pluralStringResource as androidPluralStringResource
+import androidx.compose.ui.res.stringResource as androidStringResource
 
 @Composable
 fun MoreScreen(
@@ -118,33 +119,23 @@ fun MoreScreen(
 
             item {
                 val downloadQueueState = downloadQueueStateProvider()
+                val phase = when (downloadQueueState.phase) {
+                    DownloadQueueState.Phase.Idle, DownloadQueueState.Phase.Queued -> null
+                    DownloadQueueState.Phase.Paused -> stringResource(MR.strings.paused)
+                    DownloadQueueState.Phase.Waiting -> androidStringResource(R.string.download_hub_waiting)
+                    DownloadQueueState.Phase.Downloading -> androidStringResource(R.string.download_hub_in_progress)
+                }
                 TextPreferenceWidget(
-                    title = stringResource(MR.strings.label_download_queue),
-                    subtitle = when (downloadQueueState) {
-                        DownloadQueueState.Stopped -> null
-                        is DownloadQueueState.Paused -> {
-                            val pending = downloadQueueState.pending
-                            if (pending == 0) {
-                                stringResource(MR.strings.paused)
-                            } else {
-                                "${stringResource(MR.strings.paused)} • ${
-                                    pluralStringResource(
-                                        MR.plurals.download_queue_summary,
-                                        count = pending,
-                                        pending,
-                                    )
-                                }"
-                            }
-                        }
-
-                        is DownloadQueueState.Downloading -> {
-                            val pending = downloadQueueState.pending
-                            pluralStringResource(
-                                MR.plurals.download_queue_summary,
-                                count = pending,
-                                pending,
-                            )
-                        }
+                    title = androidStringResource(R.string.download_hub_title),
+                    subtitle = if (downloadQueueState.pending > 0) {
+                        val queued = androidPluralStringResource(
+                            R.plurals.download_hub_count,
+                            downloadQueueState.pending,
+                            downloadQueueState.pending,
+                        )
+                        if (phase == null) queued else androidStringResource(R.string.download_hub_status_count, phase, queued)
+                    } else {
+                        null
                     },
                     icon = Icons.Outlined.GetApp,
                     onPreferenceClick = onClickDownloadQueue,

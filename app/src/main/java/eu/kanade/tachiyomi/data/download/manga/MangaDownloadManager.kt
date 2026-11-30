@@ -75,6 +75,12 @@ class MangaDownloadManager(
     val isDownloaderRunning
         get() = MangaDownloadJob.isRunningFlow(context)
 
+    val manuallyPaused: Flow<Boolean>
+        get() = downloadPreferences.downloadManuallyPaused(false).changes()
+
+    val queueScheduled: Flow<Boolean>
+        get() = MangaDownloadJob.isScheduledFlow(context)
+
     /**
      * Tells the downloader to begin downloads.
      */
@@ -86,6 +92,12 @@ class MangaDownloadManager(
         if (downloadPreferences.downloadManuallyPaused(false).get()) return
         if (downloader.isRunning) return
         MangaDownloadJob.start(context, userInitiated)
+    }
+
+    fun retryDownload(chapterId: Long) {
+        if (!downloader.retryErrors(chapterId)) return
+        downloadPreferences.downloadManuallyPaused(false).set(false)
+        MangaDownloadJob.start(context, userInitiated = true)
     }
 
     /**
@@ -120,11 +132,7 @@ class MangaDownloadManager(
         val existingDownload = getQueuedDownloadOrNull(chapterId)
         // If not in queue try to start a new download
         val toAdd = existingDownload ?: runBlocking { MangaDownload.fromChapterId(chapterId) } ?: return
-        queueState.value.toMutableList().apply {
-            existingDownload?.let { remove(it) }
-            add(0, toAdd)
-            reorderQueue(this)
-        }
+        downloader.updateQueue(listOf(toAdd), addMissing = existingDownload == null, interruptActive = true)
         startDownloads()
     }
 
@@ -155,10 +163,7 @@ class MangaDownloadManager(
      */
     fun addDownloadsToStartOfQueue(downloads: List<MangaDownload>) {
         if (downloads.isEmpty()) return
-        queueState.value.toMutableList().apply {
-            addAll(0, downloads)
-            reorderQueue(this)
-        }
+        downloader.updateQueue(downloads, addMissing = true)
         if (!MangaDownloadJob.isRunning(context)) startDownloads()
     }
 
@@ -257,7 +262,7 @@ class MangaDownloadManager(
     }
 
     fun cancelQueuedDownloads(downloads: List<MangaDownload>) {
-        removeFromDownloadQueue(downloads.map { it.chapter })
+        downloader.cancelQueued(downloads)
     }
 
     /**

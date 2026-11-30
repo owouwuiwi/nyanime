@@ -2,7 +2,6 @@ package eu.kanade.tachiyomi.data.download.transfer
 
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import java.util.concurrent.atomic.AtomicLong
 
 enum class TransferPhase { QUEUED, PREPARING, TRANSFERRING, PROCESSING, SAVING, COMPLETE, WAITING, FAILED }
 enum class TransferWait { MANUAL, PLAYBACK, NETWORK, WIFI, SYSTEM }
@@ -43,31 +42,50 @@ class TransferRuntime(private val clock: () -> Long = { System.nanoTime() / 1_00
     private val mutable = MutableStateFlow(TransferSnapshot())
     val state = mutable.asStateFlow()
     private val average = RecentAverage()
-    private val received = AtomicLong()
+    private var received = 0L
+    private var expectedTotal = -1L
     private var previousBytes = 0L
     private var previousTime = clock()
 
     @Synchronized
     fun phase(phase: TransferPhase, wait: TransferWait? = null) {
         average.clear()
-        mutable.value = mutable.value.copy(phase = phase, wait = wait, bytesPerSecond = 0, secondsRemaining = null)
+        mutable.value = mutable.value.copy(
+            phase = phase,
+            bytes = received,
+            total = expectedTotal,
+            wait = wait,
+            bytesPerSecond = 0,
+            secondsRemaining = null,
+        )
         previousTime = clock()
-        previousBytes = received.get()
+        previousBytes = received
     }
 
     @Synchronized
-    fun addBytes(count: Long) = progress(received.addAndGet(count), -1)
+    fun addBytes(count: Long) {
+        progress(received + count, -1)
+    }
 
     @Synchronized
-    fun progress(bytes: Long, total: Long) {
-        received.set(bytes)
+    fun progress(bytes: Long, total: Long): Boolean {
+        val phase = mutable.value.phase
+        when (phase) {
+            TransferPhase.WAITING, TransferPhase.FAILED, TransferPhase.COMPLETE -> return false
+            else -> Unit
+        }
+        received = bytes
+        expectedTotal = total
         val now = clock()
         val elapsed = now - previousTime
-        if (elapsed < 250 && bytes != total) return
+        if (elapsed < 250 && bytes != total) return true
         if (elapsed > 0 && bytes >= previousBytes) average.add((bytes - previousBytes) * 1000.0 / elapsed)
         val speed = average.average().toLong().coerceAtLeast(0)
         mutable.value = TransferSnapshot(
-            TransferPhase.TRANSFERRING,
+            when (phase) {
+                TransferPhase.PROCESSING, TransferPhase.SAVING -> phase
+                else -> TransferPhase.TRANSFERRING
+            },
             bytes,
             total,
             speed,
@@ -75,5 +93,6 @@ class TransferRuntime(private val clock: () -> Long = { System.nanoTime() / 1_00
         )
         previousBytes = bytes
         previousTime = now
+        return true
     }
 }

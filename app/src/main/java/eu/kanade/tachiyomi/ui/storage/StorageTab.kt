@@ -10,6 +10,7 @@ import androidx.compose.ui.platform.LocalContext
 import eu.kanade.presentation.navigation.LocalTabNavigator
 import eu.kanade.presentation.navigation.TabOptions
 import eu.kanade.presentation.components.TabbedScreen
+import eu.kanade.presentation.util.Screen
 import eu.kanade.presentation.util.Tab
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.ui.main.MainActivity
@@ -34,23 +35,24 @@ data object StorageTab : Tab {
         }
 
     @Composable
-    override fun Content() {
-        val context = LocalContext.current
+    override fun Content() = OfflineDownloads(initialPage = 0)
+}
 
-        val tabs = persistentListOf(
-            animeStorageTab(),
-            mangaStorageTab(),
-        )
-        val state = rememberPagerState { tabs.size }
+internal class OfflineDownloadsRoute(private val initialPage: Int) : Screen() {
+    @Composable
+    override fun Content() = OfflineDownloads(initialPage)
+}
 
-        TabbedScreen(
-            titleRes = AYMR.strings.label_storage,
-            tabs = tabs,
-            state = state,
-        )
-
-        LaunchedEffect(Unit) {
-            (context as? MainActivity)?.ready = true
-        }
+@Composable
+private fun OfflineDownloads(initialPage: Int) {
+    val context = LocalContext.current
+    val tabs = persistentListOf(StorageTab.animeStorageTab(), StorageTab.mangaStorageTab())
+    TabbedScreen(
+        titleRes = AYMR.strings.label_storage,
+        tabs = tabs,
+        state = rememberPagerState(initialPage = initialPage) { tabs.size },
+    )
+    LaunchedEffect(Unit) {
+        (context as? MainActivity)?.ready = true
     }
 }

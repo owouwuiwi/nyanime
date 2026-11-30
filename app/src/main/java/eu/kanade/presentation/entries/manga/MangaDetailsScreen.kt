@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.navigation.LocalNavigator
 import eu.kanade.presentation.navigation.currentOrThrow
 import eu.kanade.presentation.components.releases.ReleaseFollowAction
+import eu.kanade.presentation.entries.components.EntryDownloadsSummary
 import eu.kanade.presentation.entries.DownloadAction
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.entries.details.DetailAction
@@ -245,7 +246,16 @@ internal fun MangaDetailsScreen(
         favorite = manga.favorite, refreshing = state.isRefreshingData,
         sourceAvailable = state.source !is StubMangaSource, hasFilters = state.filterActive,
         unfilteredPartCount = maxOf(state.chapters.size, state.availableScanlators.values.sum()),
-        partControls = chapterGroupControl,
+        partControls = if (onDownloadChapter != null || chapterGroupControl != null) {
+            {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (onDownloadChapter != null) EntryDownloadsSummary(state.downloadCounts, manga = true)
+                    chapterGroupControl?.invoke()
+                }
+            }
+        } else {
+            null
+        },
         filterKey = manga.chapterFlags to state.excludedScanlators,
         modifier = Modifier.contentPrivacyRegion(PrivacyArea.DETAILS, manga).nsfwPrivacy(manga),
         snackbar = snackbarHostState,
@@ -381,6 +391,7 @@ internal fun MangaDetailsScreen(
                             item.downloadState
                         },
                         downloadProgressProvider = { item.downloadProgress },
+                        download = item.download,
                         onClick = { onDownload(listOf(item), it) },
                     )
                 }
