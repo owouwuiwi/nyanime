@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="entry_downloads_manage">Apri download</string>
+    <string name="entry_downloads_storage">Gestisci i file offline</string>
+    <string name="entry_downloads_title">Download</string>
+    <string name="entry_downloads_queued">In coda</string>
+    <string name="entry_downloads_transferring">Download in corso</string>
+    <string name="entry_downloads_waiting">In pausa</string>
+    <string name="entry_downloads_offline">Disponibile offline</string>
+    <string name="entry_downloads_progress">%1$d%%</string>
+    <plurals name="entry_downloads_pending_count">
+        <item quantity="one">%d in coda</item>
+        <item quantity="other">%d in coda</item>
+    </plurals>
+    <plurals name="entry_downloads_error_count">
+        <item quantity="one">%d da riprovare</item>
+        <item quantity="other">%d da riprovare</item>
+    </plurals>
+    <plurals name="entry_downloads_offline_count">
+        <item quantity="one">%d offline</item>
+        <item quantity="other">%d offline</item>
+    </plurals>
+</resources>
