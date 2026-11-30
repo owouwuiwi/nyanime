@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="entry_downloads_manage">Open downloads</string>
+    <string name="entry_downloads_storage">Manage offline files</string>
+    <string name="entry_downloads_title">Downloads</string>
+    <string name="entry_downloads_queued">Queued</string>
+    <string name="entry_downloads_transferring">Downloading</string>
+    <string name="entry_downloads_waiting">Paused</string>
+    <string name="entry_downloads_offline">Available offline</string>
+    <string name="entry_downloads_progress">%1$d%%</string>
+    <plurals name="entry_downloads_pending_count">
+        <item quantity="one">%d in queue</item>
+        <item quantity="other">%d in queue</item>
+    </plurals>
+    <plurals name="entry_downloads_error_count">
+        <item quantity="one">%d to retry</item>
+        <item quantity="other">%d to retry</item>
+    </plurals>
+    <plurals name="entry_downloads_offline_count">
+        <item quantity="one">%d offline</item>
+        <item quantity="other">%d offline</item>
+    </plurals>
+</resources>
