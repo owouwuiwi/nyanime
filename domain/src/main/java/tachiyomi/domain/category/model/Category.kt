@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package tachiyomi.domain.category.model
 
 import java.io.Serializable

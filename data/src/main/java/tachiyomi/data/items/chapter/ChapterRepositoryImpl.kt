@@ -1,9 +1,9 @@
+// Modified for Nyanime.
 package tachiyomi.data.items.chapter
 
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import kotlinx.coroutines.flow.Flow
 import logcat.LogPriority
-import tachiyomi.core.common.util.lang.toLong
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.data.handlers.manga.MangaDatabaseHandler
 import tachiyomi.domain.items.chapter.model.Chapter
@@ -84,7 +84,11 @@ class ChapterRepositoryImpl(
 
     override suspend fun getChapterByMangaId(mangaId: Long, applyScanlatorFilter: Boolean): List<Chapter> {
         return handler.awaitList {
-            chaptersQueries.getChaptersByMangaId(mangaId, applyScanlatorFilter.toLong(), ::mapChapter)
+            if (applyScanlatorFilter) {
+                chaptersQueries.getVisibleChaptersByMangaId(mangaId, ::mapChapter)
+            } else {
+                chaptersQueries.getChaptersByMangaId(mangaId, ::mapChapter)
+            }
         }
     }
 
@@ -115,7 +119,11 @@ class ChapterRepositoryImpl(
 
     override suspend fun getChapterByMangaIdAsFlow(mangaId: Long, applyScanlatorFilter: Boolean): Flow<List<Chapter>> {
         return handler.subscribeToList {
-            chaptersQueries.getChaptersByMangaId(mangaId, applyScanlatorFilter.toLong(), ::mapChapter)
+            if (applyScanlatorFilter) {
+                chaptersQueries.getVisibleChaptersByMangaId(mangaId, ::mapChapter)
+            } else {
+                chaptersQueries.getChaptersByMangaId(mangaId, ::mapChapter)
+            }
         }
     }
 

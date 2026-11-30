@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.tachiyomi.util
 
 import eu.kanade.tachiyomi.animesource.model.SAnime

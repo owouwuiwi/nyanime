@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package tachiyomi.domain.entries.anime.interactor
 
 import aniyomi.domain.anime.SeasonDisplayMode

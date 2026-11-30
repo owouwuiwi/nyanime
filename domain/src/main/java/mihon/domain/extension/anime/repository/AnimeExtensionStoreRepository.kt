@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package mihon.domain.extension.anime.repository
 
 import eu.kanade.tachiyomi.extension.anime.model.AnimeExtension

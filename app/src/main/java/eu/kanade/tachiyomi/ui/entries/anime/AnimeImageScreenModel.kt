@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.tachiyomi.ui.entries.anime
 
 import android.content.Context

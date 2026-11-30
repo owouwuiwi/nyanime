@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.tachiyomi.ui.reader.loader
 
 import nyanime.extension.internal.MangaLayerReading

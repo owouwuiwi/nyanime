@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.domain.entries.anime.interactor
 
 import eu.kanade.tachiyomi.data.track.LibraryAutoTracking

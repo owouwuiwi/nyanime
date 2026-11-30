@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 @file:Suppress("UNUSED", "KotlinConstantConditions")
 
 package eu.kanade.tachiyomi.util.system

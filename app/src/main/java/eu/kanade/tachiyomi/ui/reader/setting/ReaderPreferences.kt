@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.tachiyomi.ui.reader.setting
 
 import android.os.Build

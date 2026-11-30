@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.tachiyomi.extension.manga.installer
 
 import android.app.PendingIntent

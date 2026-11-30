@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
 
 plugins {

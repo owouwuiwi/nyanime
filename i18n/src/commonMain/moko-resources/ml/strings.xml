@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Modified for Nyanime. -->
 <resources>
     <string name="label_data_storage">ഡാറ്റാ ആന്റ് സ്റ്റോറേജ്</string>
     <string name="history">ചരിത്രം</string>

@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.presentation.entries.components
 
 import androidx.compose.animation.AnimatedVisibility

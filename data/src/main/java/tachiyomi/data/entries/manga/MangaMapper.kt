@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package tachiyomi.data.entries.manga
 
 import eu.kanade.tachiyomi.source.model.UpdateStrategy

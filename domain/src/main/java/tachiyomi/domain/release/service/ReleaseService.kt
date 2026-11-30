@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package tachiyomi.domain.release.service
 
 import tachiyomi.domain.release.interactor.GetApplicationRelease

@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package mihon.domain.source.interactor
 
 import eu.kanade.domain.entries.anime.interactor.SyncSeasonsWithSource

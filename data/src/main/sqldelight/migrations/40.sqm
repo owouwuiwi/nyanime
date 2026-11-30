@@ -1,3 +1,4 @@
+-- Modified for Nyanime.
 -- Remove retired social journal only; Cloud, library and progress remain intact.
 
 DROP TRIGGER IF EXISTS community_title_update;

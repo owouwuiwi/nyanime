@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package tachiyomi.domain.entries.anime.model
 
 import androidx.compose.runtime.Immutable

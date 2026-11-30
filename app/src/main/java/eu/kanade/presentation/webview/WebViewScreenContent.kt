@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.presentation.webview
 
 import android.content.pm.ApplicationInfo

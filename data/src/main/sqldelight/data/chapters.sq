@@ -54,16 +54,19 @@ FROM chapters
 WHERE _id = :id;
 
 getChaptersByMangaId:
-SELECT C.*
+SELECT * FROM chapters WHERE manga_id = :mangaId;
+
+getVisibleChaptersByMangaId:
+SELECT * FROM visibleChapters WHERE manga_id = :mangaId;
+
+getHiddenChapterGroups:
+SELECT DISTINCT coalesce(C.scanlator, '') AS scanlator
 FROM chapters C
-LEFT JOIN excluded_scanlators ES
-ON C.manga_id = ES.manga_id
-AND coalesce(C.scanlator, '') = ES.scanlator
 WHERE C.manga_id = :mangaId
-AND (
-    :applyScanlatorFilter = 0
-    OR ES.scanlator IS NULL
-);
+EXCEPT
+SELECT DISTINCT coalesce(V.scanlator, '') AS scanlator
+FROM visibleChapters V
+WHERE V.manga_id = :mangaId;
 
 getScanlatorsByMangaId:
 SELECT scanlator

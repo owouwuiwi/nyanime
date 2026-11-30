@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.presentation.more.stats
 
 import androidx.compose.foundation.layout.Arrangement

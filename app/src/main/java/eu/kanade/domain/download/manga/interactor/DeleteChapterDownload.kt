@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.domain.download.manga.interactor
 
 import eu.kanade.tachiyomi.data.download.manga.MangaDownloadManager

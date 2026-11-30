@@ -49,12 +49,12 @@ import tachiyomi.presentation.core.i18n.stringResource as mokoStringResource
 internal fun ChapterGroupChip(
     groups: Map<String, Int>,
     hidden: Set<String>,
+    filtered: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
     val shown = remember(groups, hidden) { groups.keys.filterNot { it in hidden } }
-    val filtered = shown.size != groups.size
     val label = when {
         !filtered -> stringResource(R.string.chapter_groups)
         shown.size == 1 -> stringResource(
@@ -77,13 +77,22 @@ internal fun ChapterGroupChip(
 internal fun ChapterGroupFilterDialog(
     groups: Map<String, Int>,
     excludedScanlators: Set<String>,
+    includedScanlators: Set<String>,
     onDismissRequest: () -> Unit,
-    onConfirm: (Set<String>) -> Unit,
+    onConfirm: (Set<String>, Set<String>) -> Unit,
 ) {
-    var excluded by rememberSaveable { mutableStateOf(ArrayList(excludedScanlators)) }
+    var selection by rememberSaveable {
+        mutableStateOf<ArrayList<String>?>(
+            when {
+                includedScanlators.isNotEmpty() -> ArrayList(includedScanlators)
+                excludedScanlators.isNotEmpty() -> ArrayList(groups.keys - excludedScanlators)
+                else -> null
+            },
+        )
+    }
     var query by rememberSaveable { mutableStateOf("") }
-    val hidden = remember(excluded) { excluded.toSet() }
-    val selectedCount = groups.keys.count { it !in hidden }
+    val shown = remember(groups.keys, selection) { selection?.toSet() ?: groups.keys }
+    val selectedCount = groups.keys.count { it in shown }
     val unnamed = stringResource(R.string.chapter_groups_unnamed)
     val groupNames = remember(groups.keys) {
         groups.keys.sortedWith(
@@ -117,7 +126,7 @@ internal fun ChapterGroupFilterDialog(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.weight(1f),
                     )
-                    TextButton(onClick = { excluded = arrayListOf() }, enabled = hidden.isNotEmpty()) {
+                    TextButton(onClick = { selection = null }, enabled = selection != null) {
                         Text(stringResource(R.string.chapter_groups_all))
                     }
                 }
@@ -126,7 +135,7 @@ internal fun ChapterGroupFilterDialog(
                 } else {
                     LazyColumn(Modifier.heightIn(max = listMaxHeight)) {
                         items(matching, key = { it }) { group ->
-                            val selected = group !in hidden
+                            val selected = group in shown
                             val name = group.ifEmpty { unnamed }
                             val count = groups.getValue(group)
                             val onlyThisGroup = stringResource(R.string.chapter_groups_only_named, name)
@@ -135,7 +144,8 @@ internal fun ChapterGroupFilterDialog(
                                     Modifier.weight(1f)
                                         .clip(MaterialTheme.shapes.small)
                                         .toggleable(value = selected, role = Role.Checkbox) { show ->
-                                            excluded = ArrayList(if (show) hidden - group else hidden + group)
+                                            val next = if (show) shown + group else shown - group
+                                            selection = ArrayList(next).takeUnless { next.containsAll(groups.keys) }
                                         }
                                         .heightIn(min = 52.dp)
                                         .padding(horizontal = 4.dp, vertical = 6.dp),
@@ -153,8 +163,8 @@ internal fun ChapterGroupFilterDialog(
                                     }
                                 }
                                 TextButton(
-                                    onClick = { excluded = ArrayList(groups.keys - group) },
-                                    enabled = groups.size > 1 && !(selected && selectedCount == 1),
+                                    onClick = { selection = arrayListOf(group) },
+                                    enabled = groups.size > 1 && selection?.singleOrNull() != group,
                                     modifier = Modifier.semantics { contentDescription = onlyThisGroup },
                                 ) {
                                     Text(stringResource(R.string.chapter_groups_only))
@@ -180,10 +190,10 @@ internal fun ChapterGroupFilterDialog(
         confirmButton = {
             TextButton(
                 onClick = {
-                    onConfirm(hidden)
+                    onConfirm(groups.keys - shown, selection?.toSet().orEmpty())
                     onDismissRequest()
                 },
-                enabled = selectedCount > 0,
+                enabled = selection == null || selectedCount > 0,
             ) {
                 Text(stringResource(R.string.chapter_groups_apply))
             }

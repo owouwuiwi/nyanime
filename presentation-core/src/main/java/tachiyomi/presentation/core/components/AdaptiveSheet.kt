@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package tachiyomi.presentation.core.components
 
 import android.content.res.Configuration.ORIENTATION_LANDSCAPE

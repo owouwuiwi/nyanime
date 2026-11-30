@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.domain.items.chapter.interactor
 
 import eu.kanade.domain.entries.manga.interactor.GetExcludedScanlators
@@ -227,7 +228,6 @@ class SyncChaptersWithSource(
             chapter
         }
 
-        val excludedScanlators = getExcludedScanlators.await(manga.id).toHashSet()
         val added = Injekt.get<MangaDatabaseHandler>().await(inTransaction = true) {
             if (removedChapters.isNotEmpty()) {
                 val toDeleteIds = removedChapters.map { it.id }
@@ -250,6 +250,7 @@ class SyncChaptersWithSource(
             // Note that last_update actually represents last time the chapter list changed at all
             check(updateManga.awaitUpdateLastUpdate(manga.id))
 
+            val excludedScanlators = getExcludedScanlators.await(manga.id)
             val notices = updatedToAdd.filterNot {
                 it.url in changedOrDuplicateReadUrls ||
                     it.scanlator.orEmpty() in excludedScanlators

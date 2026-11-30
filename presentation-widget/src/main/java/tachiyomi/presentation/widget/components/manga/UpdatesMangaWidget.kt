@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package tachiyomi.presentation.widget.components.manga
 
 import android.content.Intent

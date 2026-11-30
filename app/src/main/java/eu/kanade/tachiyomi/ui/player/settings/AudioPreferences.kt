@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.tachiyomi.ui.player.settings
 
 import dev.icerock.moko.resources.StringResource

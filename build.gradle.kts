@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 plugins {
     alias(kotlinx.plugins.serialization) apply false
     alias(libs.plugins.aboutLibraries) apply false

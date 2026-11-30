@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.presentation.more.settings.screen.about
 
 import android.content.Context

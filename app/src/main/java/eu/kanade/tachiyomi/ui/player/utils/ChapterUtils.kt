@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.tachiyomi.ui.player.utils
 
 import androidx.compose.ui.graphics.Color

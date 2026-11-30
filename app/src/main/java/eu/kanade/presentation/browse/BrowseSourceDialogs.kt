@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.presentation.browse
 
 import androidx.compose.material3.AlertDialog

@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.tachiyomi.data.backup.restore.restorers
 
 import eu.kanade.domain.entries.anime.interactor.UpdateAnime

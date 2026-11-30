@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.presentation.library.anime
 
 import androidx.compose.foundation.background

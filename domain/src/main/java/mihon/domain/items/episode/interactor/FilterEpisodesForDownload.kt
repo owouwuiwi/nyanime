@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package mihon.domain.items.episode.interactor
 
 import tachiyomi.domain.category.anime.interactor.GetAnimeCategories

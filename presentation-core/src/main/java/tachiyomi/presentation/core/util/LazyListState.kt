@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package tachiyomi.presentation.core.util
 
 import androidx.compose.foundation.lazy.LazyListState

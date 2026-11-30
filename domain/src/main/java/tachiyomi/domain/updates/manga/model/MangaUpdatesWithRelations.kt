@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package tachiyomi.domain.updates.manga.model
 
 import tachiyomi.domain.entries.manga.model.MangaCover

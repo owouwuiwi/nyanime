@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.domain.entries.manga.model
 
 import eu.kanade.domain.base.BasePreferences

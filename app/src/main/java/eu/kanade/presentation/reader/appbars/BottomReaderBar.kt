@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.presentation.reader.appbars
 
 import androidx.compose.animation.core.animateFloatAsState

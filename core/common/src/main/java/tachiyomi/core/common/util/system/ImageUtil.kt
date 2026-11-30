@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package tachiyomi.core.common.util.system
 
 import android.content.Context

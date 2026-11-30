@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.tachiyomi.data.coil
 
 import coil3.key.Keyer

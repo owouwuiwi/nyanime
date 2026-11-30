@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.tachiyomi.data.player.service
 
 import android.app.PendingIntent

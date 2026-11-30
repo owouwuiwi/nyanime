@@ -1,3 +1,4 @@
+-- Modified for Nyanime.
 CREATE TABLE categories(
     _id INTEGER NOT NULL PRIMARY KEY,
     name TEXT NOT NULL,

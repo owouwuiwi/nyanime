@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.tachiyomi.data.track.shikimori
 
 import android.net.Uri

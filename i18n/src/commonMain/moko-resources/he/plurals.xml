@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Modified for Nyanime. -->
 <resources>
     <plurals name="update_check_notification_ext_updates">
         <item quantity="one">עדכון לתוסף זמין</item>

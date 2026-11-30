@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.presentation.more.onboarding
 
 import androidx.activity.compose.BackHandler

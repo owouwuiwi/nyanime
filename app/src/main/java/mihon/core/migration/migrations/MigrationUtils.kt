@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package mihon.core.migration.migrations
 
 import tachiyomi.core.common.preference.PreferenceStore

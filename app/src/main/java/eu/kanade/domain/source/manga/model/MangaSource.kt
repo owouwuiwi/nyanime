@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.domain.source.manga.model
 
 import androidx.compose.ui.graphics.ImageBitmap

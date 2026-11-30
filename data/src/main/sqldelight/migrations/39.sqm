@@ -1,3 +1,4 @@
+-- Modified for Nyanime.
 -- Explicit replacement keeps journal revisions fresh even when an outer UPSERT
 -- overrides trigger conflict handling. Both writes remain in the user transaction.
 

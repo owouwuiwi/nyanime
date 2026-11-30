@@ -9,6 +9,17 @@ Le vecchie revisioni `rNNNN` restano riconosciute dal sistema OTA. Gli hash qui 
 identificano modifiche nel repository, non garantiscono che ogni commit sia stato
 distribuito come APK.
 
+## 30 novembre 2026 — 0.84.1.8
+
+### Correzioni
+
+- Nei manga, Riprendi rispetta i gruppi di traduzione scelti anche quando la fonte aggiunge altre traduzioni di capitoli precedenti. Se cambi gruppo, Riprendi riparte dall’ultima lettura nel gruppo selezionato o dal suo primo capitolo da leggere.
+
+### Distribuzione
+
+- Questa versione è disponibile come aggiornamento completo per tutte le architetture supportate e diventa la base dei prossimi aggiornamenti incrementali.
+- I sorgenti inclusi nella release indicano quali file ereditati da Animetail sono stati modificati da Nyanime.
+
 ## 30 novembre 2026 — 0.84.1.7
 
 ### Interfaccia

@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.domain.entries.manga.interactor
 
 import kotlinx.coroutines.flow.Flow
@@ -10,15 +11,23 @@ class GetExcludedScanlators(
 
     suspend fun await(mangaId: Long): Set<String> {
         return handler.awaitList {
-            excluded_scanlatorsQueries.getExcludedScanlatorsByMangaId(mangaId)
+            chaptersQueries.getHiddenChapterGroups(mangaId)
         }
             .toSet()
     }
 
     fun subscribe(mangaId: Long): Flow<Set<String>> {
         return handler.subscribeToList {
-            excluded_scanlatorsQueries.getExcludedScanlatorsByMangaId(mangaId)
+            chaptersQueries.getHiddenChapterGroups(mangaId)
         }
             .map { it.toSet() }
+    }
+
+    suspend fun awaitIncluded(mangaId: Long): Set<String> {
+        return handler.awaitList { included_scanlatorsQueries.getByMangaId(mangaId) }.toSet()
+    }
+
+    fun subscribeIncluded(mangaId: Long): Flow<Set<String>> {
+        return handler.subscribeToList { included_scanlatorsQueries.getByMangaId(mangaId) }.map { it.toSet() }
     }
 }

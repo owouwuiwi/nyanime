@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package tachiyomi.domain.release.interactor
 
 import io.kotest.matchers.shouldBe

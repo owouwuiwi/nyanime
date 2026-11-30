@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package tachiyomi.domain.items.season.service
 
 import aniyomi.domain.anime.SeasonAnime

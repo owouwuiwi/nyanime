@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.tachiyomi.data.download.manga.model
 
 import nyanime.extension.internal.MangaLayerReading

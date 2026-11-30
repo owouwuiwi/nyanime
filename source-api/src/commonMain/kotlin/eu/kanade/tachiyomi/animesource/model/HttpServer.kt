@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.tachiyomi.animesource.model
 
 import fi.iki.elonen.NanoHTTPD

@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.presentation.entries.manga
 
 import androidx.activity.compose.BackHandler
@@ -164,6 +165,7 @@ fun MangaScreen(
             eu.kanade.presentation.entries.manga.components.ChapterGroupChip(
                 groups = state.availableScanlators,
                 hidden = state.excludedScanlators,
+                filtered = state.scanlatorFilterActive,
                 onClick = onChapterGroupsClicked,
                 enabled = !state.isAnySelected,
             )

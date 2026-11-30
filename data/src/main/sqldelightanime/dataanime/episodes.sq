@@ -1,3 +1,4 @@
+-- Modified for Nyanime.
 import kotlin.Boolean;
 import kotlinx.serialization.json.JsonObject;
 

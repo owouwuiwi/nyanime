@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.domain.items.episode.interactor
 
 import eu.kanade.domain.entries.anime.interactor.UpdateAnime

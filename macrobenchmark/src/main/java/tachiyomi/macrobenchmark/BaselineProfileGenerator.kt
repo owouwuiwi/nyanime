@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package tachiyomi.macrobenchmark
 
 import androidx.benchmark.macro.junit4.BaselineProfileRule

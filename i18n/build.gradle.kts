@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 import mihon.buildlogic.generatedBuildDir
 import mihon.buildlogic.tasks.EnglishFallbackResourcesTask
 import mihon.buildlogic.tasks.getLocalesConfigTask

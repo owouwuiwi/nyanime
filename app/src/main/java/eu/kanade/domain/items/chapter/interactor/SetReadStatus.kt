@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.domain.items.chapter.interactor
 
 import eu.kanade.domain.download.manga.interactor.DeleteChapterDownload

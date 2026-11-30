@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package tachiyomi.data.source.manga
 
 import nyanime.extension.internal.layerLatest

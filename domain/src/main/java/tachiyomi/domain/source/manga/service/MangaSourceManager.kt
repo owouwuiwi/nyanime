@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package tachiyomi.domain.source.manga.service
 
 import eu.kanade.tachiyomi.source.CatalogueSource

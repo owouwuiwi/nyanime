@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 /*
  * Copyright 2024 Abdallah Mehiz
  * https://github.com/abdallahmehiz/mpvKt

@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Modified for Nyanime. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
     <path android:fillColor="#FFFFFF" android:pathData="M34,74L34,28L45,39L45,74Z" />
     <path android:fillColor="#FFFFFF" android:pathData="M63,74L63,39L74,28L74,74Z" />

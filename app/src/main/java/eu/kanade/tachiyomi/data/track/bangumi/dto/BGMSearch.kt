@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.tachiyomi.data.track.bangumi.dto
 
 import eu.kanade.tachiyomi.data.track.model.AnimeTrackSearch

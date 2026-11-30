@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.domain.items.chapter.model
 
 import eu.kanade.tachiyomi.data.database.models.manga.ChapterImpl

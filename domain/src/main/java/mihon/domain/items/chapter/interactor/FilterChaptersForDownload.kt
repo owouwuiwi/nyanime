@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package mihon.domain.items.chapter.interactor
 
 import tachiyomi.domain.category.manga.interactor.GetMangaCategories

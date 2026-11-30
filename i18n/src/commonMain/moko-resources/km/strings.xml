@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Modified for Nyanime. -->
 <resources>
     <string name="label_download_queue">កំពុងទាញយក</string>
     <string name="action_search_settings">ស្វែងរកក្នុងការកំណត់</string>

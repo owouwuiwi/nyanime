@@ -1,3 +1,4 @@
+-- Modified for Nyanime.
 DROP TRIGGER IF EXISTS cloud_sync_category_delete;
 DROP TRIGGER IF EXISTS cloud_sync_category_insert;
 DROP TRIGGER IF EXISTS cloud_sync_category_update;

@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package mihon.core.migration
 
 class MigrationStrategyFactory(

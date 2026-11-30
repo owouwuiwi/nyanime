@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package tachiyomi.domain.items.chapter.model
 
 data class Chapter(

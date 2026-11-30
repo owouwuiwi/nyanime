@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Modified for Nyanime. -->
 <resources>
     <string name="manga">Вулавӑшри хайлавсем</string>
     <string name="used_cache">Усӑ курнӑ: %1$s</string>

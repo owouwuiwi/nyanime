@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package mihon.core.navigation
 
 import androidx.compose.animation.AnimatedContentTransitionScope

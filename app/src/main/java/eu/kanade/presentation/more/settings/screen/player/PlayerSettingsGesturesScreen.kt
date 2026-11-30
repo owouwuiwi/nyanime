@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.presentation.more.settings.screen.player
 
 import androidx.compose.foundation.layout.Box

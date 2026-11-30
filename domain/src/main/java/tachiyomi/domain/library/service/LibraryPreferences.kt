@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package tachiyomi.domain.library.service
 
 import aniyomi.domain.anime.SeasonDisplayMode

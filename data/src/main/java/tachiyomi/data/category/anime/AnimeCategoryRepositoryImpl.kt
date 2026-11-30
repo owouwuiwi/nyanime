@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package tachiyomi.data.category.anime
 
 import app.cash.sqldelight.async.coroutines.awaitAsList

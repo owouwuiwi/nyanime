@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.tachiyomi.ui.category
 
 import androidx.compose.animation.graphics.res.animatedVectorResource

@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.domain.ui
 
 import eu.kanade.domain.ui.model.AppTheme

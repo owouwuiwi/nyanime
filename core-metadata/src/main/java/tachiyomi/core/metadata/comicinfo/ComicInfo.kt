@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package tachiyomi.core.metadata.comicinfo
 
 import eu.kanade.tachiyomi.source.model.SChapter

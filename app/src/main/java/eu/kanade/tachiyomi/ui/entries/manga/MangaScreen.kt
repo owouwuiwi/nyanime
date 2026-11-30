@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.tachiyomi.ui.entries.manga
 
 import eu.kanade.tachiyomi.ui.entries.merge.CombinedEntriesScreen
@@ -344,6 +345,7 @@ class MangaScreen(
             is MangaScreenModel.Dialog.ChapterGroups -> ChapterGroupFilterDialog(
                 groups = successState.availableScanlators,
                 excludedScanlators = successState.excludedScanlators,
+                includedScanlators = successState.includedScanlators,
                 onDismissRequest = if (dialog.fromSettings) screenModel::showSettingsDialog else onDismissRequest,
                 onConfirm = screenModel::setExcludedScanlators,
             )

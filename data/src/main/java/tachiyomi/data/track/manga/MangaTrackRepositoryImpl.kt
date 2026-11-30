@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package tachiyomi.data.track.manga
 
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull

@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.presentation.track.anime
 
 import androidx.compose.animation.animateContentSize

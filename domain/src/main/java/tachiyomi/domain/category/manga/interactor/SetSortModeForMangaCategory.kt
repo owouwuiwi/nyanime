@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package tachiyomi.domain.category.manga.interactor
 
 import tachiyomi.domain.category.manga.repository.MangaCategoryRepository

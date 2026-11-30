@@ -1,3 +1,4 @@
+-- Modified for Nyanime.
 CREATE TABLE anime_relations(
     anime_id INTEGER NOT NULL,
     related_anime_id INTEGER NOT NULL,

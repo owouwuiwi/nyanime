@@ -256,7 +256,7 @@ internal fun MangaDetailsScreen(
         } else {
             null
         },
-        filterKey = manga.chapterFlags to state.excludedScanlators,
+        filterKey = Triple(manga.chapterFlags, state.excludedScanlators, state.includedScanlators),
         modifier = Modifier.contentPrivacyRegion(PrivacyArea.DETAILS, manga).nsfwPrivacy(manga),
         snackbar = snackbarHostState,
         onBack = navigateUp, onContinue = {

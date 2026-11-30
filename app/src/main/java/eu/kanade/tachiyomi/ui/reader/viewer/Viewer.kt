@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.tachiyomi.ui.reader.viewer
 
 import android.view.KeyEvent

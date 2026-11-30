@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.domain.extension.manga.model
 
 import eu.kanade.tachiyomi.extension.manga.model.MangaExtension

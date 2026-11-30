@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 @file:Suppress("NOTHING_TO_INLINE")
 
 package eu.kanade.tachiyomi.util.view

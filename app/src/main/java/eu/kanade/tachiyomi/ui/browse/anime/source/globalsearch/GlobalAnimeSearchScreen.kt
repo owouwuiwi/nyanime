@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.tachiyomi.ui.browse.anime.source.globalsearch
 
 import androidx.compose.runtime.Composable

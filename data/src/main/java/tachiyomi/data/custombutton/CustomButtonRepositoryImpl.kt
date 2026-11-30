@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package tachiyomi.data.custombutton
 
 import android.database.SQLException

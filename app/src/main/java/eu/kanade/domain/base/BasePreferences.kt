@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.domain.base
 
 import android.content.Context

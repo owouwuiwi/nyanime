@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package tachiyomi.domain.source.anime.interactor
 
 import eu.kanade.tachiyomi.animesource.model.AnimeFilterList

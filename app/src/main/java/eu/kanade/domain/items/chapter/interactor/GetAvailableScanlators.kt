@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.domain.items.chapter.interactor
 
 import kotlinx.coroutines.flow.Flow

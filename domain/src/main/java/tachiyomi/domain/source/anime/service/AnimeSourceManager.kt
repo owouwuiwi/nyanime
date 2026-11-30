@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package tachiyomi.domain.source.anime.service
 
 import eu.kanade.tachiyomi.animesource.AnimeSource

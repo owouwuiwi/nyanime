@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package mihon.feature.upcoming.components.calendar
 
 import androidx.compose.foundation.layout.Arrangement

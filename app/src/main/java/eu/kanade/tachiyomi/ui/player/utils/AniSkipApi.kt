@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.tachiyomi.ui.player.utils
 
 import eu.kanade.tachiyomi.animesource.model.ChapterType

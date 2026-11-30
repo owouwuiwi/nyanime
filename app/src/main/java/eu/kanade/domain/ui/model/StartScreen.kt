@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.domain.ui.model
 
 import dev.icerock.moko.resources.StringResource

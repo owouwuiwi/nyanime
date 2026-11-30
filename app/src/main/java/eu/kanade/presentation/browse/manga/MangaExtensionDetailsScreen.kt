@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.presentation.browse.manga
 
 import android.content.Intent

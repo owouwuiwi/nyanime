@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package mihon.domain.upcoming.manga.interactor
 
 import eu.kanade.tachiyomi.source.model.SManga

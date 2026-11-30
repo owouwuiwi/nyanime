@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 plugins {
     id("mihon.library")
     kotlin("android")

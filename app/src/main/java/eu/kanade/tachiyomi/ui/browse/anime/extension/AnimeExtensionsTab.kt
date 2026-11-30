@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.tachiyomi.ui.browse.anime.extension
 
 import androidx.compose.material3.AlertDialog

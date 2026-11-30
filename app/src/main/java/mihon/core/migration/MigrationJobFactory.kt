@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package mihon.core.migration
 
 import kotlinx.coroutines.CompletableDeferred

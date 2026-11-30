@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.domain.extension.anime.interactor
 
 import eu.kanade.domain.extension.anime.model.AnimeExtensions

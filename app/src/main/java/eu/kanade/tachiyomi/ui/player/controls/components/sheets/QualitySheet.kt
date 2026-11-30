@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.tachiyomi.ui.player.controls.components.sheets
 
 import androidx.compose.animation.AnimatedVisibility

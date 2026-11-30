@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Modified for Nyanime. -->
 <resources>
     <string name="confirm_exit">Zmáčknete zpátky znovu aby jste odešli</string>
     <string name="action_filter_started">Začal</string>

@@ -1,3 +1,4 @@
+-- Modified for Nyanime.
 -- The earlier baseline import used acquisition dates, not publication evidence.
 -- Existing chapters and the Updates view are preserved.
 DELETE FROM release_notice WHERE delivered_at = 1;

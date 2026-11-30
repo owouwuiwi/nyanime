@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.domain.track.anime.interactor
 
 import android.app.Application

@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package tachiyomi.presentation.core.components
 
 import android.view.ViewConfiguration

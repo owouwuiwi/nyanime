@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Modified for Nyanime. -->
 <resources>
     <plurals name="notification_chapters_generic">
         <item quantity="one">%1$d νέο κεφάλαιο</item>

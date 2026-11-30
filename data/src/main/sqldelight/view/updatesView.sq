@@ -1,3 +1,4 @@
+-- Modified for Nyanime.
 CREATE VIEW updatesView AS
 SELECT
     mangas._id AS mangaId,

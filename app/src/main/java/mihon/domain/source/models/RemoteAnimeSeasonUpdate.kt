@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package mihon.domain.source.models
 
 import tachiyomi.domain.entries.anime.model.Anime

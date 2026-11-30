@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.tachiyomi.ui.browse.anime.migration.anime.season
 
 import androidx.compose.material3.SnackbarHostState

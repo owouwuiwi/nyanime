@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 plugins {
     id("mihon.library")
     id("mihon.library.compose")

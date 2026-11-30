@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.tachiyomi.ui.browse.manga.source.browse
 
 import androidx.compose.foundation.background

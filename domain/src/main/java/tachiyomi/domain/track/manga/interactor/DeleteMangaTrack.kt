@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package tachiyomi.domain.track.manga.interactor
 
 import logcat.LogPriority

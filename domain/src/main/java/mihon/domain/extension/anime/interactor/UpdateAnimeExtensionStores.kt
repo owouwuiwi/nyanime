@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package mihon.domain.extension.anime.interactor
 
 import mihon.domain.extension.anime.repository.AnimeExtensionStoreRepository

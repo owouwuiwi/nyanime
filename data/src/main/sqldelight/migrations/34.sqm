@@ -1,3 +1,4 @@
+-- Modified for Nyanime.
 DROP VIEW updatesView;
 CREATE VIEW updatesView AS
 SELECT

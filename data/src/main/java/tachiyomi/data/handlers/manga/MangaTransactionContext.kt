@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package tachiyomi.data.handlers.manga
 
 import kotlinx.coroutines.CoroutineDispatcher

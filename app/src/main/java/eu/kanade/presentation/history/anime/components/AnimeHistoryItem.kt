@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.presentation.history.anime.components
 
 import androidx.compose.foundation.clickable

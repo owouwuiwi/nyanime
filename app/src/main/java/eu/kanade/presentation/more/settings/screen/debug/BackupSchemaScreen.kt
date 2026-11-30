@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.presentation.more.settings.screen.debug
 
 import androidx.compose.foundation.layout.padding

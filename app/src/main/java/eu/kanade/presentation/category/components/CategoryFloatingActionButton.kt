@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.presentation.category.components
 
 import androidx.compose.foundation.lazy.LazyListState

@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.tachiyomi.util.episode
 
 import eu.kanade.domain.items.episode.model.applyFilters

@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package tachiyomi.data.track.manga
 
 import tachiyomi.domain.track.manga.model.MangaTrack

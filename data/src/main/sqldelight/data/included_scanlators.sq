@@ -1,0 +1,25 @@
+CREATE TABLE included_scanlators(
+    manga_id INTEGER NOT NULL REFERENCES mangas(_id) ON DELETE CASCADE,
+    scanlator TEXT NOT NULL,
+    PRIMARY KEY (manga_id, scanlator)
+);
+
+insert:
+INSERT INTO included_scanlators(manga_id, scanlator)
+VALUES (:mangaId, :scanlator);
+
+clear:
+DELETE FROM included_scanlators WHERE manga_id = :mangaId;
+
+getByMangaId:
+SELECT scanlator FROM included_scanlators WHERE manga_id = :mangaId;
+
+restoreFromExclusions:
+INSERT INTO included_scanlators(manga_id, scanlator)
+SELECT DISTINCT chapter.manga_id, coalesce(chapter.scanlator, '')
+FROM chapters AS chapter
+LEFT JOIN excluded_scanlators AS hidden
+ON chapter.manga_id = hidden.manga_id AND coalesce(chapter.scanlator, '') = hidden.scanlator
+WHERE chapter.manga_id = :mangaId
+AND chapter.manga_id IN (SELECT manga_id FROM excluded_scanlators)
+AND hidden.manga_id IS NULL;

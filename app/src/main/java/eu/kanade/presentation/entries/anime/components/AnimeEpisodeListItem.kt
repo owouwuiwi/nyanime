@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.presentation.entries.anime.components
 
 import androidx.compose.foundation.BorderStroke

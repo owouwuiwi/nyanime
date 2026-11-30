@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.presentation.track.manga
 
 import androidx.compose.foundation.text.input.TextFieldState

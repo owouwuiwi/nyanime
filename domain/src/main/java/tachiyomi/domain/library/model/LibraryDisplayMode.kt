@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package tachiyomi.domain.library.model
 
 sealed interface LibraryDisplayMode {

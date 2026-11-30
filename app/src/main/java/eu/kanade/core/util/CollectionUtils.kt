@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.core.util
 
 import androidx.compose.ui.util.fastFilter

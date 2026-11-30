@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.tachiyomi.data.track.bangumi.dto
 
 import kotlinx.serialization.EncodeDefault

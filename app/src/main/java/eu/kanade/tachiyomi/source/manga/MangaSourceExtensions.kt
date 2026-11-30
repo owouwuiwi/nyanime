@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.tachiyomi.source.manga
 
 import android.graphics.drawable.Drawable

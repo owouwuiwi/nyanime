@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.presentation.reader
 
 import androidx.compose.foundation.Canvas

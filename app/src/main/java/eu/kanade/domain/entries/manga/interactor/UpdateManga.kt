@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.domain.entries.manga.interactor
 
 import eu.kanade.domain.entries.manga.model.hasCustomCover

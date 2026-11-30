@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.tachiyomi.data.track.anilist.dto
 
 import kotlinx.serialization.SerialName

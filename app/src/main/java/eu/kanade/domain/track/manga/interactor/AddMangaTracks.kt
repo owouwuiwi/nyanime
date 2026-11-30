@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.domain.track.manga.interactor
 
 import eu.kanade.domain.track.manga.model.toDbTrack

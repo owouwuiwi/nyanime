@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.tachiyomi.extension.manga.util
 
 import android.app.Activity

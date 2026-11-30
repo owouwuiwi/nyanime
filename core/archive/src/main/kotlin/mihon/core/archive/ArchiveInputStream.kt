@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package mihon.core.archive
 
 import me.zhanghai.android.libarchive.Archive

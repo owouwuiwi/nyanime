@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 import mihon.buildlogic.Config
 import mihon.buildlogic.getBuildTime
 import mihon.buildlogic.getCommitCount

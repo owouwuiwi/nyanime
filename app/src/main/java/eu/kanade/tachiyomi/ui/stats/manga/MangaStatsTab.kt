@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.tachiyomi.ui.stats.manga
 
 import androidx.compose.runtime.Composable

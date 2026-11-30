@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package tachiyomi.data.handlers.manga
 
 import androidx.paging.PagingSource

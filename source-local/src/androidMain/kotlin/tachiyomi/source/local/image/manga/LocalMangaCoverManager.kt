@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package tachiyomi.source.local.image.manga
 
 import android.content.Context

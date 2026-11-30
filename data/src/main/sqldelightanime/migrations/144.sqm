@@ -1,3 +1,4 @@
+-- Modified for Nyanime.
 CREATE TABLE schedule_cache (
     entry_id INTEGER NOT NULL PRIMARY KEY REFERENCES animes(_id) ON DELETE CASCADE,
     reference TEXT NOT NULL,

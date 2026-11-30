@@ -1,3 +1,4 @@
+-- Modified for Nyanime.
 CREATE TABLE community_capture(enabled INTEGER NOT NULL);
 INSERT INTO community_capture VALUES(0);
 CREATE TABLE community_changes(

@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Modified for Nyanime. -->
 <resources>
     <plurals name="restore_completed_message">
         <item quantity="one">%1$s-n egin da errore %2$s-ekin</item>

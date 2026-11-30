@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.presentation.history.manga
 
 import androidx.compose.foundation.layout.PaddingValues

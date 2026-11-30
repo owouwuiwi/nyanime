@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package tachiyomi.domain.storage.service
 
 import android.content.Context

@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package tachiyomi.presentation.core.screens
 
 import androidx.compose.foundation.layout.Arrangement

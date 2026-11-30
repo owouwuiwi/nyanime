@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package tachiyomi.presentation.core.components.material
 
 import androidx.annotation.IntRange

@@ -271,11 +271,12 @@ class MangaScreenModel(
 
         screenModelScope.launchIO {
             getExcludedScanlators.subscribe(mangaId)
+                .combine(getExcludedScanlators.subscribeIncluded(mangaId), ::Pair)
                 .whileStarted()
                 .distinctUntilChanged()
-                .collectLatest { excludedScanlators ->
+                .collectLatest { (excludedScanlators, includedScanlators) ->
                     updateSuccessState {
-                        it.copy(excludedScanlators = excludedScanlators)
+                        it.copy(excludedScanlators = excludedScanlators, includedScanlators = includedScanlators)
                     }
                 }
         }
@@ -305,6 +306,7 @@ class MangaScreenModel(
             val needRefreshInfo = !manga.initialized
             val availableScanlators = getAvailableScanlators.await(mangaId)
             val excludedScanlators = getExcludedScanlators.await(mangaId)
+            val includedScanlators = getExcludedScanlators.awaitIncluded(mangaId)
             val needRefreshChapter = chapters.isEmpty() && availableScanlators.isEmpty()
 
             // Show what we have earlier
@@ -317,6 +319,7 @@ class MangaScreenModel(
                     downloadCounts = downloadCounts(manga),
                     availableScanlators = availableScanlators,
                     excludedScanlators = excludedScanlators,
+                    includedScanlators = includedScanlators,
                     isRefreshingData = needRefreshInfo || needRefreshChapter,
                     dialog = null,
                 )
@@ -1290,9 +1293,9 @@ class MangaScreenModel(
         updateSuccessState { it.copy(dialog = Dialog.Migrate(newManga = manga, oldManga = duplicate)) }
     }
 
-    fun setExcludedScanlators(excludedScanlators: Set<String>) {
+    fun setExcludedScanlators(excludedScanlators: Set<String>, includedScanlators: Set<String>) {
         screenModelScope.launchIO {
-            setExcludedScanlators.await(mangaId, excludedScanlators)
+            setExcludedScanlators.await(mangaId, excludedScanlators, includedScanlators)
         }
     }
 
@@ -1322,6 +1325,7 @@ class MangaScreenModel(
             val downloadCounts: EntryDownloadCounts = EntryDownloadCounts(),
             val dialog: Dialog? = null,
             val hasPromptedToAddBefore: Boolean = false,
+            val includedScanlators: Set<String> = emptySet(),
         ) : State {
             val hasContent: Boolean get() = chapters.isNotEmpty() || availableScanlators.isNotEmpty()
 
@@ -1365,7 +1369,7 @@ class MangaScreenModel(
             }
 
             val scanlatorFilterActive: Boolean
-                get() = availableScanlators.keys.any { it in excludedScanlators }
+                get() = includedScanlators.isNotEmpty() || excludedScanlators.isNotEmpty()
 
             val canFilterChapterGroups: Boolean
                 get() = availableScanlators.size > 1 || scanlatorFilterActive

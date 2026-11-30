@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.tachiyomi.ui.reader
 
 import nyanime.extension.internal.layerChapterUrl

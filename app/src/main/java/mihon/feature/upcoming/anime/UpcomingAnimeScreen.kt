@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package mihon.feature.upcoming.anime
 
 import androidx.compose.runtime.Composable

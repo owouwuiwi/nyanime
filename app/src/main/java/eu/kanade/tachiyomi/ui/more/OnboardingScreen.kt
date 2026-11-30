@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.tachiyomi.ui.more
 
 import androidx.activity.ComponentActivity

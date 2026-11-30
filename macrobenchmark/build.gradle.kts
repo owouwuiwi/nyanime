@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 import java.util.Properties
 
 plugins {

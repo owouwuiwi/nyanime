@@ -13,6 +13,49 @@ import java.io.File
 
 class LibraryAggregateCompatibilityTest {
     @Test
+    fun `a new group does not become the resume candidate after an existing filter is migrated`() {
+        JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY).use { db ->
+            val schema = Database.Schema.synchronous()
+            schema.create(db)
+            fun execute(sql: String) = db.execute(null, sql, 0)
+            fun nextChapter(from: String): Long? = db.executeQuery(
+                null,
+                "SELECT _id FROM $from WHERE manga_id = 1 AND read = 0 ORDER BY chapter_number LIMIT 1",
+                { cursor -> QueryResult.Value(if (cursor.next().value) cursor.getLong(0) else null) },
+                0,
+            ).value
+            fun addChapter(id: Int, number: Int, group: String, read: Int) = execute(
+                """
+                INSERT INTO chapters(_id,manga_id,url,name,scanlator,read,bookmark,last_page_read,chapter_number,source_order,date_fetch,date_upload)
+                VALUES($id,1,'/chapter/$id','Chapter $number','$group',$read,0,0,$number,0,0,0)
+                """.trimIndent(),
+            )
+
+            execute("DROP VIEW visibleChapters")
+            execute("DROP TABLE included_scanlators")
+            execute(
+                """
+                INSERT INTO mangas(_id,source,url,title,status,favorite,initialized,viewer,chapter_flags,cover_last_modified,date_added)
+                VALUES(1,73,'/title','Title',0,1,1,0,0,0,0)
+                """.trimIndent(),
+            )
+            addChapter(id = 1, number = 1, group = "Chosen", read = 1)
+            addChapter(id = 2, number = 2, group = "Chosen", read = 0)
+            addChapter(id = 3, number = 1, group = "Hidden", read = 0)
+            execute("INSERT INTO excluded_scanlators(manga_id,scanlator) VALUES(1,'Hidden')")
+            schema.migrate(db, schema.version - 1, schema.version)
+
+            addChapter(id = 4, number = 0, group = "New translation", read = 0)
+            assertEquals(2L, nextChapter("visibleChapters"))
+            assertEquals(4L, nextChapter("chapters"))
+
+            execute("DELETE FROM included_scanlators WHERE manga_id = 1")
+            execute("DELETE FROM excluded_scanlators WHERE manga_id = 1")
+            assertEquals(4L, nextChapter("visibleChapters"))
+        }
+    }
+
+    @Test
     fun `bounded library query preserves categories excluded scanlators history and season counts`() {
         listOf(false, true).forEach { anime ->
             JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY).use { db ->

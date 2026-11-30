@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 pluginManagement {
     resolutionStrategy {
         eachPlugin {

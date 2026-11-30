@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Modified for Nyanime. -->
 <resources>
     <plurals name="download_queue_summary">
         <item quantity="other">%1$s 개 남음</item>

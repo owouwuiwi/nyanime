@@ -1,3 +1,4 @@
+-- Modified for Nyanime.
 CREATE VIEW historyView AS
 SELECT
     history._id AS id,

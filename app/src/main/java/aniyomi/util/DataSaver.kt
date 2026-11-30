@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package aniyomi.util
 
 import eu.kanade.domain.source.service.SourcePreferences

@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.domain.source.manga.interactor
 
 import eu.kanade.domain.source.interactor.SetMigrateSorting

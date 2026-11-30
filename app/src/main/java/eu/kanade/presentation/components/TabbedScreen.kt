@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.presentation.components
 
 import androidx.compose.foundation.layout.Column

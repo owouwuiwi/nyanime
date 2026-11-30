@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package mihon.core.migration
 
 import io.mockk.every

@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package tachiyomi.domain.entries.manga.repository
 
 import kotlinx.coroutines.flow.Flow

@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Modified for Nyanime. -->
 <resources>
     <color name="monochrome_primary">#FFFFFF</color>
     <color name="monochrome_onPrimary">#000000</color>

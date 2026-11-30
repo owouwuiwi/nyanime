@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package tachiyomi.domain.history.manga.interactor
 
 import tachiyomi.domain.entries.manga.interactor.GetManga
@@ -5,7 +6,6 @@ import tachiyomi.domain.history.manga.repository.MangaHistoryRepository
 import tachiyomi.domain.items.chapter.interactor.GetChaptersByMangaId
 import tachiyomi.domain.items.chapter.model.Chapter
 import tachiyomi.domain.items.chapter.service.getChapterSort
-import kotlin.math.max
 
 class GetNextChapters(
     private val getChaptersByMangaId: GetChaptersByMangaId,
@@ -32,21 +32,23 @@ class GetNextChapters(
 
     suspend fun await(mangaId: Long, fromChapterId: Long, onlyUnread: Boolean = true): List<Chapter> {
         val chapters = await(mangaId, onlyUnread)
-        val currChapterIndex = chapters.indexOfFirst { it.id == fromChapterId }
-        val nextChapters = chapters.subList(max(0, currChapterIndex), chapters.size)
-
+        val fromIndex = chapters.indexOfFirst { it.id == fromChapterId }
         if (onlyUnread) {
-            return nextChapters
+            return chapters.drop(fromIndex.coerceAtLeast(0))
         }
+        if (chapters.isEmpty()) return chapters
 
-        // The "next chapter" is either:
-        // - The current chapter if it isn't completely read
-        // - The chapters after the current chapter if the current one is completely read
-        val fromChapter = chapters.getOrNull(currChapterIndex)
-        return if (fromChapter != null && !fromChapter.read) {
-            nextChapters
+        val resumeIndex = if (fromIndex >= 0) {
+            fromIndex
         } else {
-            nextChapters.drop(1)
+            // The chapter from history can belong to a group that is now hidden.
+            val visibleIndexes = chapters.withIndex().associate { (index, chapter) -> chapter.id to index }
+            val lastVisible = historyRepository.getHistoryByMangaId(mangaId)
+                .filter { it.readAt != null && it.chapterId in visibleIndexes }
+                .maxByOrNull { checkNotNull(it.readAt) }
+                ?: return chapters.dropWhile { it.read }
+            visibleIndexes.getValue(lastVisible.chapterId)
         }
+        return chapters.drop(if (chapters[resumeIndex].read) resumeIndex + 1 else resumeIndex)
     }
 }

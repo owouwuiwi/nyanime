@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package tachiyomi.domain.download.service
 
 import tachiyomi.core.common.preference.Preference

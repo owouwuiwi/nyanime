@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package mihon.core.migration.migrations
 
 import android.app.Application

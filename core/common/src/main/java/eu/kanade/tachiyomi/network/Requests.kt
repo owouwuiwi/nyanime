@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 @file:Suppress("FunctionName")
 
 package eu.kanade.tachiyomi.network

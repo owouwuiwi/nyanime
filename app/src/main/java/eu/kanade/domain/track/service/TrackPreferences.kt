@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.domain.track.service
 
 import eu.kanade.domain.track.model.AutoTrackState

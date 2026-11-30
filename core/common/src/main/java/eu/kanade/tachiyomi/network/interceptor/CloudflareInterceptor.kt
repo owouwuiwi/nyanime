@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.tachiyomi.network.interceptor
 
 import android.annotation.SuppressLint

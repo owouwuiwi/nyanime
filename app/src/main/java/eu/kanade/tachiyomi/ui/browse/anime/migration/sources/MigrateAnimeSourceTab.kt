@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.tachiyomi.ui.browse.anime.migration.sources
 
 import androidx.compose.material.icons.Icons

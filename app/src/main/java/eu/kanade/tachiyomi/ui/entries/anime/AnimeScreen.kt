@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.tachiyomi.ui.entries.anime
 
 import eu.kanade.tachiyomi.ui.entries.merge.CombinedEntriesScreen

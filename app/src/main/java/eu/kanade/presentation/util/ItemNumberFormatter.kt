@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.presentation.util
 
 import java.text.DecimalFormat

@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.presentation.theme.colorscheme
 
 import androidx.compose.material3.darkColorScheme

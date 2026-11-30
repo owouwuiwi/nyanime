@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.presentation.more
 
 import androidx.compose.animation.AnimatedContent

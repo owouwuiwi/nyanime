@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.domain.track.anime.model
 
 import tachiyomi.domain.track.anime.model.AnimeTrack

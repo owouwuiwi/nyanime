@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package tachiyomi.data.release
 
 import android.os.Build

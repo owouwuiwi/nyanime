@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.domain.items.episode.model
 
 import eu.kanade.tachiyomi.animesource.model.SEpisode

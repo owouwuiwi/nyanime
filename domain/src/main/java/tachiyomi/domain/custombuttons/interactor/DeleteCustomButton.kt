@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package tachiyomi.domain.custombuttons.interactor
 
 import logcat.LogPriority

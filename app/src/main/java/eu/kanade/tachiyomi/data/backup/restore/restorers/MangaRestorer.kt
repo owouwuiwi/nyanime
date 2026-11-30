@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.tachiyomi.data.backup.restore.restorers
 
 import eu.kanade.domain.entries.manga.interactor.UpdateManga
@@ -79,6 +80,7 @@ class MangaRestorer(
                 history = backupManga.history,
                 tracks = backupManga.tracking,
                 excludedScanlators = backupManga.excludedScanlators,
+                includedScanlators = backupManga.includedScanlators,
             )
         }
     }
@@ -279,12 +281,23 @@ class MangaRestorer(
         history: List<BackupHistory>,
         tracks: List<BackupTracking>,
         excludedScanlators: List<String>,
+        includedScanlators: List<String>,
     ): Manga {
         restoreCategories(manga, categories, backupCategories)
         restoreChapters(manga, chapters)
         restoreTracking(manga, tracks)
         restoreHistory(manga.id, history)
         restoreExcludedScanlators(manga, excludedScanlators)
+        val existingSelection = handler.awaitList { included_scanlatorsQueries.getByMangaId(manga.id) }
+        if (existingSelection.isEmpty()) {
+            handler.await {
+                if (includedScanlators.isEmpty()) {
+                    included_scanlatorsQueries.restoreFromExclusions(manga.id)
+                } else {
+                    includedScanlators.distinct().forEach { included_scanlatorsQueries.insert(manga.id, it) }
+                }
+            }
+        }
         updateManga.awaitUpdateFetchInterval(manga, now, currentFetchWindow)
         return manga
     }

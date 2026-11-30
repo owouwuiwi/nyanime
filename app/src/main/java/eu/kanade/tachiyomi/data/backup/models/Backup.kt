@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.tachiyomi.data.backup.models
 
 import eu.kanade.tachiyomi.data.track.repeat.RepeatEntry

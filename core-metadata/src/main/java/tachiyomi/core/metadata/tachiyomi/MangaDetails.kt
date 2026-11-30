@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package tachiyomi.core.metadata.tachiyomi
 
 import kotlinx.serialization.Serializable

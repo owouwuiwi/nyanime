@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package tachiyomi.domain.items.episode.service
 
 import tachiyomi.core.common.util.lang.compareToWithCollator

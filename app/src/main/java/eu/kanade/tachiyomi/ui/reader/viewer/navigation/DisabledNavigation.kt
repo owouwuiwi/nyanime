@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.tachiyomi.ui.reader.viewer.navigation
 
 import eu.kanade.tachiyomi.ui.reader.viewer.ViewerNavigation

@@ -1,3 +1,4 @@
+-- Modified for Nyanime.
 CREATE TRIGGER cloud_sync_subscription_insert AFTER INSERT ON release_subscription
 WHEN (SELECT enabled = 1 AND suppressed = 0 AND incognito = 0 FROM cloud_sync_control WHERE singleton = 1)
 AND ((SELECT source FROM mangas WHERE _id=new.entry_id) NOT IN (SELECT source FROM cloud_sync_excluded_sources))

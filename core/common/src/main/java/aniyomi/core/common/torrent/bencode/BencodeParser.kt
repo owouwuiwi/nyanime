@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package aniyomi.core.common.torrent.bencode
 
 import java.io.EOFException

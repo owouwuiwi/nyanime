@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package eu.kanade.tachiyomi.data.track.komga
 
 import eu.kanade.tachiyomi.BuildConfig

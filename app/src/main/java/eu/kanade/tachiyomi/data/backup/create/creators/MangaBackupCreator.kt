@@ -1,5 +1,7 @@
+// Modified for Nyanime.
 package eu.kanade.tachiyomi.data.backup.create.creators
 
+import app.cash.sqldelight.async.coroutines.awaitAsList
 import eu.kanade.tachiyomi.data.backup.create.BackupOptions
 import eu.kanade.tachiyomi.data.backup.models.BackupChapter
 import eu.kanade.tachiyomi.data.backup.models.BackupHistory
@@ -30,8 +32,9 @@ class MangaBackupCreator(
         // Entry for this manga
         val mangaObject = manga.toBackupManga()
 
-        mangaObject.excludedScanlators = handler.awaitList {
-            excluded_scanlatorsQueries.getExcludedScanlatorsByMangaId(manga.id)
+        handler.await(inTransaction = true) {
+            mangaObject.excludedScanlators = excluded_scanlatorsQueries.getExcludedScanlatorsByMangaId(manga.id).awaitAsList()
+            mangaObject.includedScanlators = included_scanlatorsQueries.getByMangaId(manga.id).awaitAsList()
         }
 
         if (options.chapters) {
@@ -39,7 +42,6 @@ class MangaBackupCreator(
             handler.awaitList {
                 chaptersQueries.getChaptersByMangaId(
                     mangaId = manga.id,
-                    applyScanlatorFilter = 0, // false
                     mapper = backupChapterMapper,
                 )
             }

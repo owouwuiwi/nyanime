@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 @file:Suppress("PropertyName")
 
 package eu.kanade.tachiyomi.data.database.models.manga

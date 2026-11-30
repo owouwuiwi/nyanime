@@ -1,3 +1,4 @@
+-- Modified for Nyanime.
 import eu.kanade.tachiyomi.animesource.model.AnimeUpdateStrategy;
 import eu.kanade.tachiyomi.animesource.model.FetchType;
 import kotlin.Boolean;
