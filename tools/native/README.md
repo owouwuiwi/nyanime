@@ -125,12 +125,58 @@ archive used as its baseline.
 
 ## Other native components
 
-The image decoder's original Gradle/CMake recipe and pinned codec trees are
-provided in the supplemental archive; its source index is
-[image-decoder.sources.json](image-decoder.sources.json). TorrServer includes
-`build-all.sh`, Go 1.26.4 build metadata, `go.mod`, `go.sum` and `server/vendor`.
+TorrServer includes `build-all.sh`, Go 1.26.4 build metadata, `go.mod`,
+`go.sum` and `server/vendor`.
 Use `-mod=vendor` when rebuilding its Android Go libraries. The original Android
 JNI wrapper and upstream build scripts are included.
+
+### Rebuild and replace the image decoder
+
+The image decoder links libheif and libde265 statically. The release's native
+manifest identifies the supplemental archive containing the complete decoder
+source, its original Gradle/CMake recipe and the pinned codec trees listed in
+[`image-decoder.sources.json`](image-decoder.sources.json). To rebuild it with
+a modified LGPL codec, use the archive and application source ZIP from the same
+release. The following uses Linux with JDK 17 for the decoder, Android SDK
+Platform 33, NDK `26.2.11394342`, CMake 3.22.1, Git, Patch, Python 3, Meson,
+Ninja and NASM on the host.
+
+From the extracted supplemental archive, prepare the two inputs that the
+upstream CMake recipe normally patches during its fetch. Make any desired
+codec changes under `image-decoder/deps/libheif` or `image-decoder/deps/libde265`.
+
+```sh
+cd image-decoder
+patch -d deps/lcms2 -p0 < decoder/library/src/main/cpp/lcms/lcms2.12.patch
+: > deps/libheif/gdk-pixbuf/CMakeLists.txt
+```
+
+In `decoder/library/build.gradle`, add this inside the existing
+`defaultConfig.externalNativeBuild.cmake` block. It uses the unpacked source
+trees for the native build, including any local codec changes.
+
+```groovy
+def codecs = rootProject.projectDir.toPath().resolve("../deps").normalize()
+arguments "-DFETCHCONTENT_SOURCE_DIR_LCMS2=${codecs.resolve('lcms2')}",
+    "-DFETCHCONTENT_SOURCE_DIR_LIBJPEG-TURBO=${codecs.resolve('libjpeg-turbo')}",
+    "-DFETCHCONTENT_SOURCE_DIR_LIBPNG=${codecs.resolve('libpng')}",
+    "-DFETCHCONTENT_SOURCE_DIR_LIBWEBP=${codecs.resolve('libwebp')}",
+    "-DFETCHCONTENT_SOURCE_DIR_LIBHEIF=${codecs.resolve('libheif')}",
+    "-DFETCHCONTENT_SOURCE_DIR_LIBDE265=${codecs.resolve('libde265')}",
+    "-DFETCHCONTENT_SOURCE_DIR_DAV1D=${codecs.resolve('dav1d')}",
+    "-DFETCHCONTENT_SOURCE_DIR_LIBJXL=${codecs.resolve('libjxl')}"
+```
+
+Run `sh gradlew :library:assembleRelease` from `decoder`. Copy the resulting
+`library/build/outputs/aar/library-release.aar` to `app/libs/image-decoder-local.aar`
+inside the extracted Nyanime application source. Replace
+`implementation(libs.image.decoder)` in `app/build.gradle.kts` with
+`implementation(files("libs/image-decoder-local.aar"))`. Keep the existing
+`exclude(module = "image-decoder")` on the image-view dependency so it cannot
+reintroduce the prebuilt decoder. Then follow the
+[app build instructions](../../CONTRIBUTING.md#compilare) with JDK 21.
+`./gradlew :app:assembleDebug` builds a separately installable APK under
+`it.owouwuiwi.nyanime.dev` with your local decoder and the development key.
 
 ## Publication checks
 

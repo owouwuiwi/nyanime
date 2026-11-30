@@ -41,4 +41,4 @@ Extension developers can start with the public guide and examples for video, man
 
 Nyanime builds on Animetail and the work of AniYomi, Mihon, and Tachiyomi, with fixes carried forward from AnimeNY. [Credits](docs/credits.md)
 
-The original Nyanime code is licensed under Apache 2.0. The distributed APKs include components under their own terms, including GPL and LGPL. [License](LICENSE) · [NOTICE](NOTICE) · [Licensing details](docs/licensing.md)
+Original Nyanime contributions are licensed under Apache 2.0. Nyanime distributes the APK as a combined work under GPL 3.0, with third-party terms and attributions retained. [License](LICENSE) · [NOTICE](NOTICE) · [Licensing details](docs/licensing.md)

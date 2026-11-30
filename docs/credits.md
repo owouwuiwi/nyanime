@@ -10,7 +10,7 @@ L'implementazione Compose di Nyanime è originale e non importa codice web,
 componenti o asset di Karasu.
 
 - [Animetail](https://github.com/Animetailapp/Animetail) è l'upstream diretto di Metro, Navigation 3 e della base dati. La [guida di integrazione](animetail-integration.md) collega la revisione ufficiale.
-- [AnimeNY](https://github.com/owouwuiwi/animeNY) ha contribuito correzioni conservate nello storico e nei file che le usano.
+- AnimeNY ha contribuito correzioni conservate nello storico di Nyanime e nei file che le usano. [Provenienza dell’integrazione](animetail-integration.md#provenienza-di-animeny).
 - [AniYomi](https://github.com/aniyomiorg/aniyomi): base storica video e manga,
   player, estensioni e numerose funzioni conservate.
 - [Mihon](https://github.com/mihonapp/mihon) e Tachiyomi: base del lettore,

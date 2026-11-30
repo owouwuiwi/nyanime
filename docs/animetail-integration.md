@@ -26,3 +26,10 @@ di Nyanime.
 4. Registra la revisione Animetail effettivamente integrata e aggiorna le
    attribuzioni dei componenti aggiunti. Segui la [verifica di rilascio](../AGENTS.md)
    per il commit che verrà distribuito.
+
+## Provenienza di AnimeNY
+
+L'integrazione storica di AnimeNY è registrata nel commit Nyanime
+`26817a839ea18187848f910369fdc7cfc2a78227`. Il primo genitore,
+`9f618c5119c81e6f02286ab0eefbe24c248720b8`, conserva l'ascendenza
+AnimeNY con gli autori, gli avvisi e la licenza Apache-2.0.

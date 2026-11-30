@@ -9,12 +9,10 @@ Nyanime's original application contributions are licensed under the Apache
 License, Version 2.0. The license text is provided in LICENSE. Separately
 licensed components retain their own licenses and distribution requirements.
 
-The distributed APK combines these application contributions with GPL-licensed
-native components. Distribution of the combined work is subject to the
-applicable GNU GPL version 3 requirements, in addition to the original
-licenses retained by its constituent parts. Corresponding source, build
-recipes and license texts accompany the release. This does not reassign
-copyright or remove Apache-2.0 from the original application sources.
+Nyanime distributes the APK as a combined work under the GNU General Public
+License, version 3 only (GPL-3.0-only). The original licenses and attribution
+of the constituent parts are retained. Corresponding source, build recipes
+and license texts accompany the release.
 
 Nyanime integrates the core directly from the official Animetail project. It
 retains selected AnimeNY fixes and preserves the attribution notices of its
@@ -50,6 +48,12 @@ AndroidLiquidGlass (Backdrop) 2.0.1, Copyright 2025 Kyant, and Kyant Shapes
 1.2.1, Copyright 2026 Kyant, are distributed under the Apache License,
 Version 2.0. Their license texts are bundled in app/src/main/assets/licenses
 and available in the app's open source license list.
+
+Droid Sans Fallback 2.56, digitized data copyright Google Corporation 2006,
+Apache-2.0. The mpv-android build includes the merged font produced with
+FontForge. Mozilla NSS certificate data retains MPL-2.0 and is distributed
+in curl's unmodified 2024-11-26 PEM conversion. Their full attribution and
+source references are available in the supplemental third-party notices.
 
 Room lounge and bounded connection-recovery design inspired by Piik,
 Copyright (c) 2026 TNTcraft and Piik contributors, MIT License. Its desktop

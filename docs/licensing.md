@@ -25,14 +25,12 @@ Il [driver AndroidX per SQLDelight 0.2.2](https://github.com/eygraber/sqldelight
 SQLite è [di pubblico dominio](https://sqlite.org/copyright.html). L'inventario e i testi
 delle licenze sono consultabili offline nell'app.
 
-Apache 2.0 non sostituisce le licenze dei componenti inclusi nell'APK. In
-particolare, le build che incorporano componenti GPL o LGPL devono rispettare
-anche quelle licenze: avvisi, testi delle licenze, sorgenti corrispondenti,
-patch e informazioni di compilazione o ricollegamento applicabili.
-
-La distribuzione di un'opera combinata deve rispettare le condizioni dei
-componenti collegati. La licenza Apache delle parti originali non rende una
-build GPL una distribuzione esclusivamente Apache.
+L'APK ufficiale è distribuito come opera combinata sotto
+[GPL-3.0-only](../app/src/main/assets/licenses/GPL-3.0.txt), anche per
+l'integrazione del sottosistema grafico di FLOW. Le condizioni Apache 2.0
+restano disponibili per i contributi originali pubblicati separatamente.
+Le singole parti conservano anche le proprie licenze e attribuzioni. Per le
+librerie LGPL incluse, consulta le [istruzioni di ricompilazione e sostituzione](../tools/native/README.md#rebuild-and-replace-the-image-decoder).
 
 ## Materiali da accompagnare a ogni release
 
@@ -51,8 +49,12 @@ Dalla 0.42.0.2 ogni release include il manifesto nativo, che identifica gli
 archivi `Nyanime-Native-<versione>-*.tar.gz` con URL pubblici e SHA-256.
 Se i binari nativi non cambiano, il manifesto riutilizza gli archivi immutabili
 già pubblicati: non è necessario duplicarli sotto ogni nuova versione dell'app.
-Il player e i sorgenti supplementari correnti provengono dalla 0.42.0.2;
-l'archivio WebRTC dalla 0.47.0.2. La corrispondenza va controllata rispetto agli APK.
+Il player di base proviene dalla 0.42.0.2 e WebRTC dalla 0.47.0.2. Il
+manifesto di ciascuna release indica le revisioni e gli archivi supplementari
+da usare per ricostruire gli APK di quella versione, comprese eventuali
+patch native successive. Per esempio, il manifesto della 0.84.1.4 punta
+all'archivio supplementare della 0.82.0.0 e agli aggiornamenti di HLS, del
+clock del player e di SQLite.
 Il codice originale, i testi upstream e le istruzioni per creare una propria
 build rimangono disponibili senza registrazione. I binari GPL sono distribuiti
 con i sorgenti corrispondenti; i componenti permissivi precompilati conservano
@@ -76,6 +78,10 @@ a una licenza permissiva. La schermata delle licenze e un rapporto automatico
 non sostituiscono la verifica dei sorgenti corrispondenti.
 
 ## Inventario e testi consultabili offline
+
+Gli [avvisi integrativi della 0.84.1.4](third-party-notices/) raccolgono
+i testi originali di alcune dipendenze e degli asset del player per quella
+versione distribuita.
 
 In **Altro → Info → Licenze open source** sono disponibili l'inventario
 Java/Kotlin e i testi dei componenti inclusi direttamente: player, shader,
@@ -143,13 +149,12 @@ License, Version 2.0. Copyright (c) 2026 owouwuiwi and Nyanime contributors.
 This notice covers each contributor's original work only; it does not transfer
 ownership of inherited code, dependencies, third-party artwork or data.
 
-The binding license text is provided in LICENSE. NOTICE preserves project
-attributions. Separately licensed components retain their own conditions.
-GPL/LGPL binary distribution obligations include the applicable license texts
-and corresponding source, modifications and build/relinking information.
-An Apache-licensed application component does not override those obligations.
-Source access must identify the actual distributed revision and remain
-available to recipients. Production signing secrets are not published.
+The official APK is licensed as a combined work under GPL-3.0-only. The
+original contributions remain available under Apache-2.0, and each component
+retains its own license and attribution. NOTICE identifies the upstream
+work. Each release identifies its corresponding source, patches and build
+recipes. See the [native build guide](../tools/native/README.md) for
+instructions on rebuilding components and replacing the LGPL image codecs.
 
 ## Integrazione ordinaria 0.49.0.0
 
