@@ -9,11 +9,11 @@ Le vecchie revisioni `rNNNN` restano riconosciute dal sistema OTA. Gli hash qui 
 identificano modifiche nel repository, non garantiscono che ogni commit sia stato
 distribuito come APK.
 
-## 30 novembre 2026 — 0.84.1.3
+## 30 novembre 2026 — 0.84.1.4
 
 ### Interfaccia
 
-- Durante il movimento della goccia, la rifrazione ai bordi riprende le icone della barra in basso. Le icone restano nitide in primo piano e il vetro della barra continua a mostrare lo sfondo.
+- Al tocco e durante il movimento della goccia, la rifrazione ai bordi riprende le icone della barra in basso. Il riflesso compare gradualmente e sfuma più lentamente quando la goccia si ferma. Le icone restano nitide in primo piano.
 
 ### Prestazioni
 

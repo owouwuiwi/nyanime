@@ -126,6 +126,8 @@ private const val LANDING_EDGE_OVERTRAVEL_IN_TABS = .05f
 private const val EXPANSION_ARRIVAL_TOLERANCE_IN_TABS = .085f
 private const val RAIL_EXPANSION_MILLIS = 190
 private const val EXPANDED_CONTENT_FADE_MILLIS = 110
+private const val ICON_REFLECTION_ENTER_MILLIS = 150
+private const val ICON_REFLECTION_EXIT_MILLIS = 240
 private const val RELEASE_LOOK_AHEAD_SECONDS = .08f
 private const val MAX_RELEASE_TRAVEL_IN_TABS = .45f
 private const val RESTING_HIGHLIGHT_OPACITY = .81f
@@ -336,6 +338,7 @@ fun FloatingNavigationItems(
             if (elasticMotion) direction * travel.value.stretch * (1f - expansion.value) else 0f
         }
     }
+    val touched by remember { derivedStateOf { !tabsLocked && (pressedIndex != null || dragPosition != null) } }
     val iconLayers = if (refractionEnabled && elasticMotion && items.any { it.icon != null }) {
         items.map { item ->
             key(item.testTag) { if (item.icon != null) rememberLayerBackdrop() else null }
@@ -344,15 +347,28 @@ fun FloatingNavigationItems(
         emptyList()
     }
     val reflectedIcons = if (iconLayers.isNotEmpty()) {
-        val icons = rememberCombinedBackdrop(*iconLayers.filterNotNull().toTypedArray())
+        val glyphLayers = remember(iconLayers) { iconLayers.filterNotNull() }
+        val icons = rememberCombinedBackdrop(*glyphLayers.toTypedArray())
+        val reflecting by remember { derivedStateOf { touched || stretch.value != 0f } }
+        val opacity = animateFloatAsState(
+            targetValue = if (reflecting) 1f else 0f,
+            animationSpec = tween(
+                if (reflecting) ICON_REFLECTION_ENTER_MILLIS else ICON_REFLECTION_EXIT_MILLIS,
+                easing = FastOutSlowInEasing,
+            ),
+            label = "navigationIconReflection",
+        )
         rememberBackdrop(icons) { drawIcons ->
-            // The shader bends the edge pixels. The sharp glyph is drawn in front of the lens.
-            if (stretch.value != 0f) drawIcons()
+            val alpha = opacity.value * (1f - expansion.value)
+            if (alpha > 0f) {
+                // Apply opacity only to the sampled glyphs; their foreground copy stays sharp.
+                glyphLayers.forEach { it.graphicsLayer.alpha = alpha }
+                drawIcons()
+            }
         }
     } else {
         null
     }
-    val touched by remember { derivedStateOf { !tabsLocked && (pressedIndex != null || dragPosition != null) } }
     val lift = rememberSelectorLift(touched, elasticMotion, stretch)
     val press = if (tabsLocked) Modifier else Modifier.pointerInput(step, direction, items.size) {
         if (step <= 0f) return@pointerInput
