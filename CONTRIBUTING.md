@@ -1,9 +1,29 @@
 # Contribuire a Nyanime
 
-Nyanime è sviluppato in Kotlin e Jetpack Compose. Integra il core di Animetail
-attraverso AnimeNY e conserva la compatibilità con i dati Nyanime. Le modifiche,
+Nyanime è sviluppato in Kotlin e Jetpack Compose. Integra direttamente il core di
+Animetail e conserva le correzioni riprese da AnimeNY. Le modifiche,
 la documentazione e le segnalazioni vanno gestite in questo repository, secondo
 il [codice di condotta](CODE_OF_CONDUCT.md).
+
+## Primi passi nel codice
+
+1. Parti da [`MainActivity`](app/src/main/java/eu/kanade/tachiyomi/ui/main/MainActivity.kt)
+   per vedere come si apre l'app. [`HomeScreen`](app/src/main/java/eu/kanade/tachiyomi/ui/home/HomeScreen.kt)
+   ospita le destinazioni della barra e passa alla schermata selezionata.
+2. Segui un percorso piccolo, per esempio **Libreria → Anime**. Apri
+   [`LibrariesTab`](app/src/main/java/eu/kanade/tachiyomi/ui/library/LibrariesTab.kt)
+   e poi [`AnimeLibraryScreenModel`](app/src/main/java/eu/kanade/tachiyomi/ui/library/anime/AnimeLibraryScreenModel.kt).
+   La schermata legge lo stato e mostra le righe. Lo screen model raccoglie e prepara i dati.
+3. Apri [`LibraryShelfStatus`](app/src/main/java/eu/kanade/tachiyomi/ui/library/LibraryShelfStatus.kt)
+   insieme a [`LibraryShelfStatusTest`](app/src/test/java/eu/kanade/tachiyomi/ui/library/LibraryShelfStatusTest.kt).
+   È un esempio breve per capire come i dati delle uscite diventano informazioni
+   visibili in Libreria. Le fixture dei test mostrano quali risultati aspettarsi.
+
+Per provare quel test su Windows, segui [la configurazione dell'ambiente](#preparare-lambiente)
+e usa `.\gradlew.bat :app:testDebugUnitTest --tests eu.kanade.tachiyomi.ui.library.LibraryShelfStatusTest`.
+Su Linux e macOS usa `./gradlew` con gli stessi argomenti.
+Se hai accesso al repository sorgente, parti da una [good first issue](https://github.com/owouwuiwi/nyanime-source/labels/good%20first%20issue)
+e annota nell'issue i passaggi provati e il risultato.
 
 ## Segnalazioni e proposte
 
@@ -30,11 +50,9 @@ Non occorre indirizzare gli utenti al supporto AniYomi per funzioni di Nyanime.
 
 ## Creare un'estensione
 
-Il [template pubblico delle estensioni](https://github.com/owouwuiwi/nyanime-extension-template)
-offre un'unica [guida completa in inglese](https://owouwuiwi.github.io/example/guide/)
-con API, esempi, categorie Home, compilazione, firma, installazione e verifica.
-Include esempi video, manga, notizie e TV, SDK corrispondente,
-strumenti di firma, test e contenuti dimostrativi originali.
+La [guida alle estensioni](https://owouwuiwi.github.io/example/guide/) descrive API,
+categorie Home, compilazione, firma, installazione e verifica.
+Include esempi video, manga, notizie e TV.
 
 Le estensioni dichiarano categorie e sezioni Home tramite contratti pubblici;
 l'app non deduce categorie dal nome di una fonte. Endpoint, selettori e parser
@@ -50,8 +68,9 @@ e il wrapper Gradle incluso. Le versioni correnti sono definite in
 | Componente | Configurazione |
 | --- | --- |
 | Android minimo | API 26, Android 8.0 |
-| Compile/target SDK | API 36 |
-| Build Tools | 35.0.1 |
+| Compile SDK | API 37 |
+| Target SDK | API 36 |
+| Build Tools | 36.0.0 |
 | NDK dell'app | 27.1.12297006 |
 | Java/Kotlin JVM | 17 |
 
