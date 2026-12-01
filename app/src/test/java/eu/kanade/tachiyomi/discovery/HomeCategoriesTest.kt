@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.discovery
 
 import eu.kanade.presentation.discovery.HomeCategories
-import eu.kanade.presentation.discovery.categoryPages
+import it.lorelore.nyanime.presentation.main.categoryPages
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test

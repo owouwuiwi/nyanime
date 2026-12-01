@@ -42,7 +42,7 @@ import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.AppBarActions
 import eu.kanade.presentation.components.DropdownMenu
 import eu.kanade.presentation.components.MediaGlassSelector
-import eu.kanade.presentation.components.MediaSelectorPalette
+import it.lorelore.nyanime.presentation.main.MediaSelectorPalette
 import eu.kanade.presentation.components.NestedMenuItem
 import eu.kanade.presentation.more.settings.widget.UltraQueueContent
 import eu.kanade.presentation.motion.appMotionEnabled

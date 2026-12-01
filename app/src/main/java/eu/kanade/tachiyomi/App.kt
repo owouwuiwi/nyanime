@@ -33,6 +33,7 @@ import eu.kanade.tachiyomi.data.coil.MangaCoverFetcher
 import eu.kanade.tachiyomi.data.coil.MangaCoverKeyer
 import eu.kanade.tachiyomi.data.coil.MangaKeyer
 import eu.kanade.tachiyomi.data.coil.TachiyomiImageDecoder
+import eu.kanade.tachiyomi.data.coil.artworkDiskCache
 import eu.kanade.tachiyomi.data.library.anime.AnimeLibraryUpdateJob
 import eu.kanade.tachiyomi.data.notification.Notifications
 import eu.kanade.tachiyomi.data.track.LibraryAutoTracking
@@ -293,6 +294,7 @@ internal class App : Application(), DefaultLifecycleObserver, SingletonImageLoad
 
     override fun newImageLoader(context: Context): ImageLoader {
         return ImageLoader.Builder(this).apply {
+            diskCache { artworkDiskCache(context) }
             val callFactoryLazy = lazy { graph.networkHelper.client }
             components {
                 add(it.lorelore.nyanime.novel.ui.NovelCoverMapper())

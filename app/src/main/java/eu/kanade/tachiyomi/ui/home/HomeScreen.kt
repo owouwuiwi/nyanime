@@ -10,11 +10,13 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
@@ -41,6 +43,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -50,6 +53,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -58,20 +62,25 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
 import eu.kanade.presentation.navigation.rememberScreenModel
@@ -154,6 +163,7 @@ import uy.kohesive.injekt.api.get
 import uy.kohesive.injekt.injectLazy
 
 val LocalFloatingNavigationInset = compositionLocalOf { 0.dp }
+internal val LocalSearchFooterInset = compositionLocalOf<(() -> Dp)?> { null }
 
 internal val LocalSelectHomeTab =
     compositionLocalOf<(eu.kanade.presentation.util.Tab) -> Unit> { {} }
@@ -293,16 +303,13 @@ object HomeScreen : Screen() {
                         null
                     }
                     val liveGlass = contentBackdrop != null
-                    BoxWithConstraints(Modifier.fillMaxSize()) {
-                        val compactNavigation =
-                            maxWidth - 24.dp < 350.dp || LocalDensity.current.fontScale > 1.3f
-                        val systemNavigationInset =
-                            with(LocalDensity.current) {
-                                WindowInsets.navigationBars.getBottom(this).toDp()
-                            }
+                    val density = LocalDensity.current
+                    val windowWidth = with(density) { LocalWindowInfo.current.containerSize.width.toDp() }
+                    Box(Modifier.fillMaxSize()) {
+                        val compactNavigation = windowWidth - 24.dp < 350.dp || density.fontScale > 1.3f
+                        val systemNavigationInset = with(density) { WindowInsets.navigationBars.getBottom(this).toDp() }
                         val measuredSearchFooter = remember(searching) { mutableStateOf(0.dp) }
                         var auxiliaryFooterHeight by remember { mutableStateOf(0.dp) }
-                        val density = LocalDensity.current
                         var measuredHeader by remember { mutableStateOf(0.dp) }
                         val headerInset =
                             measuredHeader.takeIf { it > 0.dp }
@@ -312,13 +319,17 @@ object HomeScreen : Screen() {
                         val showHeader =
                             modern && (tabNavigator.current == DiscoveryTab || searching)
                         var moreComposed by remember { mutableStateOf(false) }
+                        var searchComposed by remember { mutableStateOf(false) }
                         // Keep the visited Home viewport; most tabs lead back to it.
                         val retainDiscovery = liveGlass && !(searching && newsSearch) &&
                             (discoverySelected || discoveryComposed)
                         val retainMore = liveGlass && (moreSelected || moreComposed && discoverySelected)
+                        val retainSearch = liveGlass && !newsSearch &&
+                            (searching || searchComposed && discoverySelected)
                         SideEffect {
                             discoveryComposed = retainDiscovery
                             moreComposed = retainMore
+                            searchComposed = retainSearch
                         }
                         val floatingInset =
                             if (modern && showNavigation) {
@@ -328,34 +339,27 @@ object HomeScreen : Screen() {
                             } else {
                                 0.dp
                             }
-                        Scaffold(
-                            modifier = Modifier.semantics { testTagsAsResourceId = true },
-                            startBar = {
-                                if (isTabletUi()) {
-                                    NavigationRail(
-                                        modifier = Modifier.posterForeground(zIndex = 3f),
-                                    ) {
-                                        navStyle.visibleTabs.fastForEach {
-                                            NavigationRailItem(it)
-                                        }
-                                    }
-                                }
-                            },
-                            bottomBar = {
-                                if (!modern || !showNavigation) {
-                                    HomeBottomControls(
-                                        showNavigation,
-                                        false,
-                                        motion,
-                                        tabNavigator.current,
-                                        navStyle.visibleTabs,
-                                        ownsMiniControllers = activeHome,
-                                        imeVisible = imeVisible,
-                                    )
-                                }
-                            },
-                            contentWindowInsets = WindowInsets(0),
-                        ) { contentPadding ->
+                        val searchFooterInset = remember(measuredSearchFooter, floatingInset) {
+                            { measuredSearchFooter.value.takeIf { it > 0.dp } ?: floatingInset }
+                        }
+                        val phoneDock = modern && showNavigation && !isTabletUi()
+                        val dock: @Composable (Modifier) -> Unit = { dockModifier ->
+                            HomeBottomControls(
+                                showNavigation,
+                                true,
+                                motion,
+                                tabNavigator.current,
+                                navStyle.visibleTabs,
+                                ownsMiniControllers = activeHome,
+                                imeVisible = imeVisible,
+                                backdrop = contentBackdrop,
+                                onAuxiliaryHeightChanged = { height ->
+                                    auxiliaryFooterHeight = with(density) { height.toDp() }
+                                },
+                                modifier = dockModifier,
+                            )
+                        }
+                        val body: @Composable (PaddingValues, () -> Dp) -> Unit = { contentPadding, footerInset ->
                             Box(
                                 modifier =
                                 Modifier.fillMaxSize()
@@ -368,11 +372,8 @@ object HomeScreen : Screen() {
                                         CompositionLocalProvider(
                                             LocalHomeContentActive provides active,
                                             LocalHomeLiveGlass provides liveGlass,
-                                            LocalFloatingNavigationInset provides if (pinned) {
-                                                measuredSearchFooter.value.takeIf { height -> height > 0.dp } ?: floatingInset
-                                            } else {
-                                                floatingInset
-                                            },
+                                            LocalFloatingNavigationInset provides floatingInset,
+                                            LocalSearchFooterInset provides if (pinned) footerInset else null,
                                             LocalHomeContinuity provides
                                                 if (modern) continuity else null,
                                             LocalHomeLogoInset provides
@@ -414,8 +415,12 @@ object HomeScreen : Screen() {
                                     if (retainMore) {
                                         showTab(MoreTab, moreSelected, if (moreSelected) Modifier else unplaced)
                                     }
+                                    if (retainSearch) {
+                                        showTab(UnifiedSearchTab, searching, if (searching) Modifier else unplaced)
+                                    }
                                     when {
-                                        retainDiscovery && discoverySelected || retainMore && moreSelected -> Unit
+                                        retainDiscovery && discoverySelected ||
+                                            retainMore && moreSelected || retainSearch && searching -> Unit
                                         liveGlass -> showTab(tabNavigator.current, true, Modifier)
                                         else -> AnimatedContent(
                                             targetState = tabNavigator.current,
@@ -457,24 +462,47 @@ object HomeScreen : Screen() {
                                 }
                             }
                         }
-                        if (modern && showNavigation) {
-                            HomeBottomControls(
-                                showNavigation,
-                                true,
-                                motion,
-                                tabNavigator.current,
-                                navStyle.visibleTabs,
-                                ownsMiniControllers = activeHome,
-                                imeVisible = imeVisible,
-                                backdrop = contentBackdrop,
-                                onAuxiliaryHeightChanged = { height ->
-                                    auxiliaryFooterHeight = with(density) { height.toDp() }
+                        val semantics = Modifier.semantics { testTagsAsResourceId = true }
+                        if (phoneDock) {
+                            HomePhoneDockLayout(
+                                modifier = semantics,
+                                fallbackInset = floatingInset,
+                                dock = { dock(Modifier) },
+                            ) { inset ->
+                                body(PaddingValues(0.dp), inset)
+                            }
+                        } else {
+                            Scaffold(
+                                modifier = semantics,
+                                startBar = {
+                                    if (isTabletUi()) {
+                                        NavigationRail(modifier = Modifier.posterForeground(zIndex = 3f)) {
+                                            navStyle.visibleTabs.fastForEach { NavigationRailItem(it) }
+                                        }
+                                    }
                                 },
-                                modifier =
-                                Modifier.align(Alignment.BottomCenter).onSizeChanged {
-                                    if (searching) measuredSearchFooter.value = with(density) { it.height.toDp() }
+                                bottomBar = {
+                                    if (!modern || !showNavigation) {
+                                        HomeBottomControls(
+                                            showNavigation,
+                                            false,
+                                            motion,
+                                            tabNavigator.current,
+                                            navStyle.visibleTabs,
+                                            ownsMiniControllers = activeHome,
+                                            imeVisible = imeVisible,
+                                        )
+                                    }
                                 },
-                            )
+                                contentWindowInsets = WindowInsets(0),
+                            ) { padding -> body(padding, searchFooterInset) }
+                            if (modern && showNavigation) {
+                                dock(
+                                    Modifier.align(Alignment.BottomCenter).onSizeChanged {
+                                        if (searching) measuredSearchFooter.value = with(density) { it.height.toDp() }
+                                    },
+                                )
+                            }
                         }
                         NotificationAccessEdgeGlow(
                             visible =
@@ -545,6 +573,37 @@ object HomeScreen : Screen() {
                             navigator.push(DownloadsTab)
                         }
                     }
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun HomePhoneDockLayout(
+        modifier: Modifier,
+        fallbackInset: Dp,
+        dock: @Composable () -> Unit,
+        body: @Composable (() -> Dp) -> Unit,
+    ) {
+        val density = LocalDensity.current
+        val dockHeight = remember { mutableIntStateOf(0) }
+        val readInset = remember(density, fallbackInset) {
+            { with(density) { dockHeight.intValue.toDp() }.takeIf { it > 0.dp } ?: fallbackInset }
+        }
+        Surface(modifier = modifier, color = MaterialTheme.colorScheme.background) {
+            Layout(content = {
+                body(readInset)
+                dock()
+            }) { (page, footer), constraints ->
+                val width = constraints.maxWidth
+                val height = constraints.maxHeight
+                // The page reads the dock height, including the IME inset, during this measure pass.
+                val measuredFooter = footer.measure(Constraints(maxWidth = width, maxHeight = height))
+                dockHeight.intValue = measuredFooter.height
+                val measuredPage = page.measure(Constraints.fixed(width, height))
+                layout(width, height) {
+                    measuredPage.placeRelative(0, 0)
+                    measuredFooter.placeRelative(0, height - measuredFooter.height)
                 }
             }
         }
@@ -676,15 +735,19 @@ object HomeScreen : Screen() {
                     Column {
                         AnimatedVisibility(
                             visible = searching,
+                            // Keep the search viewport's footer height stable while the filters slide in.
+                            modifier = Modifier.clipToBounds(),
                             enter =
                             fadeIn(tween(if (motion) ModernMotion.PAGE_MILLIS else 0)) +
-                                expandVertically(
+                                slideInVertically(
                                     tween(if (motion) ModernMotion.RESIZE_MILLIS else 0),
+                                    initialOffsetY = { it },
                                 ),
                             exit =
                             fadeOut(tween(if (motion) ModernMotion.EXIT_MILLIS else 0)) +
-                                shrinkVertically(
+                                slideOutVertically(
                                     tween(if (motion) ModernMotion.RESIZE_MILLIS else 0),
+                                    targetOffsetY = { it },
                                 ),
                         ) {
                             Box(

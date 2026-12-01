@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.ui.search
 
 import eu.kanade.tachiyomi.data.discovery.MangaGenreLabels
 import eu.kanade.tachiyomi.data.discovery.MangaHomeItem
+import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
@@ -14,6 +15,27 @@ import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.domain.search.SearchMedium
 
 class UnifiedSearchPolicyTest {
+    @Test
+    fun emptySearchRendersTheCurrentQueryAndLoadingStateImmediately() {
+        val search = UnifiedSearchState(
+            open = true,
+            initializing = false,
+            input = "  Example title ",
+            query = "Example title",
+            selectedGenres = setOf("adventure"),
+            preparing = true,
+            scrollRevision = 4,
+        )
+
+        val result = search.presentResults().view
+        assertEquals(true, result.cards.isEmpty())
+        assertEquals("Example title", result.queryLabel)
+        assertEquals(4, result.scrollRevision)
+        assertEquals(true, result.loading)
+        assertEquals(false, result.exploring)
+        assertEquals(true, result.genreFiltersActive)
+    }
+
     @Test
     fun homeMangaAliasesRemainAvailableAfterConversionToLocalEntries() {
         val manga = Manga.create().copy(id = 9, source = 1, title = "Primary title", url = "/item")
@@ -133,6 +155,30 @@ class UnifiedSearchPolicyTest {
             scoped.copy(category = "video", genres = genres, selectedGenres = setOf(genres.first().key)).eligible,
         )
         assertEquals(listOf(primary, secondary, manga, native), scoped.copy(selectedExtensions = emptySet()).eligible)
+    }
+
+    @Test
+    fun preparedRequestsKeepTheSameScopeAndChooseTheFirstEligiblePrivateSource() = runBlocking {
+        val firstPrivate = video.copy(source = 10L, extension = "enabled")
+        val secondPrivate = video.copy(key = "video:11", source = 11L, extension = "enabled")
+        val outside = native.copy(source = 12L, extension = "disabled")
+        val live = video.copy(key = "tv:2", source = 13L, tv = true, extension = "enabled")
+        val state = UnifiedSearchState(
+            routes = listOf(outside, firstPrivate, secondPrivate, live),
+            selectedExtensions = setOf("enabled"),
+        )
+
+        val checked = mutableListOf<Long>()
+        val planned = SearchRequests.prepare(state) { _, source ->
+            checked += source
+            true
+        }
+
+        assertEquals(state.eligible, planned.routes)
+        assertEquals(listOf(10L), checked)
+        assertEquals(10L, planned.privateSources[SearchMedium.VIDEO])
+        assertEquals(UnifiedSearchFilters.request(firstPrivate, emptyList()), planned.byRoute[firstPrivate.key])
+        assertEquals(UnifiedSearchFilters.request(live, emptyList()), planned.byRoute[live.key])
     }
 
     @Test

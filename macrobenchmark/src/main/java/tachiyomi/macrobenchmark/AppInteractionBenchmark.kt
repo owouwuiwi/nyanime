@@ -37,6 +37,19 @@ class AppInteractionBenchmark {
         switchLibraryMedia()
     }
 
+    @Test fun unifiedSearchNavigation() = measure(setup = { openTab("discovery") }) {
+        openUnifiedSearch()
+        closeUnifiedSearch()
+    }
+
+    @Test fun unifiedSearchTyping() = measure(setup = {
+        openTab("discovery")
+        openUnifiedSearch()
+    }) {
+        typeUnifiedSearch()
+        closeUnifiedSearch()
+    }
+
     private fun measure(
         setup: MacrobenchmarkScope.() -> Unit,
         interaction: MacrobenchmarkScope.() -> Unit = { scrollContent() },

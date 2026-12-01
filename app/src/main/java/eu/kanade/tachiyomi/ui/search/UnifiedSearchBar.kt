@@ -48,9 +48,9 @@ import uy.kohesive.injekt.api.get
 
 @Composable
 fun UnifiedSearchBar(model: UnifiedSearchScreenModel, compact: Boolean, onClose: () -> Unit, onBrowse: () -> Unit) {
-    val state by model.state.collectAsState()
+    val input by model.searchInput.collectAsState(initial = model.state.value.input)
     UnifiedSearchQueryBar(
-        state.input,
+        input,
         model::edit,
         model::submit,
         compact,

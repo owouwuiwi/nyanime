@@ -158,6 +158,33 @@ fun MacrobenchmarkScope.openReader() {
     device.waitForIdle()
 }
 
+fun MacrobenchmarkScope.openUnifiedSearch() {
+    selectBottomTab(device, "search")
+    if (!device.waitForFresh(By.res("content_search"), 10_000) ||
+        !device.waitForFresh(By.clazz("android.widget.EditText"), 10_000)
+    ) {
+        failJourney(device, "Unified Search did not open")
+    }
+}
+
+fun MacrobenchmarkScope.typeUnifiedSearch() {
+    val input = By.clazz("android.widget.EditText")
+    for (prefix in listOf("B", "Ben", "Benchmark")) {
+        val field = device.findObject(input) ?: failJourney(device, "Search field disappeared while typing")
+        field.text = prefix
+        if (!device.waitForFresh(By.clazz("android.widget.EditText").text(prefix), 3_000)) {
+            failJourney(device, "Search field did not accept the query")
+        }
+    }
+}
+
+fun MacrobenchmarkScope.closeUnifiedSearch() {
+    clickFresh(device, By.desc(Pattern.compile("Close search|Chiudi ricerca")))
+    if (!device.waitForFresh(By.res("content_search"), 10_000, exists = false)) {
+        failJourney(device, "Unified Search did not close")
+    }
+}
+
 fun librarySearch(device: UiDevice) {
     val library = By.res("content_libraries")
     val action = By.desc(Pattern.compile("Search your library|Cerca nella libreria")).hasAncestor(library)
@@ -195,6 +222,9 @@ fun MacrobenchmarkScope.coreJourneys() {
     startMainActivity()
     scrollContent()
     switchBottomNavigation()
+    openUnifiedSearch()
+    typeUnifiedSearch()
+    closeUnifiedSearch()
     openTab("libraries")
     switchLibraryMedia()
     openTab("library_anime")

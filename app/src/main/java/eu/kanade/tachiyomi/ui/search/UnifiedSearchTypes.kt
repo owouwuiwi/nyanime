@@ -338,10 +338,12 @@ data class UnifiedSearchSelection(
             categories: Set<String?>,
             routes: List<UnifiedSearchRoute>,
             initializing: Boolean,
+            genresForScope: (String?) -> List<UnifiedSearchGenre> = { scope ->
+                UnifiedSearchFilters.genres(routes.filter { scope == null || it.category == scope })
+            },
         ): UnifiedSearchSelection {
             val scope = category?.takeIf { it.isNotBlank() && (initializing || it in categories) }
-            val genres =
-                UnifiedSearchFilters.genres(routes.filter { scope == null || it.category == scope })
+            val genres = genresForScope(scope)
             val kept =
                 if (initializing) selected else selected.intersect(genres.map { it.key }.toSet())
             return UnifiedSearchSelection(scope, genres, kept)

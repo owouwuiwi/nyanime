@@ -435,6 +435,7 @@ dependencies {
     implementation(projects.domain)
     implementation(projects.presentationCore)
     implementation(projects.presentationDesign)
+    implementation(projects.presentationMain)
     implementation(projects.presentationWidget)
 
     // Compose

@@ -42,12 +42,12 @@ import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
+import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.navigation.rememberScreenModel
 import eu.kanade.presentation.navigation.LocalNavigator
 import eu.kanade.presentation.navigation.Navigator
 import eu.kanade.presentation.navigation.currentOrThrow
 import eu.kanade.presentation.navigation.TabOptions
-import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.discovery.CatalogRow
 import eu.kanade.presentation.discovery.ContinueWatchingRow
 import eu.kanade.presentation.discovery.DiscoveryHomeHeader
@@ -92,7 +92,6 @@ import tachiyomi.domain.discovery.CatalogAnime
 import tachiyomi.domain.discovery.CatalogFailureReason
 import tachiyomi.domain.discovery.CatalogFeed
 import tachiyomi.domain.discovery.SectionState
-import tachiyomi.domain.discovery.SourceHomeGroup
 import tachiyomi.domain.entries.anime.model.asAnimeCover
 import tachiyomi.domain.source.anime.interactor.GetRemoteAnime
 import tachiyomi.presentation.core.components.material.PullRefresh
@@ -121,7 +120,6 @@ data object DiscoveryTab : Tab {
     @Composable
     override fun Content() {
         val model = rememberScreenModel { DiscoveryHomeScreenModel() }
-        val availability by model.state.collectAsState()
         var selected by
             rememberSaveable(
                 stateSaver =
@@ -132,72 +130,19 @@ data object DiscoveryTab : Tab {
             ) {
                 mutableStateOf<String?>(null)
             }
-        val mangaListing by model.mangaListing.collectAsState()
-        val newsModel = requireNotNull(eu.kanade.tachiyomi.ui.news.LocalNewsModel.current)
-        val newsExtensions by newsModel.repository.registry.state.collectAsState()
-        val hasNews = newsExtensions.any { it.source != null }
-        val tvServices = remember { Injekt.get<eu.kanade.tachiyomi.data.tv.TvServices>() }
-        val tvSources by tvServices.registry.state.collectAsState()
-        val tvInitialized by tvServices.initialized.collectAsState()
-        val hasTv = tvSources.isNotEmpty()
-        val newsTitle =
-            androidx.compose.ui.res.stringResource(eu.kanade.tachiyomi.R.string.news_title)
-        val tvTitle = androidx.compose.ui.res.stringResource(eu.kanade.tachiyomi.R.string.tv_title)
-        val novelTitle =
-            androidx.compose.ui.res.stringResource(eu.kanade.tachiyomi.R.string.novel_library)
-        val localNovels by model.localNovels.collectAsState()
-        val novelSources = remember { Injekt.get<it.lorelore.nyanime.novel.source.NovelSources>() }
-        val novelAvailable by novelSources.available().collectAsState()
-        val hasNovels = localNovels == true || novelAvailable
-        val headerHomes =
-            remember(
-                availability.homes,
-                mangaListing,
-                hasNews,
-                newsTitle,
-                hasTv,
-                tvTitle,
-                hasNovels,
-                novelTitle,
-            ) {
-                availability.homes +
-                    MangaHomeCategories.groups(mangaListing) +
-                    (
-                        if (hasNews) {
-                            listOf(SourceHomeGroup(NEWS_CATEGORY, newsTitle, emptyList()))
-                        } else {
-                            emptyList()
-                        }
-                        ) +
-                    (
-                        if (hasTv) {
-                            listOf(SourceHomeGroup(TV_CATEGORY, tvTitle, emptyList()))
-                        } else {
-                            emptyList()
-                        }
-                        ) +
-                    (
-                        if (hasNovels) {
-                            listOf(
-                                SourceHomeGroup(
-                                    it.lorelore.nyanime.novel.ui.NovelHome.CATEGORY,
-                                    novelTitle,
-                                    emptyList(),
-                                ),
-                            )
-                        } else {
-                            emptyList()
-                        }
-                        )
-            }
-        val orderPreference = remember { Injekt.get<UiPreferences>().homeCategoryOrder() }
-        val categoryOrder by
-            orderPreference.changes().collectAsState(initial = orderPreference.get())
-        val choices = remember(headerHomes, categoryOrder, availability.nativeFallback) {
-            HomeCategories.choices(headerHomes, categoryOrder, availability.nativeFallback)
-        }
-        val initializing =
-            availability.loading || mangaListing.loading || !tvInitialized || localNovels == null
+        val news = requireNotNull(eu.kanade.tachiyomi.ui.news.LocalNewsModel.current)
+        val titles = SupplementalHomeTitles(
+            news = androidx.compose.ui.res.stringResource(eu.kanade.tachiyomi.R.string.news_title),
+            tv = androidx.compose.ui.res.stringResource(eu.kanade.tachiyomi.R.string.tv_title),
+            novel = androidx.compose.ui.res.stringResource(eu.kanade.tachiyomi.R.string.novel_library),
+        )
+        val navigation by remember(model, news.repository, titles) {
+            model.navigation(news.repository.registry.state, titles)
+        }.collectAsState()
+        val availability = navigation.availability
+        val headerHomes = navigation.homes
+        val choices = navigation.choices
+        val initializing = navigation.loading
         val effectiveSelection =
             if (initializing) {
                 selected
@@ -209,10 +154,10 @@ data object DiscoveryTab : Tab {
         }
         val mangaHomeId = MangaHomeCategories.homeId(effectiveSelection)
         val isManga = mangaHomeId != null
-        val isNews = effectiveSelection == NEWS_CATEGORY && hasNews
-        val isTv = effectiveSelection == TV_CATEGORY && hasTv
+        val isNews = effectiveSelection == NEWS_CATEGORY && navigation.hasNews
+        val isTv = effectiveSelection == TV_CATEGORY && navigation.hasTv
         val isNovel =
-            effectiveSelection == it.lorelore.nyanime.novel.ui.NovelHome.CATEGORY && hasNovels
+            effectiveSelection == it.lorelore.nyanime.novel.ui.NovelHome.CATEGORY && navigation.hasNovels
         LaunchedEffect(isNews) { newsSelected.value = isNews }
         val homeKey =
             if (isManga || isNews || isTv || isNovel) {
@@ -269,10 +214,8 @@ data object DiscoveryTab : Tab {
                         hasUpdates = header.hasUpdates,
                         logo = header.logo,
                         artworkRefreshKey = header.artworkRefreshKey,
-                        categoryOrder = categoryOrder,
-                        onPrioritizeCategory = {
-                            orderPreference.set(HomeCategories.moveFirst(categoryOrder, it))
-                        },
+                        categoryChoices = choices,
+                        onPrioritizeCategory = model::prioritizeCategory,
                         nativeFallback = availability.nativeFallback,
                     )
                 }

@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.ui.search
 
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotEquals
@@ -112,7 +113,7 @@ class UnifiedSearchRankingTest {
     }
 
     @Test
-    fun `aliases words numbered fallback and exact mode keep relevant cards in the same grid`() {
+    fun `aliases words numbered fallback and exact mode keep relevant cards in the same grid`() = runBlocking {
         val entries = listOf(
             entry(1, "Portale Solare", listOf("Solar Gate 2")),
             entry(2, "Solar Gate"),
@@ -120,7 +121,12 @@ class UnifiedSearchRankingTest {
             entry(4, "Solar Gate 2 Bonus"),
         )
         val cards = ranked(entries, query = "Solar Gate 2")
-        val state = UnifiedSearchState(query = "Solar Gate 2", cards = cards, exact = true)
+        val state = UnifiedSearchState(
+            open = true,
+            query = "Solar Gate 2",
+            resultSet = UnifiedSearchResultSet.prepare(cards),
+            exact = true,
+        )
         assertEquals(
             listOf("Portale Solare", "Solar Gate 2 Bonus", "Solar Gate"),
             state.results.cards.map {
@@ -128,20 +134,28 @@ class UnifiedSearchRankingTest {
             },
         )
         assertEquals(1, state.results.otherCount)
+        assertEquals(state.results.cards.map { it.key }, state.presentResults().view.cards.map { it.key })
         assertEquals(cards, state.copy(includeOtherResults = true).results.cards)
+        assertEquals(
+            cards.map { it.key },
+            state.copy(includeOtherResults = true).presentResults().view.cards.map { it.key },
+        )
         assertEquals(cards, state.copy(query = "").results.cards)
     }
 
     @Test
-    fun `broad reading survives a late precise match when explicitly preserved`() {
+    fun `broad reading survives a late precise match when explicitly preserved`() = runBlocking {
         val broad = ranked(listOf(entry(2, "Lunar Garden")))
-        val state = UnifiedSearchState(query = "Solar Gate", cards = broad, includeOtherResults = true)
+        val initial = UnifiedSearchResultSet.prepare(broad)
+        val state = UnifiedSearchState(query = "Solar Gate", resultSet = initial, includeOtherResults = true)
         val arrived = ranked(listOf(entry(1, "Solar Gate"), entry(2, "Lunar Garden")), broad)
-        assertEquals(arrived, state.copy(cards = arrived).results.cards)
-        assertEquals(broad.single().key, state.copy(cards = arrived).results.cards.last().key)
-        assertEquals(true, UnifiedSearchState(query = "Solar Gate", cards = broad).broadResultsVisible)
-        assertEquals(false, UnifiedSearchState(query = "Solar Gate", cards = arrived).broadResultsVisible)
-        assertEquals(false, UnifiedSearchState(query = "Solar Gate", cards = arrived.take(1)).broadResultsVisible)
+        val updated = UnifiedSearchResultSet.prepare(arrived, initial)
+        assertEquals(arrived, state.copy(resultSet = updated).results.cards)
+        assertEquals(broad.single().key, state.copy(resultSet = updated).results.cards.last().key)
+        assertEquals(true, state.copy(includeOtherResults = false).broadResultsVisible)
+        assertEquals(false, state.copy(includeOtherResults = false, resultSet = updated).broadResultsVisible)
+        val onlyExact = UnifiedSearchResultSet.prepare(arrived.take(1), updated)
+        assertEquals(false, state.copy(includeOtherResults = false, resultSet = onlyExact).broadResultsVisible)
     }
 
     @Test

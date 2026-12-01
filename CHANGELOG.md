@@ -9,6 +9,16 @@ Le vecchie revisioni `rNNNN` restano riconosciute dal sistema OTA. Gli hash qui 
 identificano modifiche nel repository, non garantiscono che ogni commit sia stato
 distribuito come APK.
 
+## 1 dicembre 2026 — 0.85.0.16
+
+### Prestazioni
+
+- Cerca mostra subito la ricerca attiva e il suo stato di caricamento. La barra dei filtri scorre senza ridimensionare la griglia a ogni fotogramma.
+- Su telefono il dock e la pagina vengono misurati insieme durante il passaggio tra Home e Cerca, anche con la tastiera aperta.
+- Cerca prepara filtri e schede dei risultati in background. Quando cambi ricerca, vengono scartate le risposte della ricerca precedente.
+- La cache temporanea delle copertine cresce in base allo spazio libero, fino a 2 GiB. Le immagini già salvate possono essere riaperte anche senza connessione.
+- Home prepara in background l’elenco delle categorie disponibili. In Libreria, la raccolta combinata viene filtrata senza bloccare il disegno della schermata.
+
 ## 30 novembre 2026 — 0.84.1.8
 
 ### Correzioni

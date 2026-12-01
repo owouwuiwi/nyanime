@@ -61,7 +61,7 @@ import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.news.NewsInterestMatch
 import eu.kanade.tachiyomi.data.news.NewsMatchKind
 import eu.kanade.tachiyomi.data.news.StoredNews
-import eu.kanade.tachiyomi.ui.home.LocalFloatingNavigationInset
+import eu.kanade.tachiyomi.ui.home.searchContentPadding
 import kotlinx.coroutines.launch
 import nyanime.news.api.NewsMedium
 import tachiyomi.presentation.core.components.material.PullRefresh
@@ -162,11 +162,7 @@ fun NewsContent(model: NewsScreenModel, active: Boolean = true, search: Boolean 
             }
             LazyColumn(
                 state = list,
-                contentPadding = PaddingValues(
-                    start = 16.dp,
-                    end = 16.dp,
-                    bottom = LocalFloatingNavigationInset.current + 24.dp,
-                ),
+                contentPadding = searchContentPadding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 if (state.error) {
