@@ -290,9 +290,10 @@ object HomeScreen : Screen() {
                     }
                     val privacy = context.baseActivity()?.privacyDisplayController?.configuration?.collectAsState()?.value
                     val privacyRequested = privacy?.let { it.enabled || true in it.temporaryOverrides.values } == true
+                    // Keep outgoing More in the same layout as its destination enters.
                     val contentBackdrop = if (
                         modern && showNavigation && supportsGlass && !privacyRequested &&
-                        navigator.lastItem == HomeScreen && LocalView.current.isHardwareAccelerated
+                        (activeHome || moreSelected) && LocalView.current.isHardwareAccelerated
                     ) {
                         val background = MaterialTheme.colorScheme.background
                         rememberLayerBackdrop {

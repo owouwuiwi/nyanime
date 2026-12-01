@@ -9,6 +9,18 @@ Le vecchie revisioni `rNNNN` restano riconosciute dal sistema OTA. Gli hash qui 
 identificano modifiche nel repository, non garantiscono che ogni commit sia stato
 distribuito come APK.
 
+## 2 dicembre 2026 — 0.85.1.0
+
+### Interfaccia
+
+- Altro mostra l’ultimo anime o manga aperto, con accesso alla scheda del titolo, alla Cronologia e alle Statistiche. La modalità incognito nasconde l’attività recente.
+- Download, Store e Impostazioni hanno scorciatoie dedicate. Su schermi larghi si affiancano alla scheda dell’attività, mentre le modalità di utilizzo e i comandi di gestione restano raggruppati più in basso.
+- La copertina si rifrange sotto i comandi dell’attività sui dispositivi compatibili. Il tema chiaro usa riflessi arancioni e interruttori attivi in rosso vivo.
+
+### Correzioni
+
+- Aprire un titolo o una scorciatoia da Altro mantiene la testata nella sua posizione durante il passaggio. Il tocco sul titolo non mostra più un riquadro bianco.
+
 ## 1 dicembre 2026 — 0.85.0.16
 
 ### Prestazioni

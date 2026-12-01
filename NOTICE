@@ -49,6 +49,11 @@ AndroidLiquidGlass (Backdrop) 2.0.1, Copyright 2025 Kyant, and Kyant Shapes
 Version 2.0. Their license texts are bundled in app/src/main/assets/licenses
 and available in the app's open source license list.
 
+Material Symbols by Google are licensed under the Apache License, Version
+2.0. Selected symbols were converted to Android vector drawables with
+Nyanime's gradient treatment. The original license text is bundled in
+app/src/main/assets/licenses/Material-Symbols-LICENSE.txt.
+
 Droid Sans Fallback 2.56, digitized data copyright Google Corporation 2006,
 Apache-2.0. The mpv-android build includes the merged font produced with
 FontForge. Mozilla NSS certificate data retains MPL-2.0 and is distributed

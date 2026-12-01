@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="more_activity_title">Your activity</string>
+    <string name="more_activity_empty">Your latest title will appear here</string>
+    <string name="more_activity_episode">Episode %1$s</string>
+    <string name="more_activity_chapter">Chapter %1$s</string>
+    <string name="more_activity_anime">Anime</string>
+    <string name="more_activity_manga">Manga</string>
+    <string name="more_modes">Viewing modes</string>
+    <string name="more_management">Manage</string>
+    <string name="more_support">App and help</string>
+    <string name="more_open_title">Open details</string>
+</resources>
