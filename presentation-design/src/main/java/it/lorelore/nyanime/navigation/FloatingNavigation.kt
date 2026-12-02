@@ -85,6 +85,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp as lerpDp
+import androidx.compose.ui.zIndex
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.BackdropEffectScope
 import com.kyant.backdrop.backdrops.rememberCanvasBackdrop
@@ -106,9 +107,14 @@ import kotlinx.coroutines.flow.first
 private const val ACTIVE_COLOR_MAX_OFFSET = .48f
 private const val LIGHT_GLASS_TINT_OPACITY = .68f
 private const val DARK_GLASS_TINT_OPACITY = .63f
+private const val LIGHT_GLASS_LUMINANCE_THRESHOLD = .5f
 private const val TRACK_BORDER_TINT_BLEND = .16f
 private const val UNDERLAY_TOP_OPACITY = .61f
 private const val UNDERLAY_BOTTOM_OPACITY = .77f
+private const val DOCK_UNDERLAY_TOP_OPACITY = .46f
+private const val DOCK_UNDERLAY_BOTTOM_OPACITY = .62f
+private const val LIGHT_DOCK_REFLECTION_OPACITY = .72f
+private const val LIGHT_DOCK_REFRACTION_BOOST = 1.2f
 private const val TRACK_GRADIENT_CONTRAST = .18f
 private const val LIFT_WIDTH_RATIO = .16f
 private const val LIFT_HEIGHT_RATIO = .13f
@@ -153,11 +159,34 @@ private val selectorInnerShadow = InnerShadow(radius = 6.dp, color = Color.Black
 private val selectorShadow = Shadow(radius = 9.dp, color = Color.Black.copy(alpha = .31f))
 private val deepRed = Color(0xFF790E26)
 private val lensRed = Color(0xFFA72137)
-private val redUnderlay = Brush.verticalGradient(
-    listOf(lensRed.copy(alpha = UNDERLAY_TOP_OPACITY), deepRed.copy(alpha = UNDERLAY_BOTTOM_OPACITY)),
-)
 private val solidTint = Brush.verticalGradient(listOf(lensRed, deepRed))
 private val lensLift = spring<Float>(dampingRatio = .85f, stiffness = Spring.StiffnessMediumLow)
+
+internal enum class GlassSelectionMaterial(
+    topOpacity: Float,
+    bottomOpacity: Float,
+    val chromaticAberration: Boolean,
+    val reflectionOpacity: Float = 1f,
+    val reflectionScale: Float = 1f,
+    val reflectionZIndex: Float = 0f,
+) {
+    Selector(UNDERLAY_TOP_OPACITY, UNDERLAY_BOTTOM_OPACITY, chromaticAberration = true),
+    Dock(DOCK_UNDERLAY_TOP_OPACITY, DOCK_UNDERLAY_BOTTOM_OPACITY, chromaticAberration = false),
+    LightDock(
+        DOCK_UNDERLAY_TOP_OPACITY,
+        DOCK_UNDERLAY_BOTTOM_OPACITY,
+        chromaticAberration = false,
+        reflectionOpacity = LIGHT_DOCK_REFLECTION_OPACITY,
+        reflectionScale = LIGHT_DOCK_REFRACTION_BOOST,
+        // The tint otherwise masks the refracted copy against the bright rail.
+        reflectionZIndex = 1f,
+    ),
+    ;
+
+    val tint = Brush.verticalGradient(
+        listOf(lensRed.copy(alpha = topOpacity), deepRed.copy(alpha = bottomOpacity)),
+    )
+}
 
 class FloatingNavigationItem(
     val label: String,
@@ -227,7 +256,11 @@ private fun Modifier.navigationGlassRail(
             .background(body, barShape)
             .border(glassEdgeWidth, lerp(colors.outlineVariant, borderTint, TRACK_BORDER_TINT_BLEND), barShape)
     }
-    val opacity = if (body.luminance() > .5f) LIGHT_GLASS_TINT_OPACITY else DARK_GLASS_TINT_OPACITY
+    val opacity = if (body.luminance() > LIGHT_GLASS_LUMINANCE_THRESHOLD) {
+        LIGHT_GLASS_TINT_OPACITY
+    } else {
+        DARK_GLASS_TINT_OPACITY
+    }
     return drawBackdrop(
         backdrop = backdrop,
         shape = { barShape },
@@ -329,6 +362,11 @@ fun FloatingNavigationItems(
         }
     }
     val touched by remember { derivedStateOf { !tabsLocked && (pressedIndex != null || dragPosition != null) } }
+    val glass = if (MaterialTheme.colorScheme.surfaceContainerHigh.luminance() > LIGHT_GLASS_LUMINANCE_THRESHOLD) {
+        GlassSelectionMaterial.LightDock
+    } else {
+        GlassSelectionMaterial.Dock
+    }
     val foreground = if (refractionEnabled && elasticMotion) rememberLayerBackdrop() else null
     val reflection = if (foreground != null) {
         val opticsTravel by remember(travel) {
@@ -338,7 +376,7 @@ fun FloatingNavigationItems(
             }
         }
         val sources = remember(foreground) { listOf(foreground) }
-        rememberGlassReflection(sources, touched, opticsTravel) { 1f - expansion.value }
+        rememberGlassReflection(sources, touched, opticsTravel) { glass.reflectionOpacity * (1f - expansion.value) }
     } else {
         null
     }
@@ -470,6 +508,7 @@ fun FloatingNavigationItems(
                 lift = lift,
                 stretch = stretch,
                 drawTint = drawTint,
+                material = glass,
             )
         }
         Row(
@@ -519,6 +558,7 @@ internal fun GlassSelection(
     lift: State<Float>,
     stretch: State<Float>,
     drawTint: (DrawScope.(inset: Float, corner: Float) -> Unit)? = null,
+    material: GlassSelectionMaterial = GlassSelectionMaterial.Selector,
 ) {
     val currentTint by rememberUpdatedState(drawTint)
     val lensBackdrop = if (refractionEnabled) {
@@ -531,7 +571,7 @@ internal fun GlassSelection(
                     tint(inset, corner)
                 } else {
                     drawRoundRect(
-                        brush = redUnderlay,
+                        brush = material.tint,
                         topLeft = Offset(inset, inset),
                         size = Size(size.width - inset * 2, size.height - inset * 2),
                         cornerRadius = CornerRadius(corner),
@@ -542,7 +582,7 @@ internal fun GlassSelection(
     } else {
         null
     }
-    GlassIndicator(modifier, lensBackdrop, lift, stretch, drawTint, reflection)
+    GlassIndicator(modifier, lensBackdrop, lift, stretch, drawTint, reflection, material)
 }
 
 @Composable
@@ -569,6 +609,7 @@ private fun GlassIndicator(
     tension: State<Float>,
     drawTint: (DrawScope.(inset: Float, corner: Float) -> Unit)?,
     reflection: GlassReflection?,
+    material: GlassSelectionMaterial,
 ) {
     val shape = {
         val speed = tension.value
@@ -600,10 +641,18 @@ private fun GlassIndicator(
     Box(modifier) {
         if (reflection != null) {
             Box(
-                Modifier.matchParentSize().drawPlainBackdrop(
+                Modifier.matchParentSize().zIndex(material.reflectionZIndex).drawPlainBackdrop(
                     backdrop = reflection.backdrop,
                     shape = shape,
-                    effects = { selectorLens(lift.value, tension.value, reflection.strength.value) },
+                    effects = {
+                        selectorLens(
+                            lift.value,
+                            tension.value,
+                            material.chromaticAberration,
+                            reflection.strength.value,
+                            material.reflectionScale,
+                        )
+                    },
                     layerBlock = deform,
                 ),
             )
@@ -613,7 +662,7 @@ private fun GlassIndicator(
             Modifier.matchParentSize().drawBackdrop(
                 backdrop = backdrop,
                 shape = shape,
-                effects = { selectorLens(lift.value, tension.value) },
+                effects = { selectorLens(lift.value, tension.value, material.chromaticAberration) },
                 highlight = {
                     selectorHighlight.copy(
                         alpha = RESTING_HIGHLIGHT_OPACITY + (1f - RESTING_HIGHLIGHT_OPACITY) * lift.value.coerceIn(0f, 1f),
@@ -628,16 +677,22 @@ private fun GlassIndicator(
     }
 }
 
-private fun BackdropEffectScope.selectorLens(lift: Float, tension: Float, strength: Float = 1f) {
+private fun BackdropEffectScope.selectorLens(
+    lift: Float,
+    tension: Float,
+    chromaticAberration: Boolean,
+    strength: Float = 1f,
+    displacementScale: Float = 1f,
+) {
     val band = MINIMUM_REFLECTION_BAND + (1f - MINIMUM_REFLECTION_BAND) * strength
     lens(
         // Keep the optical band broad while its displacement recedes toward the rim.
         refractionHeight = selectorRefractionDepth.toPx() * band,
         refractionAmount = (selectorRefractionDistance.toPx() +
             selectorLiftRefraction.toPx() * lift.coerceIn(0f, 1f) +
-            selectorMotionRefraction.toPx() * tension.absoluteValue) * strength,
+            selectorMotionRefraction.toPx() * tension.absoluteValue) * strength * displacementScale,
         depthEffect = true,
-        chromaticAberration = true,
+        chromaticAberration = chromaticAberration,
     )
 }
 

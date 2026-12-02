@@ -65,6 +65,7 @@ internal fun rememberGlassReflection(
     if (sources.isEmpty()) return null
     val sample = if (sources.size == 1) sources.single() else rememberCombinedBackdrop(*sources.toTypedArray())
     val gesture by rememberUpdatedState(pressed to travel)
+    val currentContentAlpha by rememberUpdatedState(contentAlpha)
     val animation = remember { Animatable(0f) }
     LaunchedEffect(animation) {
         var activity = ReflectionActivity()
@@ -90,7 +91,7 @@ internal fun rememberGlassReflection(
     val strength = animation.asState()
     val backdrop = rememberBackdrop(sample) { drawForeground ->
         val phase = strength.value
-        val alpha = phase * (1f + REFLECTION_OPACITY_FEATHER * (1f - phase)) * contentAlpha()
+        val alpha = phase * (1f + REFLECTION_OPACITY_FEATHER * (1f - phase)) * currentContentAlpha()
         if (alpha > 0f) {
             // Fade the sampled copy rather than the foreground the user reads.
             sources.forEach { it.graphicsLayer.alpha = alpha }

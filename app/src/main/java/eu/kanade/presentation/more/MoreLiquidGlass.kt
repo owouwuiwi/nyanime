@@ -27,11 +27,9 @@ import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.QueryStats
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -74,9 +72,7 @@ import coil3.compose.rememberAsyncImagePainter
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberCanvasBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.highlight.Highlight
@@ -111,16 +107,15 @@ private val WarmActivityMuted = Color(0xFFFFE0C1)
 private val WarmActivityAccent = Color(0xFFFFBA70)
 private val GlassTint = Color(0xFF211520)
 private val WarmGlassTint = Color(0xFF371C11)
+private val LightQuickSurface = Color(0xFFFFF8EC)
 private val glassLensDepth = 13.dp
 private val glassRestRefraction = 22.dp
+private val shortcutLensDepth = 11.dp
+private val shortcutLensDistance = 16.dp
 private const val GLASS_REST_LIGHT_ANGLE = 49f
 private const val GLASS_LIGHT_SWEEP = 19f
 private const val ARTWORK_WIDTH = .56f
 private val GlassHighlight = Highlight(width = 1.15.dp, style = HighlightStyle.Default(angle = GLASS_REST_LIGHT_ANGLE))
-private val LightGlassAtmosphere = Color(0xFFFFB970)
-private val LightGlassReflection = Color(0xFFFF8B43)
-private val DarkGlassAtmosphere = Color(0xFF7C332E)
-private val DarkGlassReflection = Color(0xFF8F422E)
 
 @Composable
 internal fun MoreActivityCard(
@@ -311,73 +306,44 @@ private fun moreRefractionAvailable(): Boolean {
 }
 
 @Composable
-internal fun MoreGlassAtmosphere(modifier: Modifier, content: @Composable (Backdrop?) -> Unit) {
+internal fun MoreQuickGlassPanel(modifier: Modifier, shape: Shape, content: @Composable () -> Unit) {
     val dark = LocalDarkTheme.current
-    val base = MaterialTheme.colorScheme.background
-    val wash = if (dark) DarkGlassAtmosphere else LightGlassAtmosphere
-    val reflection = if (dark) DarkGlassReflection else LightGlassReflection
-    val backdrop = if (moreRefractionAvailable()) rememberLayerBackdrop() else null
-    val layer = if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier
-    Box(modifier, contentAlignment = Alignment.TopCenter) {
-        // The visible page and its lenses share one stationary scene. Rows and text never
-        // enter this recording, so scrolling moves the glass without distorting its labels.
-        Spacer(
-            Modifier.matchParentSize().then(layer).drawWithCache {
-                val atmosphere = Brush.radialGradient(
-                    0f to wash.copy(alpha = if (dark) .55f else .52f),
-                    1f to Color.Transparent,
-                    center = Offset(size.width * .87f, 0f),
-                    radius = size.width.coerceAtLeast(1f),
-                )
-                val streak = Brush.linearGradient(
-                    0f to Color.Transparent,
-                    .41f to Color.Transparent,
-                    .55f to reflection.copy(alpha = if (dark) .48f else .43f),
-                    .61f to wash.copy(alpha = if (dark) .31f else .32f),
-                    .82f to Color.Transparent,
-                    1f to Color.Transparent,
-                    start = Offset(0f, size.height * .22f),
-                    end = Offset(size.width, size.height * .62f),
-                )
-                onDrawBehind {
-                    drawRect(base)
-                    drawRect(atmosphere)
-                    drawRect(streak)
-                }
-            },
-        )
-        content(backdrop)
-    }
-}
-
-@Composable
-internal fun MoreGlassPanel(
-    backdrop: Backdrop?,
-    shape: Shape,
-    modifier: Modifier = Modifier,
-    content: @Composable () -> Unit,
-) {
-    val dark = LocalDarkTheme.current
-    val tint = MaterialTheme.colorScheme.surface
-    val onGlass = MaterialTheme.colorScheme.onSurface
-    val highlight = remember(dark) { GlassHighlight.copy(alpha = if (dark) .54f else .62f) }
-    val surface = if (backdrop == null) {
-        Modifier.background(tint.copy(alpha = .76f), shape)
-    } else {
-        Modifier.drawBackdrop(
-            backdrop = backdrop,
-            shape = { shape },
-            effects = { lens(glassLensDepth.toPx(), glassRestRefraction.toPx(), depthEffect = true) },
-            highlight = { highlight },
-            shadow = null,
-            onDrawSurface = { drawRect(tint.copy(alpha = if (dark) .32f else .22f)) },
-        )
-    }
-    Box(modifier.fillMaxWidth()) {
-        Box(Modifier.matchParentSize().then(surface))
-        CompositionLocalProvider(LocalContentColor provides onGlass) {
-            content()
+    val base = if (dark) MaterialTheme.colorScheme.surfaceContainer else LightQuickSurface
+    val refracting = moreRefractionAvailable()
+    val light = remember(dark, base) {
+        if (dark) {
+            Brush.linearGradient(
+                0f to Color(0xFF2C1A28),
+                .39f to Color(0xFF4F283B),
+                .72f to Color(0xFF261D2C),
+                1f to base,
+            )
+        } else {
+            Brush.linearGradient(
+                0f to LightQuickSurface,
+                .39f to Color(0xFFFFAD64),
+                .74f to Color(0xFFFFD6A4),
+                1f to base,
+            )
         }
+    }
+    val backdrop = if (refracting) rememberCanvasBackdrop { drawRect(light) } else null
+    Box(modifier) {
+        if (backdrop != null) {
+            Box(
+                Modifier.matchParentSize().graphicsLayer().drawBackdrop(
+                    backdrop = backdrop,
+                    shape = { shape },
+                    effects = { lens(shortcutLensDepth.toPx(), shortcutLensDistance.toPx(), depthEffect = true) },
+                    highlight = null,
+                    shadow = null,
+                    onDrawSurface = { drawRect(base.copy(alpha = if (dark) .20f else .26f)) },
+                ),
+            )
+        } else {
+            Box(Modifier.matchParentSize().background(light, shape))
+        }
+        content()
     }
 }
 

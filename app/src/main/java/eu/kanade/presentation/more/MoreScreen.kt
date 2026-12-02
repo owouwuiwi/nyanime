@@ -3,6 +3,7 @@ package eu.kanade.presentation.more
 
 import android.content.Intent
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -46,6 +47,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -57,9 +63,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.kyant.backdrop.Backdrop
 import eu.kanade.domain.ui.model.NavStyle
 import eu.kanade.presentation.theme.NyanimeMark
+import eu.kanade.presentation.theme.LocalDarkTheme
 import eu.kanade.presentation.util.Tab
 import eu.kanade.presentation.util.formatChapterNumber
 import eu.kanade.presentation.util.formatEpisodeNumber
@@ -119,13 +125,28 @@ internal fun MoreScreen(
     val wide = windowWidth >= TwoPanelWidth && density.fontScale <= 1.3f
     val inlineActivityActions = windowWidth >= 350.dp && density.fontScale <= 1.15f
     val horizontalTools = windowWidth >= 360.dp && density.fontScale <= 1.1f
+    val baseColor = MaterialTheme.colorScheme.background
+    val dark = LocalDarkTheme.current
+    val ambientColor = if (dark) Color(0xFF3B1826) else Color(0xFFFFE9CF)
     val extraTabs = navStyle.overflowTabs.filterNot { it == BrowseTab || it == HistoriesTab }
     // Keep the cover and shortcuts ready when they briefly leave the scroll viewport.
     val cacheWindow = remember { LazyLayoutCacheWindow(ahead = 72.dp, behind = 600.dp) }
     val listState = rememberLazyListState(cacheWindow = cacheWindow)
 
     Scaffold { contentPadding ->
-        MoreGlassAtmosphere(Modifier.fillMaxSize().padding(contentPadding)) { backdrop ->
+        Box(
+            Modifier.fillMaxSize().padding(contentPadding).drawWithCache {
+                val atmosphere = Brush.radialGradient(
+                    0f to ambientColor,
+                    .72f to baseColor,
+                    1f to baseColor,
+                    center = Offset(size.width * .76f, 0f),
+                    radius = size.width * 1.46f,
+                )
+                onDrawBehind { drawRect(atmosphere, size = Size(size.width, minOf(size.height, size.width * 1.3f))) }
+            },
+            contentAlignment = Alignment.TopCenter,
+        ) {
             LazyColumn(
                 modifier = Modifier.widthIn(max = MaxContentWidth).fillMaxWidth(),
                 state = listState,
@@ -157,7 +178,7 @@ internal fun MoreScreen(
                     if (wide) {
                         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                             MoreActivityCard(recentActivity(), actions, inlineActivityActions, Modifier.weight(3f))
-                            MoreQuickActions(backdrop, downloadQueue, actions, horizontal = false, modifier = Modifier.weight(2f))
+                            MoreQuickActions(downloadQueue, actions, horizontal = false, modifier = Modifier.weight(2f))
                         }
                     } else {
                         MoreActivityCard(
@@ -170,10 +191,11 @@ internal fun MoreScreen(
                 }
                 if (!wide) {
                     item(key = "more-actions") {
-                        MoreQuickActions(backdrop, downloadQueue, actions, horizontal = horizontalTools)
+                        MoreQuickActions(downloadQueue, actions, horizontal = horizontalTools)
                     }
                 }
-                moreSection("more-modes", R.string.more_modes, backdrop) {
+                moreHeading("more-modes", R.string.more_modes)
+                moreGroupRow("more-offline", GroupPosition.First) {
                     MoreModeRow(
                         title = stringResource(MR.strings.label_downloaded_only),
                         subtitle = stringResource(MR.strings.downloaded_only_summary),
@@ -181,7 +203,8 @@ internal fun MoreScreen(
                         checked = downloadedOnly,
                         onCheckedChange = onDownloadedOnlyChange,
                     )
-                    MoreDivider()
+                }
+                moreGroupRow("more-incognito", GroupPosition.Last) {
                     MoreModeRow(
                         title = stringResource(MR.strings.pref_incognito_mode),
                         subtitle = stringResource(AYMR.strings.pref_incognito_mode_summary),
@@ -191,39 +214,43 @@ internal fun MoreScreen(
                     )
                 }
 
-                moreSection("more-management", R.string.more_management, backdrop) {
+                moreHeading("more-management", R.string.more_management)
+                moreGroupRow("more-categories", GroupPosition.First) {
                     MoreRow(
                         stringResource(AYMR.strings.general_categories),
                         Icons.AutoMirrored.Outlined.Label,
                         actions.openCategories,
                     )
-                    MoreDivider()
+                }
+                moreGroupRow("more-storage", if (extraTabs.isEmpty()) GroupPosition.Last else GroupPosition.Middle) {
                     MoreRow(stringResource(MR.strings.label_data_storage), Icons.Outlined.Storage, actions.openDataAndStorage)
-                    extraTabs.forEach { tab ->
-                        MoreDivider()
+                }
+                extraTabs.forEachIndexed { index, tab ->
+                    moreGroupRow("more-tab-${tab.key}", if (index == extraTabs.lastIndex) GroupPosition.Last else GroupPosition.Middle) {
                         MoreRow(tab.options.title, navStyle.overflowIcon(tab), { actions.openTab(tab) })
                     }
                 }
 
                 item(key = "more-rooms-and-addons") {
-                    MoreGlassPanel(backdrop, SectionShape, Modifier.padding(top = 14.dp)) {
-                        Column {
-                            MoreRow(
-                                roomText(R.string.room_more_title),
-                                Icons.Outlined.PeopleOutline,
-                                { context.startActivity(Intent(context, WatchTogetherActivity::class.java)) },
-                                roomText(R.string.room_more_hint),
-                            )
-                            AddonMoreActions()
-                        }
+                    Column(Modifier.padding(top = 14.dp).moreGlassPanel(SectionShape)) {
+                        MoreRow(
+                            roomText(R.string.room_more_title),
+                            Icons.Outlined.PeopleOutline,
+                            { context.startActivity(Intent(context, WatchTogetherActivity::class.java)) },
+                            roomText(R.string.room_more_hint),
+                        )
+                        AddonMoreActions()
                     }
                 }
 
-                moreSection("more-support", R.string.more_support, backdrop) {
+                moreHeading("more-support", R.string.more_support)
+                moreGroupRow("more-player", GroupPosition.First) {
                     MoreRow(stringResource(AYMR.strings.label_player_settings), Icons.Outlined.VideoSettings, actions.openPlayerSettings)
-                    MoreDivider()
+                }
+                moreGroupRow("more-about") {
                     MoreRow(stringResource(MR.strings.pref_category_about), Icons.Outlined.Info, actions.openAbout)
-                    MoreDivider()
+                }
+                moreGroupRow("more-help", GroupPosition.Last) {
                     MoreRow(
                         stringResource(MR.strings.label_help),
                         Icons.AutoMirrored.Outlined.HelpOutline,
@@ -235,28 +262,47 @@ internal fun MoreScreen(
     }
 }
 
-private fun LazyListScope.moreSection(
+private enum class GroupPosition { First, Middle, Last }
+
+private val FirstRowShape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+private val LastRowShape = RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp)
+
+private fun LazyListScope.moreHeading(key: String, title: Int) {
+    item(key = key, contentType = "more-heading") {
+        Text(
+            androidStringResource(title),
+            Modifier.padding(start = 4.dp, top = 16.dp, bottom = 7.dp).semantics { heading() },
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.titleSmall,
+        )
+    }
+}
+
+private fun LazyListScope.moreGroupRow(
     key: String,
-    title: Int,
-    backdrop: Backdrop?,
+    position: GroupPosition = GroupPosition.Middle,
     content: @Composable () -> Unit,
 ) {
-    item(key = key, contentType = "more-section") {
-        Column {
-            Text(
-                androidStringResource(title),
-                Modifier.padding(start = 4.dp, top = 16.dp, bottom = 7.dp).semantics { heading() },
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.titleSmall,
-            )
-            MoreGlassPanel(backdrop, SectionShape) { Column { content() } }
+    item(key = key, contentType = "more-group-row") {
+        val shape = when (position) {
+            GroupPosition.First -> FirstRowShape
+            GroupPosition.Middle -> null
+            GroupPosition.Last -> LastRowShape
+        }
+        val panel = if (shape == null) {
+            Modifier.background(morePanelTint())
+        } else {
+            Modifier.moreGlassPanel(shape)
+        }
+        Column(panel) {
+            if (position != GroupPosition.First) MoreDivider()
+            content()
         }
     }
 }
 
 @Composable
 private fun MoreQuickActions(
-    backdrop: Backdrop?,
     downloadQueue: @Composable () -> DownloadQueueState,
     actions: MoreActions,
     horizontal: Boolean,
@@ -267,7 +313,7 @@ private fun MoreQuickActions(
     val settingsLabel = stringResource(MR.strings.label_settings)
     val status = downloadQueue().description()
     val openStore = { actions.openTab(BrowseTab) }
-    MoreGlassPanel(backdrop, SectionShape, modifier) {
+    MoreQuickGlassPanel(modifier.fillMaxWidth(), SectionShape) {
         if (horizontal) {
             Column {
                 Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -313,7 +359,7 @@ private fun MoreShortcut(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterVertically),
     ) {
-        MoreActionIcon(icon, emphasized = pressed || focused)
+        MoreIconWell(icon, emphasized = pressed || focused)
         Text(
             title,
             style = MaterialTheme.typography.labelLarge,
@@ -350,7 +396,7 @@ private fun MoreRow(title: String, icon: ImageVector, onClick: () -> Unit, subti
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        MoreActionIcon(icon, emphasized = pressed || focused)
+        MoreIconWell(icon, emphasized = pressed || focused)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(title, style = MaterialTheme.typography.bodyLarge)
             if (subtitle != null) {

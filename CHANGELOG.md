@@ -9,6 +9,14 @@ Le vecchie revisioni `rNNNN` restano riconosciute dal sistema OTA. Gli hash qui 
 identificano modifiche nel repository, non garantiscono che ogni commit sia stato
 distribuito come APK.
 
+## 2 dicembre 2026 — 0.85.1.6
+
+### Interfaccia
+
+- La goccia della barra inferiore lascia trasparire di più il vetro e rifrange icone e scritte senza frange arcobaleno durante il tocco e il movimento.
+- In tema chiaro la distorsione della goccia è più leggibile sul fondo luminoso della barra.
+- In Altro, scorciatoie, modalità di utilizzo e gruppi tornano a usare superfici colorate più coprenti. La copertina resta visibile attraverso Cronologia e Statistiche.
+
 ## 2 dicembre 2026 — 0.85.1.2
 
 ### Correzioni
