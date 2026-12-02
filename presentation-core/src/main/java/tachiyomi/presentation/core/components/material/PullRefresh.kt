@@ -36,6 +36,7 @@ fun RefreshIslandIndicator(
     state: PullToRefreshState,
     isRefreshing: Boolean,
     modifier: Modifier = Modifier,
+    releasedPullDistance: Float? = null,
 ) {
     val rotateWithPull = LocalMotionEnabled.current != false
     PullToRefreshDefaults.IndicatorBox(
@@ -48,9 +49,10 @@ fun RefreshIslandIndicator(
     ) {
         ActivityIndicator(
             modifier = Modifier.graphicsLayer {
-                val pullFraction = state.distanceFraction.coerceIn(0f, 1f)
-                rotationZ = if (rotateWithPull) PullRotationDegrees * pullFraction else 0f
-                alpha = if (isRefreshing) 1f else pullFraction
+                val distance = state.distanceFraction.coerceAtLeast(0f)
+                // Material lets the island travel past the refresh threshold.
+                rotationZ = if (rotateWithPull) PullRotationDegrees * (releasedPullDistance ?: distance) else 0f
+                alpha = if (isRefreshing) 1f else distance.coerceAtMost(1f)
             },
             isActive = isRefreshing,
         )
@@ -76,7 +78,8 @@ fun PullRefresh(
     content: @Composable () -> Unit,
 ) {
     val state = rememberPullToRefreshState()
-    var gestureRequested by remember { mutableStateOf(false) }
+    var releasedPullDistance by remember { mutableStateOf<Float?>(null) }
+    val gestureRequested = releasedPullDistance != null
     val currentRefreshing by rememberUpdatedState(refreshing)
     LaunchedEffect(gestureRequested) {
         if (!gestureRequested) return@LaunchedEffect
@@ -87,7 +90,7 @@ fun PullRefresh(
             } ?: return@LaunchedEffect
             snapshotFlow { currentRefreshing }.first { !it }
         } finally {
-            gestureRequested = false
+            releasedPullDistance = null
         }
     }
     val showRefreshing = refreshing && (!indicatorOnGestureOnly || gestureRequested)
@@ -98,7 +101,7 @@ fun PullRefresh(
                 state = state,
                 enabled = enabled && (!indicatorOnGestureOnly || (!refreshing && !gestureRequested)),
                 onRefresh = {
-                    if (indicatorOnGestureOnly) gestureRequested = true
+                    releasedPullDistance = state.distanceFraction.coerceAtLeast(0f)
                     onRefresh()
                 },
             ),
@@ -112,6 +115,7 @@ fun PullRefresh(
                     .padding(indicatorPadding),
                 isRefreshing = showRefreshing,
                 state = state,
+                releasedPullDistance = releasedPullDistance,
             )
         }
     }

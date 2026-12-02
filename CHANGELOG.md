@@ -9,6 +9,12 @@ Le vecchie revisioni `rNNNN` restano riconosciute dal sistema OTA. Gli hash qui 
 identificano modifiche nel repository, non garantiscono che ogni commit sia stato
 distribuito come APK.
 
+## 2 dicembre 2026 — 0.85.1.10
+
+### Interfaccia
+
+- La corona della Home continua a ruotare anche quando trascini oltre la soglia dell’aggiornamento. Si ferma quando smette di scendere e riparte dall’angolo raggiunto al rilascio.
+
 ## 2 dicembre 2026 — 0.85.1.9
 
 ### Interfaccia
