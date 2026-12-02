@@ -9,6 +9,20 @@ Le vecchie revisioni `rNNNN` restano riconosciute dal sistema OTA. Gli hash qui 
 identificano modifiche nel repository, non garantiscono che ogni commit sia stato
 distribuito come APK.
 
+## 2 dicembre 2026 — 0.85.1.2
+
+### Correzioni
+
+- Il miglioramento delle tavole ora si applica anche alle pagine verticali decodificate a risoluzione ridotta e alle tavole divise o ruotate. Le aree elaborate seguono la pagina durante lo scorrimento e lo zoom.
+
+## 2 dicembre 2026 — 0.85.1.1
+
+### Interfaccia
+
+- In Altro, scorciatoie, modalità di utilizzo, gestione, stanze e supporto rifrangono lo sfondo della schermata sui dispositivi compatibili. Testi e icone restano nitidi mentre scorri.
+- Gli interruttori di Altro lasciano trasparire il colore della traccia attraverso il cursore. In tema chiaro i riflessi restano arancioni e gli interruttori attivi rossi.
+- Il riflesso delle icone segue gradualmente il tocco e il focus. Gli interruttori usano la stessa risposta al movimento e rispettano la preferenza Riduci movimento.
+
 ## 2 dicembre 2026 — 0.85.1.0
 
 ### Interfaccia

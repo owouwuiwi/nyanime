@@ -24,6 +24,7 @@ import coil3.asDrawable
 import coil3.dispose
 import coil3.imageLoader
 import coil3.request.CachePolicy
+import coil3.request.Disposable
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import coil3.size.Precision
@@ -46,6 +47,7 @@ import eu.kanade.tachiyomi.util.view.isVisibleOnScreen
 import nyanime.panels.GuidedLocation
 import nyanime.panels.GuidedViewport
 import nyanime.panels.PanelRect
+import okio.Buffer
 import okio.BufferedSource
 import tachiyomi.core.common.util.system.ImageUtil
 import tachiyomi.domain.entries.manga.model.Manga
@@ -76,6 +78,7 @@ open class ReaderPageImageView @JvmOverloads constructor(
     private val readingInk = ReadingInkLayer(this) { pageView }
     private val readerQuality = ReaderQualityLayer(this) { pageView }
     private var qualityPageStream: (() -> java.io.InputStream)? = null
+    private var pageImageRequest: Disposable? = null
     var readingLayout: ReadingPageLayout
         get() = readingInk.layout
         set(value) {
@@ -470,6 +473,7 @@ open class ReaderPageImageView @JvmOverloads constructor(
     }
 
     fun recycle() = pageView?.let {
+        cancelPageImageRequest()
         readerQuality.bind(null, null)
         qualityPageStream = null
         guidedTarget = null
@@ -597,6 +601,17 @@ open class ReaderPageImageView @JvmOverloads constructor(
         data: Any,
         config: Config,
     ) = (pageView as? SubsamplingScaleImageView)?.apply {
+        cancelPageImageRequest()
+        readerQuality.ready(null, crop = false)
+        val sampledByRenderer = data is BufferedSource && isWebtoon && !alwaysDecodeLongStripWithSSIV
+        val qualitySource: (() -> java.io.InputStream)? = when {
+            data is java.io.File -> ({ data.inputStream() })
+            data is BufferedSource && readingLayout == ReadingPageLayout.Full -> qualityPageStream
+            // Split, merged and rotated pages are already encoded in a Buffer. Retain
+            // those exact bytes before the renderer consumes them, without another decode.
+            data is Buffer -> data.snapshot().let { transformed -> { Buffer().write(transformed).inputStream() } }
+            else -> null
+        }
         setDoubleTapZoomDuration(config.zoomDuration.getSystemScaledDuration())
         setMinimumScaleType(config.minimumScaleType)
         setMinimumDpi(1) // Just so that very small image will be fit for initial load
@@ -608,14 +623,9 @@ open class ReaderPageImageView @JvmOverloads constructor(
                     if (isVisibleOnScreen()) landscapeZoom(true)
                     this@ReaderPageImageView.onImageLoaded()
                     readerQuality.ready(
-                        when (data) {
-                            is java.io.File -> ({ data.inputStream() })
-                            is BufferedSource -> qualityPageStream.takeIf {
-                                readingLayout == ReadingPageLayout.Full
-                            }
-                            else -> null
-                        },
+                        qualitySource,
                         config.cropBorders,
+                        sampledByRenderer,
                     )
                 }
 
@@ -635,14 +645,14 @@ open class ReaderPageImageView @JvmOverloads constructor(
                 isVisible = true
             }
             is BufferedSource -> {
-                if (!isWebtoon || alwaysDecodeLongStripWithSSIV) {
+                if (!sampledByRenderer) {
                     setHardwareConfig(ImageUtil.canUseHardwareBitmap(data))
                     setImage(ImageSource.inputStream(data.inputStream()))
                     isVisible = true
                     return@apply
                 }
 
-                ImageRequest.Builder(context)
+                pageImageRequest = ImageRequest.Builder(context)
                     .data(data)
                     .memoryCachePolicy(CachePolicy.DISABLED)
                     .diskCachePolicy(CachePolicy.DISABLED)
@@ -670,7 +680,14 @@ open class ReaderPageImageView @JvmOverloads constructor(
         }
     }
 
+    private fun cancelPageImageRequest() {
+        pageImageRequest?.dispose()
+        pageImageRequest = null
+    }
+
     private fun prepareAnimatedImageView() {
+        cancelPageImageRequest()
+        readerQuality.ready(null, crop = false)
         if (pageView is AppCompatImageView) return
         removeView(pageView)
 

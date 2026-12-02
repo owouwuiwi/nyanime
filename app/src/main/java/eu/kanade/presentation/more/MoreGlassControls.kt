@@ -1,12 +1,9 @@
 package eu.kanade.presentation.more
 
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,7 +14,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Explore
@@ -34,12 +30,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -47,42 +43,43 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import eu.kanade.presentation.motion.ModernMotion
 import eu.kanade.presentation.motion.appMotionEnabled
 import eu.kanade.presentation.theme.LocalDarkTheme
 import eu.kanade.tachiyomi.R
 import kotlin.math.min
 
 private val IconWellSize = 34.dp
-private val IconWellShape = RoundedCornerShape(12.dp)
 private val SwitchWidth = 48.dp
 private val SwitchHeight = 29.dp
 private val ThumbMargin = 4.dp
-private val DarkPanelTint = Color(0xFF372732)
-private val LightPanelTint = Color(0xFFFFF8ED)
 private val DarkSwitchOn = Color(0xFFAD1D47)
 private val LightSwitchOn = Color(0xFFF13623)
 private val DarkSwitchHighlight = Color(0xFFFCE6EE)
 private val LightSwitchHighlight = Color(0xFFFFF3DC)
 
 @Composable
-internal fun morePanelTint(): Color {
-    val colors = MaterialTheme.colorScheme
-    val accent = if (LocalDarkTheme.current) DarkPanelTint else LightPanelTint
-    return lerp(colors.surfaceContainer, accent, .34f).copy(alpha = if (LocalDarkTheme.current) .68f else .78f)
-}
-
-@Composable
-internal fun Modifier.moreGlassPanel(shape: Shape): Modifier = background(morePanelTint(), shape)
-
-@Composable
-internal fun MoreIconWell(icon: ImageVector, emphasized: Boolean = false) {
-    val colors = MaterialTheme.colorScheme
-    val tint = morePanelTint().copy(alpha = 1f)
-    val shine = remember(tint, colors.surfaceContainerHigh, emphasized) {
-        val light = if (emphasized) .32f else .18f
-        Brush.linearGradient(listOf(lerp(tint, Color.White, light), colors.surfaceContainerHigh))
-    }
-    Box(Modifier.size(IconWellSize).background(shine, IconWellShape), contentAlignment = Alignment.Center) {
+internal fun MoreActionIcon(icon: ImageVector, emphasized: Boolean) {
+    val accent = MaterialTheme.colorScheme.primary
+    val motion = appMotionEnabled()
+    val light = animateFloatAsState(
+        targetValue = if (emphasized) 1f else 0f,
+        animationSpec = remember(motion) { ModernMotion.controlResponse(motion) },
+        label = "moreActionLight",
+    )
+    Box(
+        Modifier.size(IconWellSize).drawWithCache {
+            val halo = Brush.radialGradient(
+                colors = listOf(accent.copy(alpha = .30f), Color.Transparent),
+                radius = size.minDimension / 2f,
+            )
+            onDrawBehind {
+                val intensity = light.value.coerceIn(0f, 1f)
+                if (intensity > 0f) drawCircle(halo, alpha = intensity)
+            }
+        },
+        contentAlignment = Alignment.Center,
+    ) {
         MoreSatinIcon(icon, Modifier.size(19.dp))
     }
 }
@@ -121,6 +118,7 @@ internal fun MoreModeRow(
 ) {
     val interactions = remember { MutableInteractionSource() }
     val pressed by interactions.collectIsPressedAsState()
+    val focused by interactions.collectIsFocusedAsState()
     Row(
         Modifier.fillMaxWidth().toggleable(
             value = checked,
@@ -132,7 +130,7 @@ internal fun MoreModeRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        MoreIconWell(icon, emphasized = pressed)
+        MoreActionIcon(icon, emphasized = pressed || focused)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(title, style = MaterialTheme.typography.bodyLarge)
             Text(
@@ -148,18 +146,19 @@ internal fun MoreModeRow(
 @Composable
 private fun MoreLiquidSwitch(checked: Boolean, pressed: Boolean) {
     val motion = appMotionEnabled()
+    val response = remember(motion) { ModernMotion.controlResponse(motion) }
     val progress = animateFloatAsState(
         targetValue = if (checked) 1f else 0f,
-        animationSpec = if (motion) spring(dampingRatio = .82f, stiffness = Spring.StiffnessMedium) else snap(),
+        animationSpec = response,
         label = "moreModePosition",
     )
     val pressure = animateFloatAsState(
         targetValue = if (pressed) 1f else 0f,
-        animationSpec = if (motion) spring(dampingRatio = .85f, stiffness = Spring.StiffnessMedium) else snap(),
+        animationSpec = response,
         label = "moreModePressure",
     )
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val inactive = MaterialTheme.colorScheme.outlineVariant
+    val inactive = MaterialTheme.colorScheme.onSurface.copy(alpha = .22f)
     val dark = LocalDarkTheme.current
     val active = if (dark) DarkSwitchOn else LightSwitchOn
     val highlight = if (dark) DarkSwitchHighlight else LightSwitchHighlight
@@ -178,10 +177,13 @@ private fun MoreLiquidSwitch(checked: Boolean, pressed: Boolean) {
         val spread = if (motion) 1.dp.toPx() * pressure.value else 0f
         val bounds = Size((radius + spread) * 2f, radius * 2f)
         val origin = Offset(centre - radius - spread, y - radius)
-        val thumbTint = lerp(track, highlight, .67f)
+        val thumbTint = lerp(track, highlight, .38f)
         drawRoundRect(
             brush = Brush.radialGradient(
-                colors = listOf(Color.White, thumbTint, lerp(track, thumbTint, .78f)),
+                0f to Color.White.copy(alpha = .86f),
+                .34f to highlight.copy(alpha = .58f),
+                .71f to thumbTint.copy(alpha = .47f),
+                1f to lerp(track, highlight, .62f),
                 center = Offset(centre - radius * .28f, y - radius * .50f),
                 radius = radius * 2f,
             ),

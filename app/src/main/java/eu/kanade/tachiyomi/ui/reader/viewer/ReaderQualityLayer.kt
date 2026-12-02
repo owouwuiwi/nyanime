@@ -84,6 +84,8 @@ internal class ReaderQualityLayer(private val host: ReaderPageImageView, private
     private var title: QualityTitle? = null
     private var input: (() -> InputStream)? = null
     private var crop = false
+    private var sampledByRenderer = false
+    private var geometry: QualityPageGeometry? = null
     private var engine = QualityEngineId.OFF
     private var lastViewport: Viewport? = null
     private var attached = false
@@ -115,11 +117,12 @@ internal class ReaderQualityLayer(private val host: ReaderPageImageView, private
         if (attached) observe()
     }
 
-    fun ready(input: (() -> InputStream)?, crop: Boolean) {
-        if (this.input === input && this.crop == crop) return
+    fun ready(input: (() -> InputStream)?, crop: Boolean, sampledByRenderer: Boolean = false) {
+        if (this.input === input && this.crop == crop && this.sampledByRenderer == sampledByRenderer) return
         stopProcessing()
         this.input = input
         this.crop = crop
+        this.sampledByRenderer = sampledByRenderer
         host.invalidate()
     }
 
@@ -178,8 +181,10 @@ internal class ReaderQualityLayer(private val host: ReaderPageImageView, private
         if (!attached || selected == QualityEngineId.OFF || work != null) return
         val target = image() as? SubsamplingScaleImageView ?: return
         if (!target.isReady) return
-        val width = target.sWidth
-        val height = target.sHeight
+        val renderedWidth = target.sWidth
+        val renderedHeight = target.sHeight
+        val sampled = sampledByRenderer
+        val cropBorders = crop
         val viewportRequests = Channel<Viewport>(Channel.CONFLATED)
         requests = viewportRequests
         val requestGeneration = generation
@@ -190,25 +195,35 @@ internal class ReaderQualityLayer(private val host: ReaderPageImageView, private
             var imageHash = ""
             try {
                 QualityReaderState.report(requestedManga, QualityReaderState.Status.WORKING)
-                withContext(Dispatchers.IO) {
+                val pageGeometry = withContext(Dispatchers.IO) {
                     QualityImageInput(open()).use { input ->
                         val decoded = ImageDecoder.newInstance(
                             input.decoderStream,
-                            crop,
+                            cropBorders,
                             TachiyomiImageDecoder.displayProfile,
                         )
                         try {
+                            checkNotNull(decoded) { "Quality decoder could not open the page" }
+                            val geometry = checkNotNull(
+                                QualityPageGeometry.resolve(
+                                    decoded.width,
+                                    decoded.height,
+                                    renderedWidth,
+                                    renderedHeight,
+                                    sampled,
+                                ),
+                            ) { "Page geometry differs from quality input" }
                             imageHash = input.fingerprint()
-                            check(decoded != null && decoded.width == width && decoded.height == height) {
-                                "Page geometry differs from quality input"
-                            }
                             decoder = decoded
+                            geometry
                         } catch (error: Throwable) {
                             decoded?.recycle()
                             throw error
                         }
                     }
                 }
+                geometry = pageGeometry
+                host.invalidate()
                 val activeWorker = QualityWorkerClient(host.context).also {
                     client = it
                     worker = it
@@ -216,7 +231,9 @@ internal class ReaderQualityLayer(private val host: ReaderPageImageView, private
                 // Keep a moving view responsive. A stationary view never schedules a timer loop.
                 viewportRequests.receiveAsFlow().debounce(100).collectLatest { viewport ->
                     QualityReaderState.report(requestedManga, QualityReaderState.Status.WORKING)
-                    val tiles = QualityTiles.visible(width, height, viewport.region, viewport.sample, engine = selected)
+                    val tiles = QualityTiles.visible(
+                        pageGeometry.sourceWidth, pageGeometry.sourceHeight, viewport.region, viewport.sample, engine = selected,
+                    )
                     for (tile in tiles) {
                         ensureActive()
                         val key = QualityTileKey(
@@ -327,19 +344,21 @@ internal class ReaderQualityLayer(private val host: ReaderPageImageView, private
         if (!target.isReady || !host.getLocalVisibleRect(visible)) return
         startProcessing()
         if (showOriginal) return
+        val pageGeometry = geometry ?: return
         val start = target.viewToSourceCoord(visible.left.toFloat(), visible.top.toFloat()) ?: return
         val end = target.viewToSourceCoord(visible.right.toFloat(), visible.bottom.toFloat()) ?: return
-        val left = floor(start.x).toInt().coerceIn(0, target.sWidth)
-        val top = floor(start.y).toInt().coerceIn(0, target.sHeight)
-        val right = ceil(end.x).toInt().coerceIn(0, target.sWidth)
-        val bottom = ceil(end.y).toInt().coerceIn(0, target.sHeight)
+        val left = floor(pageGeometry.sourceX(start.x)).toInt().coerceIn(0, pageGeometry.sourceWidth)
+        val top = floor(pageGeometry.sourceY(start.y)).toInt().coerceIn(0, pageGeometry.sourceHeight)
+        val right = ceil(pageGeometry.sourceX(end.x)).toInt().coerceIn(0, pageGeometry.sourceWidth)
+        val bottom = ceil(pageGeometry.sourceY(end.y)).toInt().coerceIn(0, pageGeometry.sourceHeight)
         if (right <= left || bottom <= top) return
-        val sample = QualityTiles.sample(target.scale, target.sWidth, target.sHeight)
+        val sourceScale = pageGeometry.sourceScale(target.scale)
+        val sample = QualityTiles.sample(sourceScale, pageGeometry.sourceWidth, pageGeometry.sourceHeight)
         val viewport =
             Viewport(
                 QualityRegion(left, top, right, bottom),
                 sample,
-                if (target.scale * sample > 1f) 2 else 1,
+                if (sourceScale * sample > 1f) 2 else 1,
             )
         if (viewport != lastViewport) {
             lastViewport = viewport
@@ -359,8 +378,10 @@ internal class ReaderQualityLayer(private val host: ReaderPageImageView, private
             ) {
                 return@forEach
             }
-            val a = target.sourceToViewCoord(region.left.toFloat(), region.top.toFloat()) ?: return@forEach
-            val b = target.sourceToViewCoord(region.right.toFloat(), region.bottom.toFloat()) ?: return@forEach
+            val a = target.sourceToViewCoord(pageGeometry.renderedX(region.left), pageGeometry.renderedY(region.top))
+                ?: return@forEach
+            val b = target.sourceToViewCoord(pageGeometry.renderedX(region.right), pageGeometry.renderedY(region.bottom))
+                ?: return@forEach
             val source = Rect(0, 0, result.bitmap.width, result.bitmap.height)
             val alpha = if (fadeMillis == 0L) 1f else ((now - result.readyAt).toFloat() / fadeMillis).coerceIn(0f, 1f)
             paint.alpha = (alpha * 255).toInt()
@@ -404,6 +425,7 @@ internal class ReaderQualityLayer(private val host: ReaderPageImageView, private
         client?.close()
         client = null
         lastViewport = null
+        geometry = null
         clear()
         host.invalidate()
     }
