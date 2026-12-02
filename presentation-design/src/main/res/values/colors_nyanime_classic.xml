@@ -1,10 +1,10 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <color name="nyanime_classic_primary">#C45110</color>
+    <color name="nyanime_classic_primary">#C43F00</color>
     <color name="nyanime_classic_onPrimary">#FFFFFF</color>
-    <color name="nyanime_classic_primaryContainer">#FFE4CF</color>
+    <color name="nyanime_classic_primaryContainer">#FFE4CC</color>
     <color name="nyanime_classic_onPrimaryContainer">#3A1900</color>
-    <color name="nyanime_classic_inversePrimary">#FFAD70</color>
+    <color name="nyanime_classic_inversePrimary">#FFA353</color>
     <color name="nyanime_classic_secondary">#393632</color>
     <color name="nyanime_classic_onSecondary">#FFFFFF</color>
     <color name="nyanime_classic_secondaryContainer">#ECE9E4</color>
@@ -33,7 +33,7 @@
     <color name="nyanime_classic_surfaceContainerHighest">#E6DED4</color>
     <color name="nyanime_classic_error">#BA1A1A</color>
     <color name="nyanime_classic_onError">#FFFFFF</color>
-    <color name="nyanime_classic_errorContainer">#FFDAD6</color>
-    <color name="nyanime_classic_onErrorContainer">#410002</color>
+    <color name="nyanime_classic_errorContainer">#FFDBCC</color>
+    <color name="nyanime_classic_onErrorContainer">#410D02</color>
     <color name="nyanime_classic_scrim">#000000</color>
 </resources>

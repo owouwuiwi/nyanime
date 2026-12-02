@@ -29,24 +29,24 @@ data class NyanimeBrandColors(
 )
 
 private val classicDarkBrand = NyanimeBrandColors(
-    Color(0xFFE50914),
+    NyanimeAccents.red,
     Color.White,
     Color.Black,
     Color.White,
     Color.Black,
-    Color(0xFF69203D),
-    Color(0xFF26080E),
-    Color(0xFF490D19),
+    Color(0xFF61180B),
+    Color(0xFF260B06),
+    Color(0xFF491608),
     Color.White,
     Color.White.copy(alpha = 0.10f),
 )
 private val classicLightBrand = NyanimeBrandColors(
-    Color(0xFFC45110),
+    NyanimeAccents.orangeInk,
     Color(0xFF20201F),
     Color.White,
-    Color(0xFFC45110),
+    NyanimeAccents.orangeInk,
     Color.White,
-    Color(0xFFEEC0C3),
+    Color(0xFFFFD8AD),
     Color(0xFFFFFCF8),
     Color(0xFFFFF3E9),
     Color(0xFF32251F),

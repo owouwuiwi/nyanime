@@ -2,9 +2,11 @@ package eu.kanade.presentation.theme
 
 import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.toArgb
 import eu.kanade.presentation.theme.colorscheme.NyanimeClassicColorScheme
 import eu.kanade.presentation.theme.colorscheme.NyanimeColorScheme
+import it.lorelore.nyanime.navigation.GlassSelectionMaterial
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -65,13 +67,40 @@ class NyanimeIdentityPaletteTest {
         }
     }
 
+    @Test
+    fun brandTintsStayWarmAndDockLabelsRemainReadable() {
+        for (dark in listOf(false, true)) {
+            val palette = nyanimeGlassPalette(dark)
+            val scheme = NyanimeColorScheme.getColorScheme(dark, false)
+            val material = if (dark) GlassSelectionMaterial.DarkDock else GlassSelectionMaterial.LightDock
+            val tints = listOf(
+                scheme.primary, scheme.primaryContainer, scheme.inversePrimary, palette.lensTop, palette.lensBottom,
+                palette.panelTint, palette.activeControl, palette.switchHighlight,
+                palette.artworkShade, palette.artworkGlow, palette.artworkAccent, palette.artworkMuted, palette.actionTint,
+                palette.shortcutSurface, palette.shortcutGlow, palette.shortcutFade,
+            )
+            for (color in tints) {
+                assertTrue(color.red >= color.green && color.green >= color.blue, "Unexpected cool tint $color, dark=$dark")
+            }
+            for (color in listOf(
+                palette.lensTop.copy(alpha = material.topOpacity).compositeOver(scheme.surfaceContainerHigh),
+                palette.lensBottom.copy(alpha = material.bottomOpacity).compositeOver(scheme.surfaceContainerHigh),
+            )) {
+                assertTrue(contrast(palette.lensContent, color) >= 4.5, "Dock label contrast is too low, dark=$dark")
+            }
+        }
+    }
+
     private fun roles(s: ColorScheme) = mapOf(
         "primary" to s.primary, "onPrimary" to s.onPrimary,
         "primaryContainer" to s.primaryContainer, "onPrimaryContainer" to s.onPrimaryContainer,
+        "inversePrimary" to s.inversePrimary, "inverseSurface" to s.inverseSurface, "inverseOnSurface" to s.inverseOnSurface,
         "background" to s.background, "onBackground" to s.onBackground,
         "surface" to s.surface, "onSurface" to s.onSurface,
+        "surfaceDim" to s.surfaceDim, "surfaceBright" to s.surfaceBright,
         "surfaceVariant" to s.surfaceVariant, "onSurfaceVariant" to s.onSurfaceVariant,
         "secondaryContainer" to s.secondaryContainer, "onSecondaryContainer" to s.onSecondaryContainer,
+        "error" to s.error, "onError" to s.onError, "errorContainer" to s.errorContainer, "onErrorContainer" to s.onErrorContainer,
     )
 
     private fun contrast(a: Color, b: Color): Double {

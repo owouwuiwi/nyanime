@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathNode
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.unit.dp
+import eu.kanade.presentation.theme.NyanimeSatinPalette
 
 private const val GLYPH_VIEWPORT = 24f
 private const val DETAIL_WIDTH = 1.45f
@@ -76,7 +77,7 @@ internal enum class SatinNavigationGlyph(
     private val pearlVector by lazy { buildVector(pearl) }
 
     fun vector(highlighted: Boolean, dark: Boolean): ImageVector = when {
-        highlighted -> pearlVector
+        highlighted && dark -> pearlVector
         dark -> darkVector
         else -> lightVector
     }
@@ -136,28 +137,28 @@ private class SatinIconPalette(
 )
 
 private val darkSatin = SatinIconPalette(
-    top = Color(0xFFF3EFF7).copy(alpha = .56f),
+    top = NyanimeSatinPalette.dark.top.copy(alpha = .56f),
     middleStop = .50f,
-    middle = Color(0xFFC5BFCC).copy(alpha = .30f),
-    bottom = Color(0xFF9B91A6).copy(alpha = .14f),
-    edge = Color(0xFFE2DEE5),
+    middle = NyanimeSatinPalette.dark.middle.copy(alpha = .30f),
+    bottom = NyanimeSatinPalette.dark.bottom.copy(alpha = .14f),
+    edge = NyanimeSatinPalette.dark.edge,
     sheenOpacity = .62f,
 )
 
 private val lightSatin = SatinIconPalette(
-    top = Color.White.copy(alpha = .90f),
+    top = NyanimeSatinPalette.light.top.copy(alpha = .90f),
     middleStop = .60f,
-    middle = Color(0xFFC4B8BE).copy(alpha = .60f),
-    bottom = Color(0xFF9A8993).copy(alpha = .47f),
-    edge = Color(0xFF383337),
+    middle = NyanimeSatinPalette.light.middle.copy(alpha = .60f),
+    bottom = NyanimeSatinPalette.light.bottom.copy(alpha = .47f),
+    edge = NyanimeSatinPalette.light.edge,
     sheenOpacity = .76f,
 )
 
 private val pearl = SatinIconPalette(
-    top = Color(0xFFFFF3F7).copy(alpha = .72f),
+    top = NyanimeSatinPalette.active.top.copy(alpha = .72f),
     middleStop = .57f,
-    middle = Color(0xFFFFD1DD).copy(alpha = .44f),
-    bottom = Color(0xFFFFC0CE).copy(alpha = .22f),
-    edge = Color(0xFFFFF4F7),
+    middle = NyanimeSatinPalette.active.middle.copy(alpha = .44f),
+    bottom = NyanimeSatinPalette.active.bottom.copy(alpha = .22f),
+    edge = NyanimeSatinPalette.active.edge,
     sheenOpacity = .62f,
 )

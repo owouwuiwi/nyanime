@@ -80,6 +80,8 @@ import com.kyant.backdrop.highlight.HighlightStyle
 import eu.kanade.presentation.discovery.LocalHomeContentActive
 import eu.kanade.presentation.motion.appMotionEnabled
 import eu.kanade.presentation.theme.LocalDarkTheme
+import eu.kanade.presentation.theme.NyanimeGlassColors
+import eu.kanade.presentation.theme.nyanimeGlassColors
 import eu.kanade.presentation.util.formatChapterNumber
 import eu.kanade.presentation.util.formatEpisodeNumber
 import eu.kanade.tachiyomi.R
@@ -96,18 +98,6 @@ private val ActivityCorner = 30.dp
 private val ActivityInset = 16.dp
 private val ActivityShape = RoundedCornerShape(ActivityCorner)
 private val GlassShape = RoundedCornerShape(22.dp)
-private val BackdropDark = Color(0xFF1F1119)
-private val BackdropRose = Color(0xFF663047)
-private val BackdropWarmShade = Color(0xFF311A10)
-private val BackdropWarmGlow = Color(0xFFB32D18)
-private val ActivityForeground = Color(0xFFFFF8FA)
-private val ActivityMuted = Color(0xFFEACBD5)
-private val ActivityAccent = Color(0xFFFFA9B9)
-private val WarmActivityMuted = Color(0xFFFFE0C1)
-private val WarmActivityAccent = Color(0xFFFFBA70)
-private val GlassTint = Color(0xFF211520)
-private val WarmGlassTint = Color(0xFF371C11)
-private val LightQuickSurface = Color(0xFFFFF8EC)
 private val glassLensDepth = 13.dp
 private val glassRestRefraction = 22.dp
 private val shortcutLensDepth = 11.dp
@@ -126,9 +116,7 @@ internal fun MoreActivityCard(
 ) {
     val context = LocalContext.current
     val canRefract = moreRefractionAvailable()
-    val dark = LocalDarkTheme.current
-    val activityAccent = if (dark) ActivityAccent else WarmActivityAccent
-    val activityMuted = if (dark) ActivityMuted else WarmActivityMuted
+    val palette = nyanimeGlassColors
     val showArtwork = activity != null && LocalDensity.current.fontScale <= 1.5f
     val motion = appMotionEnabled()
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
@@ -151,7 +139,7 @@ internal fun MoreActivityCard(
         val state by image.state.collectAsState()
         (state as? AsyncImagePainter.State.Success)?.painter
     }
-    val scene = remember(rtl, heroSize, dark) { MoreArtworkScene(rtl, heroSize, dark) }
+    val scene = remember(rtl, heroSize, palette) { MoreArtworkScene(rtl, heroSize, palette) }
     val sceneLayer = rememberGraphicsLayer()
     val backdrop = if (canRefract && (!showArtwork || painter != null)) {
         // Backdrop records this canvas. A newly decoded image must invalidate the recorded
@@ -181,7 +169,7 @@ internal fun MoreActivityCard(
         Column(Modifier.fillMaxWidth().padding(ActivityInset), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(
                 androidStringResource(R.string.more_activity_title),
-                color = activityAccent,
+                color = palette.artworkAccent,
                 style = MaterialTheme.typography.labelLarge,
                 modifier = Modifier.semantics { heading() },
             )
@@ -190,7 +178,7 @@ internal fun MoreActivityCard(
                 val held by titleInteraction.collectIsPressedAsState()
                 val focused by titleInteraction.collectIsFocusedAsState()
                 val titleTone by animateColorAsState(
-                    targetValue = if (held || focused) activityAccent else ActivityForeground,
+                    targetValue = if (held || focused) palette.artworkAccent else palette.artworkForeground,
                     animationSpec = if (motion) spring(dampingRatio = .9f) else snap(),
                     label = "moreActivityTouch",
                 )
@@ -218,7 +206,7 @@ internal fun MoreActivityCard(
                             horizontalArrangement = Arrangement.spacedBy(5.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(activity.label(), color = activityMuted, style = MaterialTheme.typography.bodyMedium)
+                            Text(activity.label(), color = palette.artworkMuted, style = MaterialTheme.typography.bodyMedium)
                             Icon(
                                 Icons.AutoMirrored.Outlined.KeyboardArrowRight,
                                 contentDescription = null,
@@ -232,7 +220,7 @@ internal fun MoreActivityCard(
             } else {
                 Text(
                     androidStringResource(R.string.more_activity_empty),
-                    color = ActivityForeground,
+                    color = palette.artworkForeground,
                     style = MaterialTheme.typography.titleMedium,
                 )
             }
@@ -247,9 +235,9 @@ internal fun MoreActivityCard(
     }
 }
 
-private class MoreArtworkScene(private val rtl: Boolean, dimensions: IntSize, dark: Boolean) {
-    val shade = if (dark) BackdropDark else BackdropWarmShade
-    private val glow = if (dark) BackdropRose else BackdropWarmGlow
+private class MoreArtworkScene(private val rtl: Boolean, dimensions: IntSize, palette: NyanimeGlassColors) {
+    val shade = palette.artworkShade
+    private val glow = palette.artworkGlow
     private val width = dimensions.width.toFloat().coerceAtLeast(1f)
     private val artWidth = (width * ARTWORK_WIDTH).roundToInt().toFloat().coerceAtLeast(1f)
     private val wash = if (rtl) {
@@ -308,24 +296,16 @@ private fun moreRefractionAvailable(): Boolean {
 @Composable
 internal fun MoreQuickGlassPanel(modifier: Modifier, shape: Shape, content: @Composable () -> Unit) {
     val dark = LocalDarkTheme.current
-    val base = if (dark) MaterialTheme.colorScheme.surfaceContainer else LightQuickSurface
+    val palette = nyanimeGlassColors
+    val base = if (dark) MaterialTheme.colorScheme.surfaceContainer else palette.shortcutSurface
     val refracting = moreRefractionAvailable()
-    val light = remember(dark, base) {
-        if (dark) {
-            Brush.linearGradient(
-                0f to Color(0xFF2C1A28),
-                .39f to Color(0xFF4F283B),
-                .72f to Color(0xFF261D2C),
-                1f to base,
-            )
-        } else {
-            Brush.linearGradient(
-                0f to LightQuickSurface,
-                .39f to Color(0xFFFFAD64),
-                .74f to Color(0xFFFFD6A4),
-                1f to base,
-            )
-        }
+    val light = remember(palette, base) {
+        Brush.linearGradient(
+            0f to palette.shortcutSurface,
+            .39f to palette.shortcutGlow,
+            .73f to palette.shortcutFade,
+            1f to base,
+        )
     }
     val backdrop = if (refracting) rememberCanvasBackdrop { drawRect(light) } else null
     Box(modifier) {
@@ -359,7 +339,7 @@ private fun MoreGlassActions(
     val statsInteractions = remember { MutableInteractionSource() }
     val historyPressed by historyInteractions.collectIsPressedAsState()
     val statsPressed by statsInteractions.collectIsPressedAsState()
-    val surfaceTint = if (LocalDarkTheme.current) GlassTint else WarmGlassTint
+    val surfaceTint = nyanimeGlassColors.actionTint
     val leading = if (LocalLayoutDirection.current == LayoutDirection.Rtl) 1f else -1f
     val lift = animateFloatAsState(
         targetValue = when {
@@ -436,8 +416,9 @@ private fun MoreGlassAction(
         horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        MoreSatinIcon(icon, Modifier.size(18.dp), dark = true, fallbackTint = ActivityForeground)
-        Text(title, color = ActivityForeground, style = MaterialTheme.typography.labelLarge)
+        val foreground = nyanimeGlassColors.artworkForeground
+        MoreSatinIcon(icon, Modifier.size(18.dp), dark = true, fallbackTint = foreground)
+        Text(title, color = foreground, style = MaterialTheme.typography.labelLarge)
     }
 }
 

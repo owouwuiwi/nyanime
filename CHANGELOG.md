@@ -9,6 +9,13 @@ Le vecchie revisioni `rNNNN` restano riconosciute dal sistema OTA. Gli hash qui 
 identificano modifiche nel repository, non garantiscono che ogni commit sia stato
 distribuito come APK.
 
+## 2 dicembre 2026 — 0.85.1.7
+
+### Interfaccia
+
+- Anche in tema scuro il riflesso della goccia passa sopra la tinta rossa mentre la premi o la trascini, con un’intensità più leggera rispetto al tema chiaro.
+- I temi Nyanime usano accenti rossi e arancioni coordinati per la goccia, Altro e le superfici dell’app. I testi della goccia restano leggibili anche sul vetro più chiaro.
+
 ## 2 dicembre 2026 — 0.85.1.6
 
 ### Interfaccia

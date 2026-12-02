@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.motion.ModernMotion
 import eu.kanade.presentation.motion.appMotionEnabled
 import eu.kanade.presentation.theme.LocalDarkTheme
+import eu.kanade.presentation.theme.nyanimeGlassColors
 import eu.kanade.tachiyomi.R
 import kotlin.math.min
 
@@ -56,17 +57,11 @@ private val IconWellCornerRadius = 12.dp
 private val SwitchWidth = 48.dp
 private val SwitchHeight = 29.dp
 private val ThumbMargin = 4.dp
-private val DarkPanelTint = Color(0xFF372732)
-private val LightPanelTint = Color(0xFFFFF8ED)
-private val DarkSwitchOn = Color(0xFFAD1D47)
-private val LightSwitchOn = Color(0xFFF13623)
-private val DarkSwitchHighlight = Color(0xFFFCE6EE)
-private val LightSwitchHighlight = Color(0xFFFFF3DC)
 
 @Composable
 internal fun morePanelTint(): Color {
     val colors = MaterialTheme.colorScheme
-    val accent = if (LocalDarkTheme.current) DarkPanelTint else LightPanelTint
+    val accent = nyanimeGlassColors.panelTint
     return lerp(colors.surfaceContainer, accent, .34f).copy(alpha = if (LocalDarkTheme.current) .68f else .78f)
 }
 
@@ -175,9 +170,9 @@ private fun MoreLiquidSwitch(checked: Boolean, pressed: Boolean) {
     )
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val inactive = MaterialTheme.colorScheme.outlineVariant
-    val dark = LocalDarkTheme.current
-    val active = if (dark) DarkSwitchOn else LightSwitchOn
-    val highlight = if (dark) DarkSwitchHighlight else LightSwitchHighlight
+    val palette = nyanimeGlassColors
+    val active = palette.activeControl
+    val highlight = palette.switchHighlight
     Canvas(Modifier.size(SwitchWidth, SwitchHeight)) {
         val phase = progress.value.coerceIn(0f, 1f)
         val y = size.height / 2f

@@ -1,11 +1,11 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
     <color name="nyanime_background">#080808</color>
-    <color name="nyanime_inverseOnSurface">#19191D</color>
-    <color name="nyanime_inversePrimary">#B90D2C</color>
-    <color name="nyanime_inverseSurface">#E6E6EB</color>
+    <color name="nyanime_inverseOnSurface">#1E1A17</color>
+    <color name="nyanime_inversePrimary">#B9210B</color>
+    <color name="nyanime_inverseSurface">#E9E6E3</color>
     <color name="nyanime_onBackground">#F5F5F5</color>
-    <color name="nyanime_onPrimary">#230002</color>
+    <color name="nyanime_onPrimary">#230500</color>
     <color name="nyanime_onPrimaryContainer">#FFFFFF</color>
     <color name="nyanime_onSecondary">#141414</color>
     <color name="nyanime_onSecondaryContainer">#F5F5F5</color>
@@ -15,8 +15,8 @@
     <color name="nyanime_onTertiaryContainer">#FFDFAB</color>
     <color name="nyanime_outline">#858585</color>
     <color name="nyanime_outlineVariant">#343434</color>
-    <color name="nyanime_primary">#FF3344</color>
-    <color name="nyanime_primaryContainer">#B20710</color>
+    <color name="nyanime_primary">#FF3C21</color>
+    <color name="nyanime_primaryContainer">#B9210B</color>
     <color name="nyanime_secondary">#F5F5F5</color>
     <color name="nyanime_secondaryContainer">#282828</color>
     <color name="nyanime_surface">#080808</color>
@@ -29,10 +29,10 @@
     <color name="nyanime_surfaceVariant">#252525</color>
     <color name="nyanime_tertiary">#FFC878</color>
     <color name="nyanime_tertiaryContainer">#44351F</color>
-    <color name="nyanime_error">#FFB4AB</color>
-    <color name="nyanime_onError">#690005</color>
-    <color name="nyanime_errorContainer">#93000A</color>
-    <color name="nyanime_onErrorContainer">#FFDAD6</color>
+    <color name="nyanime_error">#FF936E</color>
+    <color name="nyanime_onError">#340D02</color>
+    <color name="nyanime_errorContainer">#642015</color>
+    <color name="nyanime_onErrorContainer">#FFD8C7</color>
     <color name="nyanime_surfaceDim">#080808</color>
     <color name="nyanime_surfaceBright">#232323</color>
 </resources>

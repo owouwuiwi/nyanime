@@ -51,7 +51,6 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -65,7 +64,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import eu.kanade.domain.ui.model.NavStyle
 import eu.kanade.presentation.theme.NyanimeMark
-import eu.kanade.presentation.theme.LocalDarkTheme
+import eu.kanade.presentation.theme.nyanimeBrandColors
 import eu.kanade.presentation.util.Tab
 import eu.kanade.presentation.util.formatChapterNumber
 import eu.kanade.presentation.util.formatEpisodeNumber
@@ -126,8 +125,7 @@ internal fun MoreScreen(
     val inlineActivityActions = windowWidth >= 350.dp && density.fontScale <= 1.15f
     val horizontalTools = windowWidth >= 360.dp && density.fontScale <= 1.1f
     val baseColor = MaterialTheme.colorScheme.background
-    val dark = LocalDarkTheme.current
-    val ambientColor = if (dark) Color(0xFF3B1826) else Color(0xFFFFE9CF)
+    val ambientColor = nyanimeBrandColors.atmosphere
     val extraTabs = navStyle.overflowTabs.filterNot { it == BrowseTab || it == HistoriesTab }
     // Keep the cover and shortcuts ready when they briefly leave the scroll viewport.
     val cacheWindow = remember { LazyLayoutCacheWindow(ahead = 72.dp, behind = 600.dp) }

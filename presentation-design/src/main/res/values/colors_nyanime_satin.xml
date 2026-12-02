@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="nyanime_satin_dark_top">#FFF7F4F1</color>
+    <color name="nyanime_satin_dark_bottom">#FFD7CFC8</color>
+    <color name="nyanime_satin_dark_inner_top">#66F4ECE5</color>
+    <color name="nyanime_satin_dark_inner_bottom">#2493877C</color>
+    <color name="nyanime_satin_light_top">#BFFFFDF9</color>
+    <color name="nyanime_satin_light_bottom">#6BB6A596</color>
+    <color name="nyanime_satin_light_edge_top">#FF302C28</color>
+    <color name="nyanime_satin_light_edge_bottom">#FF4D443B</color>
+</resources>

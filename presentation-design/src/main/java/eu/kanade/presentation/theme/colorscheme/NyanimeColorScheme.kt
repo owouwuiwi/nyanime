@@ -3,15 +3,16 @@ package eu.kanade.presentation.theme.colorscheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
+import eu.kanade.presentation.theme.NyanimeAccents
 
 /** Neutral cinema surfaces keep artwork prominent; red is reserved for emphasis. */
 internal object NyanimeColorScheme : BaseColorScheme() {
     override val darkScheme = darkColorScheme(
-        primary = Color(0xFFFF3344),
-        onPrimary = Color(0xFF230002),
-        primaryContainer = Color(0xFFB20710),
+        primary = NyanimeAccents.red,
+        onPrimary = Color(0xFF230500),
+        primaryContainer = NyanimeAccents.redContainer,
         onPrimaryContainer = Color.White,
-        inversePrimary = Color(0xFFB90D2C),
+        inversePrimary = NyanimeAccents.redContainer,
         secondary = Color(0xFFF5F5F5),
         onSecondary = Color(0xFF141414),
         secondaryContainer = Color(0xFF282828),
@@ -27,23 +28,29 @@ internal object NyanimeColorScheme : BaseColorScheme() {
         surfaceVariant = Color(0xFF252525),
         onSurfaceVariant = Color(0xFFB9B9B9),
         surfaceTint = Color.Transparent,
-        inverseSurface = Color(0xFFE6E6EB),
-        inverseOnSurface = Color(0xFF19191D),
+        inverseSurface = Color(0xFFE9E6E3),
+        inverseOnSurface = Color(0xFF1E1A17),
         outline = Color(0xFF858585),
         outlineVariant = Color(0xFF343434),
+        surfaceDim = Color(0xFF080808),
+        surfaceBright = Color(0xFF232323),
         surfaceContainerLowest = Color(0xFF050505),
         surfaceContainerLow = Color(0xFF121212),
         surfaceContainer = Color(0xFF191919),
         surfaceContainerHigh = Color(0xFF232323),
         surfaceContainerHighest = Color(0xFF303030),
+        error = Color(0xFFFF936E),
+        onError = Color(0xFF340D02),
+        errorContainer = Color(0xFF642015),
+        onErrorContainer = Color(0xFFFFD8C7),
     )
 
     override val lightScheme = lightColorScheme(
-        primary = Color(0xFFC45110),
+        primary = NyanimeAccents.orangeInk,
         onPrimary = Color(0xFFFFFFFF),
-        primaryContainer = Color(0xFFFFE4CF),
+        primaryContainer = NyanimeAccents.orangeContainer,
         onPrimaryContainer = Color(0xFF3A1900),
-        inversePrimary = Color(0xFFFFAD70),
+        inversePrimary = NyanimeAccents.orangeHighlight,
         secondary = Color(0xFF393632),
         onSecondary = Color(0xFFFFFFFF),
         secondaryContainer = Color(0xFFECE9E4),
@@ -72,8 +79,8 @@ internal object NyanimeColorScheme : BaseColorScheme() {
         surfaceContainerHighest = Color(0xFFE6DED4),
         error = Color(0xFFBA1A1A),
         onError = Color(0xFFFFFFFF),
-        errorContainer = Color(0xFFFFDAD6),
-        onErrorContainer = Color(0xFF410002),
+        errorContainer = Color(0xFFFFDBCC),
+        onErrorContainer = Color(0xFF410D02),
         scrim = Color(0xFF000000),
     )
 }

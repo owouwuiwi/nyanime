@@ -60,6 +60,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
@@ -99,6 +100,7 @@ import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.highlight.HighlightStyle
 import com.kyant.backdrop.shadow.InnerShadow
 import com.kyant.backdrop.shadow.Shadow
+import eu.kanade.presentation.theme.nyanimeGlassColors
 import kotlin.math.absoluteValue
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.collect
@@ -111,10 +113,13 @@ private const val LIGHT_GLASS_LUMINANCE_THRESHOLD = .5f
 private const val TRACK_BORDER_TINT_BLEND = .16f
 private const val UNDERLAY_TOP_OPACITY = .61f
 private const val UNDERLAY_BOTTOM_OPACITY = .77f
-private const val DOCK_UNDERLAY_TOP_OPACITY = .46f
+private const val DARK_DOCK_UNDERLAY_TOP_OPACITY = .57f
+private const val LIGHT_DOCK_UNDERLAY_TOP_OPACITY = .46f
 private const val DOCK_UNDERLAY_BOTTOM_OPACITY = .62f
+private const val DARK_DOCK_REFLECTION_OPACITY = .53f
 private const val LIGHT_DOCK_REFLECTION_OPACITY = .72f
 private const val LIGHT_DOCK_REFRACTION_BOOST = 1.2f
+private const val DOCK_REFLECTION_Z_INDEX = 1f
 private const val TRACK_GRADIENT_CONTRAST = .18f
 private const val LIFT_WIDTH_RATIO = .16f
 private const val LIFT_HEIGHT_RATIO = .13f
@@ -157,35 +162,32 @@ private val selectorLight = HighlightStyle.Default(angle = SELECTOR_LIGHT_ANGLE)
 private val selectorHighlight = Highlight(width = 1.8.dp, style = selectorLight)
 private val selectorInnerShadow = InnerShadow(radius = 6.dp, color = Color.Black.copy(alpha = .21f))
 private val selectorShadow = Shadow(radius = 9.dp, color = Color.Black.copy(alpha = .31f))
-private val deepRed = Color(0xFF790E26)
-private val lensRed = Color(0xFFA72137)
-private val solidTint = Brush.verticalGradient(listOf(lensRed, deepRed))
 private val lensLift = spring<Float>(dampingRatio = .85f, stiffness = Spring.StiffnessMediumLow)
 
 internal enum class GlassSelectionMaterial(
-    topOpacity: Float,
-    bottomOpacity: Float,
+    val topOpacity: Float,
+    val bottomOpacity: Float,
     val chromaticAberration: Boolean,
     val reflectionOpacity: Float = 1f,
     val reflectionScale: Float = 1f,
     val reflectionZIndex: Float = 0f,
 ) {
     Selector(UNDERLAY_TOP_OPACITY, UNDERLAY_BOTTOM_OPACITY, chromaticAberration = true),
-    Dock(DOCK_UNDERLAY_TOP_OPACITY, DOCK_UNDERLAY_BOTTOM_OPACITY, chromaticAberration = false),
+    DarkDock(
+        DARK_DOCK_UNDERLAY_TOP_OPACITY,
+        DOCK_UNDERLAY_BOTTOM_OPACITY,
+        chromaticAberration = false,
+        reflectionOpacity = DARK_DOCK_REFLECTION_OPACITY,
+        reflectionZIndex = DOCK_REFLECTION_Z_INDEX,
+    ),
     LightDock(
-        DOCK_UNDERLAY_TOP_OPACITY,
+        LIGHT_DOCK_UNDERLAY_TOP_OPACITY,
         DOCK_UNDERLAY_BOTTOM_OPACITY,
         chromaticAberration = false,
         reflectionOpacity = LIGHT_DOCK_REFLECTION_OPACITY,
         reflectionScale = LIGHT_DOCK_REFRACTION_BOOST,
-        // The tint otherwise masks the refracted copy against the bright rail.
-        reflectionZIndex = 1f,
+        reflectionZIndex = DOCK_REFLECTION_Z_INDEX,
     ),
-    ;
-
-    val tint = Brush.verticalGradient(
-        listOf(lensRed.copy(alpha = topOpacity), deepRed.copy(alpha = bottomOpacity)),
-    )
 }
 
 class FloatingNavigationItem(
@@ -212,7 +214,7 @@ fun FloatingNavigationSurface(backdrop: Backdrop?, content: @Composable (Boolean
     ) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val compact = maxWidth < 350.dp || LocalDensity.current.fontScale > 1.3f
-            Box(Modifier.matchParentSize().navigationGlassRail(backdrop, lensRed))
+            Box(Modifier.matchParentSize().navigationGlassRail(backdrop, nyanimeGlassColors.lensTop))
             Row(
                 Modifier.fillMaxWidth().padding(FloatingNavigationLayout.contentPadding),
                 horizontalArrangement = Arrangement.spacedBy(indicatorSpacing),
@@ -365,7 +367,7 @@ fun FloatingNavigationItems(
     val glass = if (MaterialTheme.colorScheme.surfaceContainerHigh.luminance() > LIGHT_GLASS_LUMINANCE_THRESHOLD) {
         GlassSelectionMaterial.LightDock
     } else {
-        GlassSelectionMaterial.Dock
+        GlassSelectionMaterial.DarkDock
     }
     val foreground = if (refractionEnabled && elasticMotion) rememberLayerBackdrop() else null
     val reflection = if (foreground != null) {
@@ -389,10 +391,11 @@ fun FloatingNavigationItems(
             (position * cellStep * (1f - expansion.value)).roundToInt()
         }
     }
+    val lensColor = nyanimeGlassColors.lensTop
     val drawTint: (DrawScope.(Float, Float) -> Unit)? = if (items.any { it.tint != Color.Unspecified }) {
         val palette = items.map { it.tint }
-        val brush = remember(palette, direction, step, gap) {
-            val colors = palette.map { if (it == Color.Unspecified) lensRed else it }
+        val brush = remember(palette, lensColor, direction, step, gap) {
+            val colors = palette.map { if (it == Color.Unspecified) lensColor else it }
             val orderedColors = if (direction > 0f) colors else colors.asReversed()
             selectorColorField(orderedColors, step, gap)
         }
@@ -537,7 +540,7 @@ fun FloatingNavigationItems(
                 enter = if (elasticMotion) fadeIn(tween(EXPANDED_CONTENT_FADE_MILLIS)) else fadeIn(snap()),
                 exit = ExitTransition.None,
             ) {
-                CompositionLocalProvider(LocalContentColor provides Color.White) { expandedContent() }
+                CompositionLocalProvider(LocalContentColor provides nyanimeGlassColors.lensContent) { expandedContent() }
             }
         }
     }
@@ -562,6 +565,12 @@ internal fun GlassSelection(
 ) {
     val currentTint by rememberUpdatedState(drawTint)
     val lensBackdrop = if (refractionEnabled) {
+        val palette = nyanimeGlassColors
+        val tintBrush = remember(palette, material) {
+            Brush.verticalGradient(
+                listOf(palette.lensTop.copy(alpha = material.topOpacity), palette.lensBottom.copy(alpha = material.bottomOpacity)),
+            )
+        }
         rememberCanvasBackdrop {
             val inset = indicatorUnderlayInset.toPx()
             if (size.minDimension > inset * 2) {
@@ -571,7 +580,7 @@ internal fun GlassSelection(
                     tint(inset, corner)
                 } else {
                     drawRoundRect(
-                        brush = material.tint,
+                        brush = tintBrush,
                         topLeft = Offset(inset, inset),
                         size = Size(size.width - inset * 2, size.height - inset * 2),
                         cornerRadius = CornerRadius(corner),
@@ -635,7 +644,21 @@ private fun GlassIndicator(
             this.shape = shape()
             clip = true
         }
-        Box(if (drawTint == null) clipped.background(solidTint) else clipped.drawBehind { drawTint(0f, 0f) })
+        if (drawTint == null) {
+            val palette = nyanimeGlassColors
+            val surface = MaterialTheme.colorScheme.surfaceContainerHigh
+            val solidTint = remember(palette, surface, material) {
+                Brush.verticalGradient(
+                    listOf(
+                        palette.lensTop.copy(alpha = material.topOpacity).compositeOver(surface),
+                        palette.lensBottom.copy(alpha = material.bottomOpacity).compositeOver(surface),
+                    ),
+                )
+            }
+            Box(clipped.background(solidTint))
+        } else {
+            Box(clipped.drawBehind { drawTint(0f, 0f) })
+        }
         return
     }
     Box(modifier) {
@@ -712,10 +735,10 @@ private fun RowScope.FloatingNavigationButton(
     val highlighted by remember(indicator, index) {
         derivedStateOf { indicator != null && (indicator.value - index).absoluteValue <= ACTIVE_COLOR_MAX_OFFSET }
     }
-    val contentColor = if (highlighted) Color.White else colorScheme.onSurface
+    val contentColor = if (highlighted) nyanimeGlassColors.lensContent else colorScheme.onSurface
     val interactions = remember { MutableInteractionSource() }
     val focused by interactions.collectIsFocusedAsState()
-    val focusColor = if (textOnly && highlighted) Color.White else colorScheme.primary
+    val focusColor = if (textOnly && highlighted) contentColor else colorScheme.primary
     val focusRing = if (focused) Modifier.border(glassEdgeWidth, focusColor, indicatorShape) else Modifier
     Column(
         Modifier.weight(1f)
