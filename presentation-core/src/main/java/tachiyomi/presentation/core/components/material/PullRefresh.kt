@@ -24,10 +24,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import it.lorelore.nyanime.presentation.design.components.ActivityIndicator
+import it.lorelore.nyanime.presentation.design.motion.LocalMotionEnabled
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 
 private val RefreshIndicatorSize = 38.dp
+private const val PullRotationDegrees = 270f
 
 @Composable
 fun RefreshIslandIndicator(
@@ -35,6 +37,7 @@ fun RefreshIslandIndicator(
     isRefreshing: Boolean,
     modifier: Modifier = Modifier,
 ) {
+    val rotateWithPull = LocalMotionEnabled.current != false
     PullToRefreshDefaults.IndicatorBox(
         state = state,
         isRefreshing = isRefreshing,
@@ -45,7 +48,9 @@ fun RefreshIslandIndicator(
     ) {
         ActivityIndicator(
             modifier = Modifier.graphicsLayer {
-                alpha = if (isRefreshing) 1f else state.distanceFraction.coerceIn(0f, 1f)
+                val pullFraction = state.distanceFraction.coerceIn(0f, 1f)
+                rotationZ = if (rotateWithPull) PullRotationDegrees * pullFraction else 0f
+                alpha = if (isRefreshing) 1f else pullFraction
             },
             isActive = isRefreshing,
         )
