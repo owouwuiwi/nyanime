@@ -34,7 +34,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
@@ -59,6 +58,7 @@ import eu.kanade.tachiyomi.data.watch.WatchOpeningState
 import eu.kanade.tachiyomi.data.watch.WatchPhase
 import eu.kanade.tachiyomi.data.watch.WatchProblem
 import eu.kanade.tachiyomi.data.watch.WatchRoomState
+import it.lorelore.nyanime.presentation.design.components.CenteredActivityIndicator
 
 @Composable
 internal fun RoomLoungeWelcome(showHeading: Boolean) {
@@ -267,7 +267,7 @@ internal fun RoomLoungeNowPlaying(
             else -> room.message
         }
         Box(Modifier.fillMaxWidth().height(4.dp)) {
-            if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+            if (loading) CenteredActivityIndicator(Modifier.fillMaxWidth())
         }
         if (status.isNotBlank()) {
             AnimatedContent(

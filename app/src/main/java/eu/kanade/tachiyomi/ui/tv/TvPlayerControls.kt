@@ -43,13 +43,11 @@ import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -83,6 +81,8 @@ import eu.kanade.tachiyomi.data.tv.TvPlaybackFailure
 import eu.kanade.tachiyomi.data.tv.TvPlayerSession
 import eu.kanade.tachiyomi.data.tv.TvSelection
 import eu.kanade.tachiyomi.data.tv.TvServices
+import it.lorelore.nyanime.presentation.design.components.ActivityIndicator
+import it.lorelore.nyanime.presentation.design.components.CenteredActivityIndicator
 import it.lorelore.nyanime.presentation.player.VideoActionChip
 import it.lorelore.nyanime.presentation.player.VideoChromeActions
 import it.lorelore.nyanime.presentation.player.VideoChromeButton
@@ -105,7 +105,7 @@ internal fun TvPlayerPreparing(onBack: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
-            CircularProgressIndicator(Modifier.size(36.dp), color = Color.White, strokeWidth = 2.dp)
+            ActivityIndicator(Modifier.size(36.dp), color = Color.White)
             Text(
                 stringResource(R.string.tv_connecting),
                 color = Color.White,
@@ -430,10 +430,9 @@ internal fun TvPlayerControls(
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 if (!state.failed) {
-                    CircularProgressIndicator(
+                    ActivityIndicator(
                         Modifier.size(36.dp),
                         color = Color.White,
-                        strokeWidth = 2.dp,
                     )
                 }
                 Text(
@@ -548,7 +547,7 @@ internal fun TvPlayerControls(
                     }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp), label = {
                         Text(stringResource(R.string.tv_find_channel))
                     })
-                    if (channelsLoading) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    if (channelsLoading) CenteredActivityIndicator(Modifier.fillMaxWidth())
                     LazyColumn {
                         items(
                             channels.filter {

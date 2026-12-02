@@ -21,7 +21,6 @@ import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
@@ -42,6 +41,7 @@ import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.AppBarActions
 import eu.kanade.presentation.components.DropdownMenu
 import eu.kanade.presentation.components.MediaGlassSelector
+import it.lorelore.nyanime.presentation.design.components.CenteredActivityIndicator
 import it.lorelore.nyanime.presentation.main.MediaSelectorPalette
 import eu.kanade.presentation.components.NestedMenuItem
 import eu.kanade.presentation.more.settings.widget.UltraQueueContent
@@ -226,7 +226,7 @@ private fun DownloadsHub(initialPage: Int) {
 @Composable
 internal fun DownloadQueueLoading(modifier: Modifier = Modifier) {
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        LinearProgressIndicator(Modifier.widthIn(max = 240.dp).fillMaxWidth())
+        CenteredActivityIndicator(Modifier.widthIn(max = 240.dp).fillMaxWidth())
     }
 }
 

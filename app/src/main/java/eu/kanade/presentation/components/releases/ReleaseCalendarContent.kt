@@ -26,7 +26,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -60,6 +59,7 @@ import eu.kanade.presentation.entries.components.ItemCover
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.releases.ReleaseAgendaItem
 import eu.kanade.tachiyomi.data.releases.ReleaseMedium
+import it.lorelore.nyanime.presentation.design.components.CenteredActivityIndicator
 import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.coroutines.launch
 import mihon.feature.upcoming.components.calendar.Calendar
@@ -139,7 +139,7 @@ fun ReleaseCalendarContent(
                 ) { Text(stringResource(R.string.release_calendar_title)) }
             }
             Box(Modifier.fillMaxWidth().height(4.dp).padding(horizontal = 16.dp)) {
-                if (loading) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                if (loading) CenteredActivityIndicator(modifier = Modifier.fillMaxWidth())
             }
             // Compose the saved scroll state only after the first local snapshot. Its initial
             // index is today, so a long history never flashes before jumping to the anchor.

@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -20,6 +19,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import eu.kanade.tachiyomi.animesource.model.FetchType
 import eu.kanade.tachiyomi.R
+import it.lorelore.nyanime.presentation.design.components.ActivityIndicator
 import it.lorelore.nyanime.sources.EntryContentStatus
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
@@ -92,7 +92,7 @@ fun ItemHeader(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        if (loading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                        if (loading) ActivityIndicator(Modifier.size(18.dp))
                         Text(
                             androidx.compose.ui.res.stringResource(message),
                             modifier = Modifier.padding(vertical = 4.dp),

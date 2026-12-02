@@ -18,7 +18,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -44,6 +43,7 @@ import eu.kanade.presentation.util.Screen
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.backup.BackupExportStore
 import eu.kanade.tachiyomi.data.backup.create.BackupCreateJob
+import it.lorelore.nyanime.presentation.design.components.CenteredActivityIndicator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import tachiyomi.presentation.core.components.material.Scaffold
@@ -137,7 +137,7 @@ class BackupBrowserScreen(private val restoreExtensionsByDefault: Boolean = fals
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             Text(stringResource(R.string.quick_backup_searching))
-                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                            CenteredActivityIndicator(modifier = Modifier.fillMaxWidth())
                         }
                     }
                 } else if (loadError != null || backups.isEmpty()) {

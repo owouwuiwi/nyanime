@@ -14,7 +14,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -39,6 +38,7 @@ import eu.kanade.tachiyomi.ui.discovery.DiscoveryTab
 import eu.kanade.tachiyomi.ui.history.HistoriesTab
 import eu.kanade.tachiyomi.ui.library.LibrariesTab
 import eu.kanade.tachiyomi.ui.privacy.PrivacyArea
+import it.lorelore.nyanime.presentation.design.components.ActivityIndicator
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.collect
 
@@ -133,7 +133,7 @@ internal fun NovelHomeContent(active: Boolean, onCycleCategory: () -> Unit) {
                 }
             }
         } else if (collection.loading) {
-            item("loading") { CircularProgressIndicator(Modifier.padding(24.dp)) }
+            item("loading") { ActivityIndicator(Modifier.padding(24.dp)) }
         } else if (!collection.error && sourceHome.sources.isEmpty()) {
             item("empty") {
                 Text(

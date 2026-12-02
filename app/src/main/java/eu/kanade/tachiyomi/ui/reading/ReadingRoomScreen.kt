@@ -102,6 +102,7 @@ import eu.kanade.tachiyomi.ui.watch.WatchLoungeInvite
 import eu.kanade.tachiyomi.ui.watch.WatchQrDialog
 import eu.kanade.tachiyomi.ui.watch.WatchTogetherPanel
 import eu.kanade.tachiyomi.ui.watch.rememberRoomText
+import it.lorelore.nyanime.presentation.design.components.CenteredActivityIndicator
 
 val readingInkColors = listOf(0xFFFFC857, 0xFF4DDDC7, 0xFF76AEFF, 0xFFFF766E, 0xFFFFFFFF).map { it.toInt() }
 
@@ -558,7 +559,7 @@ fun ReadingRoomContent(
                     enter = fadeIn(tween(duration)),
                     exit = fadeOut(tween(duration)),
                 ) {
-                    LinearProgressIndicator(
+                    CenteredActivityIndicator(
                         Modifier.fillMaxWidth().semantics {
                             contentDescription =
                                 text(R.string.room_opening_page)

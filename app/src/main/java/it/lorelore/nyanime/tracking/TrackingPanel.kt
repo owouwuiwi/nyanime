@@ -41,7 +41,6 @@ import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.FilterChip
@@ -89,6 +88,7 @@ import eu.kanade.presentation.motion.ModernMotion
 import eu.kanade.presentation.motion.appMotionEnabled
 import eu.kanade.tachiyomi.R
 import it.lorelore.nyanime.presentation.components.QuietActionIconButton
+import it.lorelore.nyanime.presentation.design.components.ActivityIndicator
 import kotlinx.coroutines.delay
 import java.text.DateFormat
 import java.text.NumberFormat
@@ -268,7 +268,7 @@ fun TrackingPanel(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            CircularProgressIndicator(Modifier.size(12.dp), strokeWidth = 1.5.dp)
+                            ActivityIndicator(Modifier.size(12.dp))
                             Text(
                                 stringResource(R.string.tracking_ratings_loading),
                                 style = MaterialTheme.typography.labelSmall,

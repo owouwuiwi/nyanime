@@ -50,7 +50,6 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -92,6 +91,7 @@ import eu.kanade.tachiyomi.data.watch.WatchShortState
 import eu.kanade.tachiyomi.data.watch.WatchTogetherManager
 import eu.kanade.tachiyomi.data.watch.roomMessage
 import eu.kanade.tachiyomi.ui.base.activity.BaseActivity
+import it.lorelore.nyanime.presentation.design.components.CenteredActivityIndicator
 
 class WatchTogetherActivity : BaseActivity() {
     private var incomingCode by mutableStateOf("")
@@ -536,7 +536,7 @@ fun WatchTogetherContent(
                         style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.SemiBold,
                     )
-                    LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 8.dp))
+                    CenteredActivityIndicator(Modifier.fillMaxWidth().padding(vertical = 8.dp))
                     Text(
                         if (short.relayCount > 0) text(R.string.room_request_sent) else short.message,
                         color = colors.onSurfaceVariant,

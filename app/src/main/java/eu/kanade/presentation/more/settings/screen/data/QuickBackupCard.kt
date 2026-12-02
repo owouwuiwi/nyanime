@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -41,6 +40,7 @@ import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.backup.BackupExportStore
 import eu.kanade.tachiyomi.data.backup.create.BackupCreateJob
 import eu.kanade.tachiyomi.util.storage.getUriCompat
+import it.lorelore.nyanime.presentation.design.components.CenteredActivityIndicator
 import java.io.File
 
 @Composable
@@ -129,7 +129,7 @@ fun QuickBackupCard(
                 }
             }
             if (active || starting) {
-                LinearProgressIndicator(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp))
+                CenteredActivityIndicator(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp))
             }
             Text(
                 stringResource(R.string.quick_backup_warning),

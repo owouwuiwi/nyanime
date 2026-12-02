@@ -13,7 +13,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -40,6 +39,7 @@ import eu.kanade.tachiyomi.data.imported.ApkImportFailure
 import eu.kanade.tachiyomi.data.imported.LocalApkImport
 import eu.kanade.tachiyomi.data.imported.ExtensionUsageSessions
 import eu.kanade.tachiyomi.extension.ExtensionPackageConsent
+import it.lorelore.nyanime.presentation.design.components.ActivityIndicator
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import tachiyomi.presentation.core.components.material.Scaffold
@@ -130,7 +130,7 @@ class ApkImportScreen(private val uri: String, private val migrationPackage: Str
                 )
                 when (val current = state) {
                     ApkImportModel.State.Loading -> {
-                        CircularProgressIndicator()
+                        ActivityIndicator()
                         Text(stringResource(R.string.apk_import_verifying))
                     }
                     is ApkImportModel.State.Preview -> {
@@ -178,7 +178,7 @@ class ApkImportScreen(private val uri: String, private val migrationPackage: Str
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             if (current.installing) {
-                                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                                ActivityIndicator(Modifier.size(20.dp))
                             } else {
                                 Text(
                                     stringResource(

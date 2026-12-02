@@ -17,7 +17,6 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.Card
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -44,6 +43,7 @@ import eu.kanade.presentation.util.Screen
 import eu.kanade.tachiyomi.R
 import it.lorelore.nyanime.novel.source.NovelSearchPager
 import it.lorelore.nyanime.novel.source.NovelSources
+import it.lorelore.nyanime.presentation.design.components.ActivityIndicator
 import it.lorelore.nyanime.source.novel.NovelEntry
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -173,7 +173,7 @@ class NovelBrowseSourceScreen(private val sourceId: Long) : Screen() {
                 }
                 if (busy) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
-                        CircularProgressIndicator(Modifier.padding(24.dp))
+                        ActivityIndicator(Modifier.padding(24.dp))
                     }
                 }
                 if (failed) {

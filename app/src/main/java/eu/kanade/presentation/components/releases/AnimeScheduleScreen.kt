@@ -30,7 +30,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -79,6 +78,7 @@ import eu.kanade.tachiyomi.data.releases.ReleaseReminders
 import eu.kanade.tachiyomi.data.releases.ScheduleAirType
 import eu.kanade.tachiyomi.data.releases.animeScheduleFailureReason
 import eu.kanade.tachiyomi.util.system.setDefaultSettings
+import it.lorelore.nyanime.presentation.design.components.CenteredActivityIndicator
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -274,7 +274,7 @@ class AnimeScheduleScreen : Screen() {
                                 }
                             }
                         }) { Text(stringResource(if (busy) R.string.schedule_verifying else R.string.schedule_verify)) }
-                        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                        if (busy) CenteredActivityIndicator(Modifier.fillMaxWidth())
                     }
                     val message =
                         error ?: state.takeIf { it.isNotEmpty() }?.let { context.getString(scheduleErrorResource(it)) }
@@ -496,7 +496,7 @@ private fun ScheduleSetupBrowser(modifier: Modifier, onDone: () -> Unit, onToken
             }
         }
         Box(Modifier.fillMaxWidth().height(4.dp)) {
-            if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+            if (loading) CenteredActivityIndicator(Modifier.fillMaxWidth())
         }
         AndroidView(modifier = Modifier.weight(1f).fillMaxWidth(), factory = {
             WebView(context).apply {

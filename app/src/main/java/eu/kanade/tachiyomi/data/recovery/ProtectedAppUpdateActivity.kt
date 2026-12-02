@@ -19,7 +19,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -38,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import eu.kanade.tachiyomi.R
+import it.lorelore.nyanime.presentation.design.components.CenteredActivityIndicator
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -114,7 +114,7 @@ class ProtectedAppUpdateActivity : ComponentActivity() {
                         }
                         Text(stringResource(explanation), style = MaterialTheme.typography.bodyLarge)
                         if (!state.failed) {
-                            LinearProgressIndicator(Modifier.fillMaxWidth())
+                            CenteredActivityIndicator(Modifier.fillMaxWidth())
                             val phases = listOf(
                                 R.string.recovery_phase_prepare,
                                 R.string.recovery_phase_save,

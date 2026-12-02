@@ -28,7 +28,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -58,6 +57,7 @@ import eu.kanade.tachiyomi.extension.InstallStep
 import eu.kanade.tachiyomi.ui.home.LocalFloatingNavigationInset
 import mihon.domain.extension.anime.interactor.GetAnimeExtensionStores
 import mihon.domain.extensionrepo.manga.interactor.GetMangaExtensionRepo
+import it.lorelore.nyanime.presentation.design.components.CenteredActivityIndicator
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.net.URI
@@ -240,7 +240,7 @@ internal fun StoreCatalogueSettings(
             }
         }
         if (refreshing) {
-            LinearProgressIndicator(Modifier.fillMaxWidth(), color = c.accent, trackColor = c.elevated)
+            CenteredActivityIndicator(Modifier.fillMaxWidth(), color = c.accent)
         } else if (failed) {
             Text(stringResource(R.string.store_refresh_error), color = c.muted, style = MaterialTheme.typography.bodySmall)
         }

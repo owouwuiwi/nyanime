@@ -13,7 +13,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -40,6 +39,7 @@ import eu.kanade.presentation.more.settings.screen.browse.ExtensionCatalogueScre
 import eu.kanade.presentation.util.Screen
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.ui.home.HomeScreen
+import it.lorelore.nyanime.presentation.design.components.ActivityIndicator
 import kotlinx.coroutines.launch
 import tachiyomi.presentation.core.components.material.Scaffold
 
@@ -74,7 +74,7 @@ class ExtensionCatalogueScreen(private val url: String) : Screen() {
                 )
                 when (val current = state) {
                     ExtensionCatalogueScreenModel.State.Loading -> {
-                        CircularProgressIndicator()
+                        ActivityIndicator()
                         Text(stringResource(R.string.catalogue_preview_checking))
                     }
                     is ExtensionCatalogueScreenModel.State.Failed -> {
@@ -180,7 +180,7 @@ class ExtensionCatalogueScreen(private val url: String) : Screen() {
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             if (current.processing) {
-                                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                                ActivityIndicator(Modifier.size(20.dp))
                             } else {
                                 Text(stringResource(R.string.extensions_catalogue_add))
                             }

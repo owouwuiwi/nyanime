@@ -33,6 +33,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import it.lorelore.nyanime.presentation.design.components.ActivityIndicator
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import eu.kanade.presentation.components.DropdownMenu
 import eu.kanade.presentation.navigation.LocalNavigator
@@ -131,7 +132,7 @@ internal fun EntryTransferIndicator(
                             drawStopIndicator = {},
                         )
                     } else if (phase == TransferPhase.TRANSFERRING || phase == TransferPhase.PREPARING) {
-                        LinearProgressIndicator(Modifier.size(width = 62.dp, height = 3.dp), color = tint)
+                        ActivityIndicator(Modifier.size(14.dp), color = tint)
                     }
                 }
                 Icon(

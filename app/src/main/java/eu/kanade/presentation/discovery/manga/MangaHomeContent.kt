@@ -38,7 +38,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -64,6 +63,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import it.lorelore.nyanime.presentation.design.components.ActivityIndicator
 import coil3.Extras
 import coil3.SingletonImageLoader
 import coil3.compose.AsyncImage
@@ -609,7 +609,7 @@ private fun ChapterButton(chapter: MangaHomeChapter, loading: Boolean, onClick: 
                 }
             }
             if (loading) {
-                LinearProgressIndicator(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(2.dp))
+                ActivityIndicator(Modifier.align(Alignment.BottomEnd).padding(6.dp).size(16.dp))
             }
         }
     }

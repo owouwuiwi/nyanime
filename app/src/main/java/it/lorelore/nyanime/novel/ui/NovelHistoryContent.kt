@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -33,6 +32,7 @@ import eu.kanade.presentation.motion.appMotionEnabled
 import eu.kanade.presentation.privacy.privacyRegion
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.ui.privacy.PrivacyArea
+import it.lorelore.nyanime.presentation.design.components.ActivityIndicator
 import java.util.Date
 
 @Composable
@@ -65,7 +65,7 @@ internal fun NovelHistoryContent(contentPadding: PaddingValues) {
             )
         }
         if (snapshot.loading && snapshot.entries.isEmpty()) {
-            item("loading") { CircularProgressIndicator(Modifier.padding(24.dp)) }
+            item("loading") { ActivityIndicator(Modifier.padding(24.dp)) }
         }
         if (!snapshot.loading && !snapshot.error && snapshot.entries.isEmpty()) {
             item("empty") {

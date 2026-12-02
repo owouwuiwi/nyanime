@@ -3,6 +3,7 @@ package eu.kanade.presentation.theme
 
 import android.app.Activity
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -20,6 +21,8 @@ import eu.kanade.domain.ui.resolveDarkTheme
 import eu.kanade.presentation.motion.ProvideMotionPreferences
 import eu.kanade.presentation.util.rememberSafeUriHandler
 import eu.kanade.tachiyomi.ui.base.delegate.ThemingDelegateImpl
+import it.lorelore.nyanime.presentation.design.components.ActivityIndicator
+import it.lorelore.nyanime.presentation.player.LocalPlayerLoadingIndicator
 import tachiyomi.presentation.core.util.collectAsState
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
@@ -90,8 +93,11 @@ private fun AppThemeContent(
             dark = darkTheme,
             amoled = isAmoled,
             modern = modernUi,
-            content = content,
-        )
+        ) {
+            val color = MaterialTheme.colorScheme.primary
+            val loadingIndicator: @Composable () -> Unit = { ActivityIndicator(color = color) }
+            CompositionLocalProvider(LocalPlayerLoadingIndicator provides loadingIndicator, content = content)
+        }
     }
 }
 

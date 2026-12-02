@@ -39,6 +39,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -57,6 +58,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
+import it.lorelore.nyanime.presentation.design.components.ActivityIndicator
 import eu.kanade.presentation.motion.ModernMotion
 import eu.kanade.presentation.motion.appMotionEnabled
 import eu.kanade.presentation.theme.NyanimeMark
@@ -263,16 +265,20 @@ private fun UpdateActions(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        Icon(
-                            when {
-                                state == UpdateScreenPhase.READY || opening -> Icons.Outlined.SystemUpdate
-                                state == UpdateScreenPhase.FAILED || state == UpdateScreenPhase.UNAVAILABLE ->
-                                    Icons.Outlined.RestartAlt
-                                else -> Icons.Outlined.Download
-                            },
-                            null,
-                            Modifier.size(20.dp),
-                        )
+                        if (state.busy && (!state.hasProgress || progress == null)) {
+                            ActivityIndicator(color = LocalContentColor.current)
+                        } else {
+                            Icon(
+                                when {
+                                    state == UpdateScreenPhase.READY || opening -> Icons.Outlined.SystemUpdate
+                                    state == UpdateScreenPhase.FAILED || state == UpdateScreenPhase.UNAVAILABLE ->
+                                        Icons.Outlined.RestartAlt
+                                    else -> Icons.Outlined.Download
+                                },
+                                null,
+                                Modifier.size(20.dp),
+                            )
+                        }
                         Text(
                             stringResource(if (opening) R.string.app_update_opening_installer else state.actionLabel()),
                             modifier = Modifier.weight(1f, fill = false),
@@ -290,14 +296,8 @@ private fun UpdateActions(
             }
             // The same small slot is reserved throughout; progress never displaces the changelog.
             Box(Modifier.fillMaxWidth().height(4.dp)) {
-                if (phase.busy) {
-                    if (phase.hasProgress && progress != null) {
-                        LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth())
-                    } else if (motion) {
-                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                    } else {
-                        LinearProgressIndicator(progress = { 0.25f }, modifier = Modifier.fillMaxWidth())
-                    }
+                if (phase.busy && phase.hasProgress && progress != null) {
+                    LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth())
                 }
             }
             if (phase == UpdateScreenPhase.FAILED || phase == UpdateScreenPhase.UNAVAILABLE) {

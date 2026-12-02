@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -35,6 +34,7 @@ import eu.kanade.tachiyomi.ui.entries.manga.MangaScreen
 import eu.kanade.tachiyomi.ui.player.PlayerActivity
 import eu.kanade.tachiyomi.ui.player.PlayerLifecycle
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
+import it.lorelore.nyanime.presentation.design.components.ActivityIndicator
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.components.material.Scaffold
@@ -117,7 +117,7 @@ class SharedContentScreen(encoded: String) : Screen() {
             ) {
                 when (val current = state) {
                     SharedContentScreenModel.State.Loading -> {
-                        CircularProgressIndicator()
+                        ActivityIndicator()
                         Text(stringResource(AYMR.strings.content_open_loading), textAlign = TextAlign.Center)
                         TextButton(onClick = { navigator.pop() }) { Text(stringResource(MR.strings.action_cancel)) }
                     }
@@ -158,7 +158,7 @@ class SharedContentScreen(encoded: String) : Screen() {
                             Text(stringResource(AYMR.strings.content_share_entry))
                         }
                     } else {
-                        CircularProgressIndicator()
+                        ActivityIndicator()
                         Text(stringResource(AYMR.strings.content_open_loading), textAlign = TextAlign.Center)
                         TextButton(onClick = { navigator.pop() }) { Text(stringResource(MR.strings.action_cancel)) }
                     }

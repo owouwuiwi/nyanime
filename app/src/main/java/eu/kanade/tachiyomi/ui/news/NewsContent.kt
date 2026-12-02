@@ -29,7 +29,6 @@ import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -62,6 +61,7 @@ import eu.kanade.tachiyomi.data.news.NewsInterestMatch
 import eu.kanade.tachiyomi.data.news.NewsMatchKind
 import eu.kanade.tachiyomi.data.news.StoredNews
 import eu.kanade.tachiyomi.ui.home.searchContentPadding
+import it.lorelore.nyanime.presentation.design.components.CenteredActivityIndicator
 import kotlinx.coroutines.launch
 import nyanime.news.api.NewsMedium
 import tachiyomi.presentation.core.components.material.PullRefresh
@@ -145,7 +145,7 @@ fun NewsContent(model: NewsScreenModel, active: Boolean = true, search: Boolean 
             if (!search) NewsFilterBar(model)
             Box(Modifier.fillMaxWidth().height(3.dp)) {
                 if ((state.busy || state.tab == 1 && state.personalizing) && items.isNotEmpty()) {
-                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                    CenteredActivityIndicator(Modifier.fillMaxWidth())
                 }
             }
             AnimatedVisibility(

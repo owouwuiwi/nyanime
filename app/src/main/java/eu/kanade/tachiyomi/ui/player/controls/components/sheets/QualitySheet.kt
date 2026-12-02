@@ -27,7 +27,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -43,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.player.components.PlayerSheet
 import eu.kanade.tachiyomi.animesource.model.Hoster
 import eu.kanade.tachiyomi.animesource.model.Video
+import it.lorelore.nyanime.presentation.design.components.ActivityIndicator
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.components.material.DISABLED_ALPHA
 import tachiyomi.presentation.core.components.material.padding
@@ -114,7 +114,7 @@ fun QualitySheet(
                         .padding(vertical = MaterialTheme.padding.medium),
                     contentAlignment = Alignment.Center,
                 ) {
-                    CircularProgressIndicator()
+                    ActivityIndicator()
                 }
             }
 
@@ -320,9 +320,8 @@ fun HosterTrack(
             }
             is HosterState.Loading -> {
                 Spacer(modifier = Modifier.weight(1f))
-                CircularProgressIndicator(
+                ActivityIndicator(
                     modifier = Modifier.then(Modifier.size(24.dp)),
-                    strokeWidth = 2.dp,
                 )
             }
             is HosterState.Ready -> {
@@ -399,9 +398,8 @@ private fun VideoIcon(
         when (videoState) {
             Video.State.QUEUE, Video.State.READY -> {}
             Video.State.LOAD_VIDEO -> {
-                CircularProgressIndicator(
+                ActivityIndicator(
                     modifier = Modifier.fillMaxSize(),
-                    strokeWidth = 2.dp,
                 )
             }
             Video.State.ERROR -> {

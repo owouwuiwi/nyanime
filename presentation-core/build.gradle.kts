@@ -31,6 +31,7 @@ kotlin {
 dependencies {
     api(projects.core.common)
     api(projects.i18n)
+    implementation(project(":presentation-design"))
 
     // Compose
     implementation(compose.activity)

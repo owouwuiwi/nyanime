@@ -86,6 +86,7 @@ import eu.kanade.presentation.motion.ModernMotion
 import eu.kanade.presentation.motion.appMotionEnabled
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.ui.home.LocalFloatingNavigationInset
+import it.lorelore.nyanime.presentation.design.components.CenteredActivityIndicator
 import kotlinx.coroutines.delay
 import nyanime.tv.api.TvChannel
 import nyanime.tv.api.TvChannelRef
@@ -419,7 +420,7 @@ fun TvHomeContent(
                     if (state.channels.isNotEmpty()) {
                         item("end") {
                             if (state.paging.isNotEmpty()) {
-                                LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 18.dp))
+                                CenteredActivityIndicator(Modifier.fillMaxWidth().padding(vertical = 18.dp))
                             } else if (state.nextPages.isNotEmpty()) {
                                 TextButton(onClick = model::loadMore) {
                                     Text(stringResource(R.string.tv_more_channels))

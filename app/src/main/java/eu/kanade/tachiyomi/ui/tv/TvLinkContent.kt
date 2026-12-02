@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -28,6 +27,7 @@ import eu.kanade.tachiyomi.data.cast.CastController
 import eu.kanade.tachiyomi.data.share.ContentLink
 import eu.kanade.tachiyomi.data.tv.TvServices
 import eu.kanade.tachiyomi.data.watch.WatchTogetherManager
+import it.lorelore.nyanime.presentation.design.components.ActivityIndicator
 import kotlinx.coroutines.flow.first
 import nyanime.tv.api.TvChannelRef
 import tachiyomi.presentation.core.components.material.Scaffold
@@ -66,7 +66,7 @@ fun TvLinkContent(link: ContentLink, onBack: () -> Unit) {
             Text(link.title, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
             when {
                 !ready -> {
-                    CircularProgressIndicator()
+                    ActivityIndicator()
                     Text(stringResource(R.string.tv_connecting))
                 }
                 occupied -> Text(

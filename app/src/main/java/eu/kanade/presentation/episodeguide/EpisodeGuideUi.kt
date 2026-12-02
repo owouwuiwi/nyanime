@@ -22,7 +22,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -61,6 +60,7 @@ import eu.kanade.tachiyomi.data.episodeguide.GuideBinding
 import eu.kanade.tachiyomi.data.episodeguide.GuideCandidate
 import eu.kanade.tachiyomi.data.episodeguide.GuideSnapshot
 import eu.kanade.tachiyomi.data.workinfo.WorkSummary
+import it.lorelore.nyanime.presentation.design.components.CenteredActivityIndicator
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import tachiyomi.domain.entries.anime.model.Anime
@@ -281,7 +281,7 @@ fun EpisodeGuideSheet(anime: Anime, episodes: List<Episode>, selected: Episode? 
                             style = MaterialTheme.typography.bodySmall,
                         )
                     }
-                    if (busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 8.dp))
+                    if (busy) CenteredActivityIndicator(Modifier.fillMaxWidth().padding(vertical = 8.dp))
                     if (error) Text(stringResource(R.string.guide_unavailable), color = MaterialTheme.colorScheme.error)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TextButton(onClick = {
@@ -308,7 +308,7 @@ fun EpisodeGuideSheet(anime: Anime, episodes: List<Episode>, selected: Episode? 
                     }
                 }
             } else {
-                if (state.loading) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+                if (state.loading) item { CenteredActivityIndicator(Modifier.fillMaxWidth()) }
                 if (state.unavailable) {
                     item {
                         Text(stringResource(R.string.guide_unavailable), style = MaterialTheme.typography.bodyMedium)

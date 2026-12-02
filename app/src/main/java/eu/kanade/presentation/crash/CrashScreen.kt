@@ -33,7 +33,6 @@ import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -63,6 +62,7 @@ import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import eu.kanade.tachiyomi.BuildConfig
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.crash.crashDetails
+import it.lorelore.nyanime.presentation.design.components.ActivityIndicator
 
 /** Recovery uses local assets and callbacks, without initializing the player or extensions. */
 @Composable
@@ -230,7 +230,7 @@ fun CrashScreen(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             if (preparingReport) {
-                                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                                ActivityIndicator(Modifier.size(20.dp))
                             } else {
                                 Icon(Icons.Outlined.Share, null)
                             }

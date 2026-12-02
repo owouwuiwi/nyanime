@@ -31,7 +31,6 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -64,6 +63,7 @@ import eu.kanade.tachiyomi.data.watch.WatchProblem
 import eu.kanade.tachiyomi.data.watch.WatchReactionEvent
 import eu.kanade.tachiyomi.data.watch.WatchVoicePresence
 import eu.kanade.tachiyomi.data.watch.description
+import it.lorelore.nyanime.presentation.design.components.CenteredActivityIndicator
 
 /** Invitations keep the same footprint while the connection and copy acknowledgement change. */
 @Composable
@@ -108,7 +108,7 @@ fun WatchLoungeInvite(
                     minLines = 2,
                 )
                 Box(Modifier.fillMaxWidth().height(4.dp)) {
-                    if (!ready) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    if (!ready) CenteredActivityIndicator(Modifier.fillMaxWidth())
                 }
             }
         }

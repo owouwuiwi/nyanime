@@ -33,12 +33,10 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Card
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -75,6 +73,7 @@ import eu.kanade.presentation.theme.LocalNyanimeStyle
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.discovery.LocalHomeItem
 import eu.kanade.tachiyomi.ui.privacy.PrivacyArea
+import it.lorelore.nyanime.presentation.design.components.CenteredActivityIndicator
 import tachiyomi.domain.discovery.CatalogAnime
 import tachiyomi.domain.discovery.CatalogFeed
 import tachiyomi.domain.discovery.SectionState
@@ -160,7 +159,7 @@ fun LoadNotice(
     showLoadingIndicator: Boolean = true,
     retry: (() -> Unit)? = null,
 ) {
-    if (loading && showLoadingIndicator) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp))
+    if (loading && showLoadingIndicator) CenteredActivityIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp))
     if (stale || error != null) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
             if (stale) {

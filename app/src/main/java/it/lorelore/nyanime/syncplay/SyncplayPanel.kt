@@ -15,7 +15,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -43,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.motion.ModernMotion
 import eu.kanade.presentation.motion.modernMotionEnabled
 import eu.kanade.tachiyomi.R
+import it.lorelore.nyanime.presentation.design.components.ActivityIndicator
 
 @Composable
 fun SyncplayPanel(onBack: () -> Unit, onChooseVideo: () -> Unit) {
@@ -91,7 +91,7 @@ fun SyncplayPanel(onBack: () -> Unit, onChooseVideo: () -> Unit) {
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    CircularProgressIndicator()
+                    ActivityIndicator()
                     Text(stringResource(R.string.syncplay_connecting))
                 }
                 SyncplayPhase.Connected -> Surface(

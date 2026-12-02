@@ -26,7 +26,6 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -57,6 +56,8 @@ import eu.kanade.tachiyomi.data.cast.CastDevice
 import eu.kanade.tachiyomi.data.cast.CastProtocol
 import eu.kanade.tachiyomi.data.cast.CastRequest
 import eu.kanade.tachiyomi.ui.main.MainActivity
+import it.lorelore.nyanime.presentation.design.components.ActivityIndicator
+import it.lorelore.nyanime.presentation.design.components.CenteredActivityIndicator
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.launch
@@ -133,7 +134,7 @@ fun CastDevicesDialog(
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 if (busy) {
-                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                    CenteredActivityIndicator(Modifier.fillMaxWidth())
                     val code = pairing?.code.orEmpty()
                     if (code.isNotBlank()) {
                         Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.primaryContainer) {
@@ -154,7 +155,7 @@ fun CastDevicesDialog(
                     }
                 } else {
                     Text("Scegli uno schermo sulla stessa rete Wi-Fi.", style = MaterialTheme.typography.bodyMedium)
-                    if (state.discovering) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    if (state.discovering) CenteredActivityIndicator(Modifier.fillMaxWidth())
                     Column(
                         Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -316,9 +317,8 @@ fun CastMiniController(modifier: Modifier = Modifier, includeNavigationInsets: B
                 }
                 FilledIconButton(onClick = controller::togglePause, enabled = enabled && !state.playback.finished) {
                     if (state.connecting || state.playback.buffering) {
-                        CircularProgressIndicator(
+                        ActivityIndicator(
                             Modifier.size(20.dp),
-                            strokeWidth = 2.dp,
                             color = if (enabled) {
                                 MaterialTheme.colorScheme.onPrimary
                             } else {

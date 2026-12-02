@@ -14,7 +14,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
@@ -44,6 +43,7 @@ import eu.kanade.tachiyomi.ui.player.controls.components.TogetherLoadingGlyph
 import eu.kanade.tachiyomi.ui.player.controls.components.WatchPlaybackButton
 import eu.kanade.tachiyomi.ui.player.controls.components.playbackPressFeedback
 import `is`.xyz.mpv.Utils
+import it.lorelore.nyanime.presentation.design.components.ActivityIndicator
 import it.lorelore.nyanime.presentation.player.VideoTransportControls
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.components.material.padding
@@ -173,7 +173,7 @@ fun MiddlePlayerControls(
                 if (LocalNyanimeStyle.current) {
                     TogetherLoadingGlyph(reduceMotion, shared = false)
                 } else {
-                    CircularProgressIndicator(Modifier.size(96.dp))
+                    ActivityIndicator(Modifier.size(96.dp))
                 }
             }
             else -> {

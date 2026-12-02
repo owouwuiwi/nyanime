@@ -62,7 +62,6 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -108,6 +107,7 @@ import eu.kanade.tachiyomi.data.watch.WatchInteractionSession
 import eu.kanade.tachiyomi.data.watch.WatchMember
 import eu.kanade.tachiyomi.data.watch.WatchReaction
 import eu.kanade.tachiyomi.data.watch.WatchTogetherManager
+import it.lorelore.nyanime.presentation.design.components.CenteredActivityIndicator
 import kotlinx.coroutines.launch
 import nyanime.rooms.voice.RoomVoicePhase
 
@@ -738,7 +738,7 @@ internal fun ColumnScope.WatchVoiceContent(manager: WatchTogetherManager) {
                 it.phase == RoomVoicePhase.Connecting || it.phase == RoomVoicePhase.Reconnecting
             }
         ) {
-            LinearProgressIndicator(Modifier.fillMaxWidth())
+            CenteredActivityIndicator(Modifier.fillMaxWidth())
         }
         TextButton(onClick = manager.voice::leave, modifier = Modifier.align(Alignment.End)) {
             Text(text(R.string.room_voice_leave), color = colors.error)

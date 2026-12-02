@@ -26,7 +26,6 @@ import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -77,6 +76,7 @@ import it.lorelore.nyanime.novel.download.NovelDownloads
 import it.lorelore.nyanime.novel.source.NovelOnlineRepository
 import it.lorelore.nyanime.novel.source.NovelPreparationPhase
 import it.lorelore.nyanime.novel.source.NovelPreparationProgress
+import it.lorelore.nyanime.presentation.design.components.CenteredActivityIndicator
 import it.lorelore.nyanime.source.novel.NovelDetails
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -350,7 +350,7 @@ class NovelDetailsScreen(
             ) {
                 item {
                     Box(Modifier.fillMaxWidth().height(4.dp)) {
-                        if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+                        if (state.loading) CenteredActivityIndicator(Modifier.fillMaxWidth())
                     }
                 }
                 item {

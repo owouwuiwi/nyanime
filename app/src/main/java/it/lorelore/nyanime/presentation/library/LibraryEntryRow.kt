@@ -24,7 +24,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -49,6 +48,7 @@ import eu.kanade.presentation.motion.rememberPosterSource
 import eu.kanade.presentation.privacy.nsfwPrivacy
 import eu.kanade.tachiyomi.R
 import it.lorelore.nyanime.presentation.components.QuietActionIconButton
+import it.lorelore.nyanime.presentation.design.components.ActivityIndicator
 import tachiyomi.domain.entries.EntryCover
 
 /** The same row is used by All, Anime and Manga. No provider policy or image-derived palette. */
@@ -206,7 +206,7 @@ internal fun LibraryEntryRow(
                 if (onDownload != null) {
                     IconButton(onClick = onDownload, enabled = !downloading) {
                         if (downloading) {
-                            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                            ActivityIndicator(Modifier.size(18.dp))
                         } else {
                             Icon(
                                 Icons.Outlined.Download,

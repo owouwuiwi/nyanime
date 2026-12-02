@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -26,6 +25,7 @@ import eu.kanade.presentation.motion.appMotionEnabled
 import eu.kanade.tachiyomi.R
 import it.lorelore.nyanime.novel.source.NovelPreparationPhase
 import it.lorelore.nyanime.novel.source.NovelPreparationProgress
+import it.lorelore.nyanime.presentation.design.components.CenteredActivityIndicator
 
 @Composable
 internal fun NovelPreparationPanel(
@@ -83,7 +83,7 @@ internal fun NovelPreparationPanel(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                if (running && motion) LinearProgressIndicator(Modifier.fillMaxWidth())
+                if (running && motion) CenteredActivityIndicator(Modifier.fillMaxWidth())
                 Text(
                     stringResource(
                         if (progress?.readyAvailable == true) {

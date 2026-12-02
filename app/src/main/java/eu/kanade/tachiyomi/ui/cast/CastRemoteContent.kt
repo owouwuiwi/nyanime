@@ -43,7 +43,6 @@ import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material.icons.filled.WifiOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledIconButton
@@ -82,6 +81,7 @@ import eu.kanade.tachiyomi.data.cast.CastPlayback
 import eu.kanade.tachiyomi.data.cast.CastProtocol
 import eu.kanade.tachiyomi.data.cast.CastState
 import eu.kanade.tachiyomi.data.cast.CastWire
+import it.lorelore.nyanime.presentation.design.components.ActivityIndicator
 import kotlin.math.roundToInt
 
 internal data class CastRemoteActions(
@@ -192,7 +192,7 @@ internal fun CastRemoteContent(state: CastState, actions: CastRemoteActions, mod
                                     style = MaterialTheme.typography.titleLarge,
                                 )
                                 if (state.connecting) {
-                                    CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 3.dp)
+                                    ActivityIndicator(Modifier.size(28.dp))
                                     Text("Puoi continuare a usare l’app.", style = MaterialTheme.typography.bodyMedium)
                                     TextButton(onClick = actions.stop) { Text("Annulla collegamento") }
                                 } else {
@@ -272,7 +272,7 @@ private fun NowCasting(state: CastState, modifier: Modifier = Modifier) {
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         if (state.connecting || state.playback.buffering) {
-                            CircularProgressIndicator(Modifier.size(12.dp), strokeWidth = 2.dp)
+                            ActivityIndicator(Modifier.size(12.dp))
                         } else {
                             Icon(Icons.Default.CastConnected, null, Modifier.size(14.dp), tint = colors.primary)
                         }
@@ -421,9 +421,8 @@ private fun PlaybackControls(state: CastState, actions: CastRemoteActions) {
                 modifier = Modifier.size(72.dp),
             ) {
                 if (state.connecting || playback.buffering) {
-                    CircularProgressIndicator(
+                    ActivityIndicator(
                         Modifier.size(28.dp),
-                        strokeWidth = 3.dp,
                         color = if (enabled) {
                             MaterialTheme.colorScheme.onPrimary
                         } else {

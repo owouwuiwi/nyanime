@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -67,6 +66,7 @@ import it.lorelore.nyanime.novel.NovelLibrary
 import it.lorelore.nyanime.novel.NovelPublications
 import it.lorelore.nyanime.novel.NovelSearch
 import it.lorelore.nyanime.novel.NovelTheme
+import it.lorelore.nyanime.presentation.design.components.ActivityIndicator
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -846,7 +846,7 @@ private fun NovelOpening(
             verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            if (!failed) CircularProgressIndicator()
+            if (!failed) ActivityIndicator()
             Text(
                 stringResource(
                     if (failed) {

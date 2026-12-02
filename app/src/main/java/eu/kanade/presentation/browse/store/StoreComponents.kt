@@ -39,12 +39,10 @@ import androidx.compose.material.icons.outlined.PlayCircleOutline
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
@@ -82,6 +80,8 @@ import eu.kanade.tachiyomi.data.extensionstore.StoreMedium
 import eu.kanade.tachiyomi.data.extensionstore.StoreBridge
 import eu.kanade.tachiyomi.extension.InstallStep
 import eu.kanade.tachiyomi.ui.home.LocalFloatingNavigationInset
+import it.lorelore.nyanime.presentation.design.components.ActivityIndicator
+import it.lorelore.nyanime.presentation.design.components.CenteredActivityIndicator
 import java.text.Collator
 import java.util.Locale
 
@@ -296,7 +296,7 @@ internal fun StoreList(
     ) {
         if (loading && entries.isNotEmpty()) {
             item(key = "refreshing") {
-                LinearProgressIndicator(Modifier.fillMaxWidth(), color = c.accent)
+                CenteredActivityIndicator(Modifier.fillMaxWidth(), color = c.accent)
             }
         }
         if (failed) {
@@ -346,7 +346,7 @@ internal fun StoreList(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     if (loading) {
-                        CircularProgressIndicator()
+                        ActivityIndicator()
                     } else {
                         Text(
                             stringResource(if (hasFilters) R.string.store_no_results else R.string.store_empty),

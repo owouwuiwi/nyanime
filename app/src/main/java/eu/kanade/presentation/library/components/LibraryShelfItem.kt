@@ -32,7 +32,6 @@ import androidx.compose.material.icons.outlined.PlayCircleOutline
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.SelectAll
 import androidx.compose.material.icons.outlined.VisibilityOff
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -85,6 +84,7 @@ import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.ui.library.LibraryShelfStatus
 import eu.kanade.tachiyomi.util.lang.toRelativeString
 import eu.kanade.tachiyomi.util.system.getBitmapOrNull
+import it.lorelore.nyanime.presentation.design.components.ActivityIndicator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -403,7 +403,7 @@ private fun ShelfIconButton(
         modifier = Modifier.size(40.dp),
     ) {
         if (loading) {
-            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = accent)
+            ActivityIndicator(Modifier.size(18.dp), color = accent)
         } else {
             Icon(icon, description, Modifier.size(21.dp), tint = accent)
         }

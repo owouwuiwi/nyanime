@@ -34,6 +34,7 @@ import eu.kanade.tachiyomi.data.extensionstore.StoreInstallMode
 import eu.kanade.tachiyomi.extension.InstallStep
 import eu.kanade.tachiyomi.extension.anime.model.AnimeExtension
 import eu.kanade.tachiyomi.extension.manga.model.MangaExtension
+import it.lorelore.nyanime.presentation.design.components.CenteredActivityIndicator
 
 @Composable
 internal fun StoreDetails(
@@ -221,7 +222,7 @@ internal fun StoreDetails(
         }
         if (step == InstallStep.Downloading) {
             if (progress == null) {
-                androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
+                CenteredActivityIndicator(Modifier.fillMaxWidth())
             } else {
                 androidx.compose.material3.LinearProgressIndicator(progress = {
                     progress

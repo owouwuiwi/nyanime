@@ -24,7 +24,6 @@ import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -95,6 +94,7 @@ import eu.kanade.tachiyomi.util.system.openInBrowser
 import eu.kanade.tachiyomi.util.system.toShareIntent
 import eu.kanade.tachiyomi.util.system.toast
 import eu.kanade.tachiyomi.util.view.setComposeContent
+import it.lorelore.nyanime.presentation.design.components.ActivityIndicator
 import it.lorelore.nyanime.reader.ReaderActionsPanel
 import it.lorelore.nyanime.reader.ReaderChaptersPanel
 import it.lorelore.nyanime.reader.ReaderPanelAction
@@ -676,7 +676,7 @@ class ReaderActivity : BaseActivity() {
                                 horizontalArrangement = Arrangement.spacedBy(16.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                CircularProgressIndicator()
+                                ActivityIndicator()
                                 Text(stringResource(MR.strings.loading))
                             }
                         },

@@ -55,6 +55,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import it.lorelore.nyanime.presentation.design.components.ActivityIndicator
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import eu.kanade.presentation.components.DropdownMenu
 import eu.kanade.presentation.entries.components.ItemCover
@@ -405,6 +406,8 @@ private fun QueueProgress(entry: DownloadQueueEntry, transfer: TransferSnapshot)
             Text(phaseLabel, Modifier.weight(1f), color = statusColor, style = MaterialTheme.typography.labelLarge)
             if (percent != null) {
                 Text(stringResource(R.string.download_hub_percent, percent), style = MaterialTheme.typography.labelLarge)
+            } else if (phase in activePhases) {
+                ActivityIndicator(Modifier.size(16.dp), color = statusColor)
             }
         }
         if (percent != null) {
@@ -415,8 +418,6 @@ private fun QueueProgress(entry: DownloadQueueEntry, transfer: TransferSnapshot)
                 gapSize = 0.dp,
                 drawStopIndicator = {},
             )
-        } else if (phase in activePhases) {
-            LinearProgressIndicator(Modifier.fillMaxWidth().height(5.dp), color = statusColor)
         }
         if (metrics.isNotEmpty()) {
             Text(

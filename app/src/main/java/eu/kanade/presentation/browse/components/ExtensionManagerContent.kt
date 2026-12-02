@@ -39,7 +39,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -67,6 +66,7 @@ import eu.kanade.presentation.motion.modernMotionEnabled
 import eu.kanade.presentation.theme.LocalNyanimeStyle
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.extension.InstallStep
+import it.lorelore.nyanime.presentation.design.components.CenteredActivityIndicator
 
 /** Only generic capabilities and runtime labels reach the presentation layer. */
 data class ExtensionEntry(
@@ -381,7 +381,7 @@ private fun ExtensionCard(entry: ExtensionEntry, modifier: Modifier, onOpen: () 
                 if (entry.nsfw) ExtensionBadge(stringResource(R.string.extensions_nsfw))
             }
             if (running) {
-                LinearProgressIndicator(Modifier.fillMaxWidth())
+                CenteredActivityIndicator(Modifier.fillMaxWidth())
                 Text(
                     stringResource(
                         when (entry.step) {

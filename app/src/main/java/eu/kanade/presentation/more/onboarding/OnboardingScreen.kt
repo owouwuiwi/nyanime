@@ -34,7 +34,6 @@ import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -61,6 +60,7 @@ import eu.kanade.presentation.motion.appMotionEnabled
 import eu.kanade.presentation.theme.NyanimeWordmark
 import eu.kanade.presentation.theme.ThemeModeCards
 import eu.kanade.tachiyomi.R
+import it.lorelore.nyanime.presentation.design.components.CenteredActivityIndicator
 import tachiyomi.domain.release.model.UpdateChannel
 
 const val GETTING_STARTED_URL = "https://github.com/owouwuiwi/nyanime/blob/main/docs/getting-started.md"
@@ -239,7 +239,7 @@ fun OnboardingScreen(
                                     fontWeight = FontWeight.SemiBold,
                                 )
                                 Text(stringResource(storageDescription), color = colors.onSurfaceVariant)
-                                if (!storageReady && !storageError) LinearProgressIndicator(Modifier.fillMaxWidth())
+                                if (!storageReady && !storageError) CenteredActivityIndicator(Modifier.fillMaxWidth())
                                 if (storageError) {
                                     Button(onClick = onRetryStorage) { Text(stringResource(R.string.welcome_retry)) }
                                     TextButton(onClick = onRepairStorage) {
@@ -280,7 +280,7 @@ fun OnboardingScreen(
                                         else -> R.string.welcome_restore_failed
                                     }
                                     Text(stringResource(resultLabel), style = MaterialTheme.typography.titleMedium)
-                                    if (restoring) LinearProgressIndicator(Modifier.fillMaxWidth())
+                                    if (restoring) CenteredActivityIndicator(Modifier.fillMaxWidth())
                                 }
                             }
                             WelcomeAction(

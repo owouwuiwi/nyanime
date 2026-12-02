@@ -20,7 +20,6 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -48,6 +47,7 @@ import eu.kanade.tachiyomi.data.discovery.MangaHomeItem
 import eu.kanade.tachiyomi.data.discovery.MangaHomeRegistry
 import eu.kanade.tachiyomi.data.discovery.MangaHomeService
 import eu.kanade.tachiyomi.ui.entries.manga.MangaScreen
+import it.lorelore.nyanime.presentation.design.components.CenteredActivityIndicator
 import kotlinx.coroutines.CancellationException
 import tachiyomi.domain.discovery.SourceHomeListing
 import tachiyomi.domain.entries.manga.model.Manga
@@ -152,7 +152,7 @@ fun MangaSourceAction(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 if (loading) {
-                    LinearProgressIndicator(
+                    CenteredActivityIndicator(
                         Modifier.fillMaxWidth().padding(horizontal = 24.dp),
                     )
                 } else {

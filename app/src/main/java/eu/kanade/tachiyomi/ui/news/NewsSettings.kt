@@ -26,7 +26,6 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Newspaper
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -79,6 +78,7 @@ import eu.kanade.tachiyomi.data.news.NewsPersonalTitles
 import eu.kanade.tachiyomi.data.news.NewsRepository
 import eu.kanade.tachiyomi.data.news.NewsRules
 import eu.kanade.tachiyomi.data.news.StoredNews
+import it.lorelore.nyanime.presentation.design.components.ActivityIndicator
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -309,7 +309,7 @@ fun NewsSourcesContent(modifier: Modifier = Modifier) {
         if (catalogue.loading) {
             item {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                    CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+                    ActivityIndicator(Modifier.size(24.dp))
                 }
             }
         }
@@ -386,7 +386,7 @@ private fun NewsCatalogueAction(
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Button(onClick, enabled = state.installing == null, modifier = Modifier.fillMaxWidth()) {
             if (state.installing == entry.packageName) {
-                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                ActivityIndicator(Modifier.size(18.dp))
                 Text(
                     state.progress?.let { stringResource(R.string.news_catalogue_progress, (it * 100).toInt()) }
                         ?: stringResource(R.string.extensions_download),

@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -39,6 +38,7 @@ import eu.kanade.tachiyomi.data.extensionstore.SystemMangaMigration
 import eu.kanade.tachiyomi.data.extensionstore.SystemMangaMigration.Position
 import eu.kanade.tachiyomi.data.extensionstore.SystemMangaMigration.Side
 import eu.kanade.tachiyomi.data.imported.ExtensionUsageSessions
+import it.lorelore.nyanime.presentation.design.components.ActivityIndicator
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import tachiyomi.presentation.core.components.material.Scaffold
@@ -131,7 +131,7 @@ internal class SystemMangaMigrationScreen(private val packageName: String? = nul
                 Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(24.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                if (!loaded || working) CircularProgressIndicator()
+                if (!loaded || working) ActivityIndicator()
                 failure?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
                 if (mediaBusy || addonBusy) Text(stringResource(R.string.store_session_busy))
                 when {

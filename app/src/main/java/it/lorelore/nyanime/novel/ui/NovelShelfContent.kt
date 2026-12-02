@@ -15,7 +15,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -40,6 +39,7 @@ import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.ui.privacy.PrivacyArea
 import it.lorelore.nyanime.novel.NovelBook
 import it.lorelore.nyanime.novel.NovelLibrary
+import it.lorelore.nyanime.presentation.design.components.ActivityIndicator
 import it.lorelore.nyanime.presentation.library.LibraryEntryRow
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
@@ -97,7 +97,7 @@ internal fun NovelShelfContent(active: Boolean) {
                 bottom = 136.dp,
             ),
         ) {
-            if (state.loading) item { CircularProgressIndicator(Modifier.padding(24.dp)) }
+            if (state.loading) item { ActivityIndicator(Modifier.padding(24.dp)) }
             if (!state.loading && state.entries.isEmpty() && !state.error) {
                 item {
                     Column(

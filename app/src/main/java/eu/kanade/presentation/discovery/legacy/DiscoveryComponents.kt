@@ -23,7 +23,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Card
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -49,6 +48,7 @@ import eu.kanade.presentation.privacy.nsfwPrivacy
 import eu.kanade.presentation.privacy.privacyRegion
 import eu.kanade.tachiyomi.data.discovery.LocalHomeItem
 import eu.kanade.tachiyomi.ui.privacy.PrivacyArea
+import it.lorelore.nyanime.presentation.design.components.CenteredActivityIndicator
 import tachiyomi.domain.discovery.CatalogAnime
 import tachiyomi.domain.discovery.CatalogFeed
 import tachiyomi.domain.discovery.SectionState
@@ -118,7 +118,7 @@ fun SectionHeader(title: String, more: (() -> Unit)? = null) {
 
 @Composable
 fun LoadNotice(loading: Boolean, error: String?, stale: Boolean = false, retry: (() -> Unit)? = null) {
-    if (loading) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp))
+    if (loading) CenteredActivityIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp))
     if (stale || error != null) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
             if (stale) Text("Dati salvati · aggiornamento non disponibile", style = MaterialTheme.typography.labelSmall)

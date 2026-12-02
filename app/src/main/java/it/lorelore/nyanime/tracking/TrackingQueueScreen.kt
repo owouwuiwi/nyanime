@@ -22,7 +22,6 @@ import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -59,6 +58,7 @@ import eu.kanade.tachiyomi.data.track.MangaTracker
 import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreen
 import eu.kanade.tachiyomi.ui.entries.manga.MangaScreen
 import eu.kanade.tachiyomi.ui.setting.SettingsScreen
+import it.lorelore.nyanime.presentation.design.components.ActivityIndicator
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.core.common.i18n.stringResource as mokoString
 
@@ -481,7 +481,7 @@ internal fun QueueCard(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         if (sending) {
-                            CircularProgressIndicator(Modifier.size(13.dp), strokeWidth = 1.5.dp)
+                            ActivityIndicator(Modifier.size(13.dp))
                         } else {
                             Icon(
                                 statusIcon,

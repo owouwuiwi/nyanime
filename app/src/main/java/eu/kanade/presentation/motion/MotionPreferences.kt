@@ -2,16 +2,14 @@ package eu.kanade.presentation.motion
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalInspectionMode
 import eu.kanade.presentation.theme.LocalNyanimeStyle
 import eu.kanade.tachiyomi.ui.player.settings.PlayerPreferences
+import it.lorelore.nyanime.presentation.design.motion.LocalMotionEnabled
 import tachiyomi.presentation.core.util.collectAsState
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
-
-private val LocalMotionEnabled = compositionLocalOf<Boolean?> { null }
 
 /** Observe once per themed UI rather than once for every image, badge and animation. */
 @Composable

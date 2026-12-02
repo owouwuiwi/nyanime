@@ -4,7 +4,9 @@ package tachiyomi.presentation.core.components.material
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshState
 import androidx.compose.material3.pulltorefresh.pullToRefresh
@@ -19,23 +21,35 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
+import it.lorelore.nyanime.presentation.design.components.ActivityIndicator
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 
-/** The same Material expressive island used by the embedded video screens. */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+private val RefreshIndicatorSize = 38.dp
+
 @Composable
 fun RefreshIslandIndicator(
     state: PullToRefreshState,
     isRefreshing: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    PullToRefreshDefaults.LoadingIndicator(
+    PullToRefreshDefaults.IndicatorBox(
         state = state,
         isRefreshing = isRefreshing,
-        modifier = modifier,
-    )
+        modifier = modifier.size(RefreshIndicatorSize),
+        maxDistance = PullToRefreshDefaults.IndicatorMaxDistance,
+        shape = CircleShape,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+    ) {
+        ActivityIndicator(
+            modifier = Modifier.graphicsLayer {
+                alpha = if (isRefreshing) 1f else state.distanceFraction.coerceIn(0f, 1f)
+            },
+            isActive = isRefreshing,
+        )
+    }
 }
 
 /**

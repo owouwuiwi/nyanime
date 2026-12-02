@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.ui.library
 
 import eu.kanade.tachiyomi.ui.entries.merge.toGroupScreen
+import it.lorelore.nyanime.presentation.design.components.ActivityIndicator
 import tachiyomi.domain.entries.merge.model.EntryMerge
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
@@ -26,7 +27,6 @@ import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.ViewModule
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -228,7 +228,7 @@ internal fun rememberAllLibrariesContent(
                         Modifier.fillMaxSize().padding(contentPadding),
                         contentAlignment = Alignment.Center,
                     ) {
-                        CircularProgressIndicator()
+                        ActivityIndicator()
                     }
                 }
                 filteredEntries.isEmpty() &&
@@ -284,7 +284,7 @@ internal fun rememberAllLibrariesContent(
                         LibraryQuickFilters(quickFilter) { quickFilter = it }
                         if (filteredEntries.isEmpty() && (preparedEntries == null || novelShelf.loading)) {
                             Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-                                CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+                                ActivityIndicator(Modifier.size(24.dp))
                             }
                         } else if (filteredEntries.isEmpty()) {
                             Text(
@@ -884,7 +884,7 @@ private fun NovelShelfFooter(state: NovelShelfSnapshot, onMore: () -> Unit, onRe
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (state.loading) {
-            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+            ActivityIndicator(Modifier.size(20.dp))
         } else if (state.error || state.more) {
             androidx.compose.material3.TextButton(if (state.error) onRetry else onMore) {
                 Text(

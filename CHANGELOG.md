@@ -9,6 +9,12 @@ Le vecchie revisioni `rNNNN` restano riconosciute dal sistema OTA. Gli hash qui 
 identificano modifiche nel repository, non garantiscono che ogni commit sia stato
 distribuito come APK.
 
+## 2 dicembre 2026 — 0.85.1.8
+
+### Interfaccia
+
+- La nuova corona di caricamento appare anche quando trascini la Home per aggiornarla e nelle altre attese dell’app, dalla ricerca al lettore e al player. Usa i colori del tema e rispetta la riduzione del movimento.
+
 ## 2 dicembre 2026 — 0.85.1.7
 
 ### Interfaccia

@@ -8,7 +8,6 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AssistChip
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -29,6 +28,7 @@ import eu.kanade.tachiyomi.R
 import it.lorelore.nyanime.novel.source.NovelHomeRepository
 import it.lorelore.nyanime.novel.source.NovelSourceRegistration
 import it.lorelore.nyanime.novel.source.NovelSources
+import it.lorelore.nyanime.presentation.design.components.CenteredActivityIndicator
 import it.lorelore.nyanime.source.novel.NovelEntry
 import it.lorelore.nyanime.source.novel.NovelHomeSection
 import it.lorelore.nyanime.source.novel.NovelHomeSource
@@ -182,7 +182,7 @@ internal fun LazyListScope.novelHomeSources(
         item("source-home:${section.key}", contentType = "novel-source-home") {
             Column {
                 SectionHeader(section.section.title) { onExplore(section.sourceId) }
-                if (section.loading) LinearProgressIndicator(Modifier.padding(horizontal = 20.dp))
+                if (section.loading) CenteredActivityIndicator(Modifier.padding(horizontal = 20.dp))
                 LazyRow(
                     contentPadding = PaddingValues(horizontal = 20.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),

@@ -25,6 +25,7 @@ import androidx.lifecycle.lifecycleScope
 import eu.kanade.tachiyomi.BuildConfig
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.ui.main.MainActivity
+import it.lorelore.nyanime.presentation.design.components.CenteredActivityIndicator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -200,7 +201,7 @@ class MigrationActivity : ComponentActivity() {
                     Button(enabled = !openingApp, onClick = ::openApp, modifier = Modifier.fillMaxWidth()) {
                         Text(stringResource(if (openingApp) R.string.migration_opening else R.string.migration_open))
                     }
-                    if (openingApp) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    if (openingApp) CenteredActivityIndicator(Modifier.fillMaxWidth())
                     if (removableLegacy) {
                         Text(stringResource(R.string.migration_remove_later))
                         TextButton(enabled = !openingApp, onClick = {
@@ -223,7 +224,7 @@ class MigrationActivity : ComponentActivity() {
                             ),
                         )
                     } else {
-                        LinearProgressIndicator(Modifier.fillMaxWidth())
+                        CenteredActivityIndicator(Modifier.fillMaxWidth())
                         Text(
                             stringResource(
                                 when {
