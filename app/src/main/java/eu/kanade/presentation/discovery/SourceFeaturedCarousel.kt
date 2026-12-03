@@ -9,7 +9,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -20,9 +24,18 @@ import eu.kanade.presentation.privacy.nsfwPrivacy
 import eu.kanade.presentation.theme.LocalNyanimeStyle
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.discovery.FeaturedHomeCards
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import tachiyomi.domain.discovery.homePresentation
 import tachiyomi.domain.entries.anime.model.Anime
 import androidx.compose.ui.res.stringResource as androidStringResource
+
+private data class FeaturedSourceCard(
+    val anime: Anime,
+    val key: String,
+    val metadata: String,
+    val hasAlternatives: Boolean,
+)
 
 /** Every title, image and action comes from the generic extension Home contract. */
 @Composable
@@ -39,20 +52,38 @@ fun SourceFeaturedCarousel(
     if (!LocalNyanimeStyle.current) {
         return eu.kanade.presentation.discovery.legacy.SourceFeaturedCarousel(items, refreshKey, onClick)
     }
-    val cards = remember(items) { FeaturedHomeCards.items(items) }
-    val metadata: (Anime) -> String = {
-        (it.homePresentation?.badges.orEmpty() + it.homePresentation?.details.orEmpty()).joinToString(" · ")
+    if (items.isEmpty()) return
+    // Keep the visible cards during a refresh of this feed; callers key the composition by feed and source scope.
+    var preparedCards by remember { mutableStateOf<List<FeaturedSourceCard>?>(null) }
+    LaunchedEffect(items) {
+        preparedCards = withContext(Dispatchers.Default) {
+            FeaturedHomeCards.items(items).map { anime ->
+                val presentation = anime.homePresentation
+                FeaturedSourceCard(
+                    anime,
+                    FeaturedHomeCards.key(anime),
+                    (presentation?.badges.orEmpty() + presentation?.details.orEmpty()).joinToString(" · "),
+                    presentation?.choices.orEmpty().size > 1,
+                )
+            }
+        }
     }
-    val actions: @Composable (Anime) -> Unit = { anime ->
-        if (onSources != null && anime.homePresentation?.choices.orEmpty().size > 1) {
+    val cards = preparedCards
+    if (cards == null) {
+        if (editorial) EditorialHomeHeroSkeleton() else FeaturedCoverSkeleton()
+        return
+    }
+    val actions: @Composable (FeaturedSourceCard) -> Unit = { card ->
+        if (onSources != null && card.hasAlternatives) {
             Surface(shape = CircleShape, color = Color.Black.copy(alpha = .8f), contentColor = Color.White) {
-                IconButton(onClick = { onSources(anime) }, modifier = Modifier.size(48.dp)) {
+                IconButton(onClick = { onSources(card.anime) }, modifier = Modifier.size(48.dp)) {
                     Icon(Icons.Outlined.SwapHoriz, androidStringResource(R.string.home_content_sources))
                 }
             }
         }
     }
-    val artwork: @Composable (Anime, Modifier, PosterSource) -> Unit = { anime, modifier, poster ->
+    val artwork: @Composable (FeaturedSourceCard, Modifier, PosterSource) -> Unit = { card, modifier, poster ->
+        val anime = card.anime
         Box(modifier.nsfwPrivacy(anime)) {
             SourceHomeArtwork(
                 data = anime,
@@ -61,6 +92,7 @@ fun SourceFeaturedCarousel(
                 background = editorial && !anime.backgroundUrl.isNullOrBlank(),
                 modifier = Modifier.matchParentSize().posterSource(poster),
                 initialPainter = posterSourcePlaceholder(poster),
+                animateAppearance = true,
                 onPainterReady = { poster.painter = it },
             )
         }
@@ -68,29 +100,29 @@ fun SourceFeaturedCarousel(
     if (editorial) {
         EditorialHomeHero(
             items = cards,
-            itemKey = FeaturedHomeCards::key,
-            title = Anime::title,
-            metadata = metadata,
-            artworkData = { it },
-            privacyModifier = { Modifier.nsfwPrivacy(it) },
+            itemKey = FeaturedSourceCard::key,
+            title = { it.anime.title },
+            metadata = FeaturedSourceCard::metadata,
+            artworkData = FeaturedSourceCard::anime,
+            privacyModifier = { Modifier.nsfwPrivacy(it.anime) },
             heading = title,
             autoplay = autoplay,
-            onOpen = onClick,
+            onOpen = { onClick(it.anime) },
             actions = actions,
-            primaryAction = primaryAction,
+            primaryAction = { primaryAction(it.anime) },
             artwork = artwork,
         )
     } else {
         FeaturedCoverCarousel(
             items = cards,
-            itemKey = FeaturedHomeCards::key,
-            title = Anime::title,
-            metadata = metadata,
-            artworkData = { it },
-            privacyModifier = { Modifier.nsfwPrivacy(it) },
+            itemKey = FeaturedSourceCard::key,
+            title = { it.anime.title },
+            metadata = FeaturedSourceCard::metadata,
+            artworkData = FeaturedSourceCard::anime,
+            privacyModifier = { Modifier.nsfwPrivacy(it.anime) },
             heading = title,
             autoplay = autoplay,
-            onOpen = onClick,
+            onOpen = { onClick(it.anime) },
             actions = actions,
             artwork = artwork,
         )

@@ -1,9 +1,7 @@
 package eu.kanade.tachiyomi.ui.tv
 
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
@@ -71,17 +69,13 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
-import coil3.compose.AsyncImagePainter
-import coil3.request.ImageRequest
+import eu.kanade.presentation.discovery.rememberHomeThumbnailRequest
 import eu.kanade.presentation.motion.ModernMotion
 import eu.kanade.presentation.motion.appMotionEnabled
 import eu.kanade.tachiyomi.R
@@ -570,41 +564,23 @@ private fun TvChannelCard(
 
 @Composable
 internal fun TvLogo(channel: TvChannel, modifier: Modifier) {
-    var previous by remember(channel.ref) { mutableStateOf<Painter?>(null) }
-    val context = LocalContext.current
-    val motion = appMotionEnabled()
-    val image = remember(context, channel.logoUrl, motion) {
-        ImageRequest.Builder(context).data(channel.logoUrl).build()
-    }
-    val retained = remember(channel.ref, image) { previous }
-    val opacity = remember(channel.ref, image) { Animatable(if (motion) 0f else 1f) }
-    var ready by remember(channel.ref, image) { mutableStateOf<AsyncImagePainter.State.Success?>(null) }
-    LaunchedEffect(ready, motion) {
-        val decoded = ready ?: return@LaunchedEffect
-        if (motion) opacity.animateTo(1f, tween(220)) else opacity.snapTo(1f)
-        previous = decoded.painter
-    }
+    val logoUrl = channel.logoUrl
+    var loaded by remember(channel.ref, logoUrl) { mutableStateOf(false) }
     Box(
         modifier.clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh),
         contentAlignment = Alignment.Center,
     ) {
-        if (retained == null) {
+        if (!loaded) {
             Text(channel.name.take(2).uppercase(), style = MaterialTheme.typography.titleMedium)
-        } else {
-            Image(retained, null, Modifier.fillMaxSize().padding(7.dp), contentScale = ContentScale.Fit)
         }
-        if (channel.logoUrl !=
-            null
-        ) {
+        if (!logoUrl.isNullOrBlank()) {
             AsyncImage(
-                image,
-                channel.name,
-                Modifier.fillMaxSize().padding(7.dp).graphicsLayer {
-                    alpha =
-                        opacity.value
-                },
+                model = rememberHomeThumbnailRequest(logoUrl),
+                contentDescription = channel.name,
+                modifier = Modifier.fillMaxSize().padding(7.dp),
                 contentScale = ContentScale.Fit,
-                onSuccess = { ready = it },
+                onSuccess = { loaded = true },
+                onError = { loaded = false },
             )
         }
     }

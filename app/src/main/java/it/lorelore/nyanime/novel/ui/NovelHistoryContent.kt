@@ -28,6 +28,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import eu.kanade.presentation.discovery.HomeResumeCard
+import eu.kanade.presentation.discovery.rememberHomeThumbnailRequest
 import eu.kanade.presentation.motion.appMotionEnabled
 import eu.kanade.presentation.privacy.privacyRegion
 import eu.kanade.tachiyomi.R
@@ -110,6 +111,7 @@ internal fun NovelReadingCard(
     entry: NovelShelfEntry,
     detail: String = "",
     modifier: Modifier = Modifier,
+    animateAppearance: Boolean = true,
 ) {
     val context = LocalContext.current
     val progress =
@@ -127,7 +129,7 @@ internal fun NovelReadingCard(
         modifier = modifier,
     ) { imageModifier ->
         AsyncImage(
-            model = entry.cover,
+            model = if (animateAppearance) entry.cover else rememberHomeThumbnailRequest(entry.cover),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = imageModifier,

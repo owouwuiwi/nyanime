@@ -41,6 +41,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -61,6 +62,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import eu.kanade.presentation.motion.PosterSource
 import eu.kanade.presentation.motion.modernMotionEnabled
 import eu.kanade.presentation.motion.posterForeground
 import eu.kanade.presentation.motion.posterOpen
@@ -188,6 +190,7 @@ fun PosterCard(
     badges: List<String> = emptyList(),
     subtitleMaxLines: Int = 3,
     artworkRefreshKey: Int = 0,
+    animateAppearance: Boolean = LocalSourceHomeArtworkMotion.current,
 ) {
     if (!LocalNyanimeStyle.current) {
         return eu.kanade.presentation.discovery.legacy.PosterCard(
@@ -199,6 +202,7 @@ fun PosterCard(
             badges,
             subtitleMaxLines,
             artworkRefreshKey,
+            animateAppearance,
         )
     }
     var information by rememberSaveable(title) { mutableStateOf(false) }
@@ -234,11 +238,12 @@ fun PosterCard(
                     Modifier.fillMaxSize().posterSource(poster),
                     refreshKey = artworkRefreshKey,
                     initialPainter = posterSourcePlaceholder(poster),
+                    animateAppearance = animateAppearance,
                     onPainterReady = { poster.painter = it },
                 )
             } else {
                 AsyncImage(
-                    model = cover,
+                    model = if (animateAppearance) cover else rememberHomeThumbnailRequest(cover),
                     placeholder = posterSourcePlaceholder(poster),
                     error = posterSourcePlaceholder(poster),
                     onSuccess = { poster.painter = it.painter },
@@ -309,34 +314,47 @@ fun CatalogRow(items: List<CatalogAnime>, onClick: (CatalogAnime) -> Unit, calen
                     ).joinToString(" · ")
                 },
                 { onClick(anime) },
+                animateAppearance = false,
             )
         }
     }
 }
 
 @Composable
-fun FeaturedCarousel(items: List<CatalogAnime>, onClick: (CatalogAnime) -> Unit, autoplay: Boolean = false) {
+fun FeaturedCarousel(
+    items: List<CatalogAnime>,
+    onClick: (CatalogAnime) -> Unit,
+    autoplay: Boolean = false,
+    editorial: Boolean = true,
+) {
     if (!LocalNyanimeStyle.current) return eu.kanade.presentation.discovery.legacy.FeaturedCarousel(items, onClick)
-    EditorialHomeHero(
-        items = remember(items) { items.distinctBy { it.id }.take(8) },
-        itemKey = { "${it.id.provider}:${it.id.value}" },
-        title = { it.title },
-        metadata = { anime ->
-            listOfNotNull(anime.score?.let { "★ $it/100" }, anime.genres.joinToString(" · "))
-                .filter { it.isNotBlank() }.joinToString(" · ")
-        },
-        artworkData = { it.cover.orEmpty() },
-        autoplay = autoplay,
-        onOpen = onClick,
-    ) { item, modifier, poster ->
+    val cards = remember(items) { items.distinctBy { it.id }.take(8) }
+    val itemKey: (CatalogAnime) -> String = { "${it.id.provider}:${it.id.value}" }
+    val metadata: (CatalogAnime) -> String = { anime ->
+        listOfNotNull(anime.score?.let { "★ $it/100" }, anime.genres.joinToString(" · "))
+            .filter { it.isNotBlank() }.joinToString(" · ")
+    }
+    val artworkData: (CatalogAnime) -> String = { it.cover.orEmpty() }
+    val artwork: @Composable (CatalogAnime, Modifier, PosterSource) -> Unit = { item, modifier, poster ->
         AsyncImage(
             model = item.cover,
-            contentDescription = null,
+            contentDescription = if (editorial) null else item.title,
             modifier = modifier.posterSource(poster),
             placeholder = posterSourcePlaceholder(poster),
             error = posterSourcePlaceholder(poster),
             onSuccess = { poster.painter = it.painter },
             contentScale = ContentScale.Crop,
+        )
+    }
+    if (editorial) {
+        EditorialHomeHero(
+            cards, itemKey, CatalogAnime::title, metadata, artworkData,
+            autoplay = autoplay, onOpen = onClick, artwork = artwork,
+        )
+    } else {
+        FeaturedCoverCarousel(
+            cards, itemKey, CatalogAnime::title, metadata, artworkData,
+            autoplay = autoplay, onOpen = onClick, artwork = artwork,
         )
     }
 }
@@ -350,8 +368,11 @@ fun LocalAnimeRow(
     resume: Boolean = false,
     onPlay: (LocalHomeItem) -> Unit,
 ) {
-    if (!LocalNyanimeStyle.current) {
-        return eu.kanade.presentation.discovery.legacy.LocalAnimeRow(state, onOpen, emptyMessage, onHide, onPlay)
+    CompositionLocalProvider(LocalSourceHomeArtworkMotion provides false) {
+        if (LocalNyanimeStyle.current) {
+            HomeAnimeRow(state, onOpen, emptyMessage, onHide, resume, onPlay)
+        } else {
+            eu.kanade.presentation.discovery.legacy.LocalAnimeRow(state, onOpen, emptyMessage, onHide, onPlay)
+        }
     }
-    HomeAnimeRow(state, onOpen, emptyMessage, onHide, resume, onPlay)
 }

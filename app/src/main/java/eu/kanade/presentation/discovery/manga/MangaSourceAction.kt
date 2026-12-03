@@ -54,7 +54,6 @@ import tachiyomi.domain.entries.manga.model.Manga
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MangaSourceAction(
     item: MangaHomeItem,
@@ -66,20 +65,72 @@ fun MangaSourceAction(
 ) {
     // Design previews have no installed extension registry or navigator.
     if (LocalInspectionMode.current) return
-    val registry = remember { Injekt.get<MangaHomeRegistry>() }
-    val service = remember { Injekt.get<MangaHomeService>() }
-    val preferences = remember { Injekt.get<UiPreferences>() }
-    val listing by registry.observe().collectAsState(initial = SourceHomeListing())
-    val revision by service.identityChanges.collectAsState()
-    val preferred by preferences.preferredMangaHomeSource().changes().collectAsState(
-        initial = preferences.preferredMangaHomeSource().get(),
-    )
-    val navigator = LocalNavigator.currentOrThrow
     var expanded by remember(item.manga.source, item.manga.url) { mutableStateOf(false) }
     DisposableEffect(expanded) {
         onExpandedChange(expanded)
         onDispose { if (expanded) onExpandedChange(false) }
     }
+    MangaSourceActionContent(
+        item = item,
+        expanded = expanded,
+        onExpandedChange = { expanded = it },
+        modifier = modifier,
+        discover = discover,
+        compact = compact,
+        onOpen = onOpen,
+    )
+}
+
+@Composable
+internal fun MangaKnownSourceAction(
+    item: MangaHomeItem,
+    sourceLabel: String,
+    availableSourceIds: Set<Long>,
+    modifier: Modifier = Modifier,
+    compact: Boolean = false,
+    onOpen: (Manga) -> Unit,
+) {
+    if (LocalInspectionMode.current || availableSourceIds.size < 2 || item.manga.source !in availableSourceIds) return
+    val count = remember(item.sourceVariants, availableSourceIds) {
+        1 + item.sourceVariants.count { it.manga.source in availableSourceIds }
+    }
+    var expanded by remember(item.manga.source, item.manga.url) { mutableStateOf(false) }
+    MangaSourceTrigger(
+        label = if (count > 1) "$count fonti" else sourceLabel,
+        onClick = { expanded = true },
+        modifier = modifier,
+        compact = compact,
+    )
+    if (expanded) {
+        MangaSourceActionContent(
+            item = item,
+            expanded = true,
+            onExpandedChange = { expanded = it },
+            onOpen = onOpen,
+            showTrigger = false,
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MangaSourceActionContent(
+    item: MangaHomeItem,
+    expanded: Boolean,
+    onExpandedChange: (Boolean) -> Unit,
+    onOpen: ((Manga) -> Unit)?,
+    modifier: Modifier = Modifier,
+    discover: Boolean = false,
+    compact: Boolean = false,
+    showTrigger: Boolean = true,
+) {
+    val registry = remember { Injekt.get<MangaHomeRegistry>() }
+    val service = remember { Injekt.get<MangaHomeService>() }
+    val preferences = remember { Injekt.get<UiPreferences>().preferredMangaHomeSource() }
+    val listing by remember(registry) { registry.observe() }.collectAsState(initial = SourceHomeListing())
+    val revision by service.identityChanges.collectAsState()
+    val preferred by remember(preferences) { preferences.changes() }.collectAsState(initial = preferences.get())
+    val navigator = LocalNavigator.currentOrThrow
     var loading by remember(item.manga.source, item.manga.url) { mutableStateOf(false) }
     var retry by remember(item.manga.source, item.manga.url) { mutableStateOf(0) }
     var resolved by remember(item.manga.source, item.manga.url) { mutableStateOf(item) }
@@ -87,16 +138,15 @@ fun MangaSourceAction(
     val current = remember(item, resolved, revision, listing) {
         service.withAlternatives(if (resolved.presentation?.catalogIds.isNullOrEmpty()) item else resolved)
     }
-    val variants = (listOf(current.variant()) + current.sourceVariants)
-        .filter { variant -> listing.homes.any { it.id == variant.manga.source } }
-    val sourceName = listing.homes.firstOrNull { it.id == item.manga.source }?.sourceName.orEmpty()
-    LaunchedEffect(item.manga.source, item.manga.url, listing.homes.map { it.revision }, expanded, discover, retry) {
-        if (listing.homes.size < 2 ||
-            listing.homes.none { it.id == item.manga.source } ||
-            (!expanded && !discover)
-        ) {
-            return@LaunchedEffect
-        }
+    val variants = remember(current, listing) {
+        (listOf(current.variant()) + current.sourceVariants)
+            .filter { variant -> listing.homes.any { it.id == variant.manga.source } }
+    }
+    val currentSource = listing.homes.firstOrNull { it.id == item.manga.source }
+    val active = listing.homes.size >= 2 && currentSource != null
+    val sourceRevisions = remember(listing) { listing.homes.map { it.revision } }
+    LaunchedEffect(item.manga.source, item.manga.url, sourceRevisions, active, expanded, discover, retry) {
+        if (!active || (!expanded && !discover)) return@LaunchedEffect
         loading = true
         failed = false
         try {
@@ -109,34 +159,19 @@ fun MangaSourceAction(
             loading = false
         }
     }
-    if (listing.homes.size < 2 || listing.homes.none { it.id == item.manga.source }) return
-    val label = if (variants.size > 1) "${variants.size} fonti" else sourceName
-    if (compact) {
-        Surface(
-            onClick = { expanded = true },
-            modifier = modifier.heightIn(min = 32.dp),
-            shape = RoundedCornerShape(10.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        ) {
-            Row(
-                Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(Icons.Outlined.SwapHoriz, null, Modifier.size(16.dp))
-                Text(label, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-        }
-    } else {
-        AssistChip(
-            onClick = { expanded = true },
+    if (!active && !listing.loading && expanded && !showTrigger) {
+        LaunchedEffect(Unit) { onExpandedChange(false) }
+    }
+    if (active && showTrigger) {
+        MangaSourceTrigger(
+            label = if (variants.size > 1) "${variants.size} fonti" else currentSource?.sourceName.orEmpty(),
+            onClick = { onExpandedChange(true) },
             modifier = modifier,
-            label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            leadingIcon = { Icon(Icons.Outlined.SwapHoriz, contentDescription = null, Modifier.size(18.dp)) },
+            compact = compact,
         )
     }
-    if (expanded) {
-        ModalBottomSheet(onDismissRequest = { expanded = false }) {
+    if (expanded && (active || (!showTrigger && listing.loading))) {
+        ModalBottomSheet(onDismissRequest = { onExpandedChange(false) }) {
             Column(Modifier.fillMaxWidth().padding(bottom = 20.dp)) {
                 Text(
                     "Scegli la fonte",
@@ -151,7 +186,7 @@ fun MangaSourceAction(
                     overflow = TextOverflow.Ellipsis,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                if (loading) {
+                if (loading || listing.loading) {
                     CenteredActivityIndicator(
                         Modifier.fillMaxWidth().padding(horizontal = 24.dp),
                     )
@@ -162,7 +197,7 @@ fun MangaSourceAction(
                     val source = listing.homes.first { it.id == variant.manga.source }
                     ListItem(
                         modifier = Modifier.clickable {
-                            expanded = false
+                            onExpandedChange(false)
                             if (variant.manga.id != item.manga.id) {
                                 onOpen?.invoke(variant.manga)
                                     ?: navigator.replace(MangaScreen(variant.manga.id, fromSource = true))
@@ -194,7 +229,7 @@ fun MangaSourceAction(
                             }
                         },
                         trailingContent = {
-                            IconButton(onClick = { preferences.preferredMangaHomeSource().set(variant.manga.source) }) {
+                            IconButton(onClick = { preferences.set(variant.manga.source) }) {
                                 Icon(
                                     if (preferred ==
                                         variant.manga.source
@@ -209,7 +244,7 @@ fun MangaSourceAction(
                         },
                     )
                 }
-                if (!loading && (variants.size < 2 || failed)) {
+                if (!loading && !listing.loading && (variants.size < 2 || failed)) {
                     Row(Modifier.padding(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
                             "Nessun’altra fonte verificata.",
@@ -222,5 +257,33 @@ fun MangaSourceAction(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun MangaSourceTrigger(label: String, onClick: () -> Unit, modifier: Modifier, compact: Boolean) {
+    if (compact) {
+        Surface(
+            onClick = onClick,
+            modifier = modifier.heightIn(min = 32.dp),
+            shape = RoundedCornerShape(10.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        ) {
+            Row(
+                Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Outlined.SwapHoriz, null, Modifier.size(16.dp))
+                Text(label, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    } else {
+        AssistChip(
+            onClick = onClick,
+            modifier = modifier,
+            label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            leadingIcon = { Icon(Icons.Outlined.SwapHoriz, contentDescription = null, Modifier.size(18.dp)) },
+        )
     }
 }

@@ -37,7 +37,9 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -157,30 +159,39 @@ class MangaHomeScreenModel(
                 }
         }
         screenModelScope.launch {
-            combine(service.identityChanges, uiPreferences.preferredMangaHomeSource().changes()) { _, preferred ->
+            val preference = uiPreferences.preferredMangaHomeSource()
+            combine(service.identityChanges, preference.changes()) { _, preferred ->
                 preferred
             }
+                .conflate()
                 .collect { preferred ->
-                    mutableState.update { current ->
-                        if (!current.mixed) {
-                            current
-                        } else {
-                            val chapterSections = current.homes.flatMap { it.sections }
-                                .filter { it.preservesChapterEvents }.mapTo(hashSetOf()) { it.id }
-                            current.copy(
-                                rows = current.rows.mapValues { (id, row) ->
-                                    row.copy(
-                                        page = row.page?.let {
-                                            service.mergeKnown(
-                                                it,
-                                                preferred.takeIf { source -> source != 0L },
-                                                preserveChapterEvents = id in chapterSections,
-                                            )
-                                        },
-                                    )
-                                },
-                            )
+                    val snapshot = state.value
+                    if (!snapshot.mixed || snapshot.rows.values.none { it.page != null }) return@collect
+                    val version = generation
+                    val rebuilt = withContext(Dispatchers.Default) {
+                        val chapterSections = snapshot.activeProviders.flatMap { it.sections }
+                            .filter { it.preservesChapterEvents }.mapTo(hashSetOf()) { it.id }
+                        buildMap {
+                            for ((id, row) in snapshot.rows) {
+                                currentCoroutineContext().ensureActive()
+                                val page = row.page ?: continue
+                                val enriched = service.mergeKnown(
+                                    page,
+                                    preferred.takeIf { it != 0L },
+                                    preserveChapterEvents = id in chapterSections,
+                                )
+                                if (enriched != page) put(id, enriched)
+                            }
                         }
+                    }
+                    if (version != generation || preference.get() != preferred || rebuilt.isEmpty()) return@collect
+                    mutableState.update { current ->
+                        val updates = rebuilt.mapNotNull { (id, enriched) ->
+                            val actual = current.rows[id] ?: return@mapNotNull null
+                            // Never replace a newer page loaded while this snapshot was being resolved.
+                            if (actual.page === snapshot.rows[id]?.page) id to actual.copy(page = enriched) else null
+                        }
+                        if (updates.isEmpty()) current else current.copy(rows = current.rows + updates)
                     }
                 }
         }
@@ -229,6 +240,7 @@ class MangaHomeScreenModel(
                         }.take(20).toList()
                     }
                 }
+                .flowOn(Dispatchers.IO)
                 .collect { (sourceId, history) ->
                     mutableState.update { if (it.localSourceId == sourceId) it.copy(history = history) else it }
                 }
@@ -245,6 +257,7 @@ class MangaHomeScreenModel(
                         }.take(30).toList()
                     }
                 }
+                .flowOn(Dispatchers.IO)
                 .collect { (sourceId, updates) ->
                     mutableState.update { if (it.localSourceId == sourceId) it.copy(updates = updates) else it }
                 }
@@ -342,13 +355,9 @@ class MangaHomeScreenModel(
         if (providers.isEmpty()) return
         val preserveEvents = providers.any { home -> home.sections.any { it.id == sectionId && it.preservesChapterEvents } }
         val firstLoad = state.value.rows[sectionId]?.page == null
-        fun merge(pages: List<MangaHomePage>): MangaHomePage {
+        suspend fun merge(pages: List<MangaHomePage>): MangaHomePage = withContext(Dispatchers.Default) {
             val preferred = uiPreferences.preferredMangaHomeSource().get().takeIf { it != 0L }
-            return service.mergeKnown(
-                MangaHomeMerge.merge(pages, preferred, preserveEvents),
-                preferred,
-                preserveEvents,
-            )
+            service.mergeKnown(MangaHomeMerge.merge(pages, preferred, preserveEvents), preferred, preserveEvents)
         }
         mutableState.update { current ->
             val row = (current.rows[sectionId] ?: MangaHomeRowState()).copy(loading = true, error = null)
@@ -357,6 +366,7 @@ class MangaHomeScreenModel(
 
         val results = mutableMapOf<String, Result<MangaHomePage>>()
         coroutineScope {
+            var showingFirstSource = false
             val completed = Channel<Pair<String, Result<MangaHomePage>>>(providers.size)
             providers.forEach { home ->
                 launch {
@@ -373,14 +383,17 @@ class MangaHomeScreenModel(
             repeat(providers.size) {
                 val (key, result) = completed.receive()
                 results[key] = result
-                if (version == generation && firstLoad && results.size < providers.size &&
-                    result.getOrNull()?.items?.isNotEmpty() == true
+                val firstPage = result.getOrNull()
+                if (version == generation && firstLoad && !showingFirstSource && results.size < providers.size &&
+                    firstPage != null && firstPage.items.isNotEmpty()
                 ) {
-                    val available = providers.mapNotNull { results[it.key]?.getOrNull() }
-                    val interim = merge(available)
-                    mutableState.update { current ->
-                        val row = current.rows.getValue(sectionId).copy(page = interim)
-                        current.copy(rows = current.rows + (sectionId to row))
+                    val interim = merge(listOf(firstPage))
+                    if (version == generation) {
+                        showingFirstSource = true
+                        mutableState.update { current ->
+                            val row = current.rows.getValue(sectionId).copy(page = interim)
+                            current.copy(rows = current.rows + (sectionId to row))
+                        }
                     }
                 }
             }
@@ -391,6 +404,7 @@ class MangaHomeScreenModel(
         val error = ordered.firstNotNullOfOrNull { it.exceptionOrNull()?.message }
             ?: "Caricamento non riuscito".takeIf { pages.isEmpty() }
         val merged = if (pages.isNotEmpty()) merge(pages) else null
+        if (version != generation) return
         mutableState.update { current ->
             val row = current.rows.getValue(sectionId).complete(merged, request.page, error)
             current.copy(rows = current.rows + (sectionId to row))
@@ -400,27 +414,12 @@ class MangaHomeScreenModel(
         if (pages.isEmpty() || providers.size == 1) return
         val enriched = coroutineScope {
             pages.map { page ->
-                async {
-                    page.copy(
-                        items = page.items.map { item ->
-                            if (item.presentation?.catalogIds?.isNotEmpty() == true) {
-                                item
-                            } else {
-                                try {
-                                    service.enrichIdentity(item)
-                                } catch (cancelled: CancellationException) {
-                                    throw cancelled
-                                } catch (_: Exception) {
-                                    item
-                                }
-                            }
-                        },
-                    )
-                }
+                async { service.enrichIdentities(page) }
             }.awaitAll()
         }
         if (version != generation) return
         val richer = merge(enriched)
+        if (version != generation || richer == merged) return
         mutableState.update { current ->
             val row = current.rows[sectionId]
             if (row?.loadedPages != request.page || row.loading) {

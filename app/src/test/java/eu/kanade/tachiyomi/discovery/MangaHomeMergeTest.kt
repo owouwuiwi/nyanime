@@ -52,6 +52,19 @@ class MangaHomeMergeTest {
     }
 
     @Test
+    fun `earliest catalogue match takes priority over a later exact source key`() {
+        val first = item(1, "First edition", mapOf("anilist" to 41))
+        val later = item(2, "Later record", mapOf("anilist" to 42))
+        val incoming = later.copy(presentation = MangaHomePresentation(catalogIds = mapOf("anilist" to 41)))
+
+        val result = MangaHomeMerge.merge(listOf(MangaHomePage(listOf(first, later, incoming), false)))
+
+        assertEquals(listOf(first.key, later.key), result.items.map { it.key })
+        assertEquals(listOf(2L), result.items.first().alternateSources.map { it.source })
+        assertEquals(later, result.items.last())
+    }
+
+    @Test
     fun `chapter events keep their owners across sources and paging even when work identity matches`() {
         val first = item(1, "Same work", mapOf("anilist" to 41))
         val second = item(2, "Same work", mapOf("anilist" to 41))

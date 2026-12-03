@@ -21,6 +21,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -34,8 +35,10 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
+import coil3.compose.AsyncImage
 import coil3.request.CachePolicy
 import coil3.request.ImageRequest
+import coil3.request.crossfade
 import eu.kanade.presentation.motion.appMotionEnabled
 import eu.kanade.tachiyomi.data.coil.ArtworkHttpException
 import eu.kanade.tachiyomi.data.coil.ArtworkRequestPolicy
@@ -54,6 +57,17 @@ import tachiyomi.presentation.core.i18n.stringResource
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
+internal val LocalSourceHomeArtworkMotion = staticCompositionLocalOf { true }
+
+@Composable
+internal fun rememberHomeThumbnailRequest(data: Any?): ImageRequest {
+    val context = LocalContext.current
+    return remember(context, data) {
+        (if (data is ImageRequest) data.newBuilder() else ImageRequest.Builder(context).data(data))
+            .crossfade(false).build()
+    }
+}
+
 /** Retries only a failed image. Refresh and retry reuse healthy caches and never alter library data. */
 @Composable
 fun SourceHomeArtwork(
@@ -64,7 +78,7 @@ fun SourceHomeArtwork(
     refreshKey: Int = 0,
     imageLoader: ImageLoader = SingletonImageLoader.get(LocalContext.current),
     initialPainter: Painter? = null,
-    animateAppearance: Boolean = true,
+    animateAppearance: Boolean = LocalSourceHomeArtworkMotion.current,
     onPainterReady: (Painter) -> Unit = {},
 ) {
     val reduceMotion = !animateAppearance || !appMotionEnabled()
@@ -92,6 +106,7 @@ fun SourceHomeArtwork(
                 ImageRequest.Builder(context).data(model).useBackground(useBackground)
                     .interceptorCoroutineContext(Dispatchers.IO)
                     .artworkTimeout(ArtworkRequestPolicy.HOME_TIMEOUT_MILLIS)
+                    .crossfade(false)
                     // A failed decode must not keep rereading an unusable disk entry on retry.
                     .diskCachePolicy(if (attempt == 0) CachePolicy.ENABLED else CachePolicy.WRITE_ONLY)
                     .build()
@@ -161,22 +176,34 @@ fun SourceHomeArtwork(
                 }
                 if (active) {
                     key(attempt) {
-                        FadingAsyncImage(
-                            model = request,
-                            imageLoader = imageLoader,
-                            contentDescription = contentDescription,
-                            modifier = Modifier.fillMaxSize(),
-                            previousPainter = previousPainter,
-                            reduceMotion = reduceMotion,
-                            onSuccess = {
-                                previousPainter = it.painter
-                                onPainterReady(it.painter)
-                                failure = null
-                            },
-                            onError = {
-                                failure = it.result.throwable
-                            },
-                        )
+                        val success: (Painter) -> Unit = { painter ->
+                            previousPainter = painter
+                            onPainterReady(painter)
+                            failure = null
+                        }
+                        if (reduceMotion) {
+                            AsyncImage(
+                                model = request,
+                                contentDescription = contentDescription,
+                                imageLoader = imageLoader,
+                                modifier = Modifier.fillMaxSize(),
+                                placeholder = previousPainter,
+                                error = previousPainter,
+                                contentScale = ContentScale.Crop,
+                                onSuccess = { success(it.painter) },
+                                onError = { failure = it.result.throwable },
+                            )
+                        } else {
+                            FadingAsyncImage(
+                                model = request,
+                                imageLoader = imageLoader,
+                                contentDescription = contentDescription,
+                                modifier = Modifier.fillMaxSize(),
+                                previousPainter = previousPainter,
+                                onSuccess = { success(it.painter) },
+                                onError = { failure = it.result.throwable },
+                            )
+                        }
                     }
                 }
                 if (failure != null && !recovering) {

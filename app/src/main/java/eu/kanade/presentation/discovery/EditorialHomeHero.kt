@@ -1,6 +1,9 @@
 package eu.kanade.presentation.discovery
 
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -14,6 +17,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -24,6 +28,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -66,6 +71,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -92,7 +98,47 @@ private val EditorialHeroSurface = Color(0xFF17131A)
 private val EditorialHeroContent = Color(0xFFFFF8F5)
 private val EditorialHeroSecondary = Color(0xFFE0D6DC)
 private val EditorialHeroHighlight = Color(0xFFFFAC7B)
+private val EditorialHeroMinimumHeight = 264.dp
+private val EditorialHeroMinimumHeightPerFontScale = 64.dp
+private val EditorialHeroActionInset = 10.dp
+private val EditorialHeroActionHeight = 48.dp
+private val EditorialHeroArrowSize = 18.dp
+private val EditorialHeroArrowSpacing = 8.dp
+private val EditorialHeroCopyInset = 18.dp
+private val EditorialHeroCopySpacing = 10.dp
+private val EditorialHeroCopyTopInset = EditorialHeroActionHeight + EditorialHeroActionInset
+private val EditorialHeroMeasurementAllowance = 2.dp
+private const val HERO_TITLE_LINES = 3
+private const val HERO_SUBTITLE_LINES = 2
+private const val HERO_ACTION_LINES = 2
 private const val HERO_SELECTION_MILLIS = 380
+
+@Composable
+private fun editorialHeroStageHeight(): Dp {
+    val density = LocalDensity.current
+    val typography = MaterialTheme.typography
+    val buttonPadding = ButtonDefaults.ContentPadding
+    return remember(density, typography, buttonPadding) {
+        with(density) {
+            val minimumHeight = EditorialHeroMinimumHeight +
+                EditorialHeroMinimumHeightPerFontScale * (fontScale.coerceAtLeast(1f) - 1f)
+            val titleHeight = typography.headlineMedium.lineHeight.toDp() * HERO_TITLE_LINES
+            val subtitleHeight = typography.bodyMedium.lineHeight.toDp() * HERO_SUBTITLE_LINES
+            val labelHeight = typography.labelLarge.lineHeight.toDp() * HERO_ACTION_LINES
+            val actionHeight = maxOf(
+                EditorialHeroActionHeight,
+                maxOf(EditorialHeroArrowSize, labelHeight) +
+                    buttonPadding.calculateTopPadding() + buttonPadding.calculateBottomPadding(),
+            )
+            val copyHeight = titleHeight + subtitleHeight + actionHeight + EditorialHeroCopySpacing * 2
+            // The pager shares one viewport so settling on a longer title never moves the feed below it.
+            maxOf(
+                minimumHeight,
+                EditorialHeroCopyTopInset + copyHeight + EditorialHeroCopyInset + EditorialHeroMeasurementAllowance,
+            )
+        }
+    }
+}
 
 /** The art, title and unit action all describe the same source item. */
 @Composable
@@ -187,8 +233,17 @@ internal fun <T : Any> EditorialHomeHero(
                 key = { it },
                 contentPadding = PaddingValues(horizontal = 16.dp),
                 pageSpacing = 10.dp,
+                flingBehavior = PagerDefaults.flingBehavior(
+                    state = pager,
+                    snapAnimationSpec = if (motion) {
+                        spring(stiffness = Spring.StiffnessLow, visibilityThreshold = 1f)
+                    } else {
+                        snap()
+                    },
+                    snapPositionalThreshold = FeaturedCarouselPages.SWIPE_THRESHOLD,
+                ),
                 userScrollEnabled = active && size > 1,
-                modifier = Modifier.fillMaxWidth().semantics {
+                modifier = Modifier.fillMaxWidth().height(editorialHeroStageHeight()).semantics {
                     collectionInfo = CollectionInfo(1, size)
                     horizontalScrollAxisRange = ScrollAxisRange(
                         value = { selected.toFloat() },
@@ -326,9 +381,8 @@ private fun EditorialHeroSlide(
             1f to EditorialHeroSurface,
         )
     }
-    val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
     BoxWithConstraints(
-        Modifier.fillMaxWidth().then(modifier).clip(EditorialHeroShape)
+        Modifier.fillMaxSize().then(modifier).clip(EditorialHeroShape)
             .background(EditorialHeroSurface)
             .border(1.dp, Color.White.copy(alpha = .12f), EditorialHeroShape),
     ) {
@@ -340,14 +394,18 @@ private fun EditorialHeroSlide(
             )
             Box(Modifier.matchParentSize().background(edgeScrim).background(bottomScrim))
         }
-        Box(Modifier.align(Alignment.TopEnd).padding(10.dp).posterForeground(poster)) { actions() }
+        Box(Modifier.align(Alignment.TopEnd).padding(EditorialHeroActionInset).posterForeground(poster)) { actions() }
         Column(
             Modifier.align(Alignment.BottomStart)
                 .widthIn(max = if (wide) 470.dp else maxWidth)
-                .heightIn(min = 264.dp + 64.dp * (fontScale - 1f))
-                .padding(start = 18.dp, end = 18.dp, top = 56.dp, bottom = 18.dp)
+                .padding(
+                    start = EditorialHeroCopyInset,
+                    end = EditorialHeroCopyInset,
+                    top = EditorialHeroCopyTopInset,
+                    bottom = EditorialHeroCopyInset,
+                )
                 .posterForeground(poster),
-            verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.Bottom),
+            verticalArrangement = Arrangement.spacedBy(EditorialHeroCopySpacing, Alignment.Bottom),
         ) {
             Text(
                 title,
@@ -355,7 +413,7 @@ private fun EditorialHeroSlide(
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.ExtraBold,
                 color = EditorialHeroContent,
-                maxLines = 3,
+                maxLines = HERO_TITLE_LINES,
                 overflow = TextOverflow.Ellipsis,
             )
             if (subtitle.isNotBlank()) {
@@ -363,7 +421,7 @@ private fun EditorialHeroSlide(
                     subtitle,
                     style = MaterialTheme.typography.bodyMedium,
                     color = EditorialHeroSecondary,
-                    maxLines = 2,
+                    maxLines = HERO_SUBTITLE_LINES,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -371,7 +429,7 @@ private fun EditorialHeroSlide(
             Button(
                 onClick = action.onClick,
                 enabled = action.enabled,
-                modifier = Modifier.heightIn(min = 48.dp),
+                modifier = Modifier.heightIn(min = EditorialHeroActionHeight),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = EditorialHeroHighlight,
                     contentColor = EditorialHeroSurface,
@@ -379,9 +437,18 @@ private fun EditorialHeroSlide(
                     disabledContentColor = EditorialHeroSurface,
                 ),
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(action.label, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Icon(Icons.AutoMirrored.Outlined.ArrowForward, null, Modifier.size(18.dp))
+                Box(contentAlignment = Alignment.CenterStart) {
+                    Text(
+                        action.label,
+                        modifier = Modifier.padding(end = EditorialHeroArrowSize + EditorialHeroArrowSpacing),
+                        maxLines = HERO_ACTION_LINES,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Icon(
+                        Icons.AutoMirrored.Outlined.ArrowForward,
+                        null,
+                        Modifier.align(Alignment.CenterEnd).size(EditorialHeroArrowSize),
+                    )
                 }
             }
         }
@@ -390,7 +457,7 @@ private fun EditorialHeroSlide(
 
 @Composable
 internal fun EditorialHomeHeroSkeleton() {
-    val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+    val stageHeight = editorialHeroStageHeight()
     HomeSkeleton {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp),
@@ -398,7 +465,7 @@ internal fun EditorialHomeHeroSkeleton() {
         ) {
             SkeletonBlock(Modifier.fillMaxWidth(.45f).height(32.dp))
             Box(Modifier.clip(EditorialHeroShape)) {
-                SkeletonBlock(Modifier.fillMaxWidth().height(264.dp + 64.dp * (fontScale - 1f)))
+                SkeletonBlock(Modifier.fillMaxWidth().height(stageHeight))
             }
         }
     }

@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="classic_home_layout">Classic Home</string>
+    <string name="classic_home_layout_description">Use the previous layout for the Home feed.</string>
     <string name="home_content_featured">Featured</string>
     <string name="home_content_sources">Choose a source</string>
     <string name="home_content_options">Options for %1$s</string>

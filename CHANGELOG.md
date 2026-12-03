@@ -9,6 +9,19 @@ Le vecchie revisioni `rNNNN` restano riconosciute dal sistema OTA. Gli hash qui 
 identificano modifiche nel repository, non garantiscono che ogni commit sia stato
 distribuito come APK.
 
+## 3 dicembre 2026 — 0.86.0.1
+
+### Interfaccia
+
+- In Impostazioni → Aspetto, «Home classica» ripristina il layout della Home precedente alla 0.86.0.0. L’opzione è disattivata di default.
+- «Tutte le fonti» e le singole fonti usano un selettore Liquid Glass scorrevole nelle Home che offrono più fonti.
+
+### Correzioni
+
+- La Home Manga elabora in background i risultati delle fonti e aggiorna meno spesso le righe durante il caricamento. Le miniature degli scaffali appaiono direttamente quando sono pronte e le alternative di una fonte si caricano quando apri il selettore.
+- Nelle Home video il merge riusa i metadati dei titoli e le sezioni che non sono cambiate. Le miniature in Anime, Manga, TV, Romanzi e Notizie evitano le dissolvenze ripetute durante lo scorrimento.
+- Il carosello «In primo piano» mantiene la stessa altezza durante il trascinamento, anche quando i titoli occupano un numero diverso di righe.
+
 ## 3 dicembre 2026 — 0.86.0.0
 
 ### Novità

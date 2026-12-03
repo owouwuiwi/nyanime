@@ -63,16 +63,19 @@ internal fun MangaHomeTabContent(
     val navigator = LocalNavigator.currentOrThrow
     val homeKey = if (state.mixed) "" else state.selected?.key.orEmpty()
     val seenNotices = remember { Injekt.get<UiPreferences>().lastSeenMangaUpdateNotice() }
-    val lastSeenAt by seenNotices.changes().collectAsState(initial = seenNotices.get())
+    val lastSeenAt by remember(seenNotices) { seenNotices.changes() }.collectAsState(initial = seenNotices.get())
     val autoAcknowledge = remember { Injekt.get<UiPreferences>().autoAcknowledgeHomeUpdates() }
-    val acknowledgeOnScroll by autoAcknowledge.changes().collectAsState(initial = autoAcknowledge.get())
-    val listState = rememberSaveable(homeKey, saver = LazyListState.Saver) { LazyListState() }
+    val acknowledgeOnScroll by remember(autoAcknowledge) { autoAcknowledge.changes() }
+        .collectAsState(initial = autoAcknowledge.get())
+    val classicHome = remember { Injekt.get<UiPreferences>().classicHomeLayout() }
+    val classic by remember(classicHome) { classicHome.changes() }.collectAsState(initial = classicHome.get())
+    val listState = rememberSaveable(homeKey, classic, saver = LazyListState.Saver) { LazyListState() }
     DiscoveryTab.HandleHomeReselect(listState, onCycleCategory, active)
-    val updateKeys = state.updates.map { it.inboxKey() }.toSet()
+    val updateKeys = remember(state.updates) { state.updates.map { it.inboxKey() }.toSet() }
     val hasNewUpdates = hasNewLibraryUpdateNotice(updateKeys, lastSeenAt)
     val updatesIndex =
         (if (state.selected != null && !state.offline) 1 else 0) +
-            (if (state.hasFeaturedFeed) 1 else 0) +
+            (if (!classic && state.hasFeaturedFeed) 1 else 0) +
             (if (state.homes.size > 1 && !state.offline) 1 else 0) +
             (if (state.history.isNotEmpty()) 1 else 0) +
             (if (!state.initializing && state.homes.isEmpty() && !state.offline) 1 else 0)
@@ -210,6 +213,7 @@ internal fun MangaHomeTabContent(
                     context.startActivity(ReaderActivity.newIntent(context, update.mangaId, update.chapterId))
                 },
                 listState = listState,
+                classic = classic,
             )
         }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))

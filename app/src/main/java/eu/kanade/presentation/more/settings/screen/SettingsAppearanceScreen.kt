@@ -140,6 +140,11 @@ object SettingsAppearanceScreen : SearchableSettings {
             title = stringResource(MR.strings.pref_category_display),
             preferenceItems = persistentListOf(
                 Preference.PreferenceItem.SwitchPreference(
+                    preference = uiPreferences.classicHomeLayout(),
+                    title = androidStringResource(R.string.classic_home_layout),
+                    subtitle = androidStringResource(R.string.classic_home_layout_description),
+                ),
+                Preference.PreferenceItem.SwitchPreference(
                     preference = uiPreferences.useAnimetailEntryLayout(),
                     title = androidStringResource(R.string.animetail_entry_layout),
                     subtitle = androidStringResource(R.string.animetail_entry_layout_description),

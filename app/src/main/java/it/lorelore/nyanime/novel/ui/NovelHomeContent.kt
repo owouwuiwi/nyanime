@@ -108,7 +108,7 @@ internal fun NovelHomeContent(active: Boolean, onCycleCategory: () -> Unit) {
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     items(resume.entries, key = { it.id }, contentType = { "novel-resume" }) { entry ->
-                        NovelReadingCard(entry, modifier = Modifier.width(300.dp))
+                        NovelReadingCard(entry, modifier = Modifier.width(300.dp), animateAppearance = false)
                     }
                 }
             }
@@ -128,6 +128,7 @@ internal fun NovelHomeContent(active: Boolean, onCycleCategory: () -> Unit) {
                             onClick = {
                                 context.startActivity(NovelReaderActivity.intent(context, entry.id))
                             },
+                            animateAppearance = false,
                         )
                     }
                 }

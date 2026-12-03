@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -41,6 +42,7 @@ import eu.kanade.presentation.discovery.FeaturedCoverSkeleton
 import eu.kanade.presentation.discovery.HomeLoadingSkeleton
 import eu.kanade.presentation.discovery.HomeLoadingTransition
 import eu.kanade.presentation.discovery.HomePosterRowSkeleton
+import eu.kanade.presentation.discovery.LocalSourceHomeArtworkMotion
 import eu.kanade.presentation.discovery.HomeSelectionChip
 import eu.kanade.presentation.discovery.LoadNotice
 import eu.kanade.presentation.discovery.LocalAnimeRow
@@ -86,6 +88,7 @@ internal fun DiscoveryTab.SourceHomeContent(
     page: DiscoveryHomePage.Source,
     active: Boolean,
     onCycleCategory: () -> Unit,
+    classicHome: Boolean,
 ) {
     val model = page.model
     val screenState = remember(model) {
@@ -99,7 +102,9 @@ internal fun DiscoveryTab.SourceHomeContent(
         modifier = Modifier.fillMaxSize(),
         placeholder = { HomeLoadingSkeleton(withSourceAction = true) },
     ) {
-        SourceHomeReadyContent(page, state, active, onCycleCategory)
+        CompositionLocalProvider(LocalSourceHomeArtworkMotion provides false) {
+            SourceHomeReadyContent(page, state, active, onCycleCategory, classicHome)
+        }
     }
 }
 
@@ -109,6 +114,7 @@ private fun DiscoveryTab.SourceHomeReadyContent(
     state: SourceHomeScreenModel.State,
     active: Boolean,
     onCycleCategory: () -> Unit,
+    classicHome: Boolean,
 ) {
     val homeKey = page.homeKey
     val model = page.model
@@ -122,7 +128,7 @@ private fun DiscoveryTab.SourceHomeReadyContent(
     val updateKeys = remember(state.updates.data) { state.updates.data.orEmpty().mapNotNull { it.updateKey }.toSet() }
     val scope = rememberCoroutineScope()
     val providerKey = state.access.selectedProviderKey
-    val listState = rememberSaveable(homeKey, providerKey, saver = LazyListState.Saver) { LazyListState() }
+    val listState = rememberSaveable(homeKey, providerKey, classicHome, saver = LazyListState.Saver) { LazyListState() }
     LaunchedEffect(Unit) { (context as? MainActivity)?.ready = true }
     val access = state.access
     val source = access.group
@@ -167,30 +173,40 @@ private fun DiscoveryTab.SourceHomeReadyContent(
     }
     val artworkRefreshKey = state.artworkRefreshKey
     val rows = remember(source) { source.rows }
-    val modern = LocalNyanimeStyle.current
-    val heroSection = remember(rows, modern) {
-        if (modern) {
-            rows.asSequence().flatMap { it.sections.asSequence() }.firstOrNull { section ->
-                section.editorialRole == SourceHomeSectionRole.FEATURED && !section.supportsDate
+    val sourceIds = remember(source) { source.sourceIds }
+    val nyanimeStyle = LocalNyanimeStyle.current
+    val editorial = nyanimeStyle && !classicHome
+    val classicFeaturedRow = remember(rows, classicHome, nyanimeStyle) {
+        if (classicHome && nyanimeStyle) {
+            rows.firstOrNull { row ->
+                row.sections.singleOrNull()?.let { it.layout == "featured" && !it.supportsDate } == true
             }
         } else {
             null
+        }
+    }
+    val heroSection = remember(rows, editorial, classicFeaturedRow, nyanimeStyle) {
+        when {
+            editorial -> rows.asSequence().flatMap { it.sections.asSequence() }.firstOrNull { section ->
+                section.editorialRole == SourceHomeSectionRole.FEATURED && !section.supportsDate
+            }
+            nyanimeStyle -> classicFeaturedRow?.sections?.single() ?: rows.firstOrNull()?.sections?.firstOrNull()
+            else -> null
         }
     }
     val rotateFeatured = heroSection != null &&
         featuredCarouselAutoplay(listState, "hero:" + source.id, active) &&
         pendingChoice == null
     val rankings = stringResource(R.string.source_home_editorial_ranking)
-    val browseRows = remember(rows, heroSection, modern, rankings) {
-        rows.filterNot { heroSection != null && it.sections.singleOrNull()?.id == heroSection.id }.let { remaining ->
-            if (modern) {
-                groupEditorialRankingPeriods(remaining, rankings).sortedBy { it.editorialRole.ordinal }
-            } else {
-                remaining
-            }
+    val browseRows = remember(rows, heroSection, editorial, classicFeaturedRow, rankings) {
+        if (editorial) {
+            val remaining = rows.filterNot { heroSection != null && it.sections.singleOrNull()?.id == heroSection.id }
+            groupEditorialRankingPeriods(remaining, rankings).sortedBy { it.editorialRole.ordinal }
+        } else {
+            rows.filterNot { it.id == classicFeaturedRow?.id }
         }
     }
-    val showArchive = modern && !access.offline && source.searchable
+    val showArchive = editorial && !access.offline && source.searchable
     val providers = remember(state.availableProviders) {
         state.availableProviders.map {
             val label = listOf(it.sourceName, it.language.uppercase()).filter(String::isNotBlank).joinToString(" · ")
@@ -235,7 +251,7 @@ private fun DiscoveryTab.SourceHomeReadyContent(
             modifier = Modifier.fillMaxSize(),
         ) {
             LazyColumn(
-                modifier = Modifier.nsfwSourcePrivacy(PrivacyMedia.VIDEO, source.sourceIds),
+                modifier = Modifier.nsfwSourcePrivacy(PrivacyMedia.VIDEO, sourceIds),
                 state = listState,
                 contentPadding = PaddingValues(
                     top = eu.kanade.presentation.discovery.LocalHomeContentInset.current,
@@ -252,25 +268,28 @@ private fun DiscoveryTab.SourceHomeReadyContent(
                 if (!access.offline && heroSection != null) {
                     item(key = "hero:" + source.id, contentType = "source_home_hero") {
                         LaunchedEffect(access, heroSection.id, active) { if (active) model.load(heroSection.id) }
-                        val featured = sourceHomeSectionState(model, heroSection.id)
+                        val featured = sourceHomeSectionState(model, heroSection.id, source, providerKey, sourceIds)
                         val playEpisode = stringResource(R.string.source_home_editorial_play_episode)
-                        SourceFeaturedSection(
-                            state = featured,
-                            title = heroSection.title,
-                            refreshKey = state.artworkRefreshKey,
-                            autoplay = rotateFeatured,
-                            onRetry = { model.load(heroSection.id, true) },
-                            onOpen = { openCard(it, false) },
-                            onSources = { pendingChoice = it to false },
-                            editorial = modern,
-                            primaryAction = { anime ->
-                                if (anime.editorialEpisodeTarget() != null) {
-                                    EditorialHomeAction(playEpisode, { openEpisode(anime) })
-                                } else {
-                                    null
-                                }
-                            },
-                        )
+                        key(homeKey, providerKey, sourceIds, heroSection.id) {
+                            SourceFeaturedSection(
+                                state = featured,
+                                title = heroSection.title,
+                                refreshKey = state.artworkRefreshKey,
+                                autoplay = rotateFeatured,
+                                limit = CLASSIC_FALLBACK_HERO_LIMIT.takeIf { !editorial && classicFeaturedRow == null },
+                                onRetry = { model.load(heroSection.id, true) },
+                                onOpen = { openCard(it, false) },
+                                onSources = { pendingChoice = it to false },
+                                editorial = editorial,
+                                primaryAction = { anime ->
+                                    if (anime.editorialEpisodeTarget() != null) {
+                                        EditorialHomeAction(playEpisode, { openEpisode(anime) })
+                                    } else {
+                                        null
+                                    }
+                                },
+                            )
+                        }
                     }
                 }
                 if (showArchive) {
@@ -340,10 +359,11 @@ private fun DiscoveryTab.SourceHomeReadyContent(
                             homeKey,
                             providerKey,
                             source,
+                            sourceIds,
                             row,
                             active,
                             artworkRefreshKey,
-                            modern,
+                            editorial,
                             openCard,
                             chooseSource,
                             openEpisode,
@@ -370,6 +390,7 @@ private fun SourceHomeSectionRow(
     homeKey: String,
     providerKey: String?,
     source: SourceHomeGroup,
+    sourceIds: Set<Long>,
     row: SourceHomeGroup.Row,
     active: Boolean,
     refreshKey: Int,
@@ -395,7 +416,7 @@ private fun SourceHomeSectionRow(
     LaunchedEffect(source, section.id, date, active) {
         if (active) model.load(section.id, date = date)
     }
-    val value = sourceHomeSectionState(model, section.id)
+    val value = sourceHomeSectionState(model, section.id, source, providerKey, sourceIds)
     Column {
         SectionHeader(value.data?.title?.takeIf { row.sections.size == 1 } ?: row.title) {
             navigator.push(SourceHomeListScreen(homeKey, section.id, section.title, date, providerKey))
@@ -473,13 +494,15 @@ private fun SourceHomeSectionRow(
                         }
                     }
                 } else if (section.layout == "featured") {
-                    SourceFeaturedCarousel(
-                        value.data?.items.orEmpty(),
-                        refreshKey,
-                        title = "",
-                        onSources = { onChoice(it, false) },
-                    ) { anime ->
-                        onOpen(anime, false)
+                    key(homeKey, providerKey, sourceIds) {
+                        SourceFeaturedCarousel(
+                            value.data?.items.orEmpty(),
+                            refreshKey,
+                            title = "",
+                            onSources = { onChoice(it, false) },
+                        ) { anime ->
+                            onOpen(anime, false)
+                        }
                     }
                 } else {
                     LazyRow(
@@ -521,16 +544,29 @@ private fun SourceHomeSectionRow(
 }
 
 private const val EDITORIAL_LIST_PREVIEW = 4
+private const val CLASSIC_FALLBACK_HERO_LIMIT = 8
 
 @Composable
 private fun sourceHomeSectionState(
     model: SourceHomeScreenModel,
     id: String,
-): SectionState<SourceHomePage> = key(model, id) {
-    val state = remember(model, id) {
-        model.state.map { it.sections[id] ?: SectionState<SourceHomePage>() }.distinctUntilChanged()
+    source: SourceHomeGroup,
+    providerKey: String?,
+    sourceIds: Set<Long>,
+): SectionState<SourceHomePage> = key(model, id, providerKey, sourceIds) {
+    val readSection = remember(id, source, providerKey) {
+        val empty = SectionState<SourceHomePage>()
+        val read: (SourceHomeScreenModel.State) -> SectionState<SourceHomePage> = { state ->
+            state.sections[id]?.takeIf {
+                state.access.selectedProviderKey == providerKey && state.access.group == source
+            } ?: empty
+        }
+        read
+    }
+    val state = remember(model, readSection) {
+        model.state.map(readSection).distinctUntilChanged()
     }
     state.collectAsStateWithLifecycle(
-        initialValue = model.state.value.sections[id] ?: SectionState(),
+        initialValue = readSection(model.state.value),
     ).value
 }

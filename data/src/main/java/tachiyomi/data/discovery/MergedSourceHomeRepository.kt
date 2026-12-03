@@ -106,6 +106,8 @@ class MergedSourceHomeRepository(
                 }.onStart { emit(SectionState()) }
             }
         }
+        var mergedPages: List<SourceHomePage>? = null
+        var mergedPage: SourceHomePage? = null
         combine(feeds) { states ->
             if (access != currentAccess(group.id).forProvider(access.selectedProviderKey)) {
                 return@combine SectionState<SourceHomePage>(
@@ -114,20 +116,24 @@ class MergedSourceHomeRepository(
                 )
             }
             val pages = states.mapNotNull { it.data }
-            val lists = pages.map { it.items }
-            val items = (0 until (lists.maxOfOrNull { it.size } ?: 0)).flatMap { row ->
-                lists.mapNotNull { it.getOrNull(row) }
-            }.let { mergeHomeCards(it, preserveTitleVariants = true) }
-            SectionState(
-                data = if (pages.isEmpty()) {
+            if (pages != mergedPages) {
+                mergedPages = pages
+                mergedPage = if (pages.isEmpty()) {
                     null
                 } else {
+                    val lists = pages.map { it.items }
+                    val items = (0 until lists.maxOf { it.size }).flatMap { row ->
+                        lists.mapNotNull { it.getOrNull(row) }
+                    }
                     SourceHomePage(
-                        items,
+                        mergeHomeCards(items, preserveTitleVariants = true),
                         pages.any { it.hasNextPage },
                         pages.mapNotNull { it.title }.distinct().singleOrNull(),
                     )
-                },
+                }
+            }
+            SectionState(
+                data = mergedPage,
                 loading = states.any { it.loading },
                 stale = states.any { it.stale },
                 error = states.mapNotNull { it.error }.distinct().joinToString("\n").takeIf { it.isNotBlank() },

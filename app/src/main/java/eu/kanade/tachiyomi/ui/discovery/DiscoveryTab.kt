@@ -66,6 +66,7 @@ import eu.kanade.presentation.discovery.LocalAnimeRow
 import eu.kanade.presentation.discovery.LocalHomeContentInset
 import eu.kanade.presentation.discovery.LocalHomeContinuity
 import eu.kanade.presentation.discovery.LocalHomeLogoInset
+import eu.kanade.presentation.discovery.LocalSourceHomeArtworkMotion
 import eu.kanade.presentation.discovery.PosterCard
 import eu.kanade.presentation.discovery.SectionHeader
 import eu.kanade.presentation.discovery.awaitingContent
@@ -124,6 +125,8 @@ data object DiscoveryTab : Tab {
     @Composable
     override fun Content() {
         val model = rememberScreenModel { DiscoveryHomeScreenModel() }
+        val classicHomeLayout = remember { Injekt.get<UiPreferences>().classicHomeLayout() }
+        val classicHome by classicHomeLayout.changes().collectAsState(initial = classicHomeLayout.get())
         var selected by
             rememberSaveable(
                 stateSaver =
@@ -298,9 +301,12 @@ data object DiscoveryTab : Tab {
                                     page = displayed,
                                     active = active,
                                     onCycleCategory = cycleCategory,
+                                    classicHome = classicHome,
                                 )
                             is DiscoveryHomePage.Catalog ->
-                                AnimeContent(displayed, active, cycleCategory)
+                                CompositionLocalProvider(LocalSourceHomeArtworkMotion provides false) {
+                                    AnimeContent(displayed, active, cycleCategory, classicHome)
+                                }
                         }
                     }
                 }
@@ -313,8 +319,10 @@ data object DiscoveryTab : Tab {
         page: DiscoveryHomePage.Catalog,
         active: Boolean,
         onCycleCategory: () -> Unit,
+        classicHome: Boolean,
     ) {
         val model = page.model
+        val editorial = LocalNyanimeStyle.current && !classicHome
         val state by model.state.collectAsState()
         val continueWatchingRefresher = remember { Injekt.get<ContinueWatchingRefresher>() }
         val scope = rememberCoroutineScope()
@@ -388,7 +396,7 @@ data object DiscoveryTab : Tab {
                         HomeLoadingTransition(
                             loading = featured.awaitingContent,
                             placeholder = {
-                                if (LocalNyanimeStyle.current) {
+                                if (editorial) {
                                     EditorialHomeHeroSkeleton()
                                 } else {
                                     HomeHeroSkeleton(withBrowseAction = false)
@@ -403,6 +411,7 @@ data object DiscoveryTab : Tab {
                                     "hero",
                                     active,
                                 ),
+                                editorial = editorial,
                             )
                         }
                     }

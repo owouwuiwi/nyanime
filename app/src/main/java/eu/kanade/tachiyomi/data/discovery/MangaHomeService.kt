@@ -42,13 +42,21 @@ class MangaHomeService(
     private val revision = MutableStateFlow(0L)
     val identityChanges = revision.asStateFlow()
 
-    private fun configureIndex() {
-        if (index.configure(registry.current().homes.associate { it.id to it.revision })) revision.update { it + 1 }
+    private fun configureIndex(): Map<Long, String> {
+        val revisions = registry.current().homes.associate { it.id to it.revision }
+        if (index.configure(revisions)) revision.update { it + 1 }
+        return revisions
     }
 
     private fun remember(item: MangaHomeItem): MangaHomeItem {
         if (index.remember(item)) revision.update { it + 1 }
         return item
+    }
+
+    private fun rememberAll(items: List<MangaHomeItem>) {
+        var changed = false
+        for (item in items) changed = index.remember(item) || changed
+        if (changed) revision.update { it + 1 }
     }
 
     fun withAlternatives(item: MangaHomeItem, preferredSource: Long? = null): MangaHomeItem =
@@ -126,11 +134,32 @@ class MangaHomeService(
         withAlternatives(identified)
     }
 
-    suspend fun enrichIdentity(item: MangaHomeItem, timeoutMillis: Long = 6_000): MangaHomeItem {
-        configureIndex()
+    suspend fun enrichIdentity(item: MangaHomeItem, timeoutMillis: Long = 6_000): MangaHomeItem =
+        withContext(Dispatchers.IO) { enrichIdentity(item, configureIndex(), timeoutMillis) }
+
+    internal suspend fun enrichIdentities(page: MangaHomePage): MangaHomePage = withContext(Dispatchers.IO) {
+        if (page.items.all { it.presentation?.catalogIds?.isNotEmpty() == true }) return@withContext page
+        val revisions = configureIndex()
+        page.copy(items = page.items.map { item ->
+            if (item.presentation?.catalogIds?.isNotEmpty() == true) return@map item
+            try {
+                enrichIdentity(item, revisions, 6_000)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                item
+            }
+        })
+    }
+
+    private suspend fun enrichIdentity(
+        item: MangaHomeItem,
+        revisions: Map<Long, String>,
+        timeoutMillis: Long,
+    ): MangaHomeItem {
+        val sourceRevision = revisions[item.manga.source] ?: return item
         val cached = withAlternatives(item)
         if (cached.presentation?.catalogIds?.isNotEmpty() == true) return remember(cached)
-        val sourceRevision = registry.current().homes.firstOrNull { it.id == item.manga.source }?.revision.orEmpty()
         val key = "$sourceRevision:${item.manga.source}:${item.manga.url}"
         val ids = identityCache[key] ?: identityRequests.withPermit {
             identityCache[key] ?: withTimeoutOrNull(timeoutMillis) {
@@ -203,19 +232,15 @@ class MangaHomeService(
                             (home ?: MangaHomePresentation()).copy(catalogIds = home?.catalogIds.orEmpty() + catalogIds)
                         }
                         val local = toLocal.await(remote.toDomainManga(source.id))
-                        remember(
-                            MangaHomeItem(
-                                local.copy(
-                                    thumbnailUrl =
-                                    remote.thumbnail_url?.takeIf(String::isNotBlank) ?: local.thumbnailUrl,
-                                ),
-                                presentation,
-                                remote.title,
-                                searchAliases = remote.searchTitle(source.id).aliases,
-                            ),
+                        MangaHomeItem(
+                            local.copy(thumbnailUrl = remote.thumbnail_url?.takeIf(String::isNotBlank) ?: local.thumbnailUrl),
+                            presentation,
+                            remote.title,
+                            searchAliases = remote.searchTitle(source.id).aliases,
                         )
                     }.distinctBy(MangaHomeItem::key)
                     check(access == registry.access(key)) { "La fonte è stata disabilitata" }
+                    rememberAll(items)
                     MangaHomePage(items, result.hasNextPage)
                 }
             } catch (e: TimeoutCancellationException) {

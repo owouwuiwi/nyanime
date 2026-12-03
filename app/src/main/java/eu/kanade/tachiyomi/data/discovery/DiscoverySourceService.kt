@@ -54,12 +54,24 @@ class DiscoverySourceService(
 ) {
     private val semaphore = Semaphore(3)
 
-    suspend fun available(): List<DiscoverySource> {
+    suspend fun available(): List<DiscoverySource> = withContext(Dispatchers.Default) {
         manager.isInitialized.first { it }
-        return manager.getAll().filter(::isEnabled).sortedWith(
+        val disabled = preferences.disabledAnimeSources().get()
+        val languages = preferences.enabledLanguages().get()
+        val showNsfw = preferences.showNsfwSource().get()
+        val lastUsed = preferences.lastUsedAnimeSource().get()
+        val pinned = preferences.pinnedAnimeSources().get()
+        val nsfwBySource = HashMap<Long, Boolean>()
+        for (extension in extensions.installedExtensionsFlow.value) {
+            for (source in extension.sources) nsfwBySource.putIfAbsent(source.id, extension.isNsfw)
+        }
+        manager.getAll().filter { source ->
+            val isNsfw = nsfwBySource[source.id] ?: return@filter false
+            source.id.toString() !in disabled && source.lang in languages && (showNsfw || !isNsfw)
+        }.sortedWith(
             compareBy<AnimeSource>(
-                { it.id != preferences.lastUsedAnimeSource().get() },
-                { it.id.toString() !in preferences.pinnedAnimeSources().get() },
+                { it.id != lastUsed },
+                { it.id.toString() !in pinned },
                 { it.name.lowercase() },
             ),
         ).map { DiscoverySource(it.id, it.name, it.lang, it.layerSupportsLatest()) }

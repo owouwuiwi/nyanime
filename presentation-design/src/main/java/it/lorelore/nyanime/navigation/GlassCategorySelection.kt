@@ -1,6 +1,7 @@
 package it.lorelore.nyanime.navigation
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -14,6 +15,7 @@ import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Constraints
@@ -24,6 +26,7 @@ import kotlin.math.roundToInt
 
 private val categoryMotionUnit = 64.dp
 private const val VERTICAL_DEFORMATION_WEIGHT = .5f
+private const val LIGHT_DOCK_SURFACE_LUMINANCE = .5f
 
 /** Draws the selection behind tabs whose bounds are measured in the same parent as this indicator. */
 @Composable
@@ -36,6 +39,7 @@ fun GlassCategorySelection(
     fromDrag: Boolean = false,
     onSettled: () -> Unit = {},
     reflectionSources: List<LayerBackdrop> = emptyList(),
+    dockOptics: Boolean = false,
     onCoveredTargetChange: (Rect?) -> Unit,
 ) {
     if (target == null) return
@@ -86,6 +90,11 @@ fun GlassCategorySelection(
     }
     val reflectedLabels = rememberGlassReflection(reflectionSources, motionEnabled && pressed, opticsTravel)
     val lift = rememberSelectorLift(pressed, motionEnabled, stretch)
+    val material = when {
+        !dockOptics -> GlassSelectionMaterial.Selector
+        MaterialTheme.colorScheme.surfaceContainerHigh.luminance() > LIGHT_DOCK_SURFACE_LUMINANCE -> GlassSelectionMaterial.LightDock
+        else -> GlassSelectionMaterial.DarkDock
+    }
     Box(modifier) {
         GlassSelection(
             modifier = Modifier.matchParentSize()
@@ -102,6 +111,7 @@ fun GlassCategorySelection(
             refractionEnabled = refractionEnabled,
             lift = lift,
             stretch = stretch,
+            material = material,
         )
     }
 }

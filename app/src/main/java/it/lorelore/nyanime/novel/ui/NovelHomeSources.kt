@@ -199,6 +199,7 @@ internal fun LazyListScope.novelHomeSources(
                             } ?: R.drawable.ic_novel_cover,
                             section.sourceName,
                             { onDetails(section.sourceId, entry.reference) },
+                            animateAppearance = false,
                         )
                     }
                 }

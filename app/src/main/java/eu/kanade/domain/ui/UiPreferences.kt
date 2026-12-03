@@ -29,6 +29,8 @@ class UiPreferences(
 
     fun sourceHomeLogo() = preferenceStore.getBoolean("source_home_logo", false)
 
+    fun classicHomeLayout() = preferenceStore.getBoolean("nyanime_classic_home_layout", false)
+
     fun homeCategoryOrder() = preferenceStore.getString("nyanime_home_category_order", "[]")
 
     fun showMangaInOtherLanguages() = preferenceStore.getBoolean("nyanime_manga_home_other_languages", true)

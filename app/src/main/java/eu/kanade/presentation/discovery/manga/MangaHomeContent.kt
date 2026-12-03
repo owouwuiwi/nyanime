@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -43,14 +44,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.Extras
 import coil3.SingletonImageLoader
+import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
+import coil3.request.crossfade
 import eu.kanade.presentation.discovery.EditorialHomeAction
 import eu.kanade.presentation.discovery.EditorialHomeHero
 import eu.kanade.presentation.discovery.EditorialHomeHeroSkeleton
@@ -85,6 +90,7 @@ import tachiyomi.domain.discovery.SourceHomeGroup
 import tachiyomi.domain.discovery.SourceHomeSection
 import tachiyomi.domain.discovery.SourceHomeSectionRole
 import tachiyomi.domain.entries.manga.model.Manga
+import tachiyomi.domain.entries.manga.model.MangaCover
 import tachiyomi.domain.entries.manga.model.asMangaCover
 import tachiyomi.domain.history.manga.model.MangaHistoryWithRelations
 import tachiyomi.domain.updates.manga.model.MangaUpdatesWithRelations
@@ -111,7 +117,31 @@ internal fun MangaHomeContent(
     onUpdate: (MangaUpdatesWithRelations) -> Unit,
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
+    classic: Boolean = false,
 ) {
+    if (classic) {
+        ClassicMangaHomeContent(
+            state = state,
+            onRefresh = onRefresh,
+            onSelectHome = onSelectHome,
+            onSelectAll = onSelectAll,
+            onManga = onManga,
+            onChapter = onChapter,
+            onResume = onResume,
+            onExplore = onExplore,
+            onFilters = onFilters,
+            onMore = onMore,
+            onRetry = onRetry,
+            onEnsureSection = onEnsureSection,
+            onStore = onStore,
+            onBrowseSources = onBrowseSources,
+            onUpdates = onUpdates,
+            onUpdate = onUpdate,
+            modifier = modifier,
+            listState = listState,
+        )
+        return
+    }
     val home = state.selected
     val providers = remember(state.mixed, state.homes, home) { state.activeProviders }
     val sections = remember(providers) { providers.flatMap { it.sections } }
@@ -119,7 +149,14 @@ internal fun MangaHomeContent(
     val featuredSections = remember(uniqueSections) {
         uniqueSections.filter { it.editorialRole == SourceHomeSectionRole.FEATURED }
     }
-    val featured = remember(featuredSections, state.rows) { MangaHomeFeatured.collect(featuredSections, state.rows) }
+    val featuredRows = remember(featuredSections, state.rows) {
+        buildMap {
+            featuredSections.forEach { section ->
+                state.rows[section.id]?.let { put(section.id, it) }
+            }
+        }
+    }
+    val featured = remember(featuredSections, featuredRows) { MangaHomeFeatured.collect(featuredSections, featuredRows) }
     val groups = remember(uniqueSections) {
         mangaEditorialGroups(uniqueSections.filter { it.editorialRole != SourceHomeSectionRole.FEATURED })
     }
@@ -133,6 +170,10 @@ internal fun MangaHomeContent(
         }
     }
     val sourceLabels = remember(providers) { providers.associate { it.id to it.sourceName } }
+    val availableSourceIds = remember(state.homes) { state.homes.mapTo(hashSetOf()) { it.id } }
+    val archiveSections = remember(sections) {
+        sections.asSequence().filter { it.moreSelections != null }.map { it.id }.toSet()
+    }
     val sourceChoices = remember(state.homes) {
         state.homes.map { source ->
             val label = listOf(source.sourceName, source.language.uppercase()).filter { it.isNotBlank() }
@@ -144,7 +185,7 @@ internal fun MangaHomeContent(
     val refreshing = remember(state.rows) { state.rows.values.any { it.loading } }
     val rotateFeatured = featuredCarouselAutoplay(listState, "hero") && !sourceSheetOpen && !refreshing
     val awaitingFeatured = featured.loading
-    val personalUpdates = state.updates
+    val opening = state.opening
     var displayedSourceKey by rememberSaveable { mutableStateOf(currentSourceKey) }
     LaunchedEffect(currentSourceKey) {
         if (displayedSourceKey != currentSourceKey) {
@@ -192,11 +233,9 @@ internal fun MangaHomeContent(
                     item("hero", contentType = "featured") {
                         val heading = featuredSections.singleOrNull()?.title
                             ?: androidStringResource(R.string.home_content_featured)
-                        val expandable = remember(featuredSections, providers, state.rows) {
+                        val expandable = remember(featuredSections, archiveSections, featuredRows) {
                             featuredSections.filter { section ->
-                                providers.any { provider ->
-                                    provider.sections.any { it.id == section.id && it.moreSelections != null }
-                                } || state.rows[section.id]?.page?.hasNextPage == true
+                                section.id in archiveSections || featuredRows[section.id]?.page?.hasNextPage == true
                             }
                         }
                         val openingLabel = androidStringResource(R.string.reading_home_opening)
@@ -251,14 +290,14 @@ internal fun MangaHomeContent(
                                     TextButton(
                                         onClick = { onMore(section) },
                                         modifier = Modifier.padding(horizontal = 20.dp),
-                                        enabled = state.rows[section.id]?.loading != true,
+                                        enabled = featuredRows[section.id]?.loading != true,
                                     ) {
                                         Text(androidStringResource(R.string.home_show_section, section.title))
                                     }
                                 }
                                 if (featured.items.isEmpty()) {
                                     featuredSections.forEach { section ->
-                                        val error = state.rows[section.id]?.error ?: return@forEach
+                                        val error = featuredRows[section.id]?.error ?: return@forEach
                                         LoadNotice(false, error, showLoadingIndicator = false) { onRetry(section.id) }
                                     }
                                 }
@@ -335,73 +374,7 @@ internal fun MangaHomeContent(
                         }
                     }
                 }
-                if (state.history.isNotEmpty()) {
-                    item("continue", contentType = "resume") {
-                        Column(Modifier.privacyRegion(PrivacyArea.RESUME)) {
-                            SectionHeader(androidStringResource(R.string.home_continue_reading))
-                            val pageWidth = (viewportWidth - 40.dp).coerceAtLeast(0.dp)
-                            val pages = remember(state.history) { state.history.chunked(3) }
-                            LazyRow(
-                                contentPadding = PaddingValues(horizontal = 20.dp),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
-                                items(pages, key = { it.first().mangaId }, contentType = { "resume_page" }) { group ->
-                                    Column(
-                                        Modifier.width(pageWidth),
-                                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                                    ) {
-                                        group.forEach { history ->
-                                            key(history.mangaId) {
-                                                HomeResumeCard(
-                                                    title = history.title,
-                                                    subtitle = if (history.chapterNumber >= 0) {
-                                                        androidStringResource(
-                                                            R.string.home_content_read_chapter,
-                                                            formatChapterNumber(history.chapterNumber),
-                                                        )
-                                                    } else {
-                                                        androidStringResource(R.string.home_resume_action)
-                                                    },
-                                                    onResume = { onResume(history) },
-                                                    modifier = Modifier.nsfwPrivacy(history.coverData),
-                                                    manga = true,
-                                                ) { imageModifier ->
-                                                    Artwork(history.coverData, history.title, imageModifier)
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-                if (personalUpdates.isNotEmpty()) {
-                    item("personal-updates", contentType = "personal_updates") {
-                        Column {
-                            SectionHeader(androidStringResource(R.string.home_your_updates), onUpdates)
-                            val cardWidth = ((viewportWidth - 52.dp) / 2).coerceAtLeast(
-                                150.dp * LocalDensity.current.fontScale.coerceAtMost(1.4f),
-                            )
-                            LazyRow(
-                                contentPadding = PaddingValues(horizontal = 20.dp),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
-                                items(personalUpdates, key = {
-                                    it.chapterId
-                                }, contentType = { "personal_update" }) { update ->
-                                    HomeUpdateCard(
-                                        title = update.mangaTitle,
-                                        subtitle = update.chapterName,
-                                        onOpen = { onUpdate(update) },
-                                        modifier = Modifier.width(cardWidth).nsfwPrivacy(update.coverData),
-                                        manga = true,
-                                    ) { imageModifier -> Artwork(update.coverData, update.mangaTitle, imageModifier) }
-                                }
-                            }
-                        }
-                    }
-                }
+                mangaLocalHomeRows(state.history, state.updates, viewportWidth, onResume, onUpdates, onUpdate)
                 if (state.offline) {
                     item("offline", contentType = "notice") {
                         Text(
@@ -416,9 +389,7 @@ internal fun MangaHomeContent(
                         val row = state.rows[section.id]
                         val entries = row?.page?.items.orEmpty()
                         val hasMore = row?.page?.hasNextPage == true
-                        val hasArchive = providers.any { provider ->
-                            provider.sections.any { it.id == section.id && it.moreSelections != null }
-                        }
+                        val hasArchive = section.id in archiveSections
                         val awaitingContent = row?.page == null && row?.error == null && row?.loading != false
                         item("heading:" + group.key, contentType = "heading") {
                             LaunchedEffect(section.id) { onEnsureSection(section.id) }
@@ -464,27 +435,44 @@ internal fun MangaHomeContent(
                         val showChapters = section.editorialRole == SourceHomeSectionRole.RECENT
                         if (showChapters) {
                             items(
-                                entries.chunked(columns),
-                                key = { section.id + ":" + it.first().key },
+                                count = (entries.size + columns - 1) / columns,
+                                key = { section.id + ":" + entries[it * columns].key },
                                 contentType = { "manga_editorial_updates" },
-                            ) { batch ->
-                                Row(
-                                    Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                ) {
-                                    batch.forEach { entry ->
-                                        key(entry.key) {
-                                            MangaEditorialUpdateCard(
-                                                entry,
-                                                sourceLabels[entry.manga.source].orEmpty(),
-                                                state.opening,
-                                                onManga,
-                                                onChapter = { onChapter(entry, it) },
-                                                modifier = Modifier.weight(1f),
-                                            )
+                            ) { rowIndex ->
+                                val first = rowIndex * columns
+                                val end = minOf(first + columns, entries.size)
+                                if (columns == 1) {
+                                    val entry = entries[first]
+                                    MangaEditorialUpdateCard(
+                                        entry,
+                                        sourceLabels[entry.manga.source].orEmpty(),
+                                        availableSourceIds,
+                                        opening,
+                                        onManga,
+                                        onChapter = { onChapter(entry, it) },
+                                        modifier = Modifier.padding(horizontal = 20.dp),
+                                    )
+                                } else {
+                                    Row(
+                                        Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    ) {
+                                        for (index in first until end) {
+                                            val entry = entries[index]
+                                            key(entry.key) {
+                                                MangaEditorialUpdateCard(
+                                                    entry,
+                                                    sourceLabels[entry.manga.source].orEmpty(),
+                                                    availableSourceIds,
+                                                    opening,
+                                                    onManga,
+                                                    onChapter = { onChapter(entry, it) },
+                                                    modifier = Modifier.weight(1f),
+                                                )
+                                            }
                                         }
+                                        repeat(first + columns - end) { Spacer(Modifier.weight(1f)) }
                                     }
-                                    repeat(columns - batch.size) { Spacer(Modifier.weight(1f)) }
                                 }
                             }
                         } else if (entries.isNotEmpty()) {
@@ -531,6 +519,85 @@ internal fun MangaHomeContent(
     }
 }
 
+internal fun LazyListScope.mangaLocalHomeRows(
+    history: List<MangaHistoryWithRelations>,
+    updates: List<MangaUpdatesWithRelations>,
+    viewportWidth: Dp,
+    onResume: (MangaHistoryWithRelations) -> Unit,
+    onUpdates: () -> Unit,
+    onUpdate: (MangaUpdatesWithRelations) -> Unit,
+) {
+    if (history.isNotEmpty()) {
+        item("continue", contentType = "resume") {
+            Column(Modifier.privacyRegion(PrivacyArea.RESUME)) {
+                SectionHeader(androidStringResource(R.string.home_continue_reading))
+                val pageWidth = (viewportWidth - 40.dp).coerceAtLeast(0.dp)
+                val pages = remember(history) { history.chunked(3) }
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 20.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    items(pages, key = { it.first().mangaId }, contentType = { "resume_page" }) { group ->
+                        Column(
+                            Modifier.width(pageWidth),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            group.forEach { history ->
+                                key(history.mangaId) {
+                                    HomeResumeCard(
+                                        title = history.title,
+                                        subtitle = if (history.chapterNumber >= 0) {
+                                            androidStringResource(
+                                                R.string.home_content_read_chapter,
+                                                formatChapterNumber(history.chapterNumber),
+                                            )
+                                        } else {
+                                            androidStringResource(R.string.home_resume_action)
+                                        },
+                                        onResume = { onResume(history) },
+                                        modifier = Modifier.nsfwPrivacy(history.coverData),
+                                        manga = true,
+                                    ) { imageModifier ->
+                                        Artwork(history.coverData, history.title, imageModifier, animated = false)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if (updates.isNotEmpty()) {
+        item("personal-updates", contentType = "personal_updates") {
+            Column {
+                SectionHeader(androidStringResource(R.string.home_your_updates), onUpdates)
+                val cardWidth = ((viewportWidth - 52.dp) / 2).coerceAtLeast(
+                    150.dp * LocalDensity.current.fontScale.coerceAtMost(1.4f),
+                )
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 20.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    items(updates, key = {
+                        it.chapterId
+                    }, contentType = { "personal_update" }) { update ->
+                        HomeUpdateCard(
+                            title = update.mangaTitle,
+                            subtitle = update.chapterName,
+                            onOpen = { onUpdate(update) },
+                            modifier = Modifier.width(cardWidth).nsfwPrivacy(update.coverData),
+                            manga = true,
+                        ) { imageModifier ->
+                            Artwork(update.coverData, update.mangaTitle, imageModifier, animated = false)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 internal fun Artwork(
     data: Any,
@@ -538,17 +605,18 @@ internal fun Artwork(
     modifier: Modifier = Modifier,
     poster: PosterSource? = null,
     fillFrame: Boolean = false,
+    animated: Boolean = true,
 ) {
     val context = LocalContext.current
-    val artwork = if (data is Manga) data.asMangaCover() else data
-    var previous by remember { mutableStateOf<Painter?>(null) }
+    val artwork = remember(data) { if (data is Manga) data.asMangaCover() else data }
     var failed by remember(artwork) { mutableStateOf(false) }
     var retry by remember(artwork) { mutableIntStateOf(0) }
-    val request = remember(artwork, retry, context) {
+    val useCustomCover = data is MangaCover
+    val request = remember(artwork, useCustomCover, retry, context) {
         ImageRequest.Builder(context).data(artwork)
+            .crossfade(false)
             .apply {
-                extras[MangaCoverFetcher.USE_CUSTOM_COVER_KEY] =
-                    data is tachiyomi.domain.entries.manga.model.MangaCover
+                extras[MangaCoverFetcher.USE_CUSTOM_COVER_KEY] = useCustomCover
                 extras[ArtworkRetryKey] = retry
             }
             .build()
@@ -564,20 +632,34 @@ internal fun Artwork(
             tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .25f),
             modifier = Modifier.align(Alignment.Center).size(32.dp),
         )
-        FadingAsyncImage(
-            model = request,
-            imageLoader = SingletonImageLoader.get(context),
-            contentDescription = title,
-            previousPainter = previous ?: posterSourcePlaceholder(poster),
-            reduceMotion = !appMotionEnabled(),
-            onSuccess = {
-                previous = it.painter
-                poster?.painter = it.painter
-                failed = false
-            },
-            onError = { failed = true },
-            modifier = Modifier.fillMaxSize().posterSource(poster),
-        )
+        val imageLoader = SingletonImageLoader.get(context)
+        if (animated) {
+            var previous by remember { mutableStateOf<Painter?>(null) }
+            FadingAsyncImage(
+                model = request,
+                imageLoader = imageLoader,
+                contentDescription = title,
+                previousPainter = previous ?: posterSourcePlaceholder(poster),
+                reduceMotion = !appMotionEnabled(),
+                onSuccess = {
+                    previous = it.painter
+                    poster?.painter = it.painter
+                    failed = false
+                },
+                onError = { failed = true },
+                modifier = Modifier.fillMaxSize().posterSource(poster),
+            )
+        } else {
+            AsyncImage(
+                model = request,
+                contentDescription = title,
+                imageLoader = imageLoader,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop,
+                onSuccess = { failed = false },
+                onError = { failed = true },
+            )
+        }
         if (failed) {
             IconButton(onClick = {
                 failed = false

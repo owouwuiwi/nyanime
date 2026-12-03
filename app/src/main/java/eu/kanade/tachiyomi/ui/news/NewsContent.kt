@@ -54,6 +54,7 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import eu.kanade.presentation.navigation.LocalNavigator
 import eu.kanade.presentation.navigation.currentOrThrow
 import coil3.compose.AsyncImage
+import eu.kanade.presentation.discovery.rememberHomeThumbnailRequest
 import eu.kanade.presentation.motion.ModernMotion
 import eu.kanade.presentation.motion.appMotionEnabled
 import eu.kanade.tachiyomi.R
@@ -428,7 +429,15 @@ private fun NewsCard(item: StoredNews, featured: Boolean, match: NewsInterestMat
                     null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
                 )
-                AsyncImage(item.article.imageUrl, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                val imageUrl = item.article.imageUrl
+                if (!imageUrl.isNullOrBlank()) {
+                    AsyncImage(
+                        model = rememberHomeThumbnailRequest(imageUrl),
+                        contentDescription = null,
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop,
+                    )
+                }
             }
         }
     }

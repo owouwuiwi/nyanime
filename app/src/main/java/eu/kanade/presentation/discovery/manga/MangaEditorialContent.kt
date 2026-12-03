@@ -18,6 +18,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -52,6 +53,7 @@ internal fun mangaEditorialGroups(sections: List<SourceHomeSection>): List<Manga
 internal fun MangaEditorialUpdateCard(
     item: MangaHomeItem,
     sourceLabel: String,
+    availableSourceIds: Set<Long>,
     opening: String?,
     onTitle: (Manga) -> Unit,
     onChapter: (MangaHomeChapter) -> Unit,
@@ -75,11 +77,8 @@ internal fun MangaEditorialUpdateCard(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Artwork(
-                        item.manga.copy(favorite = false),
-                        null,
-                        Modifier.width(64.dp),
-                    )
+                    val artwork = remember(item.manga) { item.manga.copy(favorite = false) }
+                    Artwork(artwork, null, Modifier.width(64.dp), animated = false)
                     Column(
                         Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -110,13 +109,17 @@ internal fun MangaEditorialUpdateCard(
                 }
             }
             if (item.sourceVariants.isNotEmpty()) {
-                MangaSourceAction(
+                MangaKnownSourceAction(
                     item,
+                    sourceLabel,
+                    availableSourceIds,
                     modifier = Modifier.padding(start = 4.dp, top = 4.dp, bottom = 4.dp),
                     onOpen = onTitle,
                 )
             }
-            item.presentation?.chapters.orEmpty().distinctBy { it.url }.take(3).forEach { chapter ->
+            val chapters = item.presentation?.chapters
+            val visibleChapters = remember(chapters) { chapters.orEmpty().distinctBy { it.url }.take(3) }
+            visibleChapters.forEach { chapter ->
                 HorizontalDivider(Modifier.padding(horizontal = 8.dp), color = colors.outlineVariant)
                 MangaEditorialChapter(chapter, opening, onClick = { onChapter(chapter) })
             }
@@ -150,10 +153,10 @@ private fun MangaEditorialChapter(chapter: MangaHomeChapter, opening: String?, o
                 )
                 val detail = when {
                     pending -> androidStringResource(R.string.reading_home_opening)
-                    chapter.isNew -> listOfNotNull(
-                        androidStringResource(R.string.reading_home_new),
-                        chapter.date?.takeIf { it.isNotBlank() },
-                    ).joinToString(" · ")
+                    chapter.isNew -> {
+                        val newLabel = androidStringResource(R.string.reading_home_new)
+                        chapter.date?.takeIf { it.isNotBlank() }?.let { "$newLabel · $it" } ?: newLabel
+                    }
                     else -> chapter.date
                 }
                 if (!detail.isNullOrBlank()) {
@@ -197,7 +200,8 @@ internal fun MangaEditorialShelfCard(
     ) {
         Column {
             Box {
-                Artwork(item.manga.copy(favorite = false), null, Modifier.fillMaxWidth())
+                val artwork = remember(item.manga) { item.manga.copy(favorite = false) }
+                Artwork(artwork, null, Modifier.fillMaxWidth(), animated = false)
                 item.presentation?.rank?.let { rank ->
                     Surface(
                         color = colors.primaryContainer,

@@ -44,6 +44,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import eu.kanade.presentation.discovery.SourceHomeArtwork
+import eu.kanade.presentation.discovery.LocalSourceHomeArtworkMotion
+import eu.kanade.presentation.discovery.rememberHomeThumbnailRequest
 import eu.kanade.presentation.privacy.nsfwPrivacy
 import eu.kanade.presentation.privacy.privacyRegion
 import eu.kanade.tachiyomi.data.discovery.LocalHomeItem
@@ -138,6 +140,7 @@ fun PosterCard(
     badges: List<String> = emptyList(),
     subtitleMaxLines: Int = 3,
     artworkRefreshKey: Int = 0,
+    animateAppearance: Boolean = LocalSourceHomeArtworkMotion.current,
 ) {
     Column(
         modifier.nsfwPrivacy(cover, badges).width((144 * LocalDensity.current.fontScale.coerceIn(1f, 1.5f)).dp)
@@ -149,10 +152,15 @@ fun PosterCard(
             ).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
         ) {
             if (cover is AnimeCover || cover is Anime) {
-                SourceHomeArtwork(cover, Modifier.fillMaxSize(), refreshKey = artworkRefreshKey)
+                SourceHomeArtwork(
+                    cover,
+                    Modifier.fillMaxSize(),
+                    refreshKey = artworkRefreshKey,
+                    animateAppearance = animateAppearance,
+                )
             } else {
                 AsyncImage(
-                    model = cover,
+                    model = if (animateAppearance) cover else rememberHomeThumbnailRequest(cover),
                     contentDescription = null,
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Crop,
