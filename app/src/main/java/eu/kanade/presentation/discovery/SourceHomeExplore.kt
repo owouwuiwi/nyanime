@@ -56,12 +56,16 @@ import eu.kanade.presentation.motion.modernMotionEnabled
 import eu.kanade.tachiyomi.R
 import tachiyomi.domain.discovery.SourceHomeFilter
 import tachiyomi.domain.discovery.SourceHomeGroup
+import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.i18n.stringResource
 import androidx.compose.ui.res.stringResource as androidStringResource
 
 @Composable
 fun SourceHomeExploreBar(
     categories: List<SourceHomeGroup.Section>,
     onBrowse: () -> Unit,
+    browseLabel: String = androidStringResource(R.string.home_explore),
+    onFilters: (() -> Unit)? = null,
     onCategory: (SourceHomeGroup.Section) -> Unit,
 ) {
     var genresOpen by remember { mutableStateOf(false) }
@@ -101,7 +105,20 @@ fun SourceHomeExploreBar(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         item {
-            HomeExploreAction(onBrowse)
+            AssistChip(
+                onClick = onBrowse,
+                label = { Text(browseLabel) },
+                leadingIcon = { Icon(if (onFilters == null) Icons.Outlined.Tune else Icons.Outlined.Search, null) },
+            )
+        }
+        if (onFilters != null) {
+            item {
+                AssistChip(
+                    onClick = onFilters,
+                    label = { Text(stringResource(MR.strings.action_filter)) },
+                    leadingIcon = { Icon(Icons.Outlined.Tune, null) },
+                )
+            }
         }
         if (categories.size > 8) {
             item {
@@ -112,15 +129,6 @@ fun SourceHomeExploreBar(
             HomeGenreChip(category.title) { onCategory(category) }
         }
     }
-}
-
-@Composable
-fun HomeExploreAction(onClick: () -> Unit) {
-    AssistChip(
-        onClick = onClick,
-        label = { Text(androidStringResource(R.string.home_explore)) },
-        leadingIcon = { Icon(Icons.Outlined.Tune, null) },
-    )
 }
 
 @Composable

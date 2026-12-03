@@ -72,6 +72,14 @@ I vecchi host ignorano la nuova proprietà e continuano a caricare il giorno pre
 
 ### Raggruppamento delle varianti
 
+`role` è un suggerimento facoltativo per l’ordine e la presentazione della Home.
+I valori sono `featured`, `recent`, `collection`, `ranking` e `additions`.
+Per le varianti della stessa riga, dichiara lo stesso ruolo. Ogni variante conserva
+i suoi filtri, l’ID per le richieste e la paginazione. Usa `group` per mostrare
+raccolte curate o periodi di classifica come schede della stessa riga. Dichiara
+soltanto periodi di cui la fonte fornisce i risultati. Un ruolo sconosciuto lascia
+valido il feed e usa la presentazione prevista dal layout e dall’ID già dichiarati.
+
 Le sezioni possono condividere una riga con schede selezionabili, dichiarando `group`:
 
 ```json
@@ -150,7 +158,7 @@ libreria può applicarla tramite un piccolo adattatore opzionale al setter pubbl
 `SAnime.setMemo(JsonObject)`, mantenendo le API precedenti quando il metodo non esiste.
 Il rilevamento riguarda solo questo metodo pubblico, mai classi private della fonte.
 
-Solo lettura locale dell'APK scelto dal loader esistente, anche per installazioni private; nessuna richiesta remota durante il rilevamento delle capacità. Il documento ha un limite di 64 KiB decompressi, 8 Home, 16 sezioni per Home e 100 caratteri per etichetta. ID duplicati nella stessa estensione sono ambigui e ignorati. Versioni sconosciute o documenti malformati non bloccano il catalogo generale. Gli attributi aggiuntivi non eseguono codice e non avviano richieste.
+Il loader legge l'APK locale anche per le installazioni private. Il documento ha un limite di 64 KiB decompressi, 8 Home, 48 sezioni per Home e 100 caratteri per etichetta. L'array facoltativo `additionalSections` si aggiunge dopo `sections` e condivide con esso i limiti e le regole per ID e gruppi. Per mantenere la compatibilità con gli host precedenti, dichiara fino a 16 sezioni principali in `sections` e inserisci le altre in `additionalSections`. Gli host precedenti leggono solo le sezioni principali. ID duplicati nella stessa estensione sono ambigui e ignorati. Versioni sconosciute o documenti malformati non bloccano il catalogo generale. Gli attributi aggiuntivi non eseguono codice e non avviano richieste.
 
 Concorrenza condivisa: massimo 3 richieste alle fonti. Cache in memoria, 16 pagine per produttore, fino a 8 servizi conservati, scadenza 30 minuti. I feed pubblici persistono anche nel database Discovery separato: massimo 128 pagine consultate, conservazione massima 24 ore. Un riavvio entro la scadenza non riscarica i feed già salvati; dopo 30 minuti vengono mostrati subito e aggiornati in background. Il refresh manuale resta disponibile. La revisione dell'estensione invalida le vecchie pagine.
 

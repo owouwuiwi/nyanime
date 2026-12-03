@@ -65,20 +65,25 @@ import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreen
 import eu.kanade.tachiyomi.ui.privacy.PrivacyArea
 import kotlinx.coroutines.launch
 import tachiyomi.domain.discovery.SourceHomeRequest
+import tachiyomi.domain.discovery.SourceHomeSectionRole
 import tachiyomi.domain.discovery.homeItemKey
 import tachiyomi.domain.discovery.homePresentation
+import tachiyomi.domain.entries.anime.model.Anime
 
 class SourceHomeListScreen(
     private val homeKey: String,
     private val sectionId: String,
     private val title: String,
     private val date: String? = null,
+    private val providerKey: String? = null,
 ) : Screen() {
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable
     override fun Content() {
         var selectedDate by rememberSaveable { mutableStateOf(date) }
-        val model = rememberScreenModel { SourceHomeListScreenModel(homeKey, sectionId, date = date) }
+        val model = rememberScreenModel {
+            SourceHomeListScreenModel(homeKey, sectionId, date = date, providerKey = providerKey)
+        }
         val state by model.state.collectAsState()
         val navigator = LocalNavigator.currentOrThrow
         val context = androidx.compose.ui.platform.LocalContext.current
@@ -130,10 +135,16 @@ class SourceHomeListScreen(
                 }
             }
         }
-        val ranking = source.sections.firstOrNull { it.id == sectionId }?.layout == "ranking"
-        val playEpisode = source.sections.firstOrNull { it.id == sectionId }?.layout != "featured"
-        var pendingChoice by rememberSaveable { mutableStateOf<Long?>(null) }
-        val chosenCard = state.items.firstOrNull { it.id == pendingChoice }
+        val role = source.sections.firstOrNull { it.id == sectionId }?.editorialRole
+        val ranking = role == SourceHomeSectionRole.RANKING
+        val playEpisode = role == SourceHomeSectionRole.RECENT
+        val openCard: (Anime) -> Unit = { anime ->
+            val target = anime.editorialEpisodeTarget().takeIf { playEpisode }
+            val id = if (target != null) anime.id else SourceHomeSourceChoice.preferredAnimeId(context, anime)
+            navigator.push(AnimeScreen(id, true, target))
+        }
+        var pendingChoice by rememberSaveable { mutableStateOf<String?>(null) }
+        val chosenCard = pendingChoice?.let { key -> state.items.firstOrNull { it.homeItemKey == key } }
         chosenCard?.let { anime ->
             SourceHomeChoiceDialog(
                 anime,
@@ -147,9 +158,7 @@ class SourceHomeListScreen(
                     AnimeScreen(
                         id,
                         true,
-                        SourceHomeSourceChoice.episodeTarget(anime, id).takeIf {
-                            playEpisode
-                        },
+                        anime.editorialEpisodeTarget().takeIf { playEpisode && id == anime.id },
                     ),
                 )
             }
@@ -245,9 +254,7 @@ class SourceHomeListScreen(
                         state.access.offline -> "Modalità solo download: il catalogo della fonte è disattivato"
                         else -> state.error
                     }
-                    LoadNotice(state.loading || state.access.loading, error, state.stale) {
-                        model.load(reset = state.items.isEmpty())
-                    }
+                    LoadNotice(state.loading || state.access.loading, error, state.stale, retry = model::retry)
                 }
                 if (sectionId == SourceHomeRequest.SEARCH &&
                     query.isBlank() &&
@@ -273,38 +280,16 @@ class SourceHomeListScreen(
                             anime,
                             state.items.indexOf(anime) + 1,
                             source.sourceLabel(anime.source),
-                            {
-                                val id = SourceHomeSourceChoice.preferredAnimeId(context, anime)
-                                navigator.push(
-                                    AnimeScreen(
-                                        id,
-                                        true,
-                                        SourceHomeSourceChoice.episodeTarget(anime, id).takeIf {
-                                            playEpisode
-                                        },
-                                    ),
-                                )
-                            },
-                            { pendingChoice = anime.id },
+                            { openCard(anime) },
+                            { pendingChoice = anime.homeItemKey },
                         )
                     } else {
                         SourceHomePosterCard(
                             anime,
                             source.sourceLabel(anime.source),
-                            {
-                                val id = SourceHomeSourceChoice.preferredAnimeId(context, anime)
-                                navigator.push(
-                                    AnimeScreen(
-                                        id,
-                                        true,
-                                        SourceHomeSourceChoice.episodeTarget(anime, id).takeIf {
-                                            playEpisode
-                                        },
-                                    ),
-                                )
-                            },
+                            { openCard(anime) },
                             Modifier.padding(6.dp),
-                            onSources = { pendingChoice = anime.id },
+                            onSources = { pendingChoice = anime.homeItemKey },
                         )
                     }
                 }

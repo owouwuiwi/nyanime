@@ -19,6 +19,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,34 +45,14 @@ import eu.kanade.tachiyomi.data.discovery.SourceHomeArtworkResolver
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import tachiyomi.domain.discovery.homeItemKey
 import tachiyomi.domain.entries.anime.model.Anime
-import tachiyomi.domain.entries.anime.model.AnimeCover
+import tachiyomi.domain.entries.anime.model.asAnimeCover
+import tachiyomi.domain.entries.manga.model.Manga
+import tachiyomi.domain.entries.manga.model.asMangaCover
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.i18n.stringResource
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
-
-/** Ignores artwork revisions while keeping sources and distinct entries isolated. */
-internal fun sourceHomeArtworkIdentity(data: Any): Any = when (data) {
-    is Anime -> "anime:${data.homeItemKey}"
-    is AnimeCover -> "cover:${data.sourceId}:${data.animeId}:" + if (data.animeId > 0) "" else data.url.orEmpty()
-    else -> data
-}
-
-/** Metadata and playback changes do not invalidate an unchanged image request. */
-internal fun sourceHomeArtworkRevision(data: Any, background: Boolean): Any = when (data) {
-    is Anime -> listOf(
-        sourceHomeArtworkIdentity(data),
-        data.id,
-        data.favorite,
-        data.thumbnailUrl,
-        data.coverLastModified,
-        data.backgroundUrl.takeIf { background },
-        data.backgroundLastModified.takeIf { background },
-    )
-    else -> data
-}
 
 /** Retries only a failed image. Refresh and retry reuse healthy caches and never alter library data. */
 @Composable
@@ -87,9 +68,10 @@ fun SourceHomeArtwork(
     onPainterReady: (Painter) -> Unit = {},
 ) {
     val reduceMotion = !animateAppearance || !appMotionEnabled()
-    key(sourceHomeArtworkIdentity(data), background) {
+    val latestData by rememberUpdatedState(data)
+    key(sourceHomeArtworkIdentity(data)) {
         var previousPainter by remember { mutableStateOf(initialPainter) }
-        key(sourceHomeArtworkRevision(data, background)) {
+        key(background, sourceHomeArtworkRevision(data, background)) {
             var attempt by remember { mutableIntStateOf(0) }
             var failure by remember { mutableStateOf<Throwable?>(null) }
             var artwork by remember { mutableStateOf(data) }
@@ -102,7 +84,12 @@ fun SourceHomeArtwork(
             val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
             val active = lifecycle.isAtLeast(Lifecycle.State.STARTED)
             val request = remember(artwork, useBackground, attempt, context) {
-                ImageRequest.Builder(context).data(artwork).useBackground(useBackground)
+                val model = when (val image = artwork) {
+                    is Anime -> if (useBackground) image else image.asAnimeCover()
+                    is Manga -> image.asMangaCover()
+                    else -> image
+                }
+                ImageRequest.Builder(context).data(model).useBackground(useBackground)
                     .interceptorCoroutineContext(Dispatchers.IO)
                     .artworkTimeout(ArtworkRequestPolicy.HOME_TIMEOUT_MILLIS)
                     // A failed decode must not keep rereading an unusable disk entry on retry.
@@ -124,25 +111,26 @@ fun SourceHomeArtwork(
             LaunchedEffect(failure, active) {
                 if (!active) return@LaunchedEffect
                 val error = failure ?: return@LaunchedEffect
-                if (data is Anime && useBackground && !data.thumbnailUrl.isNullOrBlank()) {
+                val anime = latestData as? Anime
+                if (anime != null && useBackground && !anime.thumbnailUrl.isNullOrBlank()) {
                     useBackground = false
                     failure = null
                     return@LaunchedEffect
                 }
-                if (data is Anime &&
+                if (anime != null &&
                     !detailsAttempted &&
                     (error is IllegalStateException || error is ArtworkHttpException && error.code in listOf(404, 410))
                 ) {
                     recovering = true
                     try {
-                        val resolved = Injekt.get<SourceHomeArtworkResolver>().resolve(data, refresh = manualRetry)
+                        val resolved = Injekt.get<SourceHomeArtworkResolver>().resolve(anime, refresh = manualRetry)
                         detailsAttempted = true
-                        val cover = resolved.cover ?: data.thumbnailUrl
-                        val backdrop = resolved.background ?: data.backgroundUrl
+                        val cover = resolved.cover ?: anime.thumbnailUrl
+                        val backdrop = resolved.background ?: anime.backgroundUrl
                         check(!cover.isNullOrBlank() || useBackground && !backdrop.isNullOrBlank()) {
                             "No cover available"
                         }
-                        artwork = data.copy(thumbnailUrl = cover, backgroundUrl = backdrop)
+                        artwork = anime.copy(thumbnailUrl = cover, backgroundUrl = backdrop)
                         failure = null
                         attempt++
                     } catch (cancelled: CancellationException) {

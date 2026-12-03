@@ -57,6 +57,7 @@ class DiscoveryHomeScreenModel(
     val localNovels = mutableLocalNovels.asStateFlow()
 
     private val categoryOrder by lazy { Injekt.get<UiPreferences>().homeCategoryOrder() }
+    private val selectedCategory by lazy { Injekt.get<UiPreferences>().selectedHomeCategory() }
     private var navigationInputs: Pair<Flow<List<NewsExtension>>, SupplementalHomeTitles>? = null
     private var navigationState: StateFlow<HomeNavigationState>? = null
     private var navigationObserver: kotlinx.coroutines.Job? = null
@@ -111,6 +112,12 @@ class DiscoveryHomeScreenModel(
 
     internal fun prioritizeCategory(category: HomeCategory) {
         categoryOrder.set(HomeCategories.moveFirst(categoryOrder.get(), category))
+    }
+
+    internal fun restoreCategory(): String? = selectedCategory.get().takeIf(String::isNotBlank)
+
+    internal fun rememberCategory(id: String?) {
+        if (id == null) selectedCategory.delete() else selectedCategory.set(id)
     }
 
     init {

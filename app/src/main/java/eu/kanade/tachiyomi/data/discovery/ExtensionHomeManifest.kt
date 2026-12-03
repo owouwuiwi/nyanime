@@ -22,6 +22,7 @@ data class ExtensionHomeManifest(
     val browseFilters: List<String> = emptyList(),
     val random: Section? = null,
     val randomEpisode: Section? = null,
+    private val additionalSections: List<Section> = emptyList(),
 ) {
     @Serializable
     data class Source(val name: String, val lang: String)
@@ -35,6 +36,7 @@ data class ExtensionHomeManifest(
         val group: Group? = null,
         val dateFilter: String? = null,
         val moreFilters: Map<String, String>? = null,
+        val role: String? = null,
     )
 
     @Serializable
@@ -51,7 +53,7 @@ data class ExtensionHomeManifest(
         browseFilters.size <= 24 &&
         browseFilters.distinct().size == browseFilters.size &&
         browseFilters.all(::text) &&
-        sections.size in 1..16 &&
+        sections.size in 1..MAX_SECTIONS &&
         sections.map { it.id }.distinct().size == sections.size &&
         sections.all { it.id.matches(ID) && it.id != "search" && text(it.title) && selections(it.filters) } &&
         sections.all { it.moreFilters == null || selections(it.moreFilters) } &&
@@ -74,6 +76,7 @@ data class ExtensionHomeManifest(
     companion object {
         const val ASSET_PATH = "assets/aniyomi/home-v1.json"
         const val MAX_BYTES = 65_536
+        private const val MAX_SECTIONS = 48
         private val ID = Regex("[a-z][a-z0-9-]{0,47}")
         private val json = Json { ignoreUnknownKeys = true }
         private fun text(value: String) = value.isNotBlank() && value.length <= 100 && value.none(Char::isISOControl)
@@ -90,7 +93,15 @@ data class ExtensionHomeManifest(
                 // One invalid declaration cannot suppress the other homes or the catalogue.
                 homes.mapNotNull { item ->
                     runCatching {
-                        json.decodeFromJsonElement<ExtensionHomeManifest>(item)
+                        val manifest = json.decodeFromJsonElement<ExtensionHomeManifest>(item)
+                        if (manifest.additionalSections.isEmpty()) {
+                            manifest
+                        } else {
+                            manifest.copy(
+                                sections = manifest.sections + manifest.additionalSections,
+                                additionalSections = emptyList(),
+                            )
+                        }
                     }.getOrNull()?.takeIf { it.valid() }
                 }.groupBy { it.id }.values.filter { it.size == 1 }.flatten()
             }.getOrDefault(emptyList())

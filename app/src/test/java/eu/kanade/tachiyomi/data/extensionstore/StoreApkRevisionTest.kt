@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.data.extensionstore
 
 import eu.kanade.tachiyomi.extension.manga.model.MangaExtension
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -41,6 +42,42 @@ class StoreApkRevisionTest {
         val current = entry()
         assertNull(StoreApkRevision.from(current.copy(medium = StoreMedium.MANGA_LAYER)))
         assertNull(StoreApkRevision.from(current.copy(mangaCandidate = null)))
+    }
+
+    @Test fun `review validates the originally displayed APK across catalogue refresh`() {
+        val reviewed = entry()
+        assertTrue(reviewed.copy(name = "Renamed", ready = !reviewed.ready).matchesReviewedCandidate(reviewed))
+        listOf(
+            candidate.copy(versionCode = 66),
+            candidate.copy(apkUrl = "https://example.invalid/replaced.apk"),
+            candidate.copy(repoUrl = "https://other.invalid/index.json"),
+            candidate.copy(expectedSigner = "a".repeat(64)),
+            candidate.copy(apkSha256 = "b".repeat(64)),
+            candidate.copy(libVersion = 1.7),
+        ).forEach { assertFalse(entry(it).matchesReviewedCandidate(reviewed)) }
+    }
+
+    @Test fun `fresh installs default to import and updates keep their installation type`() {
+        val available = entry()
+        val installed = MangaExtension.Installed(
+            candidate.name,
+            candidate.pkgName,
+            candidate.versionName,
+            candidate.versionCode,
+            candidate.libVersion,
+            candidate.lang,
+            candidate.isNsfw,
+            pkgFactory = null,
+            sources = emptyList(),
+            icon = null,
+            isShared = false,
+        )
+        val imported = available.copy(installed = true, manga = installed)
+        val system = available.copy(installed = true, manga = installed.copy(isShared = true))
+        assertEquals(StoreInstallMode.PRIVATE, preferredStoreInstallMode(available, androidRequired = false))
+        assertEquals(StoreInstallMode.SYSTEM, preferredStoreInstallMode(available, androidRequired = true))
+        assertEquals(StoreInstallMode.PRIVATE, preferredStoreInstallMode(imported, androidRequired = true))
+        assertEquals(StoreInstallMode.SYSTEM, preferredStoreInstallMode(system, androidRequired = false))
     }
 
     private fun entry(available: MangaExtension.Available = candidate): StoreEntry =

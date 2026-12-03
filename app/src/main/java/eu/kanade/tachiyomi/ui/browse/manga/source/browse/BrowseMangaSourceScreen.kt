@@ -26,8 +26,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -81,6 +83,7 @@ data class BrowseMangaSourceScreen(
     val sourceId: Long,
     private val listingQuery: String?,
     private val initialSelections: Map<String, String> = emptyMap(),
+    private val openFilters: Boolean = false,
 ) : Screen(), AssistContentScreen {
 
     private var assistUrl: String? = null
@@ -123,6 +126,15 @@ data class BrowseMangaSourceScreen(
                 navigateUp = navigateUp,
             )
             return
+        }
+
+        var filtersOpened by rememberSaveable { mutableStateOf(false) }
+        val filtersAvailable = state.filters.isNotEmpty()
+        LaunchedEffect(openFilters, filtersAvailable) {
+            if (openFilters && filtersAvailable && !filtersOpened) {
+                filtersOpened = true
+                screenModel.openFilterSheet()
+            }
         }
 
         val scope = rememberCoroutineScope()

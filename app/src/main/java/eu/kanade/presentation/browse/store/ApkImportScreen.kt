@@ -17,9 +17,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -114,6 +118,7 @@ class ApkImportScreen(private val uri: String, private val migrationPackage: Str
         val navigator = LocalNavigator.currentOrThrow
         val model = rememberScreenModel { ApkImportModel(ExtensionStoreRepository.get(context), uri, migrationPackage) }
         val state by model.state.collectAsState()
+        var showSignature by rememberSaveable { mutableStateOf(false) }
         Scaffold(topBar = { behavior ->
             AppBar(title = stringResource(R.string.apk_import_load), navigateUp = navigator::pop, scrollBehavior = behavior)
         }) { padding ->
@@ -148,14 +153,19 @@ class ApkImportScreen(private val uri: String, private val migrationPackage: Str
                                 current.candidate.previous?.let {
                                     Text(stringResource(R.string.apk_import_previous_version, it.manifest.versionName))
                                 }
-                                Text(
-                                    stringResource(R.string.apk_import_verified_signature),
-                                    style = MaterialTheme.typography.labelLarge,
-                                )
-                                Text(
-                                    record.signer.chunked(8).joinToString(" "),
-                                    style = MaterialTheme.typography.bodySmall,
-                                )
+                                TextButton(onClick = { showSignature = !showSignature }) {
+                                    Text(
+                                        stringResource(
+                                            if (showSignature) R.string.store_hide_signatures else R.string.store_show_signatures,
+                                        ),
+                                    )
+                                }
+                                if (showSignature) {
+                                    Text(
+                                        record.signer.chunked(8).joinToString(" "),
+                                        style = MaterialTheme.typography.bodySmall,
+                                    )
+                                }
                             }
                         }
                         record.manifest.mangaLayer?.let {
@@ -172,6 +182,7 @@ class ApkImportScreen(private val uri: String, private val migrationPackage: Str
                             ),
                             style = MaterialTheme.typography.bodyMedium,
                         )
+                        Text(stringResource(R.string.store_approve_code_notice))
                         Button(
                             onClick = model::install,
                             enabled = !current.installing,
@@ -184,7 +195,7 @@ class ApkImportScreen(private val uri: String, private val migrationPackage: Str
                                     stringResource(
                                         when {
                                             migrationPackage != null -> R.string.store_manga_migration_confirm
-                                            current.candidate.previous == null -> R.string.apk_import_install
+                                            current.candidate.previous == null -> R.string.store_approve_add
                                             else -> R.string.apk_import_update
                                         },
                                     ),

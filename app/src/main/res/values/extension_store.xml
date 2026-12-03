@@ -3,7 +3,7 @@
     <string name="store_title">Store</string>
     <string name="store_explore_tab">Explore</string>
     <string name="store_catalogues_tab">Catalogues</string>
-    <string name="store_from_file">Import APK from file</string>
+    <string name="store_from_file">Import an APK file</string>
     <string name="store_view">View</string>
     <string name="store_view_extension">View extension</string>
     <string name="store_extensions_heading">Extensions</string>
@@ -11,7 +11,7 @@
     <string name="store_updates_available">Updates available</string>
     <string name="store_your_catalogues">Your catalogues</string>
     <string name="store_tools">Tools</string>
-    <string name="store_add_to_nyanime">Import into Nyanime</string>
+    <string name="store_add_to_nyanime">Add to Nyanime</string>
     <string name="store_install_on_android">Install on Android</string>
     <string name="store_apk_requires_android">This verified APK needs the Android installer to work.</string>
     <string name="store_package_install_failed">Installation failed.</string>
@@ -139,4 +139,41 @@
         <item quantity="one">%d bridge</item>
         <item quantity="other">%d bridges</item>
     </plurals>
+    <string name="store_shelf_discover">Discover</string>
+    <string name="store_shelf_owned">My extensions</string>
+    <string name="store_first_catalogue_title">Find your first extension</string>
+    <string name="store_first_catalogue_description">A catalogue lists extensions you can choose to add. If you already have an APK, you can import the file directly.</string>
+    <string name="store_owned_empty_title">No extensions yet</string>
+    <string name="store_owned_empty_description">Your imported and Android-installed extensions will appear here.</string>
+    <string name="store_catalogue_empty_description">Your catalogues currently offer no extensions for this view.</string>
+    <string name="store_needs_approval">Needs approval</string>
+    <string name="store_review_approval">Review approval</string>
+    <string name="store_review_addition">Review before adding</string>
+    <string name="store_approve_add">Approve and add</string>
+    <string name="store_approve_enable">Approve and enable</string>
+    <string name="store_approve_install_android">Approve and continue to Android</string>
+    <string name="store_approve_code_notice">Extensions run code on your device. Approve only publishers you trust.</string>
+    <string name="store_approval_origin">From %1$s</string>
+    <string name="store_approval_no_origin">No catalogue associated</string>
+    <string name="store_in_app_hint">The extension is available inside Nyanime.</string>
+    <string name="store_android_handoff_hint">Android will open its own installation screen for you to confirm.</string>
+    <string name="store_system_only">Requires Android installation</string>
+    <string name="store_confirm_in_android">Confirm in Android</string>
+    <string name="store_android_install_cancelled">Android installation was cancelled.</string>
+    <string name="store_download_in_progress">Downloading…</string>
+    <string name="store_changing_activation">Changing activation…</string>
+    <string name="store_open_source">Open source</string>
+    <string name="store_ready_notice">%1$s is ready</string>
+    <string name="store_included_bridges">Included bridges</string>
+    <string name="store_show_signatures">Show signing fingerprints</string>
+    <string name="store_hide_signatures">Hide signing fingerprints</string>
+    <string name="store_related_install_failed">Bridge installation unsuccessful: %1$s.</string>
+    <string name="store_candidate_changed">This version has changed or is no longer available. Review it again.</string>
+    <string name="store_approve">Approve</string>
+    <plurals name="store_pending_approvals">
+        <item quantity="one">%d extension to approve</item>
+        <item quantity="other">%d extensions to approve</item>
+    </plurals>
+    <string name="store_show_approval_details">Show technical details</string>
+    <string name="store_hide_approval_details">Hide technical details</string>
 </resources>

@@ -31,7 +31,7 @@
     <string name="welcome_storage_repair">Choose another folder</string>
     <string name="welcome_retry">Try again</string>
     <string name="welcome_extensions_title">Everything starts in the Store</string>
-    <string name="welcome_extensions_description">Install the extensions you want from More → Store. Addons are separate apps for optional features; nothing is installed automatically.</string>
+    <string name="welcome_extensions_description">Tap Add extensions on Home to get started. You can manage extensions anytime from More → Store.</string>
     <string name="welcome_more">How addons work</string>
     <string name="welcome_less">Show less</string>
     <string name="welcome_notifications">Stay up to date</string>

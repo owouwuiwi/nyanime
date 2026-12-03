@@ -58,6 +58,55 @@ class ImportExtensionCatalogueTest {
         assertEquals(3, manga.values.size)
     }
 
+    @Test fun nativeCataloguesRegisterOnlyTheConfirmedMediaAndDoNotGrantTrust(): Unit = runBlocking {
+        val anime = AnimeRegistry(emptyList())
+        val manga = MangaRegistry(emptyList())
+        val trust = ExtensionCatalogueTrust(InMemoryPreferenceStore())
+        val importer = ImportExtensionCatalogue(anime, manga, trust)
+        val confirmedAnime = video(linkedAnime.url, linkedAnime.signingKey)
+        val confirmedManga = reader(linkedManga.url, linkedManga.signingKey)
+
+        importer.await(confirmedAnime)
+        importer.await(confirmedManga)
+        importer.await(confirmedAnime)
+        assertEquals(listOf(confirmedAnime), anime.values.values.toList())
+        assertEquals(listOf(confirmedManga), manga.values.values.toList())
+        assertTrue(trust.get().isEmpty())
+    }
+
+    @Test fun nativeAdditionCannotReplaceConfiguredPublisherOrMangaOrigin(): Unit = runBlocking {
+        val installed = reader(oldUrl)
+        val anime = AnimeRegistry(emptyList())
+        val manga = MangaRegistry(listOf(installed))
+        val importer = ImportExtensionCatalogue(anime, manga)
+
+        assertTrue(runCatching {
+            importer.await(video(oldUrl, linkedAnime.signingKey))
+        }.exceptionOrNull() is ImportExtensionCatalogue.PublisherConflict)
+        assertTrue(runCatching {
+            importer.await(reader(newUrl, installed.signingKeyFingerprint))
+        }.exceptionOrNull() is ImportExtensionCatalogue.PublisherConflict)
+        assertTrue(anime.values.isEmpty())
+        assertEquals(listOf(installed), manga.values.values.toList())
+    }
+
+    @Test fun unifiedCatalogueCannotChangeConfiguredPublisherOrRevokeConsentDuringAddition(): Unit = runBlocking {
+        val installed = video(newUrl)
+        val anime = AnimeRegistry(listOf(installed))
+        val manga = MangaRegistry(emptyList())
+        val trust = ExtensionCatalogueTrust(InMemoryPreferenceStore())
+        trust.set(newUrl, key, true)
+        val importer = ImportExtensionCatalogue(anime, manga, trust)
+
+        assertTrue(runCatching {
+            importer.await(newUrl, catalogue.copy(signingKey = linkedAnime.signingKey))
+        }.exceptionOrNull() is ImportExtensionCatalogue.PublisherConflict)
+        assertEquals(installed, anime.values[newUrl])
+        assertTrue(manga.values.isEmpty())
+        importer.await(newUrl, catalogue)
+        assertTrue(trust.permits(newUrl, key))
+    }
+
     @Test fun failureInSecondRegistryRestoresFirstWithoutLosingOldCatalogues(): Unit = runBlocking {
         val anime = AnimeRegistry(listOf(video(oldUrl)))
         val manga = MangaRegistry(listOf(reader(oldUrl)), failNextReplace = true)

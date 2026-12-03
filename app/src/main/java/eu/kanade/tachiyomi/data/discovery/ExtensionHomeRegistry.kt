@@ -66,9 +66,8 @@ class ExtensionHomeRegistry(
         cached.keys.removeAll { previous -> installed.none { it === previous } }
         val homes = installed.flatMap { extension ->
             try {
-                extension.sources.filter {
-                    manager.get(it.id) === it && visibility.isEnabled(it)
-                }.flatMap { source ->
+                extension.sources.groupBy { it.id }.values.mapNotNull { it.singleOrNull() }
+                    .filter { manager.get(it.id) === it && visibility.isEnabled(it) }.flatMap { source ->
                     val native = cached.getOrPut(extension) { manifests.read(extension) }.filter {
                         it.source.name == source.name && it.source.lang == source.lang
                     }

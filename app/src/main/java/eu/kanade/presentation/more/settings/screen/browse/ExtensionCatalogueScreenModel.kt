@@ -18,67 +18,47 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.flow.update
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import mihon.data.extension.anime.service.AnimeExtensionStoreService
+import mihon.domain.extension.anime.model.AnimeExtensionStore
 import mihon.domain.extension.anime.repository.AnimeExtensionStoreRepository
 import mihon.domain.extensionrepo.manga.repository.MangaExtensionRepoRepository
+import mihon.domain.extensionrepo.model.ExtensionRepo
 import mihon.domain.extensionrepo.service.ExtensionRepoService
 import tachiyomi.core.common.util.lang.launchIO
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import kotlin.coroutines.coroutineContext
 
-class ExtensionCatalogueScreenModel(private val url: String) :
-    StateScreenModel<ExtensionCatalogueScreenModel.State>(State.Loading) {
+class ExtensionCatalogueScreenModel(url: String) :
+    StateScreenModel<ExtensionCatalogueScreenModel.State>(State.Edit) {
     private val anime: AnimeExtensionStoreRepository = Injekt.get()
     private val manga: MangaExtensionRepoRepository = Injekt.get()
+    private var currentUrl = url
 
     init {
-        load()
+        if (url.isNotBlank()) load()
     }
 
     fun load() {
+        inspect(currentUrl)
+    }
+
+    fun edit() {
+        if ((state.value as? State.Confirm)?.processing != true && state.value != State.Loading) {
+            mutableState.value = State.Edit
+        }
+    }
+
+    fun inspect(url: String) {
+        if (state.value == State.Loading || (state.value as? State.Confirm)?.processing == true) return
+        currentUrl = url
         mutableState.value = State.Loading
         screenModelScope.launchIO {
             val link = ExtensionCatalogueLink.parse(url)
             try {
-                val network: NetworkHelper = Injekt.get()
-                val indexUrl = when (val validatedLink = requireNotNull(link)) {
-                    is ExtensionCatalogueLink.Index -> validatedLink.url
-                    is ExtensionCatalogueLink.DriveFolder -> DriveCatalogueResolver.resolve(validatedLink, network.catalogueClient)
-                }
-                val catalogue = network.catalogueClient.newCall(catalogueRequest(indexUrl)).awaitSuccess().use { response ->
-                    val source = response.body.source()
-                    require(!source.request(UnifiedExtensionCatalogue.MAX_BYTES + 1))
-                    UnifiedExtensionCatalogue.parse(source.readUtf8())
-                }
-                val animeStores = anime.getAll()
-                val mangaRepos = manga.getAll()
-                val configuredSigners = animeStores.map { it.indexUrl to it.signingKey } +
-                    mangaRepos.map { it.baseUrl to it.signingKeyFingerprint }
-                val linkedCatalogues = coroutineScope {
-                    catalogue.catalogues.map { reference ->
-                        async {
-                            val conflicts = configuredSigners.any { (configuredUrl, signer) ->
-                                reference.isAt(configuredUrl) && !reference.signingKey.equals(signer, ignoreCase = true)
-                            }
-                            if (reference.isAt(indexUrl) || conflicts) {
-                                LinkedCataloguePreview.Mismatch(reference)
-                            } else {
-                                verifyLinkedCatalogue(reference)
-                            }
-                        }
-                    }.awaitAll()
-                }
-                val previous =
-                    animeStores.filter {
-                        it.indexUrl in catalogue.replaces && it.indexUrl != indexUrl
-                    }.map { it.name } +
-                        mangaRepos.filter {
-                            it.baseUrl != indexUrl &&
-                                (it.baseUrl in catalogue.replaces || it.signingKeyFingerprint == catalogue.signingKey)
-                        }.map { it.name }
-                mutableState.value = State.Preview(catalogue, previous.distinct(), indexUrl, linkedCatalogues)
+                mutableState.value = unifiedPreview(link) ?: nativePreview(url)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -88,6 +68,57 @@ class ExtensionCatalogueScreenModel(private val url: String) :
                 )
             }
         }
+    }
+
+    private suspend fun unifiedPreview(link: ExtensionCatalogueLink?): State.Preview? {
+        if (link == null) return null
+        val network: NetworkHelper = Injekt.get()
+        val indexUrl = when (link) {
+            is ExtensionCatalogueLink.Index -> link.url
+            is ExtensionCatalogueLink.DriveFolder -> DriveCatalogueResolver.resolve(link, network.catalogueClient)
+        }
+        val raw = network.catalogueClient.newCall(catalogueRequest(indexUrl)).awaitSuccess().use { response ->
+            val source = response.body.source()
+            require(!source.request(UnifiedExtensionCatalogue.MAX_BYTES + 1))
+            source.readUtf8()
+        }
+        val isDrive = link is ExtensionCatalogueLink.DriveFolder || link is ExtensionCatalogueLink.Index && link.isDrive
+        val root = runCatching { Json.parseToJsonElement(raw) }.getOrNull() as? JsonObject
+        if (!isDrive && root?.keys?.any { it in UNIFIED_FIELDS } != true) return null
+        val catalogue = UnifiedExtensionCatalogue.parse(raw)
+        val animeStores = anime.getAll()
+        val mangaRepos = manga.getAll()
+        val configuredSigners = animeStores.map { it.indexUrl to it.signingKey } +
+            mangaRepos.map { it.baseUrl to it.signingKeyFingerprint }
+        val linkedCatalogues = coroutineScope {
+            catalogue.catalogues.map { reference ->
+                async {
+                    val conflicts = configuredSigners.any { (configuredUrl, signer) ->
+                        reference.isAt(configuredUrl) && !reference.signingKey.equals(signer, ignoreCase = true)
+                    }
+                    if (reference.isAt(indexUrl) || conflicts) {
+                        LinkedCataloguePreview.Mismatch(reference)
+                    } else {
+                        verifyLinkedCatalogue(reference)
+                    }
+                }
+            }.awaitAll()
+        }
+        return State.Preview(catalogue, indexUrl, linkedCatalogues)
+    }
+
+    private suspend fun nativePreview(url: String): State.NativePreview = coroutineScope {
+        require(ExtensionCatalogueLink.isLegacyRepositoryUrl(url))
+        val video = async { Injekt.get<AnimeExtensionStoreService>().fetch(url).getOrNull() }
+        val reading = async { Injekt.get<ExtensionRepoService>().fetchRepoDetails(url) }
+        val candidates = listOfNotNull(
+            video.await()?.let { NativeCatalogue.Anime(it) },
+            reading.await()?.let { NativeCatalogue.Manga(it) },
+        ).filter {
+            ExtensionCatalogueTrust.validRepository(it.address) && it.name.isNotBlank() && it.signer.isNotBlank()
+        }
+        require(candidates.isNotEmpty())
+        State.NativePreview(candidates, candidates.singleOrNull())
     }
 
     private suspend fun verifyLinkedCatalogue(reference: LinkedCatalogue): LinkedCataloguePreview =
@@ -128,24 +159,66 @@ class ExtensionCatalogueScreenModel(private val url: String) :
         if (preview.canAdd) mutableState.value = preview.copy(trustExtensions = enabled)
     }
 
+    fun selectCatalogue(catalogue: NativeCatalogue) {
+        val preview = state.value as? State.NativePreview ?: return
+        if (!preview.processing && catalogue in preview.options) {
+            mutableState.value = preview.copy(selected = catalogue, failure = null)
+        }
+    }
+
     fun add() {
-        val preview = state.value as? State.Preview ?: return
+        val preview = state.value as? State.Confirm ?: return
         if (!preview.canAdd) return
-        val verified = preview.linkedCatalogues.filterIsInstance<LinkedCataloguePreview.Verified>().map { it.catalogue }
-        mutableState.value = preview.copy(processing = true, failed = false)
+        mutableState.value = preview.withProgress(processing = true)
         screenModelScope.launchIO {
             try {
-                ImportExtensionCatalogue(anime, manga, ExtensionCatalogueTrust(Injekt.get()))
-                    .await(preview.indexUrl, preview.catalogue, preview.trustExtensions, linkedCatalogues = verified)
+                val importer = ImportExtensionCatalogue(anime, manga, ExtensionCatalogueTrust(Injekt.get()))
+                val result = when (preview) {
+                    is State.Preview -> {
+                        val links = preview.linkedCatalogues.filterIsInstance<LinkedCataloguePreview.Verified>()
+                            .map { it.catalogue }
+                        importer.await(preview.indexUrl, preview.catalogue, preview.trustExtensions, linkedCatalogues = links)
+                        State.Done(preview.catalogue.name, links.isNotEmpty())
+                    }
+                    is State.NativePreview -> {
+                        val selected = requireNotNull(preview.selected)
+                        when (selected) {
+                            is NativeCatalogue.Anime -> importer.await(selected.store)
+                            is NativeCatalogue.Manga -> importer.await(selected.repo)
+                        }
+                        State.Done(selected.name, false)
+                    }
+                }
                 ExtensionStoreRepository.get(Injekt.get<Application>()).onCataloguesChanged()
-                mutableState.value = State.Done(preview.catalogue.name, verified.isNotEmpty())
+                mutableState.value = result
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Exception) {
-                mutableState.update { preview.copy(processing = false, failed = true) }
+            } catch (e: Exception) {
+                val failure = if (e is ImportExtensionCatalogue.PublisherConflict) Failure.PUBLISHER else Failure.ADD
+                mutableState.value = preview.withProgress(processing = false, failure = failure)
             }
         }
     }
+
+    sealed interface NativeCatalogue {
+        val name: String
+        val address: String
+        val signer: String
+
+        data class Anime(val store: AnimeExtensionStore) : NativeCatalogue {
+            override val name get() = store.name
+            override val address get() = store.indexUrl
+            override val signer get() = store.signingKey
+        }
+
+        data class Manga(val repo: ExtensionRepo) : NativeCatalogue {
+            override val name get() = repo.name
+            override val address get() = repo.baseUrl
+            override val signer get() = repo.signingKeyFingerprint
+        }
+    }
+
+    enum class Failure { ADD, PUBLISHER }
 
     sealed interface LinkedCataloguePreview {
         val reference: LinkedCatalogue
@@ -165,20 +238,40 @@ class ExtensionCatalogueScreenModel(private val url: String) :
     }
 
     sealed interface State {
+        data object Edit : State
         data object Loading : State
         data class Failed(val driveFolder: Boolean, val driveFile: Boolean) : State
+        sealed interface Confirm : State {
+            val processing: Boolean
+            val canAdd: Boolean
+            val failure: Failure?
+            fun withProgress(processing: Boolean, failure: Failure? = null): Confirm
+        }
         data class Preview(
             val catalogue: UnifiedExtensionCatalogue,
-            val previous: List<String>,
             val indexUrl: String,
             val linkedCatalogues: List<LinkedCataloguePreview>,
-            val processing: Boolean = false,
-            val failed: Boolean = false,
+            override val processing: Boolean = false,
+            override val failure: Failure? = null,
             val trustExtensions: Boolean = false,
-        ) : State {
+        ) : Confirm {
             val linksVerified get() = linkedCatalogues.all { it is LinkedCataloguePreview.Verified }
-            val canAdd get() = !processing && linksVerified
+            override val canAdd get() = !processing && linksVerified && failure != Failure.PUBLISHER
+            override fun withProgress(processing: Boolean, failure: Failure?) = copy(processing = processing, failure = failure)
+        }
+        data class NativePreview(
+            val options: List<NativeCatalogue>,
+            val selected: NativeCatalogue?,
+            override val processing: Boolean = false,
+            override val failure: Failure? = null,
+        ) : Confirm {
+            override val canAdd get() = !processing && selected != null && failure != Failure.PUBLISHER
+            override fun withProgress(processing: Boolean, failure: Failure?) = copy(processing = processing, failure = failure)
         }
         data class Done(val name: String, val includesLinks: Boolean) : State
+    }
+
+    private companion object {
+        val UNIFIED_FIELDS = setOf("media", "catalogues", "replaces", "packageList")
     }
 }

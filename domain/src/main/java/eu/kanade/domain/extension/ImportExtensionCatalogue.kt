@@ -15,6 +15,26 @@ class ImportExtensionCatalogue(
     private val manga: MangaExtensionRepoRepository,
     private val trust: ExtensionCatalogueTrust? = null,
 ) {
+    class PublisherConflict : IllegalStateException()
+
+    suspend fun await(store: AnimeExtensionStore): Unit = importLock.withLock {
+        require(ExtensionCatalogueTrust.validRepository(store.indexUrl))
+        val oldAnime = anime.getAll()
+        requireMatchingPublisher(store.indexUrl, store.signingKey, oldAnime, manga.getAll())
+        if (oldAnime.none { sameAddress(it.indexUrl, store.indexUrl) }) anime.upsert(store)
+    }
+
+    suspend fun await(repo: ExtensionRepo): Unit = importLock.withLock {
+        require(ExtensionCatalogueTrust.validRepository(repo.baseUrl))
+        val existing = manga.getAll()
+        requireMatchingPublisher(repo.baseUrl, repo.signingKeyFingerprint, anime.getAll(), existing)
+        if (existing.any { sameAddress(it.baseUrl, repo.baseUrl) }) return@withLock
+        if (existing.any { it.signingKeyFingerprint.equals(repo.signingKeyFingerprint, ignoreCase = true) }) {
+            throw PublisherConflict()
+        }
+        manga.insertRepo(repo.baseUrl, repo.name, repo.shortName, repo.website, repo.signingKeyFingerprint)
+    }
+
     suspend fun await(
         url: String,
         catalogue: UnifiedExtensionCatalogue,
@@ -30,6 +50,7 @@ class ImportExtensionCatalogue(
 
         val oldAnime = anime.getAll()
         val oldManga = manga.getAll()
+        requireMatchingPublisher(url, catalogue.signingKey, oldAnime, oldManga)
         val animeByUrl = oldAnime.groupBy { UnifiedExtensionCatalogue.canonicalIndexUrl(it.indexUrl) }
         val mangaByUrl = oldManga.groupBy { UnifiedExtensionCatalogue.canonicalIndexUrl(it.baseUrl) }
         for (reference in expectedLinks) {
@@ -93,12 +114,12 @@ class ImportExtensionCatalogue(
                 rollback.add { if (previous == null) manga.deleteRepo(repo.baseUrl) else manga.upsertRepo(previous) }
                 manga.upsertRepo(repo)
             }
-            trust?.let { approvals ->
+            trust?.takeIf { trustExtensions }?.let { approvals ->
                 val previous = approvals.get().firstOrNull { it.url == url }
                 rollback.add {
                     if (previous == null) approvals.remove(url) else approvals.set(url, previous.signer, true)
                 }
-                approvals.set(url, catalogue.signingKey, trustExtensions)
+                approvals.set(url, catalogue.signingKey, true)
             }
         } catch (failure: Exception) {
             withContext(NonCancellable) {
@@ -109,6 +130,20 @@ class ImportExtensionCatalogue(
             throw failure
         }
     }
+
+    private fun requireMatchingPublisher(
+        url: String,
+        signer: String,
+        animeStores: List<AnimeExtensionStore>,
+        mangaRepos: List<ExtensionRepo>,
+    ) {
+        val signers = animeStores.filter { sameAddress(it.indexUrl, url) }.map { it.signingKey } +
+            mangaRepos.filter { sameAddress(it.baseUrl, url) }.map { it.signingKeyFingerprint }
+        if (signers.any { !it.equals(signer, ignoreCase = true) }) throw PublisherConflict()
+    }
+
+    private fun sameAddress(first: String, second: String): Boolean =
+        UnifiedExtensionCatalogue.canonicalIndexUrl(first) == UnifiedExtensionCatalogue.canonicalIndexUrl(second)
 
     companion object {
         private val importLock = Mutex()

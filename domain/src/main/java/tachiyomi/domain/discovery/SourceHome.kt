@@ -13,7 +13,35 @@ data class SourceHomeSection(
     val dateFilter: String? = null,
     val moreSelections: Map<String, String>? = null,
     val browseValues: Map<String, List<String>> = emptyMap(),
-) : java.io.Serializable
+    val role: String? = null,
+) : java.io.Serializable {
+    val editorialRole get() = SourceHomeSectionRole.resolve(role, id, layout)
+}
+
+/** Presentation hints alone. The declared section ID still owns requests, retries and cache keys. */
+enum class SourceHomeSectionRole(val declaration: String?) {
+    FEATURED("featured"),
+    RECENT("recent"),
+    COLLECTION("collection"),
+    RANKING("ranking"),
+    ADDITIONS("additions"),
+    DEFAULT(null),
+    ;
+
+    companion object {
+        fun resolve(role: String?, id: String, layout: String): SourceHomeSectionRole =
+            role?.let { value -> entries.firstOrNull { it.declaration == value } } ?: when {
+                layout == "featured" || id == "trending" -> FEATURED
+                layout == "ranking" -> RANKING
+                id in setOf("new", "new-titles", "latest-additions", "recently-added") -> ADDITIONS
+                id == "collections" -> COLLECTION
+                id in setOf("top-day", "top-week", "top-month", "top-all") -> RANKING
+                layout in setOf("updates", "chapters") ||
+                    id in setOf("latest", "latest-chapters", "latest-episodes") -> RECENT
+                else -> DEFAULT
+            }
+    }
+}
 
 /** Optional presentation only; requests and caches still use the concrete section ID. */
 data class SourceHomeSectionGroup(val id: String, val title: String, val tab: String) : java.io.Serializable
@@ -40,12 +68,15 @@ data class SourceHomeListing(
     val homes: List<SourceHomeSource> = emptyList(),
     /** A usable installed source without its own Home may use the native fallback. */
     val nativeFallback: Boolean = false,
+    val browseSources: List<SourceHomeBrowseSource> = emptyList(),
 ) {
     val groups: List<SourceHomeGroup> get() = homes.groupBy { it.homeId }.map { (id, providers) ->
         val ordered = providers.sortedWith(compareByDescending<SourceHomeSource> { it.primary }.thenBy { it.key })
         SourceHomeGroup(id, ordered.first().title, ordered)
     }.sortedWith(compareBy({ it.title }, { it.id }))
 }
+
+data class SourceHomeBrowseSource(val id: Long, val name: String, val language: String)
 
 /** A content kind can be provided by several extensions; concrete source identities never get merged. */
 data class SourceHomeGroup(val id: String, val title: String, val providers: List<SourceHomeSource>) {
@@ -55,9 +86,12 @@ data class SourceHomeGroup(val id: String, val title: String, val providers: Lis
         val layout: String = "posters",
         val group: SourceHomeSectionGroup? = null,
         val supportsDate: Boolean = false,
+        val editorialRole: SourceHomeSectionRole = SourceHomeSectionRole.resolve(null, id, layout),
     )
 
     data class Row(val id: String, val title: String, val sections: List<Section>) {
+        val editorialRole get() = sections.first().editorialRole
+
         fun selected(id: String?) = sections.firstOrNull { it.id == id } ?: sections.first()
     }
 
@@ -73,6 +107,7 @@ data class SourceHomeGroup(val id: String, val title: String, val providers: Lis
             providers.any { source ->
                 source.sections.any { it.id == first.id && it.dateFilter != null }
             },
+            first.editorialRole,
         )
     }
 
@@ -114,7 +149,27 @@ data class SourceHomeGroupAccess(
     val providers: List<SourceHomeAccess> = emptyList(),
     val loading: Boolean = false,
     val offline: Boolean = false,
-)
+    val selectedProviderKey: String? = null,
+) {
+    /** Subset only a current registry snapshot, keeping provider revision and privacy state. */
+    fun forProvider(key: String?): SourceHomeGroupAccess {
+        if (key == null) return this
+        val provider = providers.singleOrNull { it.source?.key == key }
+        val source = provider?.source
+        val scoped = group?.takeIf { source != null && source in it.providers }?.copy(providers = listOfNotNull(source))
+        return copy(
+            group = scoped,
+            providers = listOfNotNull(provider).takeIf { scoped != null }.orEmpty(),
+            selectedProviderKey = key,
+        )
+    }
+
+    /** During registry startup, retain the requested selection until its availability is known. */
+    fun forHomeSelection(key: String?): SourceHomeGroupAccess {
+        val scoped = forProvider(key)
+        return if (!loading && scoped.group == null) this else scoped
+    }
+}
 
 interface SourceHomeGroupRepository {
     fun observe(

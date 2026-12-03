@@ -5,13 +5,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -26,6 +26,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -33,6 +34,9 @@ import eu.kanade.presentation.navigation.LocalNavigator
 import eu.kanade.presentation.navigation.currentOrThrow
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.discovery.ContinueWatchingRow
+import eu.kanade.presentation.discovery.EditorialHomeAction
+import eu.kanade.presentation.discovery.EditorialHomeSource
+import eu.kanade.presentation.discovery.EditorialHomeSourcePicker
 import eu.kanade.presentation.discovery.FeaturedCoverSkeleton
 import eu.kanade.presentation.discovery.HomeLoadingSkeleton
 import eu.kanade.presentation.discovery.HomeLoadingTransition
@@ -45,12 +49,14 @@ import eu.kanade.presentation.discovery.SourceFeaturedCarousel
 import eu.kanade.presentation.discovery.SourceFeaturedSection
 import eu.kanade.presentation.discovery.SourceHomeChoiceDialog
 import eu.kanade.presentation.discovery.SourceHomeDateSelector
+import eu.kanade.presentation.discovery.SourceHomeExploreBar
 import eu.kanade.presentation.discovery.SourceHomePosterCard
 import eu.kanade.presentation.discovery.SourceHomeRankingCard
 import eu.kanade.presentation.discovery.awaitingContent
 import eu.kanade.presentation.discovery.featuredCarouselAutoplay
 import eu.kanade.presentation.privacy.nsfwSourcePrivacy
 import eu.kanade.presentation.theme.LocalNyanimeStyle
+import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.discovery.SourceHomeSourceChoice
 import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreen
 import eu.kanade.tachiyomi.ui.main.MainActivity
@@ -67,6 +73,7 @@ import tachiyomi.domain.discovery.SectionState
 import tachiyomi.domain.discovery.SourceHomeGroup
 import tachiyomi.domain.discovery.SourceHomePage
 import tachiyomi.domain.discovery.SourceHomeRequest
+import tachiyomi.domain.discovery.SourceHomeSectionRole
 import tachiyomi.domain.discovery.homeItemKey
 import tachiyomi.domain.discovery.homePresentation
 import tachiyomi.domain.entries.anime.model.Anime
@@ -114,7 +121,8 @@ private fun DiscoveryTab.SourceHomeReadyContent(
     val acknowledgeOnScroll by autoAcknowledge.changes().collectAsState(initial = autoAcknowledge.get())
     val updateKeys = remember(state.updates.data) { state.updates.data.orEmpty().mapNotNull { it.updateKey }.toSet() }
     val scope = rememberCoroutineScope()
-    val listState = rememberSaveable(homeKey, saver = LazyListState.Saver) { LazyListState() }
+    val providerKey = state.access.selectedProviderKey
+    val listState = rememberSaveable(homeKey, providerKey, saver = LazyListState.Saver) { LazyListState() }
     LaunchedEffect(Unit) { (context as? MainActivity)?.ready = true }
     val access = state.access
     val source = access.group
@@ -126,7 +134,7 @@ private fun DiscoveryTab.SourceHomeReadyContent(
         return
     }
     HandleHomeReselect(listState, onCycleCategory, active)
-    var pendingChoice by remember { mutableStateOf<Pair<Anime, Boolean>?>(null) }
+    var pendingChoice by remember(providerKey) { mutableStateOf<Pair<Anime, Boolean>?>(null) }
     val openCard: (Anime, Boolean) -> Unit = { anime, playEpisode ->
         val id = SourceHomeSourceChoice.preferredAnimeId(context, anime)
         navigator.push(AnimeScreen(id, true, SourceHomeSourceChoice.episodeTarget(anime, id).takeIf { playEpisode }))
@@ -152,18 +160,44 @@ private fun DiscoveryTab.SourceHomeReadyContent(
         }
     }
     val chooseSource: (Anime, Boolean) -> Unit = { anime, play -> pendingChoice = anime to play }
+    val openEpisode: (Anime) -> Unit = { anime ->
+        anime.editorialEpisodeTarget()?.let { target ->
+            navigator.push(AnimeScreen(anime.id, true, target))
+        }
+    }
     val artworkRefreshKey = state.artworkRefreshKey
     val rows = remember(source) { source.rows }
-    val rotateFeatured = featuredCarouselAutoplay(listState, "hero:" + source.id, active) && pendingChoice == null
     val modern = LocalNyanimeStyle.current
-    val featuredRow = remember(rows, modern) {
-        rows.firstOrNull { row ->
-            row.sections.size == 1 && row.sections.first().layout == "featured" && !row.sections.first().supportsDate
-        }.takeIf { modern }
+    val heroSection = remember(rows, modern) {
+        if (modern) {
+            rows.asSequence().flatMap { it.sections.asSequence() }.firstOrNull { section ->
+                section.editorialRole == SourceHomeSectionRole.FEATURED && !section.supportsDate
+            }
+        } else {
+            null
+        }
     }
-    val heroSection = featuredRow?.sections?.firstOrNull()
-        ?: rows.firstOrNull()?.sections?.firstOrNull()?.takeIf { modern }
-    val browseRows = remember(rows, featuredRow) { rows.filterNot { it.id == featuredRow?.id } }
+    val rotateFeatured = heroSection != null &&
+        featuredCarouselAutoplay(listState, "hero:" + source.id, active) &&
+        pendingChoice == null
+    val rankings = stringResource(R.string.source_home_editorial_ranking)
+    val browseRows = remember(rows, heroSection, modern, rankings) {
+        rows.filterNot { heroSection != null && it.sections.singleOrNull()?.id == heroSection.id }.let { remaining ->
+            if (modern) {
+                groupEditorialRankingPeriods(remaining, rankings).sortedBy { it.editorialRole.ordinal }
+            } else {
+                remaining
+            }
+        }
+    }
+    val showArchive = modern && !access.offline && source.searchable
+    val providers = remember(state.availableProviders) {
+        state.availableProviders.map {
+            val label = listOf(it.sourceName, it.language.uppercase()).filter(String::isNotBlank).joinToString(" · ")
+            EditorialHomeSource(it.key, label.ifBlank { it.title })
+        }
+    }
+    val showSourcePicker = providers.size > 1
     val refreshingState = remember(model) {
         model.state.map { state -> state.sections.values.any { it.loading } }.distinctUntilChanged()
     }
@@ -173,7 +207,7 @@ private fun DiscoveryTab.SourceHomeReadyContent(
     val hasNewUpdates = hasNewLibraryUpdateNotice(updateKeys, lastSeenAt)
     val updatesSectionKey = "updates:" + source.id
     val updatesIndex = (if (!access.offline && heroSection != null) 1 else 0) +
-        1
+        (if (showArchive) 1 else 0) + (if (showSourcePicker) 1 else 0) + 1
     HandleHomeUpdateRequest(listState, page.key, updatesIndex, active)
     AcknowledgeUpdateNoticeWhenVisible(
         listState,
@@ -210,25 +244,61 @@ private fun DiscoveryTab.SourceHomeReadyContent(
                 ),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                if (showSourcePicker) {
+                    item(key = "sources:" + source.id, contentType = "source_home_picker") {
+                        EditorialHomeSourcePicker(providers, providerKey, model::selectProvider)
+                    }
+                }
                 if (!access.offline && heroSection != null) {
                     item(key = "hero:" + source.id, contentType = "source_home_hero") {
                         LaunchedEffect(access, heroSection.id, active) { if (active) model.load(heroSection.id) }
                         val featured = sourceHomeSectionState(model, heroSection.id)
+                        val playEpisode = stringResource(R.string.source_home_editorial_play_episode)
                         SourceFeaturedSection(
                             state = featured,
                             title = heroSection.title,
                             refreshKey = state.artworkRefreshKey,
                             autoplay = rotateFeatured,
-                            limit = if (featuredRow == null) 8 else null,
                             onRetry = { model.load(heroSection.id, true) },
                             onOpen = { openCard(it, false) },
                             onSources = { pendingChoice = it to false },
+                            editorial = modern,
+                            primaryAction = { anime ->
+                                if (anime.editorialEpisodeTarget() != null) {
+                                    EditorialHomeAction(playEpisode, { openEpisode(anime) })
+                                } else {
+                                    null
+                                }
+                            },
                         )
+                    }
+                }
+                if (showArchive) {
+                    item(key = "archive:" + source.id, contentType = "source_home_archive") {
+                        val archive = stringResource(R.string.source_home_editorial_archive)
+                        val categories = remember(source) { source.categories }
+                        val browse: () -> Unit = {
+                            navigator.push(
+                                SourceHomeListScreen(homeKey, SourceHomeRequest.SEARCH, archive, providerKey = providerKey),
+                            )
+                        }
+                        SectionHeader(archive, browse.takeIf { categories.isEmpty() })
+                        if (categories.isNotEmpty()) {
+                            SourceHomeExploreBar(
+                                categories,
+                                onBrowse = browse,
+                                onCategory = { category ->
+                                    navigator.push(
+                                        SourceHomeListScreen(homeKey, category.id, category.title, providerKey = providerKey),
+                                    )
+                                },
+                            )
+                        }
                     }
                 }
                 // Local playback never depends on a successful remote feed or a featured row.
                 item(key = "resume:" + source.id, contentType = "source_home_resume") {
-                    SectionHeader("Continua a guardare") { navigator.push(SourceHomeHistoryScreen(homeKey)) }
+                    SectionHeader("Continua a guardare") { navigator.push(SourceHomeHistoryScreen(homeKey, providerKey)) }
                     ContinueWatchingRow(
                         state.resume,
                         onOpen = { navigator.push(AnimeScreen(it)) },
@@ -268,12 +338,15 @@ private fun DiscoveryTab.SourceHomeReadyContent(
                         SourceHomeSectionRow(
                             model,
                             homeKey,
+                            providerKey,
                             source,
                             row,
                             active,
                             artworkRefreshKey,
+                            modern,
                             openCard,
                             chooseSource,
+                            openEpisode,
                         )
                     }
                     if (source.sections.isEmpty()) {
@@ -295,25 +368,37 @@ private fun DiscoveryTab.SourceHomeReadyContent(
 private fun SourceHomeSectionRow(
     model: SourceHomeScreenModel,
     homeKey: String,
+    providerKey: String?,
     source: SourceHomeGroup,
     row: SourceHomeGroup.Row,
     active: Boolean,
     refreshKey: Int,
+    editorial: Boolean,
     onOpen: (Anime, Boolean) -> Unit,
     onChoice: (Anime, Boolean) -> Unit,
+    onEpisode: (Anime) -> Unit,
 ) {
     val navigator = LocalNavigator.currentOrThrow
-    var selection by rememberSaveable(homeKey, row.id) { mutableStateOf<String?>(null) }
+    var selection by rememberSaveable(homeKey, providerKey, row.id) { mutableStateOf<String?>(null) }
     val variantStates = rememberSaveableStateHolder()
     val section = row.selected(selection)
-    var date by rememberSaveable(homeKey, section.id) { mutableStateOf<String?>(null) }
+    val editorialRole = section.editorialRole
+        .takeUnless { it == SourceHomeSectionRole.DEFAULT }
+        .let { it ?: row.editorialRole }
+        .takeIf { editorial }
+    val compactEntries = editorialRole == SourceHomeSectionRole.RECENT || editorialRole == SourceHomeSectionRole.RANKING
+    val singleRankingFeed = remember(source, section.id, editorialRole) {
+        editorialRole == SourceHomeSectionRole.RANKING &&
+            source.providers.count { provider -> provider.sections.any { it.id == section.id } } == 1
+    }
+    var date by rememberSaveable(homeKey, providerKey, section.id) { mutableStateOf<String?>(null) }
     LaunchedEffect(source, section.id, date, active) {
         if (active) model.load(section.id, date = date)
     }
     val value = sourceHomeSectionState(model, section.id)
     Column {
         SectionHeader(value.data?.title?.takeIf { row.sections.size == 1 } ?: row.title) {
-            navigator.push(SourceHomeListScreen(homeKey, section.id, section.title, date))
+            navigator.push(SourceHomeListScreen(homeKey, section.id, section.title, date, providerKey))
         }
         if (row.sections.size > 1) {
             LazyRow(
@@ -321,8 +406,10 @@ private fun SourceHomeSectionRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 items(row.sections, key = { it.id }) { variant ->
+                    val period = SourceHomeRankingPeriod.forSection(variant.id)
+                        .takeIf { row.id == EDITORIAL_RANKING_PERIODS_ROW }
                     HomeSelectionChip(
-                        variant.group?.tab ?: variant.title,
+                        period?.let { stringResource(it.label) } ?: variant.group?.tab ?: variant.title,
                         variant.id == section.id,
                     ) {
                         selection = variant.id
@@ -335,21 +422,57 @@ private fun SourceHomeSectionRow(
             model.load(section.id, true, date)
         }
         if (value.data?.items?.isEmpty() == true && !value.loading && value.error == null) {
-            Text("Nessun titolo in questa sezione", Modifier.padding(horizontal = 16.dp))
+            Text(stringResource(R.string.home_section_empty), Modifier.padding(horizontal = 16.dp))
         }
         // Each variant owns its scroll state; switching never reuses another tab's offset.
         variantStates.SaveableStateProvider(section.id) {
             HomeLoadingTransition(
                 loading = value.awaitingContent,
                 placeholder = {
-                    if (section.layout == "featured") {
-                        FeaturedCoverSkeleton()
-                    } else {
-                        HomePosterRowSkeleton()
+                    when {
+                        compactEntries -> SourceHomeEditorialPlaceholder(EDITORIAL_LIST_PREVIEW)
+                        section.layout == "featured" -> FeaturedCoverSkeleton()
+                        else -> HomePosterRowSkeleton()
                     }
                 },
             ) {
-                if (section.layout == "featured") {
+                if (compactEntries) {
+                    Column(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        value.data?.items.orEmpty().take(EDITORIAL_LIST_PREVIEW).forEachIndexed { index, anime ->
+                            key(anime.homeItemKey) {
+                                val presentation = remember(anime.memo) { anime.homePresentation }
+                                SourceHomeEditorialEntry(
+                                    anime,
+                                    source.sourceLabel(anime.source),
+                                    onOpen = { onOpen(anime, false) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    refreshKey = refreshKey,
+                                    rank = if (editorialRole == SourceHomeSectionRole.RANKING) {
+                                        presentation?.rank ?: (index + 1).takeIf { singleRankingFeed }
+                                    } else {
+                                        null
+                                    },
+                                    onEpisode = if (
+                                        editorialRole == SourceHomeSectionRole.RECENT &&
+                                        anime.editorialEpisodeTarget() != null
+                                    ) {
+                                        { onEpisode(anime) }
+                                    } else {
+                                        null
+                                    },
+                                    onSources = if (presentation?.choices.orEmpty().size > 1) {
+                                        { onChoice(anime, false) }
+                                    } else {
+                                        null
+                                    },
+                                )
+                            }
+                        }
+                    }
+                } else if (section.layout == "featured") {
                     SourceFeaturedCarousel(
                         value.data?.items.orEmpty(),
                         refreshKey,
@@ -366,14 +489,15 @@ private fun SourceHomeSectionRow(
                         itemsIndexed(value.data?.items.orEmpty(), key = { _, anime ->
                             anime.homeItemKey
                         }, contentType = { _, _ -> section.layout }) { index, anime ->
+                            val openLinkedEpisode = !editorial
                             if (section.layout == "ranking") {
                                 val position = index + 1
                                 SourceHomeRankingCard(
                                     anime,
                                     position,
                                     source.sourceLabel(anime.source),
-                                    { onOpen(anime, true) },
-                                    { onChoice(anime, true) },
+                                    { onOpen(anime, openLinkedEpisode) },
+                                    { onChoice(anime, openLinkedEpisode) },
                                 )
                             } else {
                                 SourceHomePosterCard(
@@ -382,10 +506,10 @@ private fun SourceHomeSectionRow(
                                         anime.source,
                                     ),
                                     {
-                                        onOpen(anime, true)
+                                        onOpen(anime, openLinkedEpisode)
                                     },
                                     refreshKey = refreshKey,
-                                    onSources = { onChoice(anime, true) },
+                                    onSources = { onChoice(anime, openLinkedEpisode) },
                                 )
                             }
                         }
@@ -395,6 +519,8 @@ private fun SourceHomeSectionRow(
         }
     }
 }
+
+private const val EDITORIAL_LIST_PREVIEW = 4
 
 @Composable
 private fun sourceHomeSectionState(

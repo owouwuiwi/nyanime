@@ -35,6 +35,12 @@ class UiPreferences(
 
     fun preferredMangaHomeSource() = preferenceStore.getLong("nyanime_manga_home_preferred_source", 0L)
 
+    fun selectedVideoHomeProvider(homeId: String) = preferenceStore.getString("nyanime_video_home_provider:$homeId")
+
+    fun selectedMangaHomeProvider(homeId: String) = preferenceStore.getString("nyanime_manga_home_provider:$homeId")
+
+    fun selectedHomeCategory() = preferenceStore.getString("nyanime_selected_home_category")
+
     fun dismissedReadyUpdate() = preferenceStore.getString("nyanime_dismissed_ready_update")
 
     fun dismissedLibraryUpdates() = preferenceStore.getStringSet("nyanime_dismissed_library_updates")

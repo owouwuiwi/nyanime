@@ -29,7 +29,7 @@
     <string name="quick_backup_checking">Checking backup contents…</string>
     <string name="quick_backup_contents">%1$d anime · %2$d manga · %3$d episodes · %4$d chapters · %5$d extensions</string>
     <string name="quick_backup_downloads_excluded">Downloaded videos and chapters are not included.</string>
-    <string name="quick_backup_extensions_note">Extension installation needs Android confirmation. Select “Extensions” below to include them.</string>
+    <string name="quick_backup_extensions_note">Select “Extensions” below to restore them. Android confirms system installs. Review any pending approvals in My extensions.</string>
     <string name="quick_backup_settings_contents">%1$d settings · Login details: %2$s</string>
     <string name="quick_backup_yes">included</string>
     <string name="quick_backup_no">not included</string>

@@ -9,7 +9,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -34,6 +36,7 @@ class SourceHomeListScreenModel(
     sectionId: String,
     private val services: ExtensionHomeServices = Injekt.get(),
     private var date: String? = null,
+    providerKey: String? = null,
 ) : StateScreenModel<SourceHomeListScreenModel.State>(State()) {
     private val titleSearch: TitleSearch = Injekt.get()
     private var searchSession: SearchSession? = null
@@ -41,6 +44,8 @@ class SourceHomeListScreenModel(
     private var exact = false
     private val repository = services.merged
     private val accessFlow = services.observeGroup(homeKey)
+        .map { it.forProvider(providerKey) }
+        .distinctUntilChanged()
     private var job: Job? = null
     private var nextPage = 1
     private val initialCategory = sectionId.takeIf { it.startsWith("category:") }
@@ -51,6 +56,8 @@ class SourceHomeListScreenModel(
         screenModelScope.launch {
             accessFlow.collect { access ->
                 job?.cancel()
+                assistanceJob?.cancel()
+                searchSession = null
                 var selection = state.value.filters
                 if (!initializedCategory && access.group != null) {
                     initializedCategory = true
@@ -118,10 +125,12 @@ class SourceHomeListScreenModel(
             .data?.items?.firstOrNull()
     }
 
-    fun load(reset: Boolean = false, debounce: Boolean = false) {
+    fun retry() = load(reset = state.value.items.isEmpty(), force = true)
+
+    fun load(reset: Boolean = false, debounce: Boolean = false, force: Boolean = false) {
         val current = state.value
         if (current.access.loading || current.access.group == null || current.access.offline) return
-        if (!reset && (job?.isActive == true || !current.hasNext)) return
+        if (!reset && (job?.isActive == true || (!current.hasNext && !force))) return
         job?.cancel()
         val page = if (reset) 1 else nextPage
         val previous = if (reset) emptyList() else current.items
@@ -129,7 +138,7 @@ class SourceHomeListScreenModel(
         job = screenModelScope.launch {
             if (debounce) delay(350)
             if (current.query.isNotBlank()) {
-                loadSearch(current, page, previous, reset)
+                loadSearch(current, page, previous, reset, force)
                 return@launch
             }
             assistanceJob?.cancel()
@@ -138,7 +147,7 @@ class SourceHomeListScreenModel(
             repository.observe(
                 current.access,
                 SourceHomeRequest(sectionId, page, current.query, date, current.filters, browse = true),
-                refresh = reset && current.items.isNotEmpty(),
+                refresh = force || (reset && current.items.isNotEmpty()),
             ).collect { value ->
                 val result = value.data
                 mutableState.update {
@@ -160,7 +169,7 @@ class SourceHomeListScreenModel(
         }
     }
 
-    private suspend fun loadSearch(current: State, page: Int, previous: List<Anime>, reset: Boolean) {
+    private suspend fun loadSearch(current: State, page: Int, previous: List<Anime>, reset: Boolean, force: Boolean) {
         if (reset || searchSession == null) {
             assistanceJob?.cancel()
             searchSession = titleSearch.session(current.query, SearchMedium.VIDEO, exact)
@@ -173,6 +182,7 @@ class SourceHomeListScreenModel(
             }
         }
         val session = requireNotNull(searchSession)
+        val refresh = force || (reset && current.items.isNotEmpty())
         val eligible = current.access.providers.filter { provider ->
             provider.source?.let { source ->
                 source.search != null &&
@@ -187,7 +197,7 @@ class SourceHomeListScreenModel(
                 eligible.forEach { provider ->
                     launch {
                         val result = try {
-                            val result = session.search(homeAdapter(provider, current, reset), page)
+                            val result = session.search(homeAdapter(provider, current, refresh), page)
                             Result.success(result)
                         } catch (cancelled: CancellationException) {
                             throw cancelled
@@ -225,6 +235,7 @@ class SourceHomeListScreenModel(
             }
         }
         val successful = responses.mapNotNull { it.getOrNull() }
+        val failure = responses.firstNotNullOfOrNull { it.exceptionOrNull() }
         mutableState.update { state ->
             if (searchSession !== session ||
                 state.query != current.query ||
@@ -242,16 +253,16 @@ class SourceHomeListScreenModel(
                 loading = false,
                 hasNext = successful.any { it.hasNextPage },
                 stale = false,
-                error = responses.firstNotNullOfOrNull { it.exceptionOrNull()?.message },
+                error = failure?.message,
             )
         }
-        if (successful.isNotEmpty()) nextPage = page + 1
+        if (successful.isNotEmpty() && failure == null) nextPage = page + 1
     }
 
     private fun homeAdapter(
         provider: tachiyomi.domain.discovery.SourceHomeAccess,
         current: State,
-        reset: Boolean,
+        refresh: Boolean,
     ) = object : ExtensionSearchAdapter<Anime> {
         private val home = requireNotNull(provider.source)
         override val key = home.key
@@ -267,7 +278,7 @@ class SourceHomeListScreenModel(
             val value = services.forHome(home.key).repository.observe(
                 provider,
                 SourceHomeRequest(sectionId, page, query, date, current.filters, browse = true),
-                refresh = reset && current.items.isNotEmpty(),
+                refresh = refresh,
             ).first { !it.loading }
             if (value.error != null) throw IOException(value.error)
             val data = value.data ?: throw IOException("Missing search response")

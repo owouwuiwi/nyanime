@@ -1,7 +1,6 @@
 package eu.kanade.presentation.browse.store
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,14 +20,12 @@ import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -45,15 +42,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import eu.kanade.tachiyomi.R
-import eu.kanade.tachiyomi.data.extensionstore.StoreAction
 import eu.kanade.tachiyomi.data.extensionstore.StoreBridge
 import eu.kanade.tachiyomi.data.extensionstore.StoreBridgeState
 import eu.kanade.tachiyomi.data.extensionstore.StoreEntry
-import eu.kanade.tachiyomi.extension.InstallStep
 import eu.kanade.tachiyomi.ui.home.LocalFloatingNavigationInset
 import mihon.domain.extension.anime.interactor.GetAnimeExtensionStores
 import mihon.domain.extensionrepo.manga.interactor.GetMangaExtensionRepo
@@ -87,8 +85,13 @@ internal fun StoreToolbar(
         },
         actions = {
             if (!catalogues) {
-                IconButton(onClick = onCatalogues) {
-                    Icon(Icons.AutoMirrored.Outlined.MenuBook, stringResource(R.string.store_catalogues))
+                val configuration = LocalConfiguration.current
+                if (configuration.screenWidthDp >= 360 && configuration.fontScale <= 1.15f) {
+                    TextButton(onClick = onCatalogues) { Text(stringResource(R.string.store_catalogues_tab)) }
+                } else {
+                    IconButton(onClick = onCatalogues) {
+                        Icon(Icons.AutoMirrored.Outlined.MenuBook, stringResource(R.string.store_catalogues))
+                    }
                 }
                 Box {
                     IconButton(onClick = { options = true }) {
@@ -119,65 +122,60 @@ internal fun StoreToolbar(
 
 @Composable
 internal fun StoreCatalogueRow(
-    entry: StoreEntry,
+    ui: StoreEntryUi,
     bridges: List<StoreBridge>,
-    step: InstallStep?,
-    changing: Boolean,
-    onInfo: (StoreEntry) -> Unit,
-    onAction: (StoreEntry) -> Unit,
-    onCancel: (StoreEntry) -> Unit,
+    onInfo: () -> Unit,
+    onAction: () -> Unit,
+    onCancel: () -> Unit,
 ) {
-    val busy = step in setOf(InstallStep.Pending, InstallStep.Downloading, InstallStep.Installing)
-    ListItem(
-        headlineContent = { Text(entry.name, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-        supportingContent = {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                val target = entry.candidateVersionName?.takeIf { entry.action == StoreAction.UPDATE && it != entry.version }
-                val version = if (target != null && entry.version.isNotBlank()) "${entry.version} → $target" else entry.version
-                val title = listOf(
-                    storeEntrySubtitle(entry),
-                    version,
-                    entry.repositoryName.orEmpty(),
-                    if (entry.installed) {
-                        stringResource(if (entry.imported) R.string.store_imported_apk else R.string.store_installed_apk)
-                    } else {
-                        ""
-                    },
-                    if (entry.installed && !entry.enabled) stringResource(R.string.store_inactive) else "",
-                ).filter(String::isNotBlank).joinToString(" · ")
-                Text(title, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                if (bridges.isNotEmpty()) {
-                    val count = bridges.count(StoreBridge::isActive)
-                    val available = bridges.count { it.state == StoreBridgeState.AVAILABLE }
-                    val label = when {
-                        count > 0 -> pluralStringResource(R.plurals.store_bridges_active, count, count)
-                        available > 0 -> pluralStringResource(R.plurals.store_bridges_available, available, available)
-                        else -> pluralStringResource(R.plurals.store_bridges_linked, bridges.size, bridges.size)
-                    }
-                    Text(
-                        label,
-                        color = LocalStoreColors.current.accent,
-                        style = MaterialTheme.typography.labelMedium,
-                    )
+    val entry = ui.entry
+    val c = LocalStoreColors.current
+    Surface(
+        onClick = onInfo,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+        shape = MaterialTheme.shapes.large,
+        color = c.surface,
+        border = BorderStroke(1.dp, c.line),
+    ) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                StoreIcon(entry, Modifier.size(42.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(entry.name, style = MaterialTheme.typography.titleSmall, color = c.text)
+                    Text(storeEntrySubtitle(entry), style = MaterialTheme.typography.bodySmall, color = c.muted)
                 }
             }
-        },
-        leadingContent = { StoreIcon(entry, Modifier.size(40.dp)) },
-        trailingContent = {
-            when {
-                busy || changing || step == InstallStep.Error || entry.action == StoreAction.UPDATE || entry.action == StoreAction.TRUST ->
-                    EntryButton(entry, step, Modifier.widthIn(max = 144.dp), onAction, onCancel, changing)
-                !entry.installed -> TextButton(
-                    onClick = { onInfo(entry) },
-                    enabled = entry.addonHostCompatible,
-                ) { Text(stringResource(if (entry.privateOnly) R.string.package_import else R.string.store_install)) }
-                else -> IconButton(onClick = { onInfo(entry) }) {
-                    Icon(Icons.Outlined.Settings, stringResource(R.string.store_settings))
+            ui.statusLabel?.let { label ->
+                Text(
+                    stringResource(label),
+                    Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    color = if (ui.failed) MaterialTheme.colorScheme.error else c.muted,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+            val activeBridges = bridges.count(StoreBridge::isActive)
+            val availableBridges = bridges.count { !it.entry.installed && it.compatible }
+            if (activeBridges > 0 || availableBridges > 0) {
+                val count = if (activeBridges > 0) activeBridges else availableBridges
+                Text(
+                    pluralStringResource(
+                        if (activeBridges > 0) R.plurals.store_bridges_active else R.plurals.store_bridges_available,
+                        count, count,
+                    ),
+                    color = c.accent,
+                    style = MaterialTheme.typography.labelMedium,
+                )
+            }
+            if (ui.actionEnabled) {
+                TextButton(
+                    onClick = if (ui.downloading) onCancel else onAction,
+                    modifier = Modifier.align(Alignment.End),
+                ) {
+                    Text(stringResource(ui.actionLabel))
                 }
             }
-        },
-        modifier = Modifier.clickable { onInfo(entry) },
-    )
+        }
+    }
 }
 
 @Composable
@@ -257,7 +255,7 @@ internal fun StoreCatalogueSettings(
         StoreButton(stringResource(R.string.extensions_catalogue_add), onAdd, accent = true, icon = Icons.Outlined.Add)
         HorizontalDivider(color = c.line)
         Text(stringResource(R.string.store_tools), style = MaterialTheme.typography.titleMedium, color = c.text)
-        TextButton(onClick = onTrust) { Text(stringResource(R.string.package_catalogue_trust)) }
+        TextButton(onClick = onTrust) { Text(stringResource(R.string.catalogue_setup_approval_settings)) }
         TextButton(onClick = onMigration) { Text(stringResource(R.string.store_sources_migration)) }
     }
 }

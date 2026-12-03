@@ -317,8 +317,8 @@ fun CatalogRow(items: List<CatalogAnime>, onClick: (CatalogAnime) -> Unit, calen
 @Composable
 fun FeaturedCarousel(items: List<CatalogAnime>, onClick: (CatalogAnime) -> Unit, autoplay: Boolean = false) {
     if (!LocalNyanimeStyle.current) return eu.kanade.presentation.discovery.legacy.FeaturedCarousel(items, onClick)
-    FeaturedCoverCarousel(
-        items = items.distinctBy { it.id }.take(8),
+    EditorialHomeHero(
+        items = remember(items) { items.distinctBy { it.id }.take(8) },
         itemKey = { "${it.id.provider}:${it.id.value}" },
         title = { it.title },
         metadata = { anime ->
@@ -331,7 +331,7 @@ fun FeaturedCarousel(items: List<CatalogAnime>, onClick: (CatalogAnime) -> Unit,
     ) { item, modifier, poster ->
         AsyncImage(
             model = item.cover,
-            contentDescription = item.title,
+            contentDescription = null,
             modifier = modifier.posterSource(poster),
             placeholder = posterSourcePlaceholder(poster),
             error = posterSourcePlaceholder(poster),

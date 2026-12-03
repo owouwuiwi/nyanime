@@ -62,6 +62,13 @@ Unknown layouts fall back to posters. Section order and filter choices come from
 the extension. The updates layout displays all provided chapter actions and dates;
 ranking displays the supplied position and details.
 
+The optional [shared section role](extension-home-api.md#raggruppamento-delle-varianti)
+also applies to manga. Use `recent` for newly released chapters and `additions` for
+works newly added to the source catalogue. A `collection` group can declare each
+curated list as a concrete section with its own filters. A `ranking` group can do
+the same for periods. Group controls follow the original labels and each section
+keeps its own results and pagination.
+
 An optional moreFilters map on a section opens the existing source catalogue with
 those public select-filter values. It uses the same bounded label/value rules as
 filters. Unsupported archive filters hide only that optional action. Categories

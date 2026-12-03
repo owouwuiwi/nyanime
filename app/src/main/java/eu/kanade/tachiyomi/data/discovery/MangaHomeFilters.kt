@@ -19,6 +19,7 @@ object MangaHomeFilters {
             it.moreFilters?.let { more -> manifest.defaults + more }?.takeIf { more ->
                 supports(filters, SourceHomeSection(it.id, it.title, more))
             },
+            role = it.role,
         )
     }.filter { supports(filters, it) }
 

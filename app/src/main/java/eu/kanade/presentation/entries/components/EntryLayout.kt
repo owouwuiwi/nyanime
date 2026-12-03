@@ -24,6 +24,8 @@ import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.motion.posterDestination
 import eu.kanade.presentation.motion.posterDetailPreview
+import kotlinx.coroutines.Dispatchers
+import tachiyomi.domain.entries.EntryCover
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
@@ -39,8 +41,19 @@ internal fun useAnimetailEntryLayout(): Boolean {
 }
 
 @Composable
+internal fun rememberEntryCoverRequest(cover: EntryCover?): ImageRequest {
+    val context = LocalContext.current
+    return remember(context, cover) {
+        ImageRequest.Builder(context).data(cover)
+            .interceptorCoroutineContext(Dispatchers.IO)
+            .crossfade(true)
+            .build()
+    }
+}
+
+@Composable
 internal fun AnimetailTitleHeader(
-    cover: Any?,
+    cover: EntryCover?,
     isTabletUi: Boolean,
     appBarPadding: Dp,
     onCoverClick: (() -> Unit)?,
@@ -49,10 +62,7 @@ internal fun AnimetailTitleHeader(
     val preferences = remember { Injekt.get<UiPreferences>() }
     val panoramic = preferences.panoramicEntryCover().collectAsState().value
     val topAligned = preferences.topAlignEntryCover().collectAsState().value
-    val context = LocalContext.current
-    val model = remember(context, cover) {
-        ImageRequest.Builder(context).data(cover).crossfade(true).build()
-    }
+    val model = rememberEntryCoverRequest(cover)
     val description = stringResource(MR.strings.manga_cover)
     val retainedCover = posterDetailPreview()?.artwork
     val coverModifier = Modifier.posterDestination()

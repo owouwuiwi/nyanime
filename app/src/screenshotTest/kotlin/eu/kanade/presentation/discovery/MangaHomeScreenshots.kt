@@ -14,6 +14,7 @@ import eu.kanade.tachiyomi.data.discovery.MangaHomePresentation
 import eu.kanade.tachiyomi.ui.discovery.manga.MangaHomeRowState
 import eu.kanade.tachiyomi.ui.discovery.manga.MangaHomeState
 import tachiyomi.domain.discovery.SourceHomeSection
+import tachiyomi.domain.discovery.SourceHomeSectionGroup
 import tachiyomi.domain.discovery.SourceHomeSource
 import tachiyomi.domain.entries.manga.model.Manga
 
@@ -28,7 +29,7 @@ fun MangaHomeScreenshot() = MangaPreview()
 @PreviewTest
 @Preview(name = "MangaChapterUpdates", widthDp = 393, heightDp = 1050, locale = "it")
 @Composable
-fun MangaChapterUpdatesScreenshot() = MangaPreview(firstItem = 4)
+fun MangaChapterUpdatesScreenshot() = MangaPreview(firstItem = 2)
 
 @PreviewTest
 @Preview(name = "MangaRanking", widthDp = 393, heightDp = 1000, locale = "it")
@@ -40,10 +41,39 @@ fun MangaRankingScreenshot() = MangaPreview(firstItem = 9)
 @Composable
 fun MangaHomeErrorScreenshot() = MangaPreview(error = true)
 
+@PreviewTest
+@Preview(name = "MangaHomeSources", widthDp = 393, heightDp = 620, locale = "it")
+@Composable
+fun MangaHomeSourcesScreenshot() = MangaPreview(legacySources = true)
+
 private val mangaSections = listOf(
     SourceHomeSection("trending", "Capitoli di tendenza", emptyMap(), "chapters"),
     SourceHomeSection("updates", "Ultimi capitoli aggiunti", emptyMap(), "updates"),
-    SourceHomeSection("monthly", "Manga del mese", emptyMap(), "ranking", moreSelections = emptyMap()),
+    SourceHomeSection("collections", "Raccolte", emptyMap(), "posters"),
+    SourceHomeSection(
+        "daily",
+        "Manga del giorno",
+        emptyMap(),
+        "ranking",
+        group = SourceHomeSectionGroup("most-read", "Più letti", "Giorno"),
+        moreSelections = emptyMap(),
+    ),
+    SourceHomeSection(
+        "monthly",
+        "Manga del mese",
+        emptyMap(),
+        "ranking",
+        group = SourceHomeSectionGroup("most-read", "Più letti", "Mese"),
+        moreSelections = emptyMap(),
+    ),
+    SourceHomeSection(
+        "overall",
+        "Manga più letti",
+        emptyMap(),
+        "ranking",
+        group = SourceHomeSectionGroup("most-read", "Più letti", "Totale"),
+        moreSelections = emptyMap(),
+    ),
     SourceHomeSection("new", "Ultime aggiunte", emptyMap(), "updates", moreSelections = emptyMap()),
 )
 private val mangaHome = SourceHomeSource(
@@ -84,9 +114,9 @@ private fun mangaItems(ranked: Boolean = false) = mangaTitles.mapIndexed { index
 }
 
 @Composable
-private fun MangaPreview(firstItem: Int = 0, error: Boolean = false) {
+private fun MangaPreview(firstItem: Int = 0, error: Boolean = false, legacySources: Boolean = false) {
     PreviewImages()
-    val state = MangaHomeState(
+    val populatedState = MangaHomeState(
         initializing = false,
         homes = listOf(mangaHome),
         selected = mangaHome,
@@ -112,6 +142,11 @@ private fun MangaPreview(firstItem: Int = 0, error: Boolean = false) {
             }
         },
     )
+    val state = if (legacySources) {
+        MangaHomeState(initializing = false, hasBrowseSources = true)
+    } else {
+        populatedState
+    }
     TachiyomiPreviewTheme {
         Surface {
             MangaHomeContent(
@@ -119,15 +154,16 @@ private fun MangaPreview(firstItem: Int = 0, error: Boolean = false) {
                 onRefresh = {},
                 onSelectHome = {},
                 onSelectAll = {},
-                onPreferredSource = {},
                 onManga = {},
                 onChapter = { _, _ -> },
                 onResume = {},
-                onArchive = {},
                 onExplore = {},
                 onGenre = {},
                 onMore = {},
                 onRetry = {},
+                onEnsureSection = {},
+                onStore = {},
+                onBrowseSources = {},
                 onUpdates = {},
                 onUpdate = {},
                 listState = rememberLazyListState(firstItem),

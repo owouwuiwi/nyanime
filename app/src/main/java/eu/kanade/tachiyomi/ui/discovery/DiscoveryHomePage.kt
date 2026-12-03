@@ -12,7 +12,8 @@ import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.discovery.SourceHomeLogo
 import eu.kanade.tachiyomi.data.discovery.MangaHomeCategories
 import eu.kanade.tachiyomi.ui.discovery.manga.MangaHomeScreenModel
-import eu.kanade.tachiyomi.ui.discovery.manga.MangaHomeSearchScreen
+import eu.kanade.tachiyomi.ui.discovery.manga.archiveDestination
+import eu.kanade.tachiyomi.ui.discovery.manga.canBrowse
 import eu.kanade.tachiyomi.ui.updates.hasNewLibraryUpdateNotice
 import eu.kanade.tachiyomi.ui.updates.inboxKey
 import eu.kanade.tachiyomi.ui.updates.markLibraryUpdateNoticesSeen
@@ -185,6 +186,7 @@ internal fun DiscoveryHomePage.headerState(homes: List<SourceHomeGroup>): Discov
                                     homeKey,
                                     SourceHomeRequest.SEARCH,
                                     "Cerca ${group.title}",
+                                    providerKey = state.access.selectedProviderKey,
                                 ),
                             )
                         }
@@ -211,7 +213,11 @@ internal fun DiscoveryHomePage.headerState(homes: List<SourceHomeGroup>): Discov
                 val state by model.state.collectAsStateWithLifecycle()
                 updateKeys = state.updates.map { it.inboxKey() }.toSet()
                 DiscoveryHeaderState(
-                    onSearch = { navigator.push(MangaHomeSearchScreen(homeId = homeId)) },
+                    onSearch = if (state.canBrowse) {
+                        { state.archiveDestination(homeId)?.let(navigator::push) }
+                    } else {
+                        null
+                    },
                     onRefresh = model::refresh,
                 )
             }

@@ -331,7 +331,7 @@ internal fun <T : Any> FeaturedCoverCarousel(
 }
 
 @Composable
-private fun featuredCarouselTouchExploration(): Boolean {
+internal fun featuredCarouselTouchExploration(): Boolean {
     val manager = LocalContext.current.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager
     var enabled by remember(manager) { mutableStateOf(manager?.isTouchExplorationEnabled == true) }
     DisposableEffect(manager) {

@@ -45,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -54,7 +55,6 @@ import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.presentation.more.settings.screen.browse.AnimeExtensionStoresScreen
 import eu.kanade.presentation.more.settings.screen.browse.ExtensionCatalogueScreen
 import eu.kanade.presentation.more.settings.screen.browse.MangaExtensionReposScreen
-import eu.kanade.presentation.more.settings.screen.browse.components.CatalogueLinkHelpDialog
 import eu.kanade.presentation.theme.LocalDarkTheme
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.addon.ImportedAddonRuntime
@@ -66,6 +66,7 @@ import eu.kanade.tachiyomi.data.extensionstore.StoreBridges
 import eu.kanade.tachiyomi.data.extensionstore.StoreCatalogue
 import eu.kanade.tachiyomi.data.extensionstore.StoreEntry
 import eu.kanade.tachiyomi.data.extensionstore.StoreInstallMode
+import eu.kanade.tachiyomi.data.extensionstore.StoreInstallOutcome
 import eu.kanade.tachiyomi.data.extensionstore.StoreLanguages
 import eu.kanade.tachiyomi.data.extensionstore.StoreMedium
 import eu.kanade.tachiyomi.data.extensionstore.StorePresentation
@@ -88,7 +89,10 @@ import eu.kanade.tachiyomi.ui.news.NewsSourcesScreen
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.withContext
+import mihon.domain.extension.anime.interactor.GetAnimeExtensionStores
+import mihon.domain.extensionrepo.manga.interactor.GetMangaExtensionRepo
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
@@ -141,9 +145,20 @@ fun ExtensionStoreScreen(medium: StoreMedium, onMedium: (StoreMedium) -> Unit, o
     val addonBusy by ImportedAddonRuntime.busy.collectAsState()
     val migrationBusy = mediaBusy || addonBusy
     val entries by repository.entries.collectAsState()
+    val pendingApprovals = remember(entries) {
+        entries.asSequence().filter { it.action == StoreAction.TRUST || it.requiresBridgeScopeReview }
+            .distinctBy(StoreEntry::packageName).count()
+    }
     val steps by repository.steps.collectAsState()
     val androidRequired by repository.androidRequired.collectAsState()
     val progress by repository.progress.collectAsState()
+    val outcomes by repository.installOutcomes.collectAsState()
+    val hasCatalogues by produceState<Boolean?>(null) {
+        combine(
+            Injekt.get<GetAnimeExtensionStores>().subscribe(),
+            Injekt.get<GetMangaExtensionRepo>().subscribeAll(),
+        ) { anime, manga -> anime.isNotEmpty() || manga.isNotEmpty() }.collect { value = it }
+    }
     var associateOrigin by remember { mutableStateOf<StoreEntry?>(null) }
     var installConfirmation by remember { mutableStateOf<StoreInstallConfirmation?>(null) }
     var bridgeScopeReview by remember { mutableStateOf<StoreEntry?>(null) }
@@ -161,12 +176,14 @@ fun ExtensionStoreScreen(medium: StoreMedium, onMedium: (StoreMedium) -> Unit, o
         preferences.showNsfwSource().changes().collectAsState(preferences.showNsfwSource().get())
     val registry = remember { Injekt.get<MangaLayerRegistry>() }
     val layerChoices by registry.choices.collectAsState()
+    var shelf by rememberSaveable { mutableStateOf(StoreShelf.DISCOVER) }
     var category by rememberSaveable { mutableStateOf<StoreMedium?>(null) }
     var activation by rememberSaveable { mutableStateOf(StoreActivation.ALL) }
     var query by rememberSaveable { mutableStateOf("") }
     var filters by rememberSaveable { mutableStateOf(false) }
     var catalogues by rememberSaveable { mutableStateOf(false) }
-    var addCatalogue by rememberSaveable { mutableStateOf(false) }
+    var recentInstall by remember { mutableStateOf<StoreEntry?>(null) }
+    var showApprovalDetails by remember { mutableStateOf(false) }
     var detail by remember { mutableStateOf<StoreEntry?>(null) }
     var sourceDetail by remember { mutableStateOf<StoreEntry?>(null) }
     var trust by remember { mutableStateOf<StoreEntry?>(null) }
@@ -176,7 +193,13 @@ fun ExtensionStoreScreen(medium: StoreMedium, onMedium: (StoreMedium) -> Unit, o
     val snackbar = remember { SnackbarHostState() }
     val navigator = LocalNavigator.currentOrThrow
     val apkFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        uri?.let { navigator.push(ApkImportScreen(it.toString())) }
+        uri?.let {
+            shelf = StoreShelf.OWNED
+            query = ""
+            category = null
+            activation = StoreActivation.ALL
+            navigator.push(ApkImportScreen(it.toString()))
+        }
     }
     var migratePackage by rememberSaveable { mutableStateOf<String?>(null) }
     var rollbackPackage by remember { mutableStateOf<StoreEntry?>(null) }
@@ -200,10 +223,12 @@ fun ExtensionStoreScreen(medium: StoreMedium, onMedium: (StoreMedium) -> Unit, o
                 scheme.primaryContainer.copy(alpha = if (dark) .65f else .55f),
             )
         }
-    val visible by
+    val filterKey = "$shelf:$category:$activation:$query"
+    val display by
         produceState(
             StoreDisplay(),
             entries,
+            shelf,
             layerChoices,
             category,
             activation,
@@ -217,7 +242,7 @@ fun ExtensionStoreScreen(medium: StoreMedium, onMedium: (StoreMedium) -> Unit, o
                     StoreDisplay(
                         entries = StorePresentation.select(
                             entries,
-                            StoreShelf.CATALOGUE,
+                            shelf,
                             category,
                             activation,
                             query,
@@ -226,11 +251,12 @@ fun ExtensionStoreScreen(medium: StoreMedium, onMedium: (StoreMedium) -> Unit, o
                             bridges,
                         ),
                         bridges = bridges,
-                        filterKey = "$category:$activation:$query",
+                        filterKey = filterKey,
                         initialized = true,
                     )
                 }
         }
+    val visible = display.takeIf { it.filterKey == filterKey } ?: StoreDisplay(filterKey = filterKey)
     LifecycleResumeEffect(repository) {
         repository.resume()
         scope.launch { systemMigration.refreshSessions() }
@@ -290,88 +316,126 @@ fun ExtensionStoreScreen(medium: StoreMedium, onMedium: (StoreMedium) -> Unit, o
             },
         )
     }
-    fun requiresInstallConfirmation(entry: StoreEntry, mode: StoreInstallMode): Boolean {
+    fun entryUi(entry: StoreEntry): StoreEntryUi {
+        val packageName = entry.packageName
+        val requiresAndroid = androidRequired[packageName]?.matches(entry) == true
+        return StoreEntryUi(
+            entry, steps[packageName],
+            if (requiresAndroid) StoreInstallMode.SYSTEM else repository.preferredMode(entry),
+            requiresAndroid,
+            changing = packageName in changing,
+            outcome = outcomes[packageName],
+        )
+    }
+
+    fun install(
+        entry: StoreEntry,
+        mode: StoreInstallMode,
+        individualConsent: Boolean = false,
+        bridges: List<StoreEntry> = emptyList(),
+    ) {
+        if (repository.install(entry, mode, individualConsent = individualConsent, approvedBridges = bridges) != null) {
+            recentInstall = entry
+        } else {
+            report(R.string.store_candidate_changed)
+        }
+    }
+
+    fun requestInstall(entry: StoreEntry, mode: StoreInstallMode) {
         if (entry.requiresBridgeScopeReview) {
             bridgeScopeReview = entry
-            return true
+            return
         }
-        val bridges = if (entry.action == StoreAction.INSTALL && !entry.privateOnly) {
+        val bridges = if (!entry.installed && entry.action == StoreAction.INSTALL && !entry.privateOnly) {
             StoreBridges.forInstallation(visible.bridges[entry.id].orEmpty())
         } else {
             emptyList()
         }
-        val individualConsent = (!entry.installed || entry.action == StoreAction.TRUST) &&
-            repository.catalogueConsent(entry) == null
+        val individualConsent = !entry.installed && repository.catalogueConsent(entry) == null
         if (individualConsent || bridges.isNotEmpty()) {
+            showApprovalDetails = false
             installConfirmation = StoreInstallConfirmation(entry, mode, individualConsent, bridges)
-            return true
+        } else {
+            install(entry, mode)
         }
-        return false
     }
+
     val action: (StoreEntry) -> Unit = { entry ->
         when {
-            (entry.action == StoreAction.INSTALL || entry.action == StoreAction.UPDATE) &&
-                androidRequired[entry.packageName]?.matches(entry) == true -> detail = entry
-            !entry.installed && entry.action == StoreAction.INSTALL &&
-                steps[entry.packageName] == InstallStep.Error -> detail = entry
-            entry.importedRecord != null && !entry.enabled && entry.action != StoreAction.TRUST &&
-                !entry.requiresBridgeScopeReview -> toggle(entry)
-            entry.action in setOf(StoreAction.INSTALL, StoreAction.UPDATE) -> {
-                val mode = repository.preferredMode(entry)
-                if (!requiresInstallConfirmation(entry, mode)) {
-                    repository.install(entry, mode)?.let { job ->
-                        scope.launch {
-                            job.join()
-                            if (repository.steps.value[entry.packageName] == InstallStep.Installed) {
-                                val result = snackbar.showSnackbar(
-                                    context.getString(R.string.store_installed_notice, entry.name),
-                                    actionLabel = context.getString(R.string.store_installed),
-                                    withDismissAction = true,
-                                    duration = SnackbarDuration.Long,
-                                )
-                                if (result == SnackbarResult.ActionPerformed) {
-                                    catalogues = false
-                                    query = ""
-                                    category = null
-                                    activation = StoreActivation.ALL
-                                }
-                            }
-                        }
-                    }
-                }
-            }
             entry.action == StoreAction.TRUST -> {
+                showApprovalDetails = false
                 trust = entry
             }
+            entry.requiresBridgeScopeReview -> bridgeScopeReview = entry
+            entry.importedRecord != null && !entry.enabled -> toggle(entry)
+            entry.action == StoreAction.INSTALL || entry.action == StoreAction.UPDATE ->
+                requestInstall(entry, entryUi(entry).mode)
             entry.action == StoreAction.OPEN -> {
-                val a = (entry.anime as? AnimeExtension.Installed)?.sources.orEmpty()
-                val m = (entry.manga as? MangaExtension.Installed)?.sources.orEmpty()
+                val anime = (entry.anime as? AnimeExtension.Installed)?.sources.orEmpty()
+                val manga = (entry.manga as? MangaExtension.Installed)?.sources.orEmpty()
                 when {
-                    entry.medium in setOf(
-                        StoreMedium.GUIDE,
-                        StoreMedium.TV,
-                        StoreMedium.NEWS,
-                        StoreMedium.NOVEL,
-                        StoreMedium.MANGA_LAYER,
-                    ) -> manage(entry)
-                    entry.medium == eu.kanade.tachiyomi.data.extensionstore.StoreMedium.ADDON &&
-                        entry.importedRecord != null ->
+                    entry.medium in setOf(StoreMedium.GUIDE, StoreMedium.TV, StoreMedium.NEWS, StoreMedium.NOVEL, StoreMedium.MANGA_LAYER) ->
+                        manage(entry)
+                    entry.medium == StoreMedium.ADDON && entry.importedRecord != null ->
                         eu.kanade.tachiyomi.data.addon.ImportedAddonRuntime.open(context, entry.packageName)
-                    entry.addon != null ->
-                        scope.launch { repository.addons.open(entry.packageName, context) }
-                    a.size == 1 -> {
+                    entry.addon != null -> scope.launch { repository.addons.open(entry.packageName, context) }
+                    anime.size == 1 -> {
                         detail = null
-                        navigator.push(BrowseAnimeSourceScreen(a.single().id, null))
+                        navigator.push(BrowseAnimeSourceScreen(anime.single().id, null))
                     }
-                    m.size == 1 -> {
+                    manga.size == 1 -> {
                         detail = null
-                        navigator.push(BrowseMangaSourceScreen(m.single().id, null))
+                        navigator.push(BrowseMangaSourceScreen(manga.single().id, null))
                     }
                     else -> detail = entry
                 }
             }
             else -> manage(entry)
         }
+    }
+
+    val completed = recentInstall?.let { requested ->
+        StoreCatalogue.currentEntry(requested, entries)?.takeIf {
+            it.installed && it.enabled && it.action != StoreAction.TRUST &&
+                steps[it.packageName] == InstallStep.Installed &&
+                (requested.candidateVersion == null || it.installedVersion == requested.candidateVersion)
+        }
+    }
+    LaunchedEffect(completed?.id) {
+        if (completed != null) {
+            val result = snackbar.showSnackbar(
+                context.getString(R.string.store_ready_notice, completed.name),
+                actionLabel = if (completed.action == StoreAction.OPEN) {
+                    context.getString(entryUi(completed).actionLabel)
+                } else {
+                    context.getString(R.string.store_shelf_owned)
+                },
+                withDismissAction = true,
+                duration = SnackbarDuration.Long,
+            )
+            recentInstall = null
+            if (result == SnackbarResult.ActionPerformed) {
+                if (completed.action == StoreAction.OPEN) {
+                    action(completed)
+                } else {
+                    shelf = StoreShelf.OWNED
+                    catalogues = false
+                    query = ""
+                    category = null
+                    activation = StoreActivation.ALL
+                    detail = null
+                }
+            }
+        }
+    }
+    val importApk: () -> Unit = { apkFile.launch(arrayOf("*/*")) }
+    val addCatalogue: () -> Unit = {
+        catalogues = false
+        shelf = StoreShelf.DISCOVER
+        query = ""
+        category = null
+        activation = StoreActivation.ALL
+        navigator.push(ExtensionCatalogueScreen(returnToStore = true))
     }
     CompositionLocalProvider(LocalStoreColors provides colors) {
         Box(Modifier.fillMaxSize().background(colors.background).statusBarsPadding().imePadding()) {
@@ -380,14 +444,14 @@ fun ExtensionStoreScreen(medium: StoreMedium, onMedium: (StoreMedium) -> Unit, o
                     catalogues = catalogues,
                     onBack = back,
                     onCatalogues = { catalogues = true },
-                    onImport = { apkFile.launch(arrayOf("*/*")) },
+                    onImport = importApk,
                     onRefresh = { repository.refresh(force = true) },
                 )
                 if (catalogues) {
                     StoreCatalogueSettings(
                         refreshing = refreshing,
                         failed = failed,
-                        onAdd = { addCatalogue = true },
+                        onAdd = addCatalogue,
                         onRefresh = { repository.refresh(force = true) },
                         onVideo = { navigator.push(AnimeExtensionStoresScreen()) },
                         onManga = { navigator.push(MangaExtensionReposScreen()) },
@@ -405,31 +469,54 @@ fun ExtensionStoreScreen(medium: StoreMedium, onMedium: (StoreMedium) -> Unit, o
                             enabled = !migrationBusy,
                         ) { Text(stringResource(R.string.store_android_migration_resume)) }
                     }
-                    StoreSearch(
-                        query,
-                        onQuery = { query = it },
-                        onFilters = { filters = true },
-                        filtered = activation != StoreActivation.ALL || languages.size != 2 || adult,
-                    )
-                    if (inventoryUnavailable) {
-                        Text(
-                            stringResource(R.string.package_inventory_unavailable),
-                            Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
-                            color = colors.muted,
-                            style = MaterialTheme.typography.bodySmall,
+                    StoreShelves(shelf) { shelf = it }
+                    val showApprovalShortcut = pendingApprovals > 0 &&
+                        (shelf != StoreShelf.OWNED || query.isNotBlank() || category != null || activation != StoreActivation.ALL)
+                    if (showApprovalShortcut) {
+                        StoreButton(
+                            pluralStringResource(R.plurals.store_pending_approvals, pendingApprovals, pendingApprovals),
+                            onClick = {
+                                shelf = StoreShelf.OWNED
+                                query = ""
+                                category = null
+                                activation = StoreActivation.ALL
+                            },
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                            accent = true,
                         )
                     }
-                    StoreCategories(category) {
-                        category = it
-                        if (it != null) onMedium(it)
+                    if (shelf == StoreShelf.OWNED || hasCatalogues != false) {
+                        StoreSearch(
+                            query,
+                            onQuery = { query = it },
+                            onFilters = { filters = true },
+                            filtered = (shelf == StoreShelf.OWNED && activation != StoreActivation.ALL) ||
+                                languages.size != StoreLanguages.options.size || adult,
+                        )
+                        if (inventoryUnavailable) {
+                            Text(
+                                stringResource(R.string.package_inventory_unavailable),
+                                Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
+                                color = colors.muted,
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
+                        StoreCategories(category) {
+                            category = it
+                            if (it != null) onMedium(it)
+                        }
                     }
+                    val languageFilterCanHideEntries = shelf == StoreShelf.DISCOVER &&
+                        languages.size < StoreLanguages.options.size &&
+                        entries.any { !it.installed && (adult || !it.nsfw) && !it.matchesLanguages(languages) }
                     StoreList(
-                        visible.entries,
+                        if (shelf == StoreShelf.DISCOVER && hasCatalogues == false) emptyList() else visible.entries,
                         visible.bridges,
-                        steps,
+                        shelf,
+                        hasCatalogues,
+                        ::entryUi,
                         refreshing || !visible.initialized,
                         failed,
-                        changing,
                         onInfo = {
                             sourceDetail = null
                             detail = it
@@ -437,15 +524,20 @@ fun ExtensionStoreScreen(medium: StoreMedium, onMedium: (StoreMedium) -> Unit, o
                         onAction = action,
                         onCancel = repository::cancel,
                         onRetry = { repository.refresh(force = true) },
-                        hasFilters = query.isNotBlank() ||
-                            category != null ||
-                            activation != StoreActivation.ALL,
-                        onCatalogues = { catalogues = true },
+                        hasFilters = query.isNotBlank() || category != null || languageFilterCanHideEntries ||
+                            (shelf == StoreShelf.OWNED && activation != StoreActivation.ALL),
+                        onAddCatalogue = addCatalogue,
+                        onImport = importApk,
+                        onDiscover = { shelf = StoreShelf.DISCOVER },
                         onUpdateAll = { repository.updateAll(category) },
                         onClear = {
                             query = ""
                             category = null
                             activation = StoreActivation.ALL
+                            if (languageFilterCanHideEntries) {
+                                val selected = preferences.enabledLanguages()
+                                selected.set(selected.get() + StoreLanguages.options)
+                            }
                         },
                         modifier = Modifier.weight(1f),
                         filterKey = visible.filterKey,
@@ -471,7 +563,9 @@ fun ExtensionStoreScreen(medium: StoreMedium, onMedium: (StoreMedium) -> Unit, o
                 },
             ) {
                 SheetTitle(stringResource(R.string.store_filters))
-                StoreActivationFilters(activation) { activation = it }
+                if (shelf == StoreShelf.OWNED) {
+                    StoreActivationFilters(activation) { activation = it }
+                }
                 StoreFilterOptions(
                     languages,
                     adult,
@@ -483,18 +577,7 @@ fun ExtensionStoreScreen(medium: StoreMedium, onMedium: (StoreMedium) -> Unit, o
                 )
             }
         }
-        if (addCatalogue) {
-            CatalogueLinkHelpDialog(
-                onDismissRequest = { addCatalogue = false },
-                onLink = {
-                    addCatalogue = false
-                    catalogues = false
-                    navigator.push(ExtensionCatalogueScreen(it))
-                },
-                unified = true,
-            )
-        }
-        detail?.let { selected ->
+        detail?.takeUnless { installConfirmation != null || trust != null || bridgeScopeReview != null }?.let { selected ->
             val current = StoreCatalogue.currentEntry(selected, entries)
             if (current != null) key(current.id) {
                 val parent = sourceDetail?.let { StoreCatalogue.currentEntry(it, entries) ?: it }
@@ -502,9 +585,7 @@ fun ExtensionStoreScreen(medium: StoreMedium, onMedium: (StoreMedium) -> Unit, o
                     visible.bridges[source.id].orEmpty().firstOrNull { it.entry.id == current.id }
                 }
                 StoreDetails(
-                    current,
-                    steps[current.packageName],
-                    current.packageName in changing,
+                    entryUi(current),
                     onDismiss = {
                         detail = sourceDetail
                         sourceDetail = null
@@ -548,11 +629,7 @@ fun ExtensionStoreScreen(medium: StoreMedium, onMedium: (StoreMedium) -> Unit, o
                         detail = null
                         navigator.push(BrowseAnimeSourceScreen(it, null))
                     },
-                    onInstallMode = { mode ->
-                        if (!requiresInstallConfirmation(current, mode)) {
-                            repository.install(current, mode)
-                        }
-                    },
+                    onInstallMode = { mode -> requestInstall(current, mode) },
                     onAssociateOrigin = { associateOrigin = current },
                     onMigratePublisher = current.importedRecord?.takeIf {
                         !migrationBusy && repository.imported.canMigrateMangaPublisher(it)
@@ -578,9 +655,10 @@ fun ExtensionStoreScreen(medium: StoreMedium, onMedium: (StoreMedium) -> Unit, o
                     onRollbackPublisher = current.importedRecord?.publisherRollback?.takeUnless { migrationBusy }
                         ?.let { { rollbackPackage = current } },
                     onAutomaticUpdates = { enabled -> scope.launch { repository.automaticUpdates(current, enabled) } },
-                    androidRequired = androidRequired[current.packageName]?.matches(current) == true,
-                    lastInstallMode = repository.lastInstallMode(current.packageName),
                     progress = progress[current.packageName],
+                    bridgeFailed = visible.bridges[current.id].orEmpty().filter {
+                        outcomes[it.entry.packageName] == StoreInstallOutcome.FAILED
+                    }.map { it.entry.name }.distinct(),
                     onManga = {
                         detail = null
                         navigator.push(BrowseMangaSourceScreen(it, null))
@@ -702,104 +780,28 @@ fun ExtensionStoreScreen(medium: StoreMedium, onMedium: (StoreMedium) -> Unit, o
             )
         }
         installConfirmation?.let { (entry, mode, individualConsent, bridges) ->
-            AlertDialog(
-                onDismissRequest = { installConfirmation = null },
-                title = {
-                    Text(
-                        stringResource(
-                            if (mode == StoreInstallMode.PRIVATE) {
-                                R.string.package_import
-                            } else {
-                                R.string.package_install
-                            },
-                        ),
-                    )
-                },
-                text = {
-                    Column(
-                        modifier = Modifier.verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Text(entry.name, style = MaterialTheme.typography.titleSmall)
-                        Text(
-                            stringResource(
-                                if (bridges.isEmpty()) R.string.store_trust_description
-                                else R.string.store_bridge_install_notice,
-                            ),
-                        )
-                        if (bridges.isNotEmpty()) {
-                            entry.candidateSigner?.let {
-                                Text(
-                                    stringResource(R.string.store_bridge_signing_fingerprint, it.chunked(8).joinToString(" ")),
-                                )
-                            }
-                        }
-                        entry.packageCandidate?.manifest?.mangaLayer?.let {
-                            LayerPresentationBlock(it)
-                            MangaLayerScope(it)
-                        }
-                        if (entry.privateOnly) entry.candidateSigner?.let { Text(it.chunked(8).joinToString(" ")) }
-                        bridges.forEach { bridge ->
-                            HorizontalDivider()
-                            Text(bridge.name, style = MaterialTheme.typography.titleSmall)
-                            bridge.packageCandidate?.manifest?.mangaLayer?.let {
-                                LayerPresentationBlock(it)
-                                MangaLayerScope(it)
-                            }
-                            bridge.candidateSigner?.let {
-                                Text(
-                                    stringResource(R.string.store_bridge_signing_fingerprint, it.chunked(8).joinToString(" ")),
-                                )
-                            }
-                        }
-                    }
-                },
-                confirmButton = {
-                    TextButton(onClick = {
-                        repository.install(entry, mode, individualConsent = individualConsent, approvedBridges = bridges)
-                        installConfirmation = null
-                    }) {
-                        Text(
-                            stringResource(
-                                if (bridges.isEmpty()) R.string.store_trust_accept
-                                else R.string.store_install_with_bridges,
-                            ),
-                        )
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { installConfirmation = null }) { Text(stringResource(R.string.store_not_now)) }
+            StoreApprovalDialog(
+                entry = entry,
+                mode = mode,
+                bridges = bridges,
+                showDetails = showApprovalDetails,
+                onShowDetails = { showApprovalDetails = !showApprovalDetails },
+                onDismiss = { installConfirmation = null },
+                onApprove = {
+                    install(entry, mode, individualConsent, bridges)
+                    installConfirmation = null
                 },
             )
         }
         trust?.let { entry ->
-            val signer =
-                (entry.anime as? AnimeExtension.Untrusted)?.signatureHash
-                    ?: (entry.manga as? MangaExtension.Untrusted)?.signatureHash
-                    ?: entry.addon?.metadata?.signers?.joinToString("\n")
-                    ?: entry.importedRecord?.publisherSigners?.joinToString("\n").orEmpty()
-            AlertDialog(
-                onDismissRequest = { trust = null },
-                title = { Text(stringResource(R.string.store_trust_title)) },
-                text = {
-                    Text(
-                        "${entry.name}\n\n${stringResource(R.string.store_trust_description)}\n$signer",
-                    )
-                },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            repository.trust(entry)
-                            trust = null
-                        },
-                    ) {
-                        Text(stringResource(R.string.store_trust_accept))
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { trust = null }) {
-                        Text(stringResource(R.string.store_not_now))
-                    }
+            StoreApprovalDialog(
+                entry = entry,
+                showDetails = showApprovalDetails,
+                onShowDetails = { showApprovalDetails = !showApprovalDetails },
+                onDismiss = { trust = null },
+                onApprove = {
+                    repository.trust(entry) { report(R.string.store_candidate_changed) }
+                    trust = null
                 },
             )
         }

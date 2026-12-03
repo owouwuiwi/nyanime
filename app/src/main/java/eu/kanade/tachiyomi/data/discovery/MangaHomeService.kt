@@ -54,16 +54,21 @@ class MangaHomeService(
     fun withAlternatives(item: MangaHomeItem, preferredSource: Long? = null): MangaHomeItem =
         index.attach(item, preferredSource)
 
-    fun mergeKnown(page: MangaHomePage, preferredSource: Long? = null): MangaHomePage =
+    fun mergeKnown(
+        page: MangaHomePage,
+        preferredSource: Long? = null,
+        preserveChapterEvents: Boolean = false,
+    ): MangaHomePage =
         MangaHomeMerge.merge(
             listOf(
                 page.copy(
-                    items = page.items.map {
-                        withAlternatives(it, preferredSource)
+                    items = page.items.map { item ->
+                        withAlternatives(item, preferredSource.takeUnless { preserveChapterEvents && item.isChapterEvent })
                     },
                 ),
             ),
             preferredSource,
+            preserveChapterEvents,
         )
 
     suspend fun resolveAlternatives(item: MangaHomeItem): MangaHomeItem = withContext(Dispatchers.IO) {

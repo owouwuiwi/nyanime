@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test
 import tachiyomi.domain.discovery.SourceHomeGroup
 import tachiyomi.domain.discovery.SourceHomeSection
 import tachiyomi.domain.discovery.SourceHomeSectionGroup
+import tachiyomi.domain.discovery.SourceHomeSectionRole
 import tachiyomi.domain.discovery.SourceHomeSource
 
 class SourceHomeRowsTest {
@@ -66,5 +67,25 @@ class SourceHomeRowsTest {
         val rows = home(hero, recent).rows
         assertEquals(listOf("hero", "recent"), rows.map { it.selected(null).id })
         assertEquals(listOf(1, 1), rows.map { it.sections.size })
+    }
+
+    @Test fun editorialOrderingKeepsLegacyIdsAndRespectsAnExplicitRole() {
+        val rows = home(
+            SourceHomeSection("new", "New titles", emptyMap(), "updates"),
+            SourceHomeSection("trending", "Trending chapter", emptyMap(), "chapters"),
+            SourceHomeSection("unknown-list", "Other titles", emptyMap(), role = "collection"),
+            SourceHomeSection("top-day", "Daily ranking", emptyMap()),
+            SourceHomeSection("latest-chapters", "Recent chapters", emptyMap(), "updates"),
+            SourceHomeSection("ordinary", "Recently added", emptyMap()),
+        ).rows.sortedBy { it.editorialRole }
+        assertEquals(
+            listOf("trending", "latest-chapters", "unknown-list", "top-day", "new", "ordinary"),
+            rows.map { it.sections.single().id },
+        )
+        assertEquals(SourceHomeSectionRole.DEFAULT, rows.last().editorialRole)
+        assertEquals(
+            SourceHomeSectionRole.ADDITIONS,
+            SourceHomeSection("trending", "Other titles", emptyMap(), "chapters", role = "additions").editorialRole,
+        )
     }
 }

@@ -61,7 +61,14 @@ data class MangaHomeItem(
     val stableKey: String? = null,
     val searchAliases: List<String> = emptyList(),
 ) {
-    val key: String get() = stableKey ?: (manga.source.toString() + ":" + manga.url + ":" + presentation?.id.orEmpty())
+    val key: String get() {
+        val url = manga.url
+        val event = presentation?.id.orEmpty()
+        return stableKey ?: "${manga.source}:${url.length}:$url:${event.length}:$event"
+    }
+    internal val isChapterEvent: Boolean
+        get() = presentation?.let { !it.id.isNullOrBlank() && it.chapters.isNotEmpty() } == true
+
     val alternateSources: List<Manga> get() = sourceVariants.map { it.manga }
     fun variant() = MangaHomeVariant(manga, presentation, sourceTitle)
 }

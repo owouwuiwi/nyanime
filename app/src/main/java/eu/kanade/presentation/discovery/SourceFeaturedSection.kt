@@ -23,13 +23,16 @@ fun SourceFeaturedSection(
     onOpen: (Anime) -> Unit,
     onSources: ((Anime) -> Unit)? = null,
     autoplay: Boolean = false,
+    primaryAction: (Anime) -> EditorialHomeAction? = { null },
+    editorial: Boolean = false,
 ) {
     val items = state.data?.items.orEmpty().let { if (limit == null) it else it.take(limit) }
     Column {
         HomeLoadingTransition(
             loading = state.awaitingContent,
             placeholder = {
-                HomeHeroSkeleton(withBrowseAction = false, withSourceAction = onSources != null)
+                if (editorial) EditorialHomeHeroSkeleton()
+                else HomeHeroSkeleton(withBrowseAction = false, withSourceAction = onSources != null)
             },
         ) {
             if (items.isNotEmpty()) {
@@ -39,7 +42,9 @@ fun SourceFeaturedSection(
                     state.data?.title ?: title,
                     onSources,
                     autoplay && !state.loading,
-                    onOpen,
+                    editorial = editorial,
+                    primaryAction = primaryAction,
+                    onClick = onOpen,
                 )
             } else if (!state.loading && state.error == null) {
                 Text(androidStringResource(R.string.home_featured_empty), Modifier.padding(16.dp))

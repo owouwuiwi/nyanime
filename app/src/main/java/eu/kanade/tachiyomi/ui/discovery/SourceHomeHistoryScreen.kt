@@ -29,11 +29,13 @@ import tachiyomi.domain.discovery.SourceHomeGroupAccess
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
-class SourceHomeHistoryScreen(private val homeKey: String) : Screen() {
+class SourceHomeHistoryScreen(private val homeKey: String, private val providerKey: String? = null) : Screen() {
     @Composable
     override fun Content() {
         val services = remember { Injekt.get<ExtensionHomeServices>() }
-        val accessFlow = remember(homeKey) { services.observeGroup(homeKey) }
+        val accessFlow = remember(homeKey, providerKey) {
+            services.observeGroup(homeKey).map { it.forProvider(providerKey) }
+        }
         val access by accessFlow.collectAsState(SourceHomeGroupAccess(loading = true))
         val model = rememberScreenModel {
             AnimeHistoryScreenModel(sourceIds = accessFlow.map { it.group?.sourceIds.orEmpty() })

@@ -1,26 +1,40 @@
 package eu.kanade.tachiyomi.ui.discovery.manga
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.navigation.LocalNavigator
 import eu.kanade.presentation.navigation.currentOrThrow
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.discovery.HomeLoadingTransition
 import eu.kanade.presentation.discovery.HomeMangaLoadingSkeleton
 import eu.kanade.presentation.discovery.manga.MangaHomeContent
+import eu.kanade.tachiyomi.R
+import eu.kanade.tachiyomi.ui.browse.BrowseTab
 import eu.kanade.tachiyomi.ui.browse.manga.source.browse.BrowseMangaSourceScreen
 import eu.kanade.tachiyomi.ui.discovery.DiscoveryHomePage
 import eu.kanade.tachiyomi.ui.discovery.DiscoveryTab
@@ -33,6 +47,8 @@ import eu.kanade.tachiyomi.ui.updates.hasNewLibraryUpdateNotice
 import eu.kanade.tachiyomi.ui.updates.inboxKey
 import eu.kanade.tachiyomi.ui.updates.markLibraryUpdateNoticesSeen
 import kotlinx.coroutines.flow.collectLatest
+import tachiyomi.domain.discovery.SourceHomeRequest
+import tachiyomi.domain.discovery.SourceHomeSource
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
@@ -45,7 +61,7 @@ internal fun MangaHomeTabContent(
     val model = page.model
     val state by model.state.collectAsState()
     val navigator = LocalNavigator.currentOrThrow
-    val homeKey = state.selected?.key.orEmpty()
+    val homeKey = if (state.mixed) "" else state.selected?.key.orEmpty()
     val seenNotices = remember { Injekt.get<UiPreferences>().lastSeenMangaUpdateNotice() }
     val lastSeenAt by seenNotices.changes().collectAsState(initial = seenNotices.get())
     val autoAcknowledge = remember { Injekt.get<UiPreferences>().autoAcknowledgeHomeUpdates() }
@@ -56,9 +72,10 @@ internal fun MangaHomeTabContent(
     val hasNewUpdates = hasNewLibraryUpdateNotice(updateKeys, lastSeenAt)
     val updatesIndex =
         (if (state.selected != null && !state.offline) 1 else 0) +
-            (if (state.homes.size > 1) 1 else 0) +
+            (if (state.hasFeaturedFeed) 1 else 0) +
+            (if (state.homes.size > 1 && !state.offline) 1 else 0) +
             (if (state.history.isNotEmpty()) 1 else 0) +
-            (if (!state.initializing && state.homes.isEmpty()) 1 else 0)
+            (if (!state.initializing && state.homes.isEmpty() && !state.offline) 1 else 0)
     DiscoveryTab.HandleHomeUpdateRequest(listState, page.key, updatesIndex, active)
     AcknowledgeUpdateNoticeWhenVisible(
         listState,
@@ -74,6 +91,55 @@ internal fun MangaHomeTabContent(
     }
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
+    val selectedHome = state.selected
+    var pendingArchiveSection by rememberSaveable { mutableStateOf<String?>(null) }
+    val filterProviders = remember(state.homes, state.mixed, state.initializing, state.offline, selectedHome) {
+        state.filterArchiveProviders
+    }
+    val choosingFilterArchive = pendingArchiveSection == SourceHomeRequest.SEARCH
+    val archiveSources = remember(state.homes, state.mixed, selectedHome, pendingArchiveSection, filterProviders) {
+        when (val section = pendingArchiveSection) {
+            null -> emptyList()
+            SourceHomeRequest.SEARCH -> filterProviders.map { it to it.search?.selections.orEmpty() }
+            else -> state.activeProviders.archivesForSection(section)
+        }
+    }
+
+    fun openArchive(sourceId: Long, filters: Map<String, String>, openFilters: Boolean = false) {
+        navigator.push(BrowseMangaSourceScreen(sourceId, "", filters, openFilters = openFilters))
+    }
+
+    if (active && !state.offline && archiveSources.isNotEmpty()) {
+        AlertDialog(
+            onDismissRequest = { pendingArchiveSection = null },
+            title = { Text(stringResource(R.string.home_choose_source)) },
+            text = {
+                LazyColumn(Modifier.heightIn(max = 300.dp)) {
+                    items(archiveSources, key = { (source, _) -> source.key }) { (source, filters) ->
+                        TextButton(
+                            onClick = {
+                                pendingArchiveSection = null
+                                openArchive(source.id, filters, openFilters = choosingFilterArchive)
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 12.dp),
+                        ) {
+                            Text(
+                                listOf(source.sourceName, source.language.uppercase()).filter { it.isNotBlank() }
+                                    .joinToString(" · "),
+                                Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { pendingArchiveSection = null }) {
+                    Text(stringResource(R.string.home_cancel))
+                }
+            },
+        )
+    }
     DisposableEffect(model, active) { onDispose { model.cancelOpening() } }
     LaunchedEffect(model, active) {
         if (!active) return@LaunchedEffect
@@ -99,24 +165,45 @@ internal fun MangaHomeTabContent(
                 onRefresh = model::refresh,
                 onSelectHome = model::selectHome,
                 onSelectAll = model::selectAll,
-                onPreferredSource = model::preferSource,
                 onManga = { navigator.push(MangaScreen(it.id, fromSource = true)) },
                 onChapter = model::openChapter,
                 onResume = model::resume,
-                onArchive = { filters ->
-                    state.selected?.let { navigator.push(BrowseMangaSourceScreen(it.id, "", filters)) }
+                onExplore = { state.archiveDestination(page.homeId)?.let(navigator::push) },
+                onFilters = if (filterProviders.isEmpty()) {
+                    null
+                } else {
+                    {
+                        val source = filterProviders.singleOrNull()
+                        if (source == null) {
+                            pendingArchiveSection = SourceHomeRequest.SEARCH
+                        } else {
+                            openArchive(source.id, source.search?.selections.orEmpty(), openFilters = true)
+                        }
+                    }
                 },
-                onExplore = { navigator.push(MangaHomeSearchScreen(homeId = page.homeId)) },
-                onGenre = { genre -> navigator.push(MangaHomeSearchScreen(genre, page.homeId)) },
+                onGenre = { state.archiveDestination(page.homeId, it)?.let(navigator::push) },
                 onMore = { section ->
-                    val filters = section.moreSelections
-                    if (filters != null) {
-                        state.selected?.let { navigator.push(BrowseMangaSourceScreen(it.id, "", filters)) }
-                    } else {
-                        model.loadSection(section.id, next = true)
+                    val providers = if (state.mixed) state.homes else listOfNotNull(selectedHome)
+                    val archives = providers.archivesForSection(section.id)
+                    when {
+                        state.mixed && state.rows[section.id]?.page?.hasNextPage == true ->
+                            model.loadSection(section.id, next = true)
+                        archives.size > 1 -> pendingArchiveSection = section.id
+                        archives.size == 1 -> {
+                            val (source, filters) = archives.single()
+                            openArchive(source.id, filters)
+                        }
+                        state.rows[section.id]?.page?.hasNextPage == true ->
+                            model.loadSection(section.id, next = true)
                     }
                 },
                 onRetry = { model.loadSection(it) },
+                onEnsureSection = model::ensureSection,
+                onStore = {
+                    BrowseTab.showExtension()
+                    navigator.push(BrowseTab)
+                },
+                onBrowseSources = { navigator.push(MangaHomeBrowseSourcesScreen) },
                 onUpdates = openUpdates,
                 onUpdate = { update ->
                     model.dismissUpdate(update)
@@ -128,3 +215,9 @@ internal fun MangaHomeTabContent(
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
     }
 }
+
+private fun List<SourceHomeSource>.archivesForSection(sectionId: String): List<Pair<SourceHomeSource, Map<String, String>>> =
+    mapNotNull { source ->
+        val filters = source.sections.firstOrNull { it.id == sectionId }?.moreSelections ?: return@mapNotNull null
+        source to filters
+    }

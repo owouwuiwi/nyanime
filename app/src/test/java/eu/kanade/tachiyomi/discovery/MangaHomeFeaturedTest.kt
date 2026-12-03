@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import tachiyomi.domain.discovery.SourceHomeSection
+import tachiyomi.domain.discovery.SourceHomeSectionGroup
 import tachiyomi.domain.entries.manga.model.Manga
 
 class MangaHomeFeaturedTest {
@@ -23,6 +24,29 @@ class MangaHomeFeaturedTest {
         Manga.create().copy(source = source, url = "/work/$id", title = title),
         MangaHomePresentation(catalogIds = mapOf("anilist" to id)),
     )
+
+    @Test
+    fun `only the current group variant participates in each refresh`() {
+        fun variant(id: String) = SourceHomeSection(
+            id,
+            id,
+            emptyMap(),
+            group = SourceHomeSectionGroup("ranking", "Ranking", id),
+        )
+        val declarations = sections + listOf(variant("today"), variant("monthly"), variant("all"))
+        assertEquals(
+            listOf("highlights", "recommended", "latest", "today"),
+            MangaHomeFeatured.sectionsForRefresh(declarations, emptySet()).map { it.id },
+        )
+        assertEquals(
+            listOf("highlights", "recommended", "latest", "all"),
+            MangaHomeFeatured.sectionsForRefresh(declarations, setOf("all")).map { it.id },
+        )
+        assertEquals(
+            listOf("highlights", "recommended", "latest", "today"),
+            MangaHomeFeatured.sectionsForRefresh(declarations, setOf("removed-variant")).map { it.id },
+        )
+    }
 
     @Test
     fun `all featured sections merge by catalogue id with source choice intact`() {

@@ -1,6 +1,7 @@
 // Modified for Nyanime.
 package eu.kanade.presentation.more.settings.screen.about
 
+import android.content.Context
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,13 +26,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import eu.kanade.presentation.navigation.LocalNavigator
-import eu.kanade.presentation.navigation.currentOrThrow
 import com.mikepenz.aboutlibraries.Libs
 import com.mikepenz.aboutlibraries.entity.Library
-import com.mikepenz.aboutlibraries.ui.compose.m3.util.htmlReadyLicenseContent
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.more.settings.widget.TextPreferenceWidget
+import eu.kanade.presentation.navigation.LocalNavigator
+import eu.kanade.presentation.navigation.currentOrThrow
 import eu.kanade.presentation.util.Screen
 import eu.kanade.tachiyomi.R
 import it.lorelore.nyanime.presentation.design.components.ActivityIndicator
@@ -50,40 +50,7 @@ class OpenSourceLicensesScreen : Screen() {
         val catalog by produceState<LicenseCatalog>(initialValue = LicenseCatalog.Loading, context) {
             value = withContext(Dispatchers.IO) {
                 runCatching {
-                    val bundled = listOf("licenses/catalog.json", "licenses/native/catalog.json").flatMap { path ->
-                        context.assets.open(path).bufferedReader().use { reader ->
-                            val entries = JSONArray(reader.readText())
-                            List(entries.length()) { index ->
-                                val item = entries.getJSONObject(index)
-                                BundledAsset(
-                                    item.getString("name"),
-                                    item.getString("website"),
-                                    item.getString("licenseName"),
-                                    item.getString("asset"),
-                                    item.optString("notice").takeIf(String::isNotBlank),
-                                )
-                            }
-                        }
-                    }
-                    val bundledLicenses = bundled.map { asset ->
-                        BundledLicense(
-                            asset.name,
-                            asset.website,
-                            asset.licenseName,
-                            asset.notice?.let { notice ->
-                                context.assets.open(notice).bufferedReader().use { it.readText() } + "\n\n"
-                            }.orEmpty() +
-                                context.assets.open(asset.asset).bufferedReader().use { it.readText() },
-                        )
-                    }
-                    LicenseCatalog.Ready(
-                        Libs.Builder().withJson(
-                            context.resources.openRawResource(R.raw.aboutlibraries).bufferedReader().use {
-                                it.readText()
-                            },
-                        ).build().libraries.toList(),
-                        bundledLicenses,
-                    )
+                    LicenseCatalog.Ready(readDependencyLicenses(context), readBundledLicenses(context))
                 }.getOrElse { LicenseCatalog.Failed }
             }
         }
@@ -140,14 +107,7 @@ class OpenSourceLicensesScreen : Screen() {
                                         title = library.name,
                                         subtitle = library.licenseName,
                                         onPreferenceClick = {
-                                            navigator.push(
-                                                OpenSourceLibraryLicenseScreen(
-                                                    name = library.name,
-                                                    website = library.website,
-                                                    license = android.text.TextUtils.htmlEncode(library.text)
-                                                        .replace("\n", "<br>"),
-                                                ),
-                                            )
+                                            navigator.push(OpenSourceLibraryLicenseScreen(library.name, bundled = true))
                                         },
                                     )
                                 }
@@ -161,16 +121,7 @@ class OpenSourceLicensesScreen : Screen() {
                                         title = library.name,
                                         subtitle = subtitle,
                                         onPreferenceClick = {
-                                            navigator.push(
-                                                OpenSourceLibraryLicenseScreen(
-                                                    name = library.name,
-                                                    website = library.website,
-                                                    license = library.licenses.joinToString("<br><br>") {
-                                                        it.htmlReadyLicenseContent
-                                                            ?: android.text.TextUtils.htmlEncode(it.name)
-                                                    },
-                                                ),
-                                            )
+                                            navigator.push(OpenSourceLibraryLicenseScreen(library.uniqueId, bundled = false))
                                         },
                                     )
                                 }
@@ -189,11 +140,32 @@ private sealed interface LicenseCatalog {
     data class Ready(val libraries: List<Library>, val bundled: List<BundledLicense>) : LicenseCatalog
 }
 
-private data class BundledAsset(
+internal data class BundledLicense(
     val name: String,
     val website: String,
     val licenseName: String,
     val asset: String,
     val notice: String? = null,
 )
-private data class BundledLicense(val name: String, val website: String, val licenseName: String, val text: String)
+
+internal fun readBundledLicenses(context: Context): List<BundledLicense> =
+    listOf("licenses/catalog.json", "licenses/native/catalog.json").flatMap { path ->
+        context.assets.open(path).bufferedReader().use { reader ->
+            val entries = JSONArray(reader.readText())
+            List(entries.length()) { index ->
+                val item = entries.getJSONObject(index)
+                BundledLicense(
+                    item.getString("name"),
+                    item.getString("website"),
+                    item.getString("licenseName"),
+                    item.getString("asset"),
+                    item.optString("notice").takeIf(String::isNotBlank),
+                )
+            }
+        }
+    }
+
+internal fun readDependencyLicenses(context: Context): List<Library> =
+    Libs.Builder().withJson(
+        context.resources.openRawResource(R.raw.aboutlibraries).bufferedReader().use { it.readText() },
+    ).build().libraries.toList()

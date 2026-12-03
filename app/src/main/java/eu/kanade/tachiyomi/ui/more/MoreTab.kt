@@ -7,12 +7,8 @@ import androidx.compose.animation.graphics.vector.AnimatedImageVector
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.repeatOnLifecycle
 import eu.kanade.presentation.navigation.ScreenModel
 import eu.kanade.presentation.navigation.rememberScreenModel
 import eu.kanade.presentation.navigation.screenModelScope
@@ -32,14 +28,11 @@ import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadManager
 import eu.kanade.tachiyomi.data.download.manga.MangaDownloadManager
 import eu.kanade.tachiyomi.ui.category.CategoriesTab
 import eu.kanade.tachiyomi.ui.download.DownloadsTab
-import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreen
-import eu.kanade.tachiyomi.ui.entries.manga.MangaScreen
 import eu.kanade.tachiyomi.ui.home.HomeScreen
 import eu.kanade.tachiyomi.ui.setting.PlayerSettingsScreen
 import eu.kanade.tachiyomi.ui.setting.SettingsScreen
 import eu.kanade.tachiyomi.ui.stats.StatsTab
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
@@ -75,24 +68,8 @@ data object MoreTab : Tab {
         val incognito = screenModel.incognitoMode
         val homeForeground = navigator.lastItem == HomeScreen
         val visible = LocalHomeContentActive.current && homeForeground
-        val lifecycle = LocalLifecycleOwner.current.lifecycle
-        val activity by screenModel.activity.collectAsState()
-        LaunchedEffect(screenModel, homeForeground, incognito, lifecycle) {
-            if (incognito) screenModel.hideRecentActivity()
-            if (homeForeground && !incognito) {
-                lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-                    screenModel.refreshRecentActivity()
-                }
-            }
-        }
         val actions = remember(navigator) {
             MoreActions(
-                openEntry = { item ->
-                    when (item) {
-                        is MoreRecentActivity.Anime -> navigator.push(AnimeScreen(item.history.animeId))
-                        is MoreRecentActivity.Manga -> navigator.push(MangaScreen(item.history.mangaId))
-                    }
-                },
                 openTab = { navigator.push(it) },
                 openDownloads = { navigator.push(DownloadsTab) },
                 openCategories = { navigator.push(CategoriesTab) },
@@ -104,7 +81,6 @@ data object MoreTab : Tab {
             )
         }
         MoreScreen(
-            recentActivity = { if (incognito) null else activity },
             downloadQueue = {
                 if (visible) screenModel.downloadQueueState.collectAsState().value else screenModel.downloadQueueState.value
             },
@@ -126,18 +102,6 @@ private class MoreScreenModel(
 
     var downloadedOnly by preferences.downloadedOnly().asState(screenModelScope)
     var incognitoMode by preferences.incognitoMode().asState(screenModelScope)
-
-    private val loadRecentActivity = MoreActivityReader()
-
-    val activity = MutableStateFlow<MoreRecentActivity?>(null)
-
-    suspend fun refreshRecentActivity() {
-        activity.value = loadRecentActivity()
-    }
-
-    fun hideRecentActivity() {
-        activity.value = null
-    }
 
     val downloadQueueState = combine(
         queueSummary(

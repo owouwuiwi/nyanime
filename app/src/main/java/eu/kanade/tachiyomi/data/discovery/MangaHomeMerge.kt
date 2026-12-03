@@ -9,17 +9,22 @@ object MangaHomeMerge {
         return shared.isNotEmpty() && shared.all { a[it] == b[it] }
     }
 
-    fun merge(pages: List<MangaHomePage>, preferredSource: Long? = null): MangaHomePage {
+    fun merge(
+        pages: List<MangaHomePage>,
+        preferredSource: Long? = null,
+        preserveChapterEvents: Boolean = false,
+    ): MangaHomePage {
         val entries = (0 until (pages.maxOfOrNull { it.items.size } ?: 0)).flatMap { index ->
             pages.mapNotNull { it.items.getOrNull(index) }
         }
         val result = mutableListOf<MangaHomeItem>()
         entries.forEach { incoming ->
-            val entry = select(incoming, preferredSource)
+            val entry = select(incoming, preferredSource.takeUnless { preserveChapterEvents && incoming.isChapterEvent })
             val index = result.indexOfFirst { existing ->
                 existing.key == entry.key ||
                     (
-                        samePublicWork(existing, entry) &&
+                        !(preserveChapterEvents && (existing.isChapterEvent || entry.isChapterEvent)) &&
+                            samePublicWork(existing, entry) &&
                             (
                                 existing.manga.source != entry.manga.source ||
                                     (
@@ -42,7 +47,11 @@ object MangaHomeMerge {
                         entry.sourceVariants
                     )
                     .distinctBy { it.manga.source to it.manga.url }
-                val selected = variants.firstOrNull { it.manga.source == preferredSource } ?: current.variant()
+                val selected = if (preserveChapterEvents && current.isChapterEvent) {
+                    current.variant()
+                } else {
+                    variants.firstOrNull { it.manga.source == preferredSource } ?: current.variant()
+                }
                 val ids = current.presentation?.catalogIds.orEmpty() + entry.presentation?.catalogIds.orEmpty()
                 result[index] = MangaHomeItem(
                     manga = selected.manga,

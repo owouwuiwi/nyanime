@@ -148,9 +148,16 @@ class AddonRegistry(private val context: Context) {
         }
     }
 
-    suspend fun trust(packageName: String) {
+    suspend fun trust(packageName: String, reviewed: AddonExtension? = null) {
         reload()
-        val addon = state.value.singleOrNull { it.packageName == packageName && it.compatible } ?: return
+        val addon = state.value.singleOrNull { it.packageName == packageName && it.compatible }
+        check(
+            reviewed == null || addon != null &&
+                addon.packageName == reviewed.packageName &&
+                addon.versionCode == reviewed.versionCode &&
+                addon.metadata == reviewed.metadata,
+        ) { "Add-on changed after approval review" }
+        if (addon == null) return
         withContext(Dispatchers.IO) {
             eu.kanade.domain.extension.ExtensionExecutionTrust(uy.kohesive.injekt.Injekt.get())
                 .approve(packageName, addon.metadata)

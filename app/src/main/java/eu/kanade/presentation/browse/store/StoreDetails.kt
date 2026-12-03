@@ -38,9 +38,7 @@ import it.lorelore.nyanime.presentation.design.components.CenteredActivityIndica
 
 @Composable
 internal fun StoreDetails(
-    entry: StoreEntry,
-    step: InstallStep?,
-    changing: Boolean,
+    ui: StoreEntryUi,
     onDismiss: () -> Unit,
     onAction: () -> Unit,
     onToggle: () -> Unit,
@@ -62,10 +60,12 @@ internal fun StoreDetails(
     onConfigureBridges: (() -> Unit)? = null,
     onLayer: (StoreEntry) -> Unit = {},
     onReturnToSource: (() -> Unit)? = null,
-    androidRequired: Boolean = false,
-    lastInstallMode: StoreInstallMode? = null,
     progress: Float? = null,
+    bridgeFailed: List<String> = emptyList(),
 ) {
+    val entry = ui.entry
+    val step = ui.step
+    val changing = ui.changing
     val c = LocalStoreColors.current
     var showVersions by rememberSaveable(entry.packageName) { mutableStateOf(false) }
     var showSignature by rememberSaveable(entry.packageName) { mutableStateOf(false) }
@@ -147,11 +147,26 @@ internal fun StoreDetails(
                 )
             }
         }
-        val busy = step in setOf(InstallStep.Pending, InstallStep.Downloading, InstallStep.Installing)
+        val busy = ui.busy
         val canChooseMode = !busy && entry.addonHostCompatible && entry.candidateUrl != null
-        val newInstall = canChooseMode && !entry.installed && entry.action == StoreAction.INSTALL
-        val androidOnly = canChooseMode && androidRequired && entry.action in setOf(StoreAction.INSTALL, StoreAction.UPDATE)
+        val isInstall = !entry.installed && entry.action == StoreAction.INSTALL
         val needsSource = parentSource != null && !entry.installed && (!parentSource.installed || bridge?.compatible != true)
+        ui.statusLabel?.let { label ->
+            Text(
+                stringResource(label),
+                color = if (ui.failed) MaterialTheme.colorScheme.error else c.muted,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+        if (step == InstallStep.Downloading) {
+            if (progress == null) {
+                CenteredActivityIndicator(Modifier.fillMaxWidth())
+            } else {
+                androidx.compose.material3.LinearProgressIndicator(
+                    progress = { progress }, modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
         if (needsSource && !busy) {
             Text(
                 stringResource(
@@ -163,34 +178,47 @@ internal fun StoreDetails(
             )
             if (parentSource?.installed == false && onReturnToSource != null) {
                 StoreButton(
-                    stringResource(R.string.store_bridge_open_source),
-                    onReturnToSource,
-                    Modifier.fillMaxWidth(),
-                    accent = true,
+                    stringResource(R.string.store_bridge_open_source), onReturnToSource,
+                    Modifier.fillMaxWidth(), accent = true,
                 )
             }
-        } else if (androidOnly || newInstall) {
-            if (androidOnly) {
-                Text(
-                    stringResource(R.string.store_apk_requires_android),
-                    color = c.muted,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
+        } else {
+            if (isInstall && !busy && ui.mode == StoreInstallMode.PRIVATE) {
+                Text(stringResource(R.string.store_in_app_hint), color = c.muted, style = MaterialTheme.typography.bodySmall)
             }
-            StoreInstallChoices(entry, onInstallMode, androidOnly = androidOnly)
-        } else if (!entry.privateOnly || busy || entry.action in setOf(StoreAction.TRUST, StoreAction.UPDATE)) {
-            EntryButton(entry, step, Modifier.fillMaxWidth(), { onAction() }, { onCancel() }, changing)
+            if (!entry.privateOnly || busy || entry.action in setOf(StoreAction.TRUST, StoreAction.UPDATE, StoreAction.INSTALL)) {
+                if (!ui.busy || ui.downloading) {
+                    EntryButton(ui, Modifier.fillMaxWidth(), onAction, onCancel)
+                }
+            }
         }
-        if (canChooseMode && !androidOnly && entry.installed && !entry.privateOnly &&
-            (
-                entry.action == StoreAction.UPDATE ||
-                    entry.candidateVersion == entry.installedVersion
-                )
+        if (canChooseMode && !ui.needsAndroid && !entry.privateOnly &&
+            (isInstall || entry.action == StoreAction.UPDATE || entry.candidateVersion == entry.installedVersion)
         ) {
             TextButton(onClick = { showVersions = !showVersions }) {
                 Text(stringResource(R.string.store_install_options))
             }
-            if (showVersions) StoreInstallChoices(entry, onInstallMode)
+            if (showVersions) {
+                if (entry.canImport && (!isInstall || ui.mode != StoreInstallMode.PRIVATE)) {
+                    StoreButton(
+                        stringResource(R.string.store_add_to_nyanime), { onInstallMode(StoreInstallMode.PRIVATE) },
+                        Modifier.fillMaxWidth(), outlined = true,
+                    )
+                }
+                if (!isInstall || ui.mode != StoreInstallMode.SYSTEM) {
+                    StoreButton(
+                        stringResource(R.string.store_install_on_android), { onInstallMode(StoreInstallMode.SYSTEM) },
+                        Modifier.fillMaxWidth(), outlined = true,
+                    )
+                }
+            }
+        }
+        if (bridgeFailed.isNotEmpty()) {
+            Text(
+                stringResource(R.string.store_related_install_failed, bridgeFailed.joinToString()),
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodyMedium,
+            )
         }
         if (relatedBridges.isNotEmpty()) {
             StoreBridgeSection(relatedBridges, onLayer, onConfigureBridges)
@@ -208,25 +236,6 @@ internal fun StoreDetails(
                     Text(stringResource(R.string.store_catalogue), color = c.muted, style = MaterialTheme.typography.labelMedium)
                     Text(name, fontWeight = FontWeight.SemiBold)
                 }
-            }
-        }
-        if (step == InstallStep.Error && !(androidOnly && lastInstallMode == StoreInstallMode.PRIVATE)) {
-            Text(
-                stringResource(if (entry.installed) R.string.package_update_failed else R.string.store_package_install_failed),
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodyMedium,
-            )
-        }
-        if (step == InstallStep.Installed) {
-            Text(stringResource(R.string.package_ready), color = c.muted, style = MaterialTheme.typography.bodyMedium)
-        }
-        if (step == InstallStep.Downloading) {
-            if (progress == null) {
-                CenteredActivityIndicator(Modifier.fillMaxWidth())
-            } else {
-                androidx.compose.material3.LinearProgressIndicator(progress = {
-                    progress
-                }, modifier = Modifier.fillMaxWidth())
             }
         }
         entry.installedMetadata?.signers?.takeIf { it.isNotEmpty() }?.let { signers ->
@@ -258,7 +267,7 @@ internal fun StoreDetails(
         }
         val anime = (entry.anime as? AnimeExtension.Installed)?.sources.orEmpty()
         val manga = (entry.manga as? MangaExtension.Installed)?.sources.orEmpty()
-        val unavailableRin = entry.importedRecord != null &&
+        val sourceUnavailable = entry.importedRecord != null &&
             entry.enabled &&
             entry.medium !in
             setOf(
@@ -271,7 +280,7 @@ internal fun StoreDetails(
             ) &&
             anime.isEmpty() &&
             manga.isEmpty()
-        if (unavailableRin) {
+        if (sourceUnavailable) {
             Text(stringResource(R.string.store_sources_unavailable), color = c.muted)
             StoreButton(stringResource(R.string.store_filters), onFilters, Modifier.fillMaxWidth(), outlined = true)
         }
@@ -320,7 +329,7 @@ internal fun StoreDetails(
             )
         }
         if (entry.installed) {
-            if ((entry.enabled || entry.privateOnly) && entry.action != StoreAction.TRUST && !unavailableRin) {
+            if ((entry.enabled || entry.privateOnly) && entry.action != StoreAction.TRUST && !sourceUnavailable) {
                 StoreButton(
                     stringResource(if (entry.privateOnly) R.string.store_manage else R.string.store_settings),
                     onManage,
@@ -400,31 +409,5 @@ private fun StoreBridgeSection(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun StoreInstallChoices(
-    entry: StoreEntry,
-    onInstallMode: (StoreInstallMode) -> Unit,
-    androidOnly: Boolean = false,
-) {
-    val importable = entry.canImport && !androidOnly
-    if (importable) {
-        StoreButton(
-            stringResource(R.string.store_add_to_nyanime),
-            { onInstallMode(StoreInstallMode.PRIVATE) },
-            Modifier.fillMaxWidth(),
-            accent = true,
-        )
-    }
-    if (!entry.privateOnly) {
-        StoreButton(
-            stringResource(R.string.store_install_on_android),
-            { onInstallMode(StoreInstallMode.SYSTEM) },
-            Modifier.fillMaxWidth(),
-            accent = !importable,
-            outlined = importable,
-        )
     }
 }

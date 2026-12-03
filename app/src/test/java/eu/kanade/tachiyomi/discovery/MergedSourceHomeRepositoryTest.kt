@@ -307,4 +307,78 @@ class MergedSourceHomeRepositoryTest {
         }, { group })
         assertEquals(2L, merged.observe(group, SourceHomeRequest("recent")).last().data!!.items.single().source)
     }
+
+    @Test fun requestedSourceIsScopedAndStaleOrForgedChoicesAreRejected() = runBlocking {
+        var current = access
+        val calls = mutableListOf<Long>()
+        val merged = MergedSourceHomeRepository({ source ->
+            provider {
+                calls += source.id
+                flowOf(page(item(source.id, source.id)))
+            }
+        }, { current })
+        val selected = access.forProvider(second.key)
+        val request = SourceHomeRequest("popular")
+        val result = merged.observe(selected, request).last()
+        assertEquals(listOf(second.id), calls)
+        assertEquals(listOf(second.id), result.data!!.items.map { it.source })
+        assertEquals(second.key, selected.selectedProviderKey)
+
+        assertNull(merged.observe(access.copy(selectedProviderKey = second.key), request).last().data)
+        current = access.copy(
+            group = access.group!!.copy(providers = listOf(first)),
+            providers = listOf(SourceHomeAccess(first)),
+        )
+        assertNull(merged.observe(selected, request).last().data)
+        assertEquals(listOf(second.id), calls)
+        assertEquals(current, current.forHomeSelection(second.key))
+        assertNull(current.forProvider(second.key).group)
+        assertEquals(second.key, SourceHomeGroupAccess(loading = true).forHomeSelection(second.key).selectedProviderKey)
+    }
+
+    @Test fun singleAndAllSourcesKeepIndependentPagination() = runBlocking {
+        val calls = mutableListOf<Pair<Long, Int>>()
+        val merged = MergedSourceHomeRepository({ source ->
+            provider { request ->
+                calls += source.id to request.page
+                flowOf(page(item(source.id * 10 + request.page, source.id)))
+            }
+        }, { access })
+        val selected = access.forProvider(first.key)
+        val request = SourceHomeRequest("popular")
+        merged.observe(selected, request).last()
+        merged.observe(selected, request.copy(page = 2)).last()
+        assertEquals(listOf(first.id to 1), calls)
+
+        calls.clear()
+        merged.observe(access, request.copy(page = 2)).last()
+        assertEquals(setOf(first.id to 2, second.id to 2), calls.toSet())
+    }
+
+    @Test fun mixedRefreshRecoversTheFailedSourceWithoutBlockingItsHealthyPeer() = runBlocking {
+        var secondFails = true
+        val merged = MergedSourceHomeRepository({ source ->
+            provider {
+                flowOf(
+                    if (source == second && secondFails) {
+                        SectionState(loading = false, error = "Offline")
+                    } else {
+                        page(item(source.id, source.id))
+                    },
+                )
+            }
+        }, { access })
+        val request = SourceHomeRequest("popular")
+        val partial = merged.observe(access, request).last()
+        assertEquals(listOf(first.id), partial.data!!.items.map { it.source })
+        assertEquals("Due: Offline", partial.error)
+        val selected = merged.observe(access.forProvider(first.key), request).last()
+        assertEquals(listOf(first.id), selected.data!!.items.map { it.source })
+        assertNull(selected.error)
+
+        secondFails = false
+        val recovered = merged.observe(access, request, refresh = true).last()
+        assertEquals(listOf(first.id, second.id), recovered.data!!.items.map { it.source })
+        assertNull(recovered.error)
+    }
 }

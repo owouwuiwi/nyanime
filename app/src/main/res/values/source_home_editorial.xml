@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="source_home_editorial_archive">Catalogue</string>
+    <string name="source_home_editorial_play_episode">Play episode</string>
+    <string name="source_home_editorial_play_episode_title">Play episode of %1$s</string>
+    <string name="source_home_editorial_ranking">Rankings</string>
+    <string name="source_home_editorial_ranking_week">Week</string>
+    <string name="source_home_editorial_ranking_month">Month</string>
+    <string name="source_home_editorial_ranking_all">All time</string>
+</resources>

@@ -1,7 +1,6 @@
 package eu.kanade.tachiyomi.data.extensionstore
 
 import android.content.Context
-import android.content.Intent
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.extension.ExtensionExecutionTrust
 import eu.kanade.tachiyomi.data.imported.ApkCatalogueEntry
@@ -38,6 +37,8 @@ internal class ExtensionPackageInstaller(private val context: Context, private v
         catalogueConsent: String? = null,
         reviewedBridgeUpdate: ApkCatalogueEntry? = null,
         beforeActivation: () -> Unit = {},
+        androidAttemptId: String? = null,
+        beforeAndroidHandoff: () -> Unit = {},
         automatic: Boolean = false,
     ): Boolean = withContext(Dispatchers.IO) {
         check(!Injekt.get<BasePreferences>().downloadedOnly().get())
@@ -147,9 +148,10 @@ internal class ExtensionPackageInstaller(private val context: Context, private v
                     requireNotNull(previous)
                     require(staged.publisherSigners == previous.publisherSigners)
                     require(imported.trusted(candidate) && candidate in imported.entries.value)
+                }
+                beforeActivation()
+                if (reviewedBridgeUpdate != null || previous == null) {
                     imported.activateLocal(LocalApkImport(staged, previous))
-                } else if (previous == null) {
-                    imported.activateLocal(LocalApkImport(staged, null))
                 } else {
                     imported.activate(staged, previous, requireUnchanged = true)
                 }
@@ -215,12 +217,14 @@ internal class ExtensionPackageInstaller(private val context: Context, private v
                 check(file.setReadOnly())
                 beforeActivation()
                 withContext(Dispatchers.Main.immediate) {
+                    beforeAndroidHandoff()
                     context.startActivity(
-                        Intent(Intent.ACTION_VIEW).setDataAndType(
+                        StoreAndroidInstallActivity.createIntent(
+                            context,
                             file.getUriCompat(context),
-                            "application/vnd.android.package-archive",
-                        )
-                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION),
+                            entry.packageName,
+                            requireNotNull(androidAttemptId),
+                        ),
                     )
                 }
                 handedToAndroid = true

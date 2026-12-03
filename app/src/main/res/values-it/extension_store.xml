@@ -3,7 +3,7 @@
     <string name="store_title">Store</string>
     <string name="store_explore_tab">Esplora</string>
     <string name="store_catalogues_tab">Cataloghi</string>
-    <string name="store_from_file">Importa APK da file</string>
+    <string name="store_from_file">Importa un file APK</string>
     <string name="store_view">Vedi</string>
     <string name="store_view_extension">Vedi estensione</string>
     <string name="store_extensions_heading">Estensioni</string>
@@ -11,7 +11,7 @@
     <string name="store_updates_available">Aggiornamenti disponibili</string>
     <string name="store_your_catalogues">I tuoi cataloghi</string>
     <string name="store_tools">Strumenti</string>
-    <string name="store_add_to_nyanime">Importa in Nyanime</string>
+    <string name="store_add_to_nyanime">Aggiungi a Nyanime</string>
     <string name="store_install_on_android">Installa su Android</string>
     <string name="store_apk_requires_android">Questo APK verificato richiede l’installazione tramite Android per funzionare.</string>
     <string name="store_package_install_failed">Installazione non riuscita.</string>
@@ -139,4 +139,41 @@
         <item quantity="one">%d bridge associato</item>
         <item quantity="other">%d bridge associati</item>
     </plurals>
+    <string name="store_shelf_discover">Scopri</string>
+    <string name="store_shelf_owned">Le mie estensioni</string>
+    <string name="store_first_catalogue_title">Trova la tua prima estensione</string>
+    <string name="store_first_catalogue_description">Un catalogo raccoglie le estensioni che puoi aggiungere. Se hai già un APK, puoi importare direttamente il file.</string>
+    <string name="store_owned_empty_title">Non hai ancora estensioni</string>
+    <string name="store_owned_empty_description">Qui troverai le estensioni che hai aggiunto a Nyanime o installato su Android.</string>
+    <string name="store_catalogue_empty_description">I cataloghi configurati non mostrano estensioni per questa vista.</string>
+    <string name="store_needs_approval">Da approvare</string>
+    <string name="store_review_approval">Rivedi approvazione</string>
+    <string name="store_review_addition">Rivedi prima di aggiungere</string>
+    <string name="store_approve_add">Approva e aggiungi</string>
+    <string name="store_approve_enable">Approva e abilita</string>
+    <string name="store_approve_install_android">Approva e passa ad Android</string>
+    <string name="store_approve_code_notice">Le estensioni eseguono codice sul dispositivo. Approva solo gli editori di cui ti fidi.</string>
+    <string name="store_approval_origin">Da %1$s</string>
+    <string name="store_approval_no_origin">Nessun catalogo associato</string>
+    <string name="store_in_app_hint">L’estensione rimane disponibile dentro Nyanime.</string>
+    <string name="store_android_handoff_hint">Android aprirà la sua schermata per confermare l’installazione.</string>
+    <string name="store_system_only">Richiede l’installazione su Android</string>
+    <string name="store_confirm_in_android">Conferma su Android</string>
+    <string name="store_android_install_cancelled">Installazione su Android annullata.</string>
+    <string name="store_download_in_progress">Download in corso…</string>
+    <string name="store_changing_activation">Modifica dello stato in corso…</string>
+    <string name="store_open_source">Apri fonte</string>
+    <string name="store_ready_notice">%1$s è pronta</string>
+    <string name="store_included_bridges">Bridge inclusi</string>
+    <string name="store_show_signatures">Mostra impronte delle firme</string>
+    <string name="store_hide_signatures">Nascondi impronte delle firme</string>
+    <string name="store_related_install_failed">Installazione dei bridge non riuscita: %1$s.</string>
+    <string name="store_candidate_changed">Questa versione è cambiata o non è più disponibile. Rivedila prima di riprovare.</string>
+    <string name="store_approve">Approva</string>
+    <plurals name="store_pending_approvals">
+        <item quantity="one">%d estensione da approvare</item>
+        <item quantity="other">%d estensioni da approvare</item>
+    </plurals>
+    <string name="store_show_approval_details">Mostra dettagli tecnici</string>
+    <string name="store_hide_approval_details">Nascondi dettagli tecnici</string>
 </resources>

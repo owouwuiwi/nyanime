@@ -9,6 +9,28 @@ Le vecchie revisioni `rNNNN` restano riconosciute dal sistema OTA. Gli hash qui 
 identificano modifiche nel repository, non garantiscono che ogni commit sia stato
 distribuito come APK.
 
+## 3 dicembre 2026 — 0.86.0.0
+
+### Novità
+
+- La nuova Home mostra i contenuti delle fonti attive. Puoi scegliere una sola fonte oppure vederle insieme e sfogliare uscite, classifiche e raccolte quando sono disponibili.
+- In Home Manga, «In primo piano» riunisce i titoli consigliati e i capitoli di tendenza. Puoi aprire la scheda del manga o leggere il capitolo indicato quando la fonte lo rende disponibile. «Mostra tutti» compare sotto il carosello.
+- Dalla Home Manga puoi aprire l’Archivio e usare i filtri della fonte. Le raccolte si caricano quando le selezioni e, tornando dall’Archivio, ritrovi la categoria e la fonte che avevi scelto.
+- Lo Store riunisce Scopri, Le mie estensioni e Cataloghi. Puoi verificare un link prima di aggiungerlo, scegliere come approvare le estensioni e vedere quando Android richiede una conferma per installarle.
+
+### Interfaccia
+
+- Altro torna alla lista precedente, con accesso diretto a Store, Cronologia, Download e Impostazioni.
+
+### Compatibilità
+
+- I bridge compatibili possono aggiungere raccolte, periodi di classifica e altre sezioni alla Home. Le estensioni già installate continuano a usare le sezioni che supportano.
+
+### Correzioni
+
+- Quando apri la scheda di un anime o di un manga, la copertina e gli episodi o i capitoli già caricati restano visibili mentre i dati si aggiornano.
+- Le licenze open source caricano il singolo testo completo dagli asset offline. Mandare l’app in background mentre consulti una licenza lunga non provoca più la chiusura dovuta al salvataggio del testo.
+
 ## 2 dicembre 2026 — 0.85.1.10
 
 ### Interfaccia

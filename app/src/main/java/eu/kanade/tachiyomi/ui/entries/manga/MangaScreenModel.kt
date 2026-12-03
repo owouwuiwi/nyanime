@@ -303,11 +303,9 @@ class MangaScreenModel(
                 setMangaDefaultChapterFlags.await(manga)
             }
 
-            val needRefreshInfo = !manga.initialized
             val availableScanlators = getAvailableScanlators.await(mangaId)
             val excludedScanlators = getExcludedScanlators.await(mangaId)
             val includedScanlators = getExcludedScanlators.awaitIncluded(mangaId)
-            val needRefreshChapter = chapters.isEmpty() && availableScanlators.isEmpty()
 
             // Show what we have earlier
             mutableState.update {
@@ -320,7 +318,6 @@ class MangaScreenModel(
                     availableScanlators = availableScanlators,
                     excludedScanlators = excludedScanlators,
                     includedScanlators = includedScanlators,
-                    isRefreshingData = needRefreshInfo || needRefreshChapter,
                     dialog = null,
                 )
             }
@@ -368,15 +365,15 @@ class MangaScreenModel(
     }
 
     private suspend fun loadEntryContent(force: Boolean = false, manualFetch: Boolean = false) = detailRefreshLock.withLock {
-        updateSuccessState { it.copy(isRefreshingData = true, contentStatus = EntryContentStatus.Loading) }
+        // Opening a cached entry leaves it visible. An empty list already has its own loading indicator.
+        if (manualFetch) {
+            updateSuccessState { it.copy(isRefreshingData = it.hasContent, contentStatus = EntryContentStatus.Loading) }
+        }
         try {
             val result = withIOContext { refreshOpenedDetails(force, manualFetch) }
-            updateSuccessState { it.copy(contentStatus = result) }
-            if (result == EntryContentStatus.Ready || result == EntryContentStatus.Empty) {
-                contentRevision.update { it + 1 }
-            }
+            updateSuccessState { it.copy(contentStatus = result, isRefreshingData = false) }
         } finally {
-            updateSuccessState { it.copy(isRefreshingData = false) }
+            if (successState?.isRefreshingData == true) updateSuccessState { it.copy(isRefreshingData = false) }
         }
     }
 
@@ -415,7 +412,12 @@ class MangaScreenModel(
                     fetchUpdateFromSource(
                         manualFetch = manualFetch,
                         showErrors = manualFetch && state.hasContent,
-                    )
+                    ).also { result ->
+                        if (result == EntryContentStatus.Ready || result == EntryContentStatus.Empty) {
+                            // Reopen the query only after a source write, never on a freshness-cache hit.
+                            contentRevision.update { it + 1 }
+                        }
+                    }
                 }
             } catch (_: it.lorelore.nyanime.sources.SourceReplacedException) {
                 kotlinx.coroutines.yield()

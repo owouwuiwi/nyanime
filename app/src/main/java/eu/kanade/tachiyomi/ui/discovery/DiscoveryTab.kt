@@ -40,6 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import eu.kanade.domain.ui.UiPreferences
@@ -51,6 +52,7 @@ import eu.kanade.presentation.navigation.TabOptions
 import eu.kanade.presentation.discovery.CatalogRow
 import eu.kanade.presentation.discovery.ContinueWatchingRow
 import eu.kanade.presentation.discovery.DiscoveryHomeHeader
+import eu.kanade.presentation.discovery.EditorialHomeHeroSkeleton
 import eu.kanade.presentation.discovery.FeaturedCarousel
 import eu.kanade.presentation.discovery.HomeCategories
 import eu.kanade.presentation.discovery.HomeCategoryTransition
@@ -70,7 +72,9 @@ import eu.kanade.presentation.discovery.awaitingContent
 import eu.kanade.presentation.discovery.displayTitle
 import eu.kanade.presentation.discovery.homeContinuitySource
 import eu.kanade.presentation.motion.appMotionEnabled
+import eu.kanade.presentation.theme.LocalNyanimeStyle
 import eu.kanade.presentation.util.Tab
+import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.discovery.ContinueWatchingRefresher
 import eu.kanade.tachiyomi.data.discovery.MangaHomeCategories
 import eu.kanade.tachiyomi.ui.browse.anime.source.browse.BrowseAnimeSourceScreen
@@ -128,7 +132,7 @@ data object DiscoveryTab : Tab {
                     restore = DiscoveryHomeAvailability::restoreSelection,
                 ),
             ) {
-                mutableStateOf<String?>(null)
+                mutableStateOf(model.restoreCategory())
             }
         val news = requireNotNull(eu.kanade.tachiyomi.ui.news.LocalNewsModel.current)
         val titles = SupplementalHomeTitles(
@@ -165,9 +169,11 @@ data object DiscoveryTab : Tab {
             } else {
                 availability.selectedHome(effectiveSelection)
             }
-        val cycleCategory = {
-            selected = HomeCategories.next(effectiveSelection, choices)
+        val selectCategory: (String?) -> Unit = { id ->
+            selected = id
+            model.rememberCategory(id)
         }
+        val cycleCategory = { selectCategory(HomeCategories.next(effectiveSelection, choices)) }
         val savedState = rememberSaveableStateHolder()
         val page =
             rememberHomePage(
@@ -205,7 +211,7 @@ data object DiscoveryTab : Tab {
                             homeKey
                         },
                         homes = headerHomes,
-                        onSelect = { selected = it },
+                        onSelect = selectCategory,
                         onBack =
                         if (navigator.lastItem == DiscoveryTab) ({ navigator.pop() }) else null,
                         onSearch = header.onSearch,
@@ -381,7 +387,13 @@ data object DiscoveryTab : Tab {
                         val featured = state.catalog[CatalogFeed.TRENDING] ?: SectionState()
                         HomeLoadingTransition(
                             loading = featured.awaitingContent,
-                            placeholder = { HomeHeroSkeleton(withBrowseAction = false) },
+                            placeholder = {
+                                if (LocalNyanimeStyle.current) {
+                                    EditorialHomeHeroSkeleton()
+                                } else {
+                                    HomeHeroSkeleton(withBrowseAction = false)
+                                }
+                            },
                         ) {
                             FeaturedCarousel(
                                 featured.data?.items.orEmpty(),
@@ -522,7 +534,13 @@ data object DiscoveryTab : Tab {
                         }
                     }
                     item(key = "source-picker") {
-                        SectionHeader("Dalle tue fonti")
+                        if (selected != null && !state.offline) {
+                            SectionHeader(stringResource(R.string.home_editorial_source_archive)) {
+                                navigator.push(BrowseAnimeSourceScreen(selected.id, GetRemoteAnime.QUERY_POPULAR))
+                            }
+                        } else {
+                            SectionHeader("Dalle tue fonti")
+                        }
                         Column {
                             TextButton(
                                 onClick = { sourceMenu = true },

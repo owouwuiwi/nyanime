@@ -489,10 +489,6 @@ class AnimeScreenModel(
                 setAnimeDefaultSeasonFlags.await(anime)
             }
 
-            val needRefreshInfo = !anime.initialized
-            val needRefreshEpisode = episodes.isEmpty() && anime.fetchType == FetchType.Episodes
-            val needRefreshSeason = seasons.isEmpty() && anime.fetchType == FetchType.Seasons
-
             // Show what we have earlier
             mutableState.update {
                 State.Success(
@@ -502,7 +498,6 @@ class AnimeScreenModel(
                     episodes = episodes,
                     seasons = seasons,
                     downloadCounts = downloadCounts(anime, seasons),
-                    isRefreshingData = needRefreshInfo || needRefreshEpisode || needRefreshSeason,
                     dialog = null,
                 )
             }
@@ -526,17 +521,18 @@ class AnimeScreenModel(
     }
 
     private suspend fun loadEntryContent(force: Boolean = false, manualFetch: Boolean = false) = detailRefreshLock.withLock {
-        updateSuccessState { it.copy(isRefreshingData = true, contentStatus = EntryContentStatus.Loading) }
+        // Opening a cached entry leaves it visible. An empty list already has its own loading indicator.
+        if (manualFetch) {
+            updateSuccessState { it.copy(isRefreshingData = it.hasContent, contentStatus = EntryContentStatus.Loading) }
+        }
         try {
             val result = withIOContext { refreshOpenedDetails(force, manualFetch) }
-            updateSuccessState { it.copy(contentStatus = result) }
+            updateSuccessState { it.copy(contentStatus = result, isRefreshingData = false) }
             if (result == EntryContentStatus.Ready || result == EntryContentStatus.Empty) {
-                // Reopen the query after commit so an in-flight snapshot cannot mask the new rows.
-                contentRevision.update { it + 1 }
                 syncRelatedAnime(forceRefresh = manualFetch)
             }
         } finally {
-            updateSuccessState { it.copy(isRefreshingData = false) }
+            if (successState?.isRefreshingData == true) updateSuccessState { it.copy(isRefreshingData = false) }
         }
     }
 
@@ -571,7 +567,12 @@ class AnimeScreenModel(
                     fetchAllFromSource(
                         manualFetch = manualFetch,
                         showErrors = manualFetch && state.hasContent,
-                    )
+                    ).also { result ->
+                        if (result == EntryContentStatus.Ready || result == EntryContentStatus.Empty) {
+                            // Reopen the query only after a source write, never on a freshness-cache hit.
+                            contentRevision.update { it + 1 }
+                        }
+                    }
                 }
             } catch (_: it.lorelore.nyanime.sources.SourceReplacedException) {
                 kotlinx.coroutines.yield()

@@ -250,11 +250,19 @@ class ImportedApkRepository private constructor(private val context: Context) {
         notifyChanged(record)
     }
 
-    suspend fun trustPackage(packageName: String) {
-        val previous = installed.value.firstOrNull { it.manifest.packageName == packageName } ?: return
+    suspend fun trustPackage(packageName: String, reviewed: ImportedApkRecord? = null): Unit = withContext(Dispatchers.IO) {
+        val selected = installed.value.firstOrNull { it.manifest.packageName == packageName }
+        check(reviewed == null || selected == reviewed) { "Extension changed after approval review" }
+        if (selected == null) return@withContext
+        val stored = storage.record(packageName)
+        check(selected.isShared || stored?.copy(trusted = selected.trusted) == selected) {
+            "Extension changed after approval review"
+        }
         activateVerified(
-            previous.copy(trusted = true, catalogueConsent = null),
-            storage.record(packageName),
+            selected.copy(trusted = true, catalogueConsent = null, enabled = true),
+            stored,
+            preserveEnabled = false,
+            requireUnchanged = true,
             approveConsent = true,
         )
     }
@@ -627,6 +635,12 @@ class ImportedApkRepository private constructor(private val context: Context) {
                 eu.kanade.tachiyomi.extension.ExtensionPackageArchive.FLAGS,
             )
         }.getOrNull()
+        if (approveConsent && record.isShared) {
+            val source = checkNotNull(system?.applicationInfo?.sourceDir)
+            check(eu.kanade.tachiyomi.extension.ExtensionPackageArchive.sha256(File(source)) == record.sha256) {
+                "Android extension changed after approval review"
+            }
+        }
         system?.let { info ->
             val metadata = eu.kanade.tachiyomi.extension.ExtensionPackageInspector.inspect(info) { 0 }
             require(

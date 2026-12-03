@@ -1,0 +1,255 @@
+package eu.kanade.presentation.discovery.manga
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowForward
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import eu.kanade.presentation.privacy.nsfwPrivacy
+import eu.kanade.tachiyomi.R
+import eu.kanade.tachiyomi.data.discovery.MangaHomeChapter
+import eu.kanade.tachiyomi.data.discovery.MangaHomeItem
+import it.lorelore.nyanime.presentation.design.components.ActivityIndicator
+import tachiyomi.domain.discovery.SourceHomeSection
+import tachiyomi.domain.discovery.SourceHomeSectionRole
+import tachiyomi.domain.entries.manga.model.Manga
+import androidx.compose.ui.res.stringResource as androidStringResource
+
+internal data class MangaEditorialGroup(
+    val key: String,
+    val variants: List<SourceHomeSection>,
+) {
+    val role get() = variants.first().editorialRole
+    val title get() = variants.first().group?.title?.takeIf { variants.size > 1 } ?: variants.first().title
+}
+
+internal fun mangaEditorialGroups(sections: List<SourceHomeSection>): List<MangaEditorialGroup> =
+    sections.groupBy { section ->
+        section.group?.let { "group:${section.editorialRole.name}:${it.id}" } ?: "section:${section.id}"
+    }.map { (key, sections) ->
+        MangaEditorialGroup(key, sections)
+    }.sortedBy { it.role.ordinal }
+
+@Composable
+internal fun MangaEditorialUpdateCard(
+    item: MangaHomeItem,
+    sourceLabel: String,
+    opening: String?,
+    onTitle: (Manga) -> Unit,
+    onChapter: (MangaHomeChapter) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        modifier = modifier.fillMaxWidth().nsfwPrivacy(item.manga),
+        shape = RoundedCornerShape(24.dp),
+        color = colors.surfaceContainerLow,
+    ) {
+        Column(Modifier.padding(10.dp)) {
+            val openTitle = { onTitle(item.manga) }
+            Surface(
+                onClick = openTitle,
+                shape = RoundedCornerShape(16.dp),
+                color = colors.surfaceContainerLow,
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Artwork(
+                        item.manga.copy(favorite = false),
+                        null,
+                        Modifier.width(64.dp),
+                    )
+                    Column(
+                        Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(
+                            item.manga.title,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (sourceLabel.isNotBlank()) {
+                            Text(
+                                sourceLabel,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = colors.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                    Icon(
+                        Icons.AutoMirrored.Outlined.ArrowForward,
+                        contentDescription = null,
+                        tint = colors.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+            if (item.sourceVariants.isNotEmpty()) {
+                MangaSourceAction(
+                    item,
+                    modifier = Modifier.padding(start = 4.dp, top = 4.dp, bottom = 4.dp),
+                    onOpen = onTitle,
+                )
+            }
+            item.presentation?.chapters.orEmpty().distinctBy { it.url }.take(3).forEach { chapter ->
+                HorizontalDivider(Modifier.padding(horizontal = 8.dp), color = colors.outlineVariant)
+                MangaEditorialChapter(chapter, opening, onClick = { onChapter(chapter) })
+            }
+        }
+    }
+}
+
+@Composable
+private fun MangaEditorialChapter(chapter: MangaHomeChapter, opening: String?, onClick: () -> Unit) {
+    val pending = opening == chapter.url
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        onClick = onClick,
+        enabled = opening == null,
+        shape = RoundedCornerShape(12.dp),
+        color = colors.surfaceContainerLow,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            Modifier.heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 7.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    chapter.label,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                val detail = when {
+                    pending -> androidStringResource(R.string.reading_home_opening)
+                    chapter.isNew -> listOfNotNull(
+                        androidStringResource(R.string.reading_home_new),
+                        chapter.date?.takeIf { it.isNotBlank() },
+                    ).joinToString(" · ")
+                    else -> chapter.date
+                }
+                if (!detail.isNullOrBlank()) {
+                    Text(
+                        detail,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (chapter.isNew && !pending) colors.primary else colors.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            if (pending) {
+                ActivityIndicator(Modifier.size(18.dp))
+            } else {
+                Icon(
+                    Icons.AutoMirrored.Outlined.ArrowForward,
+                    contentDescription = null,
+                    tint = colors.onSurfaceVariant,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun MangaEditorialShelfCard(
+    item: MangaHomeItem,
+    onTitle: (Manga) -> Unit,
+    modifier: Modifier = Modifier,
+    ranking: Boolean = false,
+    sourceLabel: String = "",
+) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        onClick = { onTitle(item.manga) },
+        modifier = modifier.nsfwPrivacy(item.manga),
+        shape = RoundedCornerShape(18.dp),
+        color = colors.surfaceContainerLow,
+    ) {
+        Column {
+            Box {
+                Artwork(item.manga.copy(favorite = false), null, Modifier.fillMaxWidth())
+                item.presentation?.rank?.let { rank ->
+                    Surface(
+                        color = colors.primaryContainer,
+                        contentColor = colors.onPrimaryContainer,
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.align(Alignment.TopStart).padding(8.dp),
+                    ) {
+                        Text(
+                            androidStringResource(R.string.manga_editorial_rank, rank),
+                            Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                }
+            }
+            Column(
+                Modifier.padding(start = 10.dp, end = 10.dp, top = 10.dp, bottom = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    item.manga.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                val metadata = item.presentation?.let {
+                    if (ranking) {
+                        it.details.firstOrNull() ?: it.badges.firstOrNull()
+                    } else {
+                        it.badges.firstOrNull() ?: it.details.firstOrNull()
+                    }
+                }
+                if (!metadata.isNullOrEmpty()) {
+                    Text(
+                        metadata,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                if (ranking && sourceLabel.isNotBlank()) {
+                    Text(
+                        sourceLabel,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+    }
+}

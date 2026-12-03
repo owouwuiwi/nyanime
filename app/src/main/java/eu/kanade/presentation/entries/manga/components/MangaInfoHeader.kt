@@ -72,18 +72,19 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
-import coil3.request.ImageRequest
-import coil3.request.crossfade
 import eu.kanade.presentation.components.DropdownMenu
 import eu.kanade.presentation.components.releases.ReleaseFollowAction
 import eu.kanade.presentation.entries.components.AnimetailTitleHeader
 import eu.kanade.presentation.entries.components.EntryActionButton
 import eu.kanade.presentation.entries.components.DotSeparatorText
 import eu.kanade.presentation.entries.components.ItemCover
+import eu.kanade.presentation.entries.components.rememberEntryCoverRequest
+import eu.kanade.presentation.privacy.nsfwPrivacy
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.util.system.copyToClipboard
 import tachiyomi.domain.entries.manga.model.Manga
+import tachiyomi.domain.entries.manga.model.asMangaCover
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.DISABLED_ALPHA
 import tachiyomi.presentation.core.components.material.padding
@@ -109,17 +110,15 @@ fun MangaInfoBox(
     doSearch: (query: String, global: Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Box(modifier = modifier) {
+    Box(modifier = modifier.nsfwPrivacy(manga)) {
         // Backdrop
         val backdropGradientColors = listOf(
             Color.Transparent,
             MaterialTheme.colorScheme.background,
         )
+        val cover = manga.asMangaCover()
         AsyncImage(
-            model = ImageRequest.Builder(LocalContext.current)
-                .data(manga)
-                .crossfade(true)
-                .build(),
+            model = rememberEntryCoverRequest(cover),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier
@@ -137,7 +136,7 @@ fun MangaInfoBox(
         // Manga & source info
         CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
             if (animetailLayout) {
-                AnimetailTitleHeader(manga, isTabletUi, appBarPadding, onCoverClick) { textAlign ->
+                AnimetailTitleHeader(cover, isTabletUi, appBarPadding, onCoverClick) { textAlign ->
                     MangaContentInfo(
                         title = manga.title,
                         status = manga.status,
@@ -360,10 +359,7 @@ private fun MangaAndSourceTitlesLarge(
     ) {
         ItemCover.Book(
             modifier = Modifier.fillMaxWidth(0.65f),
-            data = ImageRequest.Builder(LocalContext.current)
-                .data(manga)
-                .crossfade(true)
-                .build(),
+            data = rememberEntryCoverRequest(manga.asMangaCover()),
             contentDescription = stringResource(MR.strings.manga_cover),
             onClick = onCoverClick,
         )
@@ -399,10 +395,7 @@ private fun MangaAndSourceTitlesSmall(
             modifier = Modifier
                 .sizeIn(maxWidth = 100.dp)
                 .align(Alignment.Top),
-            data = ImageRequest.Builder(LocalContext.current)
-                .data(manga)
-                .crossfade(true)
-                .build(),
+            data = rememberEntryCoverRequest(manga.asMangaCover()),
             contentDescription = stringResource(MR.strings.manga_cover),
             onClick = onCoverClick,
         )

@@ -17,6 +17,7 @@ object ExtensionHomeFilters {
             it.group?.let { group -> SourceHomeSectionGroup(group.id, group.title, group.tab) },
             it.dateFilter?.takeIf { label -> textFilter(filters, label) != null },
             it.moreFilters?.let { values -> manifest.defaults + values },
+            role = it.role,
         )
     }.filter { supports(filters, it) }
 

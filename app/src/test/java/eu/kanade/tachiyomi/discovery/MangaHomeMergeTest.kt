@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.discovery
 
 import eu.kanade.tachiyomi.data.discovery.MangaHomeItem
+import eu.kanade.tachiyomi.data.discovery.MangaHomeChapter
 import eu.kanade.tachiyomi.data.discovery.MangaHomeMerge
 import eu.kanade.tachiyomi.data.discovery.MangaHomePage
 import eu.kanade.tachiyomi.data.discovery.MangaHomePresentation
@@ -48,6 +49,35 @@ class MangaHomeMergeTest {
         )
 
         assertEquals(2, result.items.size)
+    }
+
+    @Test
+    fun `chapter events keep their owners across sources and paging even when work identity matches`() {
+        val first = item(1, "Same work", mapOf("anilist" to 41))
+        val second = item(2, "Same work", mapOf("anilist" to 41))
+        fun event(item: MangaHomeItem, url: String) = item.copy(
+            presentation = item.presentation!!.copy(
+                id = "release",
+                chapters = listOf(MangaHomeChapter(url, url)),
+            ),
+        )
+        val english = event(first, "/read/31")
+        val italian = event(second, "/leggi/29")
+        val initial = MangaHomeMerge.merge(
+            listOf(MangaHomePage(listOf(english), true), MangaHomePage(listOf(italian), false)),
+            preferredSource = 2,
+            preserveChapterEvents = true,
+        )
+        val repeated = MangaHomeMerge.merge(
+            listOf(initial, MangaHomePage(listOf(english, italian), false)),
+            preferredSource = 2,
+            preserveChapterEvents = true,
+        )
+        assertEquals(
+            listOf(1L to "/read/31", 2L to "/leggi/29"),
+            repeated.items.map { it.manga.source to it.presentation!!.chapters.single().url },
+        )
+        assertEquals(initial.items.map { it.key }, repeated.items.map { it.key })
     }
 
     private fun item(source: Long, title: String, ids: Map<String, Long>) = MangaHomeItem(

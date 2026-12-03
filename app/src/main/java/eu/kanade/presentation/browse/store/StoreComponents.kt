@@ -45,6 +45,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SecondaryTabRow
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -78,7 +80,7 @@ import eu.kanade.tachiyomi.data.extensionstore.StoreActivation
 import eu.kanade.tachiyomi.data.extensionstore.StoreEntry
 import eu.kanade.tachiyomi.data.extensionstore.StoreMedium
 import eu.kanade.tachiyomi.data.extensionstore.StoreBridge
-import eu.kanade.tachiyomi.extension.InstallStep
+import eu.kanade.tachiyomi.data.extensionstore.StoreShelf
 import eu.kanade.tachiyomi.ui.home.LocalFloatingNavigationInset
 import it.lorelore.nyanime.presentation.design.components.ActivityIndicator
 import it.lorelore.nyanime.presentation.design.components.CenteredActivityIndicator
@@ -231,20 +233,40 @@ internal fun StoreActivationFilters(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun StoreShelves(shelf: StoreShelf, onShelf: (StoreShelf) -> Unit) {
+    SecondaryTabRow(selectedTabIndex = if (shelf == StoreShelf.DISCOVER) 0 else 1) {
+        Tab(
+            selected = shelf == StoreShelf.DISCOVER,
+            onClick = { onShelf(StoreShelf.DISCOVER) },
+            text = { Text(stringResource(R.string.store_shelf_discover)) },
+        )
+        Tab(
+            selected = shelf == StoreShelf.OWNED,
+            onClick = { onShelf(StoreShelf.OWNED) },
+            text = { Text(stringResource(R.string.store_shelf_owned)) },
+        )
+    }
+}
+
 @Composable
 internal fun StoreList(
     entries: List<StoreEntry>,
     bridges: Map<String, List<StoreBridge>>,
-    steps: Map<String, InstallStep>,
+    shelf: StoreShelf,
+    hasCatalogues: Boolean?,
+    entryUi: (StoreEntry) -> StoreEntryUi,
     loading: Boolean,
     failed: Boolean,
-    changing: Set<String>,
     onInfo: (StoreEntry) -> Unit,
     onAction: (StoreEntry) -> Unit,
     onCancel: (StoreEntry) -> Unit,
     onRetry: () -> Unit,
     onClear: () -> Unit,
-    onCatalogues: () -> Unit,
+    onAddCatalogue: () -> Unit,
+    onImport: () -> Unit,
+    onDiscover: () -> Unit,
     onUpdateAll: () -> Unit,
     hasFilters: Boolean,
     modifier: Modifier = Modifier,
@@ -255,8 +277,13 @@ internal fun StoreList(
     val locale = LocalConfiguration.current.locales[0]
     val multilingual = stringResource(R.string.store_language_multi)
     val unspecified = stringResource(R.string.store_language_unspecified)
-    val updates = remember(entries) { entries.filter { it.installed && it.action == StoreAction.UPDATE } }
-    val installed = remember(entries) { entries.filter { it.installed && it.action != StoreAction.UPDATE } }
+    val approval = remember(entries) { entries.filter { it.action == StoreAction.TRUST || it.requiresBridgeScopeReview } }
+    val updates = remember(entries) {
+        entries.filter { it.installed && it.action == StoreAction.UPDATE && !it.requiresBridgeScopeReview }
+    }
+    val installed = remember(entries) {
+        entries.filter { it.installed && it.action !in setOf(StoreAction.UPDATE, StoreAction.TRUST) }
+    }
     val availableBridges = remember(entries) { entries.filter { !it.installed && it.privateOnly } }
     val available = remember(entries, locale, multilingual, unspecified) {
         val collation = Collator.getInstance(locale)
@@ -279,13 +306,8 @@ internal fun StoreList(
     }
     val row: @Composable (StoreEntry) -> Unit = { entry ->
         StoreCatalogueRow(
-            entry,
-            bridges[entry.id].orEmpty(),
-            steps[entry.packageName],
-            entry.packageName in changing,
-            onInfo,
-            onAction,
-            onCancel,
+            entryUi(entry), bridges[entry.id].orEmpty(),
+            onInfo = { onInfo(entry) }, onAction = { onAction(entry) }, onCancel = { onCancel(entry) },
         )
     }
     LaunchedEffect(filterKey) { state.requestScrollToItem(0) }
@@ -294,12 +316,21 @@ internal fun StoreList(
         state = state,
         contentPadding = PaddingValues(bottom = LocalFloatingNavigationInset.current + 16.dp),
     ) {
+        val firstCatalogue = shelf == StoreShelf.DISCOVER && hasCatalogues == false
+        if (firstCatalogue) {
+            item(key = "first-catalogue") {
+                StoreEmptyCard(
+                    R.string.store_first_catalogue_title, R.string.store_first_catalogue_description,
+                    R.string.extensions_catalogue_add, onAddCatalogue, R.string.store_from_file, onImport,
+                )
+            }
+        }
         if (loading && entries.isNotEmpty()) {
             item(key = "refreshing") {
                 CenteredActivityIndicator(Modifier.fillMaxWidth(), color = c.accent)
             }
         }
-        if (failed) {
+        if (failed && !firstCatalogue) {
             item(key = "error") {
                 Row(
                     Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp),
@@ -314,6 +345,10 @@ internal fun StoreList(
                     TextButton(onClick = onRetry) { Text(stringResource(R.string.store_retry)) }
                 }
             }
+        }
+        if (approval.isNotEmpty()) {
+            item(key = "approval-heading") { StoreListHeading(stringResource(R.string.store_needs_approval)) }
+            items(approval, key = StoreEntry::id, contentType = { "extension" }) { row(it) }
         }
         if (updates.isNotEmpty()) {
             item(key = "updates-heading") {
@@ -338,31 +373,52 @@ internal fun StoreList(
             item(key = "bridges-heading") { StoreListHeading(stringResource(R.string.store_related_layers)) }
             items(availableBridges, key = StoreEntry::id, contentType = { "extension" }) { row(it) }
         }
-        if (entries.isEmpty()) {
+        if (entries.isEmpty() && !firstCatalogue) {
             item(key = "empty") {
-                Column(
-                    Modifier.fillMaxWidth().padding(24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    if (loading) {
-                        ActivityIndicator()
-                    } else {
-                        Text(
-                            stringResource(if (hasFilters) R.string.store_no_results else R.string.store_empty),
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                        Text(
-                            stringResource(if (hasFilters) R.string.store_empty_description else R.string.store_no_catalogue),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = c.muted,
-                            textAlign = TextAlign.Center,
-                        )
-                        TextButton(onClick = if (hasFilters) onClear else onCatalogues) {
-                            Text(stringResource(if (hasFilters) R.string.store_clear_filters else R.string.store_catalogues))
-                        }
-                    }
+                when {
+                    loading || hasCatalogues == null ->
+                        CenteredActivityIndicator(Modifier.fillMaxWidth().padding(24.dp), color = c.accent)
+                    hasFilters -> StoreEmptyCard(
+                        R.string.store_no_results, R.string.store_empty_description,
+                        R.string.store_clear_filters, onClear,
+                    )
+                    shelf == StoreShelf.OWNED -> StoreEmptyCard(
+                        R.string.store_owned_empty_title, R.string.store_owned_empty_description,
+                        R.string.store_shelf_discover, onDiscover,
+                    )
+                    failed -> Unit
+                    else -> StoreEmptyCard(
+                        R.string.store_empty, R.string.store_catalogue_empty_description,
+                        R.string.store_refresh, onRetry,
+                    )
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StoreEmptyCard(
+    title: Int,
+    description: Int,
+    action: Int,
+    onAction: () -> Unit,
+    secondary: Int? = null,
+    onSecondary: (() -> Unit)? = null,
+) {
+    val colors = LocalStoreColors.current
+    Surface(
+        modifier = Modifier.fillMaxWidth().padding(16.dp),
+        shape = MaterialTheme.shapes.extraLarge,
+        color = colors.surface,
+        border = BorderStroke(1.dp, colors.line),
+    ) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(stringResource(title), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+            Text(stringResource(description), color = colors.muted, style = MaterialTheme.typography.bodyMedium)
+            StoreButton(stringResource(action), onAction, Modifier.fillMaxWidth(), accent = true)
+            if (secondary != null && onSecondary != null) {
+                TextButton(onClick = onSecondary, modifier = Modifier.fillMaxWidth()) { Text(stringResource(secondary)) }
             }
         }
     }
@@ -406,45 +462,18 @@ internal fun StoreBadge(text: String, color: Color, background: Color) {
 
 @Composable
 internal fun EntryButton(
-    entry: StoreEntry,
-    step: InstallStep?,
+    ui: StoreEntryUi,
     modifier: Modifier,
-    onAction: (StoreEntry) -> Unit,
-    onCancel: (StoreEntry) -> Unit,
-    changing: Boolean = false,
+    onAction: () -> Unit,
+    onCancel: () -> Unit,
 ) {
-    val downloading = step == InstallStep.Pending || step == InstallStep.Downloading
-    val installing = step == InstallStep.Installing
-    val label =
-        when {
-            !entry.addonHostCompatible &&
-                entry.action in setOf(
-                    StoreAction.INSTALL,
-                    StoreAction.UPDATE,
-                ) -> R.string.addon_host_unavailable
-            downloading -> R.string.store_cancel_download
-            installing -> R.string.store_installing
-            entry.requiresBridgeScopeReview -> R.string.store_bridge_scope_review
-            step == InstallStep.Error -> R.string.store_retry
-            entry.importedRecord != null && !entry.enabled -> R.string.store_activate
-            else -> entry.action.label()
-        }
     StoreButton(
-        stringResource(label),
-        { if (downloading) onCancel(entry) else onAction(entry) },
+        stringResource(ui.actionLabel),
+        if (ui.downloading) onCancel else onAction,
         modifier,
-        accent = !entry.installed || !entry.enabled || step == InstallStep.Error,
-        outlined = entry.installed && entry.enabled && !downloading,
-        enabled = !installing &&
-            !changing &&
-            (
-                entry.addonHostCompatible ||
-                    entry.action !in setOf(
-                        StoreAction.INSTALL,
-                        StoreAction.UPDATE,
-                    ) ||
-                    downloading
-                ),
+        accent = !ui.entry.installed || ui.needsApproval || !ui.entry.enabled || ui.failed,
+        outlined = ui.entry.installed && ui.entry.enabled && !ui.downloading && !ui.needsApproval,
+        enabled = ui.actionEnabled,
     )
 }
 
@@ -556,13 +585,4 @@ internal fun StoreMedium.icon(): ImageVector =
         StoreMedium.NOVEL -> Icons.AutoMirrored.Outlined.MenuBook
         StoreMedium.GUIDE -> Icons.Outlined.MenuBook
         StoreMedium.ADDON -> Icons.Outlined.Extension
-    }
-
-internal fun StoreAction.label() =
-    when (this) {
-        StoreAction.INSTALL -> R.string.store_install
-        StoreAction.OPEN -> R.string.store_open
-        StoreAction.UPDATE -> R.string.store_update
-        StoreAction.TRUST -> R.string.store_trust
-        StoreAction.MANAGE -> R.string.store_manage
     }

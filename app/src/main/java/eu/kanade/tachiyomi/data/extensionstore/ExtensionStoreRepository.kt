@@ -1,13 +1,19 @@
 package eu.kanade.tachiyomi.data.extensionstore
 
 import android.content.Context
+import android.content.pm.PackageInfo
+import androidx.core.content.pm.PackageInfoCompat
 import eu.kanade.domain.base.BasePreferences
+import eu.kanade.domain.extension.ExtensionExecutionTrust
 import eu.kanade.tachiyomi.data.addon.ImportedAddonRuntime
 import eu.kanade.tachiyomi.data.news.NewsRepository
 import eu.kanade.tachiyomi.data.imported.ApkCatalogueEntry
 import eu.kanade.tachiyomi.data.imported.ExtensionUsageSessions
 import eu.kanade.tachiyomi.data.imported.ApkRevisionPolicy
 import eu.kanade.tachiyomi.data.imported.ImportedApkUpdateSchedule
+import eu.kanade.tachiyomi.extension.ExtensionPackageArchive
+import eu.kanade.tachiyomi.extension.ExtensionPackageConsent
+import eu.kanade.tachiyomi.extension.ExtensionPackageInspector
 import eu.kanade.tachiyomi.extension.InstallStep
 import eu.kanade.tachiyomi.extension.anime.AnimeExtensionManager
 import eu.kanade.tachiyomi.extension.anime.model.AnimeExtension
@@ -21,6 +27,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
@@ -38,6 +46,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
+import java.io.File
+import java.util.UUID
 
 /** Application lifetime: changing screens cannot cancel extension downloads. */
 class ExtensionStoreRepository private constructor(private val context: Context) {
@@ -50,22 +60,20 @@ class ExtensionStoreRepository private constructor(private val context: Context)
     private val operations = StoreInstallCoordinator(scope)
     private val status = ExtensionInstallStatusStore(context)
     internal val androidRequired = status.androidRequired
-    internal fun lastInstallMode(packageName: String): StoreInstallMode? = status.expectedMode(packageName)
+    internal val installOutcomes = status.outcomes
     private val mutableSteps = MutableStateFlow(status.read())
     val steps = mutableSteps.asStateFlow()
     private val mutableProgress = MutableStateFlow<Map<String, Float?>>(emptyMap())
     val progress = mutableProgress.asStateFlow()
     private val packageInstaller = ExtensionPackageInstaller(context, imported)
-    private val modes = context.getSharedPreferences("extension_install_modes_v1", Context.MODE_PRIVATE)
-    fun preferredMode(entry: StoreEntry): StoreInstallMode = if (entry.privateOnly) {
-        StoreInstallMode.PRIVATE
-    } else if (entry.importedRecord != null) {
-        if (entry.importedRecord.isShared) StoreInstallMode.SYSTEM else StoreInstallMode.PRIVATE
-    } else if (entry.privatelyInstalled || modes.getString("mode", "SYSTEM") == "PRIVATE") {
-        if (entry.canImport) StoreInstallMode.PRIVATE else StoreInstallMode.SYSTEM
-    } else {
-        StoreInstallMode.SYSTEM
-    }
+    // Captured at process startup. Live attempts are reconciled only by their installer result.
+    private val interruptedInstalls = status.pendingInstalls().associateBy { it.packageName }.toMutableMap()
+    private val activeAndroidAttempts = mutableSetOf<String>()
+
+    fun preferredMode(entry: StoreEntry): StoreInstallMode = preferredStoreInstallMode(
+        entry,
+        androidRequired.value[entry.packageName]?.matches(entry) == true,
+    )
     suspend fun automaticUpdates(
         entry: StoreEntry,
         enabled: Boolean,
@@ -124,7 +132,6 @@ class ExtensionStoreRepository private constructor(private val context: Context)
     private var refreshJob: Job? = null
     private var lastRefresh = 0L
     private var bulkJob: Job? = null
-    private val awaitingNews = MutableStateFlow<Map<String, Pair<String, Long>>>(emptyMap())
 
     private val importedRepositories = imported.installed.map { installed ->
         installed.filter { !it.isShared && it.repository.isNotBlank() }.associate { it.manifest.packageName to it.repository }
@@ -252,9 +259,18 @@ class ExtensionStoreRepository private constructor(private val context: Context)
     }
 
     private suspend fun installApprovedBridges(base: StoreEntry, plan: ApprovedBridgeInstall, current: List<StoreEntry>) {
-        for (bridge in plan.compatibleBridges(base, current)) {
+        val compatible = plan.compatibleBridges(base, current).associateBy { it.packageName }
+        for (candidate in plan.bridges) {
             if (status.bridgeInstalls.value[plan.basePackage] != plan) break
-            install(bridge, StoreInstallMode.PRIVATE, individualConsent = true)?.join()
+            val name = candidate.manifest.packageName
+            val job = compatible[name]?.let { install(it, StoreInstallMode.PRIVATE, individualConsent = true) }
+            if (job != null) {
+                job.join()
+            } else if (entries.value.none { it.packageName == name && it.installed } &&
+                steps.value[name] !in setOf(InstallStep.Pending, InstallStep.Downloading, InstallStep.Installing)
+            ) {
+                setInstallState(name, InstallStep.Error, outcome = StoreInstallOutcome.FAILED)
+            }
         }
         kotlinx.coroutines.withContext(Dispatchers.IO) { status.clearBridgeApproval(plan) }
     }
@@ -336,91 +352,136 @@ class ExtensionStoreRepository private constructor(private val context: Context)
     }
 
     fun resume() {
-        val awaiting = awaitingNews.value
-        scope.launch(Dispatchers.IO) {
-            status.read().filterValues { it == InstallStep.Installing }.forEach { (name, _) ->
-                val installed = runCatching {
-                    if (status.expectedMode(name) == StoreInstallMode.PRIVATE) return@runCatching false
-                    val info = context.packageManager.getPackageInfo(
-                        name,
-                        eu.kanade.tachiyomi.extension.ExtensionPackageArchive.FLAGS,
-                    )
-                    val expected = status.expectedVersion(name) ?: return@runCatching false
-                    androidx.core.content.pm.PackageInfoCompat.getLongVersionCode(info) >= expected &&
-                        eu.kanade.domain.extension.ExtensionExecutionTrust(Injekt.get()).permits(
-                            name,
-                            eu.kanade.tachiyomi.extension.ExtensionPackageInspector.inspect(info) { 0 },
-                        )
-                }.getOrDefault(false) ||
-                    imported.storage.record(name)?.let { record ->
-                        val expected = status.expectedVersion(name)
-                        expected != null &&
-                            status.expectedMode(name) != StoreInstallMode.SYSTEM &&
-                            record.manifest.versionCode >= expected &&
-                            eu.kanade.tachiyomi.extension.ExtensionPackageConsent.trusted(record)
-                    } == true
-                val result = if (installed) InstallStep.Installed else InstallStep.Idle
-                if (!installed) {
-                    status.bridgeInstalls.value[name]?.let(status::clearBridgeApproval)
-                }
-                status.set(name, result)
-                mutableSteps.update { it + (name to result) }
-            }
-        }
-        scope.launch(Dispatchers.IO) {
-            try {
-                imported.reloadInstalled()
-                news.initialize()
-                addons.registry.reload()
-                awaiting.forEach { (id, expected) ->
-                    val present = runCatching {
-                        val info = context.packageManager.getPackageInfo(
-                            expected.first,
-                            eu.kanade.tachiyomi.extension.ExtensionPackageArchive.FLAGS,
-                        )
-                        androidx.core.content.pm.PackageInfoCompat.getLongVersionCode(info) >= expected.second &&
-                            eu.kanade.domain.extension.ExtensionExecutionTrust(Injekt.get()).permits(
-                                expected.first,
-                                eu.kanade.tachiyomi.extension.ExtensionPackageInspector.inspect(info) { 0 },
-                            )
-                    }.getOrDefault(false) ||
-                        imported.installed.value.any {
-                            it.manifest.packageName == expected.first &&
-                                it.manifest.versionCode >= expected.second &&
-                                it.isShared
-                        } ||
-                        news.registry.state.value.any {
-                            it.packageName == expected.first && it.versionCode >= expected.second
-                        } ||
-                        addons.registry.state.value.any {
-                            it.packageName == expected.first && it.versionCode >= expected.second
-                        }
-                    if (present) {
-                        imported.storage.record(expected.first)?.takeIf { it.format == "apk" }?.let { old ->
-                            val info = context.packageManager.getPackageInfo(
-                                expected.first,
-                                eu.kanade.tachiyomi.extension.ExtensionPackageArchive.FLAGS,
-                            )
-                            if (eu.kanade.tachiyomi.extension.ExtensionPackageArchive.sha256(
-                                    java.io.File(requireNotNull(info.applicationInfo?.sourceDir)),
-                                ) ==
-                                old.sha256
-                            ) {
-                                imported.storage.activate(old.copy(isShared = true))
-                                imported.reloadInstalled()
-                            }
-                        }
+        scope.launch {
+            val interrupted = interruptedInstalls.values.filterNot(::hasAttachedAndroidInstaller)
+            interrupted.forEach { pending ->
+                interruptedInstalls.remove(pending.packageName)
+                if (pending.mode == StoreInstallMode.SYSTEM) {
+                    finishAndroidInstallation(pending, AndroidStoreInstallResult.UNKNOWN, recovering = true)
+                } else {
+                    val installed = withContext(Dispatchers.IO) {
+                        imported.storage.record(pending.packageName)?.let { record ->
+                            record.manifest.versionCode >= pending.version && ExtensionPackageConsent.trusted(record)
+                        } == true
                     }
-                    mutableSteps.update { it + (id to if (present) InstallStep.Installed else InstallStep.Idle) }
+                    completePendingInstall(pending, installed)
                 }
-                awaitingNews.update { it - awaiting.keys }
-            } catch (cancel: CancellationException) {
-                throw cancel
-            } catch (_: Exception) {
-                mutableFailed.value = true
             }
+            reloadInventory()
         }
         refresh()
+    }
+
+    internal fun attachAndroidInstaller(packageName: String, attemptId: String): Boolean {
+        val pending = status.pendingInstall(packageName) ?: return false
+        if (pending.androidAttempt != attemptId || pending.mode != StoreInstallMode.SYSTEM) return false
+        activeAndroidAttempts.add(attemptId)
+        interruptedInstalls.remove(packageName)
+        return true
+    }
+
+    internal fun androidInstallationFinished(packageName: String, attemptId: String, result: AndroidStoreInstallResult) {
+        scope.launch {
+            try {
+                val pending = status.pendingInstall(packageName)?.takeIf { it.androidAttempt == attemptId } ?: return@launch
+                finishAndroidInstallation(pending, result)
+                reloadInventory()
+            } finally {
+                activeAndroidAttempts.remove(attemptId)
+            }
+        }
+    }
+
+    private suspend fun finishAndroidInstallation(
+        pending: PendingStoreInstall,
+        result: AndroidStoreInstallResult,
+        recovering: Boolean = false,
+    ) {
+        val installed = when (result) {
+            AndroidStoreInstallResult.ACCEPTED, AndroidStoreInstallResult.UNKNOWN -> withTimeoutOrNull(ANDROID_REGISTRATION_TIMEOUT_MS) {
+                var info = verifiedSystemPackage(pending)
+                while (info == null) {
+                    delay(ANDROID_REGISTRATION_POLL_MS)
+                    info = verifiedSystemPackage(pending)
+                }
+                info
+            }
+            AndroidStoreInstallResult.CANCELLED, AndroidStoreInstallResult.FAILED -> null
+        }
+        if (status.pendingInstall(pending.packageName) != pending ||
+            recovering && hasAttachedAndroidInstaller(pending)
+        ) return
+        if (installed != null) {
+            withContext(Dispatchers.IO) {
+                // A same-file conversion keeps private preferences and its catalogue association.
+                val old = imported.storage.record(pending.packageName)?.takeIf { !it.isShared && it.format == "apk" }
+                val source = installed.applicationInfo?.sourceDir
+                if (old != null && source != null &&
+                    runCatching { ExtensionPackageArchive.sha256(File(source)) == old.sha256 }.getOrDefault(false)
+                ) {
+                    runCatching {
+                        imported.storage.activate(old.copy(isShared = true), expected = old, requireUnchanged = true)
+                    }
+                }
+            }
+        }
+        val cancelled = result == AndroidStoreInstallResult.CANCELLED || result == AndroidStoreInstallResult.UNKNOWN
+        completePendingInstall(pending, installed != null, cancelled)
+    }
+
+    private fun hasAttachedAndroidInstaller(pending: PendingStoreInstall): Boolean =
+        pending.androidAttempt?.let(activeAndroidAttempts::contains) == true
+
+    private suspend fun verifiedSystemPackage(pending: PendingStoreInstall): PackageInfo? = withContext(Dispatchers.IO) {
+        runCatching {
+            val info = context.packageManager.getPackageInfo(pending.packageName, ExtensionPackageArchive.FLAGS)
+            info.takeIf {
+                PackageInfoCompat.getLongVersionCode(it) >= pending.version &&
+                    ExtensionExecutionTrust(Injekt.get()).permits(
+                        pending.packageName,
+                        ExtensionPackageInspector.inspect(it) { 0 },
+                    )
+            }
+        }.getOrNull()
+    }
+
+    private suspend fun completePendingInstall(pending: PendingStoreInstall, installed: Boolean, cancelled: Boolean = false) {
+        if (status.pendingInstall(pending.packageName) != pending) return
+        val bridgeApproval = status.bridgeInstalls.value[pending.packageName]
+        if (!installed && bridgeApproval != null) {
+            withContext(Dispatchers.IO) { status.clearBridgeApproval(bridgeApproval) }
+        }
+        if (status.pendingInstall(pending.packageName) != pending) return
+        val packageName = pending.packageName
+        when {
+            installed -> setInstallState(packageName, InstallStep.Installed)
+            cancelled -> setInstallState(packageName, InstallStep.Idle, outcome = StoreInstallOutcome.ANDROID_CANCELLED)
+            else -> setInstallState(packageName, InstallStep.Error, outcome = StoreInstallOutcome.FAILED)
+        }
+    }
+
+    private suspend fun reloadInventory() = withContext(Dispatchers.IO) {
+        try {
+            imported.reloadInstalled()
+            news.initialize()
+            addons.registry.reload()
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (_: Exception) {
+            mutableFailed.value = true
+        }
+    }
+
+    private fun setInstallState(
+        packageName: String,
+        step: InstallStep,
+        version: Long? = null,
+        mode: StoreInstallMode? = null,
+        outcome: StoreInstallOutcome? = null,
+        androidAttempt: String? = null,
+    ) {
+        status.set(packageName, step, version, mode, outcome, androidAttempt)
+        mutableSteps.update { it + (packageName to step) }
     }
 
     fun onCataloguesChanged() {
@@ -514,10 +575,7 @@ class ExtensionStoreRepository private constructor(private val context: Context)
         if (current.privateOnly && (mode != StoreInstallMode.PRIVATE || !current.installed && !individualConsent)) {
             return null
         }
-        if (current.privateOnly && individualConsent && current.packageCandidate != entry.packageCandidate) return null
-        if (approvedBridges.isNotEmpty() &&
-            (current.candidateSigner != entry.candidateSigner || current.candidateVersion != entry.candidateVersion)
-        ) return null
+        if ((individualConsent || approvedBridges.isNotEmpty()) && !current.matchesReviewedCandidate(entry)) return null
         val modeChange = current.installed &&
             current.candidateVersion == current.installedVersion &&
             mode != preferredMode(current)
@@ -554,10 +612,10 @@ class ExtensionStoreRepository private constructor(private val context: Context)
         }
         return operations.submit(packageName) {
             val operation = currentCoroutineContext()[Job]!!
-            fun emit(step: InstallStep) {
+            val androidAttempt = if (mode == StoreInstallMode.SYSTEM) UUID.randomUUID().toString() else null
+            fun emit(step: InstallStep, outcome: StoreInstallOutcome? = null, attempt: String? = null) {
                 if (operations.isCurrent(packageName, operation)) {
-                    mutableSteps.update { it + (packageName to step) }
-                    status.set(packageName, step, current.candidateVersion, mode)
+                    setInstallState(packageName, step, current.candidateVersion, mode, outcome, attempt)
                 }
             }
             emit(InstallStep.Pending)
@@ -569,18 +627,22 @@ class ExtensionStoreRepository private constructor(private val context: Context)
                     { value -> mutableProgress.update { it + (packageName to value) } },
                     consent,
                     reviewedBridgeUpdate = reviewedBridgeUpdate,
-                    beforeActivation = { plan?.let(status::approveBridges) },
+                    beforeActivation = {
+                        operation.ensureActive()
+                        plan?.let(status::approveBridges)
+                        if (mode == StoreInstallMode.PRIVATE) emit(InstallStep.Installing)
+                    },
+                    androidAttemptId = androidAttempt,
+                    beforeAndroidHandoff = {
+                        check(operations.isCurrent(packageName, operation))
+                        emit(InstallStep.Installing, StoreInstallOutcome.AWAITING_ANDROID, androidAttempt)
+                    },
                     automatic = automatic,
                 )
-                if (!current.privateOnly && !automatic) modes.edit().putString("mode", mode.name).apply()
-                if (!done) {
-                    awaitingNews.update {
-                        it + (packageName to (packageName to requireNotNull(current.candidateVersion)))
-                    }
-                } else {
+                if (done) {
                     news.initialize()
+                    emit(InstallStep.Installed)
                 }
-                emit(if (done) InstallStep.Installed else InstallStep.Installing)
             } catch (cancel: CancellationException) {
                 if (operations.isCurrent(packageName, operation)) mutableSteps.update { it - packageName }
                 kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) {
@@ -592,7 +654,8 @@ class ExtensionStoreRepository private constructor(private val context: Context)
                     status.rememberAndroidRequirement(current)
                 }
                 kotlinx.coroutines.withContext(Dispatchers.IO) { plan?.let(status::clearBridgeApproval) }
-                emit(InstallStep.Error)
+                val outcome = StoreInstallOutcome.FAILED.takeUnless { error is AndroidInstallRequired }
+                emit(InstallStep.Error, outcome)
             } finally {
                 mutableProgress.update { it - packageName }
             }
@@ -609,8 +672,8 @@ class ExtensionStoreRepository private constructor(private val context: Context)
             val operation = currentCoroutineContext()[Job]!!
             fun emit(step: InstallStep) {
                 if (operations.isCurrent(name, operation)) {
-                    mutableSteps.update { it + (name to step) }
-                    status.set(name, step, candidate.record.manifest.versionCode, StoreInstallMode.PRIVATE)
+                    val outcome = StoreInstallOutcome.FAILED.takeIf { step == InstallStep.Error }
+                    setInstallState(name, step, candidate.record.manifest.versionCode, StoreInstallMode.PRIVATE, outcome)
                 }
             }
             emit(InstallStep.Installing)
@@ -636,17 +699,33 @@ class ExtensionStoreRepository private constructor(private val context: Context)
         status.forget(entry.packageName)
     }
 
-    fun trust(entry: StoreEntry) {
+    fun trust(entry: StoreEntry, onFailure: () -> Unit = {}) {
         scope.launch {
             try {
-                if (entry.importedRecord != null) imported.trustPackage(entry.packageName)
-                (entry.anime as? AnimeExtension.Untrusted)?.let { anime.trust(it) }
-                (entry.manga as? MangaExtension.Untrusted)?.let { manga.trust(it) }
-                entry.addon?.let { addons.registry.trust(it.packageName) }
+                val current = checkNotNull(entries.value.firstOrNull { it.id == entry.id && it.action == StoreAction.TRUST })
+                check(entry.packageName == current.packageName && entry.medium == current.medium)
+                val reviewedAnime = entry.anime as? AnimeExtension.Untrusted
+                val reviewedManga = entry.manga as? MangaExtension.Untrusted
+                when {
+                    entry.importedRecord != null -> {
+                        check(entry.importedRecord == current.importedRecord)
+                        imported.trustPackage(entry.packageName, reviewed = entry.importedRecord)
+                    }
+                    reviewedAnime != null -> {
+                        check(reviewedAnime == current.anime && reviewedAnime in anime.untrustedExtensionsFlow.value)
+                        anime.trust(reviewedAnime)
+                    }
+                    reviewedManga != null -> {
+                        check(reviewedManga == current.manga && reviewedManga in manga.untrustedExtensionsFlow.value)
+                        manga.trust(reviewedManga)
+                    }
+                    entry.addon != null -> addons.registry.trust(entry.packageName, reviewed = entry.addon)
+                    else -> error("Extension has no approval identity")
+                }
             } catch (cancel: CancellationException) {
                 throw cancel
             } catch (_: Exception) {
-                mutableFailed.value = true
+                onFailure()
             }
         }
     }
@@ -661,7 +740,7 @@ class ExtensionStoreRepository private constructor(private val context: Context)
                 val operation = install(entry) ?: break
                 operation.join()
                 if (entry.medium in setOf(StoreMedium.NEWS, StoreMedium.ADDON) &&
-                    mutableSteps.value[entry.packageName] == InstallStep.Installing
+                    installOutcomes.value[entry.packageName] == StoreInstallOutcome.AWAITING_ANDROID
                 ) {
                     val result = withTimeoutOrNull(120_000) {
                         steps.first { it[entry.packageName] != InstallStep.Installing }
@@ -675,6 +754,8 @@ class ExtensionStoreRepository private constructor(private val context: Context)
 
     companion object {
         private const val BRIDGE_APPROVAL_LIFETIME = 24 * 60 * 60 * 1000L
+        private const val ANDROID_REGISTRATION_TIMEOUT_MS = 3_000L
+        private const val ANDROID_REGISTRATION_POLL_MS = 150L
         @Volatile private var instance: ExtensionStoreRepository? = null
         fun get(context: Context): ExtensionStoreRepository = instance ?: synchronized(this) {
             instance ?: ExtensionStoreRepository(context.applicationContext).also { instance = it }

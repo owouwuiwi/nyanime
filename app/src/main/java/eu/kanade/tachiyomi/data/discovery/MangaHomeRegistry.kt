@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import tachiyomi.domain.discovery.SourceHomeAccess
+import tachiyomi.domain.discovery.SourceHomeBrowseSource
 import tachiyomi.domain.discovery.SourceHomeGroupAccess
 import tachiyomi.domain.discovery.SourceHomeListing
 import tachiyomi.domain.discovery.SourceHomeSource
@@ -73,10 +74,14 @@ class MangaHomeRegistry(
         cached.keys.removeAll { previous -> installed.none { it === previous } }
         val homes = installed.flatMap { extension ->
             try {
-                extension.sources.filterIsInstance<CatalogueSource>().filter { source ->
-                    manager.get(source.id) === source && isEnabled(source.id, source.lang, extension)
-                }.flatMap { source ->
-                    val native = cached.getOrPut(extension) { manifests.read(extension) }.filter {
+                val owned = extension.sources.filterIsInstance<CatalogueSource>()
+                    .groupBy { it.id }.values.mapNotNull { it.singleOrNull() }
+                    .filter { source -> manager.get(source.id) === source }
+                if (owned.isEmpty()) return@flatMap emptyList()
+                // Cache declarations even when feed visibility is off, to classify local history correctly.
+                val declarationsByExtension = cached.getOrPut(extension) { manifests.read(extension) }
+                owned.filter { isEnabled(it.id, it.lang, extension) }.flatMap { source ->
+                    val native = declarationsByExtension.filter {
                         it.source.name == source.name && it.source.lang == source.lang
                     }
                     val overlay = layers?.homes(source).orEmpty()
@@ -111,12 +116,20 @@ class MangaHomeRegistry(
         }
         val orderedHomes = homes.distinctBy { it.key }.sortedWith(compareBy({ it.title }, { it.key }))
         val declared = homes.map { it.id }.toSet()
-        val nativeFallback = installed.any { extension ->
-            extension.sources.filterIsInstance<CatalogueSource>().any {
-                it.id !in declared && manager.get(it.id) === it && isEnabled(it.id, it.lang, extension)
+        val browseSources = installed.flatMap { extension ->
+            extension.sources.filterIsInstance<CatalogueSource>().mapNotNull { source ->
+                if (source.id in declared || manager.get(source.id) !== source ||
+                    !isEnabled(source.id, source.lang, extension)
+                ) return@mapNotNull null
+                SourceHomeBrowseSource(source.id, source.name, source.lang)
             }
-        }
-        return SourceHomeListing(loading = false, homes = orderedHomes, nativeFallback = nativeFallback)
+        }.distinctBy { it.id }.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
+        return SourceHomeListing(
+            loading = false,
+            homes = orderedHomes,
+            nativeFallback = browseSources.isNotEmpty(),
+            browseSources = browseSources,
+        )
     }
 
     /** Local classification uses already validated declarations, independently of feed visibility. */

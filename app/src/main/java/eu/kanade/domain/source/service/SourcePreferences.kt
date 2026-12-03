@@ -7,6 +7,7 @@ import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.PreferenceStore
 import tachiyomi.core.common.preference.getEnum
 import tachiyomi.domain.library.model.LibraryDisplayMode
+import java.util.Locale
 
 class SourcePreferences(
     private val preferenceStore: PreferenceStore,
@@ -43,6 +44,17 @@ class SourcePreferences(
         "source_languages",
         LocaleHelper.getDefaultEnabledLanguages(),
     )
+
+    /** Seed regional defaults only while the user is still using the default language selection. */
+    internal fun seedSourceSublanguages(
+        available: Sequence<String>,
+        deviceLanguage: String = Locale.getDefault().language,
+    ) {
+        val preference = enabledLanguages()
+        if (preference.isSet()) return
+        val regional = available.filter { it != deviceLanguage && it.startsWith(deviceLanguage) }.toSet()
+        if (regional.isNotEmpty()) preference.set(preference.defaultValue() + regional)
+    }
 
     fun showNsfwSource() = preferenceStore.getBoolean("show_nsfw_source", true)
 

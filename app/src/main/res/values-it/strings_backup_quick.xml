@@ -29,7 +29,7 @@
     <string name="quick_backup_checking">Controlliamo il contenuto del backup…</string>
     <string name="quick_backup_contents">%1$d anime · %2$d manga · %3$d episodi · %4$d capitoli · %5$d estensioni</string>
     <string name="quick_backup_downloads_excluded">Video e capitoli scaricati non sono inclusi.</string>
-    <string name="quick_backup_extensions_note">L’installazione delle estensioni richiede una conferma di Android. Seleziona “Estensioni” qui sotto per includerle.</string>
+    <string name="quick_backup_extensions_note">Seleziona «Estensioni» qui sotto per ripristinarle. Android conferma le installazioni di sistema. Trovi le eventuali approvazioni in Le mie estensioni.</string>
     <string name="quick_backup_settings_contents">%1$d impostazioni · Dati di accesso: %2$s</string>
     <string name="quick_backup_yes">inclusi</string>
     <string name="quick_backup_no">non inclusi</string>

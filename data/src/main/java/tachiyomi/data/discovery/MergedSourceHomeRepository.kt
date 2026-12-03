@@ -23,7 +23,12 @@ class MergedSourceHomeRepository(
     private val repositoryFor: (SourceHomeSource) -> SourceHomeRepository,
     private val currentAccess: (String) -> SourceHomeGroupAccess,
 ) : SourceHomeGroupRepository {
-    private data class Cursor(val key: String, val revision: String, val request: SourceHomeRequest)
+    private data class Cursor(
+        val key: String,
+        val revision: String,
+        val selectedProviderKey: String?,
+        val request: SourceHomeRequest,
+    )
     private val finishedAt = LinkedHashMap<Cursor, Int>()
 
     override fun observe(access: SourceHomeGroupAccess, request: SourceHomeRequest, refresh: Boolean) = flow {
@@ -32,7 +37,7 @@ class MergedSourceHomeRepository(
 
     private fun observeSnapshot(access: SourceHomeGroupAccess, request: SourceHomeRequest, refresh: Boolean) = run {
         val group = access.group
-        if (group == null || access.offline || access != currentAccess(group.id)) {
+        if (group == null || access.offline || access != currentAccess(group.id).forProvider(access.selectedProviderKey)) {
             return@run flowOf(SectionState<SourceHomePage>(loading = false, error = "Home non disponibile"))
         }
         val eligible = access.providers.sortedByDescending { it.source?.primary == true }.filter { provider ->
@@ -68,7 +73,12 @@ class MergedSourceHomeRepository(
         }
         val feeds = providers.map { provider ->
             val source = requireNotNull(provider.source)
-            val cursor = Cursor(source.key, source.revision, request.copy(page = 1, query = request.query.trim()))
+            val cursor = Cursor(
+                source.key,
+                source.revision,
+                access.selectedProviderKey,
+                request.copy(page = 1, query = request.query.trim()),
+            )
             val finished = synchronized(finishedAt) {
                 if (provider.isPrivate) finishedAt.clear()
                 if (refresh || request.page == 1) finishedAt.remove(cursor)
@@ -97,7 +107,7 @@ class MergedSourceHomeRepository(
             }
         }
         combine(feeds) { states ->
-            if (access != currentAccess(group.id)) {
+            if (access != currentAccess(group.id).forProvider(access.selectedProviderKey)) {
                 return@combine SectionState<SourceHomePage>(
                     loading = false,
                     error = "Le fonti della Home sono cambiate",

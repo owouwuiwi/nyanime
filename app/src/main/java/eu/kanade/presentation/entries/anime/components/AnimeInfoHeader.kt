@@ -85,21 +85,26 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import eu.kanade.presentation.components.DropdownMenu
 import eu.kanade.presentation.components.releases.ReleaseFollowAction
+import eu.kanade.presentation.discovery.backgroundArtworkRevision
 import eu.kanade.presentation.entries.components.AnimetailTitleHeader
 import eu.kanade.presentation.entries.components.EntryActionButton
 import eu.kanade.presentation.entries.components.DotSeparatorText
 import eu.kanade.presentation.entries.components.ItemCover
+import eu.kanade.presentation.entries.components.rememberEntryCoverRequest
 import eu.kanade.presentation.motion.PosterDetailHero
 import eu.kanade.presentation.motion.PosterDetailTitle
 import eu.kanade.presentation.motion.animateModernContentSize
 import eu.kanade.presentation.motion.posterForeground
+import eu.kanade.presentation.privacy.nsfwPrivacy
 import eu.kanade.presentation.theme.LocalNyanimeStyle
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.data.coil.useBackground
 import eu.kanade.tachiyomi.util.system.copyToClipboard
+import kotlinx.coroutines.Dispatchers
 import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.entries.anime.model.AnimeRelationGroup
+import tachiyomi.domain.entries.anime.model.asAnimeCover
 import tachiyomi.domain.library.model.LibraryDisplayMode
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
@@ -184,18 +189,22 @@ private fun LegacyAnimeInfoBox(
     doSearch: (query: String, global: Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Box(modifier = modifier) {
+    Box(modifier = modifier.nsfwPrivacy(anime)) {
         // Backdrop
         val backdropGradientColors = listOf(
             Color.Transparent,
             MaterialTheme.colorScheme.background,
         )
-        AsyncImage(
-            model = ImageRequest.Builder(LocalContext.current)
-                .data(anime)
+        val context = LocalContext.current
+        val backdrop = remember(context, anime.backgroundArtworkRevision()) {
+            ImageRequest.Builder(context).data(anime)
                 .useBackground(true)
+                .interceptorCoroutineContext(Dispatchers.IO)
                 .crossfade(true)
-                .build(),
+                .build()
+        }
+        AsyncImage(
+            model = backdrop,
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier
@@ -213,7 +222,7 @@ private fun LegacyAnimeInfoBox(
         // Anime & source info
         CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
             if (animetailLayout) {
-                AnimetailTitleHeader(anime, isTabletUi, appBarPadding, onCoverClick) { textAlign ->
+                AnimetailTitleHeader(anime.asAnimeCover(), isTabletUi, appBarPadding, onCoverClick) { textAlign ->
                     AnimeContentInfo(
                         title = anime.title,
                         status = anime.status,
@@ -473,10 +482,7 @@ private fun AnimeAndSourceTitlesLarge(
     ) {
         ItemCover.Book(
             modifier = Modifier.fillMaxWidth(0.65f),
-            data = ImageRequest.Builder(LocalContext.current)
-                .data(anime)
-                .crossfade(true)
-                .build(),
+            data = rememberEntryCoverRequest(anime.asAnimeCover()),
             contentDescription = stringResource(MR.strings.manga_cover),
             onClick = onCoverClick,
         )
@@ -512,10 +518,7 @@ private fun AnimeAndSourceTitlesSmall(
             modifier = Modifier
                 .sizeIn(maxWidth = 100.dp)
                 .align(Alignment.Top),
-            data = ImageRequest.Builder(LocalContext.current)
-                .data(anime)
-                .crossfade(true)
-                .build(),
+            data = rememberEntryCoverRequest(anime.asAnimeCover()),
             contentDescription = stringResource(MR.strings.manga_cover),
             onClick = onCoverClick,
         )
