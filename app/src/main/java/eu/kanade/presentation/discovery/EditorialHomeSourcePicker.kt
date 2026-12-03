@@ -5,7 +5,6 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.horizontalDrag
-import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -126,17 +125,12 @@ internal fun EditorialHomeSourcePicker(
                 val label = source?.label ?: allLabel
                 val selected = selectedIndex == index
                 if (modern) {
-                    val touch = if (active) Modifier.pointerInput(index, scroll, gesture, rtl, verticalInset) {
+                    // Like the Home categories, only the selected lens handles press and drag.
+                    val touch = if (selected && active) Modifier.pointerInput(index, scroll, gesture, rtl, verticalInset) {
                         awaitEachGesture {
                             val down = awaitFirstDown(requireUnconsumed = false)
-                            gesture.pressedIndex = index
-                            gesture.fromDrag = false
+                            gesture.pressed = true
                             try {
-                                // Drag the selected glass. A swipe on any other label scrolls the rail.
-                                if (index != currentSelection) {
-                                    waitForUpOrCancellation()
-                                    return@awaitEachGesture
-                                }
                                 val origin = scroll.sourceBounds(index, rtl, verticalInset) ?: return@awaitEachGesture
                                 var overSlop = 0f
                                 val start = awaitHorizontalTouchSlopOrCancellation(down.id) { change, over ->
@@ -160,8 +154,8 @@ internal fun EditorialHomeSourcePicker(
                                     }
                                 }
                             } finally {
-                                gesture.pressedIndex = null
                                 gesture.dragged = null
+                                gesture.pressed = false
                             }
                         }
                     } else Modifier
@@ -174,6 +168,7 @@ internal fun EditorialHomeSourcePicker(
                                 enabled = active,
                                 role = Role.Tab,
                                 onClick = {
+                                    gesture.fromDrag = false
                                     if (index != currentSelection) gesture.pendingIndex = index
                                     currentSelect(source?.id)
                                 },
@@ -214,7 +209,7 @@ private fun SourceRailLens(
         motionEnabled = motion,
         modifier = modifier,
         refractionEnabled = refractionEnabled,
-        pressed = gesture.pressedIndex != null,
+        pressed = gesture.pressed,
         fromDrag = gesture.fromDrag,
         onSettled = { if (gesture.dragged == null) gesture.fromDrag = false },
         reflectionSources = sources,
@@ -225,13 +220,13 @@ private fun SourceRailLens(
 
 @Stable
 private class SourceRailGesture {
-    var pressedIndex by mutableStateOf<Int?>(null)
+    var pressed by mutableStateOf(false)
     var pendingIndex by mutableStateOf<Int?>(null)
     var dragged by mutableStateOf<Rect?>(null)
     var fromDrag by mutableStateOf(false)
     var covered by mutableStateOf<Rect?>(null)
 
-    fun focusedIndex(selectedIndex: Int): Int = pressedIndex ?: pendingIndex ?: selectedIndex
+    fun focusedIndex(selectedIndex: Int): Int = pendingIndex ?: selectedIndex
 }
 
 private fun LazyListState.sourceBounds(index: Int, rtl: Boolean, verticalInset: Int): Rect? {

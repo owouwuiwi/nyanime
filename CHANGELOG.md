@@ -9,6 +9,12 @@ Le vecchie revisioni `rNNNN` restano riconosciute dal sistema OTA. Gli hash qui 
 identificano modifiche nel repository, non garantiscono che ogni commit sia stato
 distribuito come APK.
 
+## 3 dicembre 2026 — 0.86.0.2
+
+### Correzioni
+
+- Nel selettore delle fonti, la goccia si sposta al rilascio del tocco. Puoi anche trascinare la goccia selezionata verso un’altra fonte, come nella barra delle categorie.
+
 ## 3 dicembre 2026 — 0.86.0.1
 
 ### Interfaccia
