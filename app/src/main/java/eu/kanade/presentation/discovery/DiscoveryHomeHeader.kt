@@ -55,7 +55,7 @@ import androidx.compose.ui.res.stringResource as androidStringResource
 import it.lorelore.nyanime.presentation.main.HomeCategory
 import it.lorelore.nyanime.presentation.main.HomeContentSwitch
 
-internal val homeCategoryBrandWidth = 48.dp
+internal val homeCategoryBrandWidth = 88.dp
 internal val homeCategoryBrandHeight = 24.dp
 
 @Composable

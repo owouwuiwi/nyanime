@@ -9,6 +9,12 @@ Le vecchie revisioni `rNNNN` restano riconosciute dal sistema OTA. Gli hash qui 
 identificano modifiche nel repository, non garantiscono che ogni commit sia stato
 distribuito come APK.
 
+## 4 dicembre 2026 — 0.86.2.2
+
+### Correzioni
+
+- In Home, le categorie tornano a disporsi su due righe quando una sola non basta, con la larghezza precedente per le icone e le etichette.
+
 ## 4 dicembre 2026 — 0.86.2.1
 
 ### Correzioni
