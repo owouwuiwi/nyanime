@@ -1,0 +1,1702 @@
+{
+  "schema": 3,
+  "applicationId": "it.owouwuiwi.nyanime",
+  "versionName": "0.86.2.1",
+  "versionCode": 376,
+  "targets": [
+    "53bdafb45be28c5d86425c37cec2cd492105c792c7533c11ab54875b07a503b6",
+    "810019c553b8a57a6bdeb749bf7d7d077865392a34616fc7d1109562fa5aaf57",
+    "51b5c7c88296530734f1e3723ff891ef5a1e2f13dbd52b2d3334ba5cb0148513",
+    "d3696efbd832a45e38a52a4f171458fff961cfd7718c85978536159f4e1c39e8",
+    "709f0d5ad0bbe94007b0292915606da633886717ac9b544ac8cd04e5d771ba48"
+  ],
+  "packages": [
+    {
+      "versionName": "0.84.1.8",
+      "versionCode": 340,
+      "abi": "arm64-v8a",
+      "sha256": "be3aa2b92fa3b423cf8374c500b1491060570adba449007dac2ec95c5e0fc931",
+      "size": 140453358,
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.84.1.8/Nyanime-Production-0.84.1.8-arm64-v8a.apk"
+    },
+    {
+      "versionName": "0.84.1.8",
+      "versionCode": 340,
+      "abi": "armeabi-v7a",
+      "sha256": "45a060ad35606af7ba30291f09b2f827d27cf843ba0dcb55ba4806ff657430f2",
+      "size": 121446956,
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.84.1.8/Nyanime-Production-0.84.1.8-armeabi-v7a.apk"
+    },
+    {
+      "versionName": "0.84.1.8",
+      "versionCode": 340,
+      "abi": "universal",
+      "sha256": "c4e34d735d7578078b4b96845c905ee0a88522e8774369812229eb146709b81b",
+      "size": 450597143,
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.84.1.8/Nyanime-Production-0.84.1.8-universal.apk"
+    },
+    {
+      "versionName": "0.84.1.8",
+      "versionCode": 340,
+      "abi": "x86",
+      "sha256": "a6364435989c5862b90f77e966c0c49929487cbdc5a009214ba36814364985ee",
+      "size": 155177188,
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.84.1.8/Nyanime-Production-0.84.1.8-x86.apk"
+    },
+    {
+      "versionName": "0.84.1.8",
+      "versionCode": 340,
+      "abi": "x86_64",
+      "sha256": "b5d1ce64db223fc93552e02644cf74feaf1da44f39a005dce1e70c9431afc53f",
+      "size": 163000407,
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.84.1.8/Nyanime-Production-0.84.1.8-x86_64.apk"
+    },
+    {
+      "versionName": "0.85.0.16",
+      "versionCode": 357,
+      "abi": "arm64-v8a",
+      "sha256": "94d326e5444c61de4b708a988cc7ebf8a0e7ad15555f4faf5cad36c6337d3dc1",
+      "size": 140437554
+    },
+    {
+      "versionName": "0.85.0.16",
+      "versionCode": 357,
+      "abi": "armeabi-v7a",
+      "sha256": "39026b56e83309893d727cb962475ef68b59e78f10310dea348f2b5f7970028c",
+      "size": 121431152
+    },
+    {
+      "versionName": "0.85.0.16",
+      "versionCode": 357,
+      "abi": "universal",
+      "sha256": "e8dfa56d4419a14167c0c013dc32919a18b690d7aacd1d4f56132e776bc2e39b",
+      "size": 450581339
+    },
+    {
+      "versionName": "0.85.0.16",
+      "versionCode": 357,
+      "abi": "x86",
+      "sha256": "50c426f8f45991956d42bed9ad32fa63005c3c603c4e2cf100f87d442ad163cd",
+      "size": 155161384
+    },
+    {
+      "versionName": "0.85.0.16",
+      "versionCode": 357,
+      "abi": "x86_64",
+      "sha256": "268d2630381a6dd74a55235d2af0a612bb591b23b4499417a5d684a0cd964c5a",
+      "size": 162984603
+    },
+    {
+      "versionName": "0.85.1.0",
+      "versionCode": 358,
+      "abi": "arm64-v8a",
+      "sha256": "0044f820f6d13496b327ec034a62f222b8ec0c5aaddb529b0523032b1bf88ee0",
+      "size": 140503704
+    },
+    {
+      "versionName": "0.85.1.0",
+      "versionCode": 358,
+      "abi": "armeabi-v7a",
+      "sha256": "a2db1cb0574f2142af583c10d4df975878e58f04e8910ec3cf9a9c1c2ab34653",
+      "size": 121497302
+    },
+    {
+      "versionName": "0.85.1.0",
+      "versionCode": 358,
+      "abi": "universal",
+      "sha256": "80777fb203d42f7b7065a779b9d811f2db31afd4d760ccd5b43793eab373998f",
+      "size": 450647489
+    },
+    {
+      "versionName": "0.85.1.0",
+      "versionCode": 358,
+      "abi": "x86",
+      "sha256": "fcb18d949b1e806f32216bcca6aa869e475325a2526dce236c37482ce6d6c6f3",
+      "size": 155227534
+    },
+    {
+      "versionName": "0.85.1.0",
+      "versionCode": 358,
+      "abi": "x86_64",
+      "sha256": "97652682ab7fb34a9633f4ad43f0ac8f4adefe91b9f8544eb5c918fdf549ba5a",
+      "size": 163050753
+    },
+    {
+      "versionName": "0.85.1.2",
+      "versionCode": 360,
+      "abi": "arm64-v8a",
+      "sha256": "fd6df71d6baeafe9506027bad79977d73c68ecd23f12cc81089284d0bda346f6",
+      "size": 140503936
+    },
+    {
+      "versionName": "0.85.1.2",
+      "versionCode": 360,
+      "abi": "armeabi-v7a",
+      "sha256": "5f98bf5789f3271f053f341bdc4e62661a984fa26c8ec906de6dcf850718bad7",
+      "size": 121497534
+    },
+    {
+      "versionName": "0.85.1.2",
+      "versionCode": 360,
+      "abi": "universal",
+      "sha256": "5ddb1e4a54dd09b6694e6ec99f6a9618186bbf84f8949866dd01de78bf8584b3",
+      "size": 450647721
+    },
+    {
+      "versionName": "0.85.1.2",
+      "versionCode": 360,
+      "abi": "x86",
+      "sha256": "0d39dc5670202190484c3cd829150680178d4b7e97531a532c0cba4c83e6f96f",
+      "size": 155227766
+    },
+    {
+      "versionName": "0.85.1.2",
+      "versionCode": 360,
+      "abi": "x86_64",
+      "sha256": "c15de7dca3bbaae7b407228395e7790b23e80f528357a002d0d7fada34755bef",
+      "size": 163050985
+    },
+    {
+      "versionName": "0.85.1.6",
+      "versionCode": 364,
+      "abi": "arm64-v8a",
+      "sha256": "4c83750af61ee8ce3da1426475522a53893ddbac751d67d7d1fa63d421625184",
+      "size": 140503740
+    },
+    {
+      "versionName": "0.85.1.6",
+      "versionCode": 364,
+      "abi": "armeabi-v7a",
+      "sha256": "321ed26cbe0b5b074b7f1f71f38aefec8f50dca59aa0aca4df4adc4ca96ffd68",
+      "size": 121497338
+    },
+    {
+      "versionName": "0.85.1.6",
+      "versionCode": 364,
+      "abi": "universal",
+      "sha256": "8b58c2a9823b62415191cab5c9861b67b49c4df47901d1432a084054cb110bcf",
+      "size": 450647525
+    },
+    {
+      "versionName": "0.85.1.6",
+      "versionCode": 364,
+      "abi": "x86",
+      "sha256": "3038ec3ce9abb59526f298508470f4a4294aa46df29ef82e677dabf95fd6622a",
+      "size": 155227570
+    },
+    {
+      "versionName": "0.85.1.6",
+      "versionCode": 364,
+      "abi": "x86_64",
+      "sha256": "503a1d376932993829f18c053b1c2d0de59e423e710b26e84900bf1937fc5497",
+      "size": 163050789
+    },
+    {
+      "versionName": "0.85.1.7",
+      "versionCode": 365,
+      "abi": "arm64-v8a",
+      "sha256": "400b1837b490b83311e882a7243cceee70f95232fc5a3e36def22dbc2482bdc9",
+      "size": 140504344
+    },
+    {
+      "versionName": "0.85.1.7",
+      "versionCode": 365,
+      "abi": "armeabi-v7a",
+      "sha256": "1eb38fa87971858f0fdcfb6c3ca46d98f20097741cd943a261df068fd24d5ead",
+      "size": 121497942
+    },
+    {
+      "versionName": "0.85.1.7",
+      "versionCode": 365,
+      "abi": "universal",
+      "sha256": "ba9113a78f82e0b0e7d63871e3f0ec9b3a2b2e3475d1b9889273daecb91325a1",
+      "size": 450648129
+    },
+    {
+      "versionName": "0.85.1.7",
+      "versionCode": 365,
+      "abi": "x86",
+      "sha256": "a76e8577e657b270547ce3c86705095e9a4aa461b8860147300edcaf1aef323b",
+      "size": 155228174
+    },
+    {
+      "versionName": "0.85.1.7",
+      "versionCode": 365,
+      "abi": "x86_64",
+      "sha256": "13f3f2015059da90f8d828e31af8d55b0ae73a0fb6e1013d7720c584f1a39f5b",
+      "size": 163051393
+    },
+    {
+      "versionName": "0.85.1.8",
+      "versionCode": 366,
+      "abi": "arm64-v8a",
+      "sha256": "95732b0c16bd8855250a23e2acd1993ef0af44a26506b57e827f6f1b997d5634",
+      "size": 140470751
+    },
+    {
+      "versionName": "0.85.1.8",
+      "versionCode": 366,
+      "abi": "armeabi-v7a",
+      "sha256": "6c5b7076bb98a094b6dbdb79fdd9f67720047e30edb1a2219e4b18c7a7634285",
+      "size": 121464349
+    },
+    {
+      "versionName": "0.85.1.8",
+      "versionCode": 366,
+      "abi": "universal",
+      "sha256": "8799b775eb00c9c9ab686def34dd078ca3588cf2ed0f199960b45b8cf7b03e73",
+      "size": 450614536
+    },
+    {
+      "versionName": "0.85.1.8",
+      "versionCode": 366,
+      "abi": "x86",
+      "sha256": "97cfdb6ce7b1c09fcf06f4037c6b96095736e0fe1b54d06124d59804ea5dcd89",
+      "size": 155194581
+    },
+    {
+      "versionName": "0.85.1.8",
+      "versionCode": 366,
+      "abi": "x86_64",
+      "sha256": "9246539d33197fdeeec7ebe4a54e91f1aa18827c86f5a5ee93a344317738c6a3",
+      "size": 163017800
+    },
+    {
+      "versionName": "0.85.1.9",
+      "versionCode": 367,
+      "abi": "arm64-v8a",
+      "sha256": "1f22ddff52fad5f8ffaf4fbb1b5414d259297abe3a6cf56b50d3260300e58402",
+      "size": 140470787
+    },
+    {
+      "versionName": "0.85.1.9",
+      "versionCode": 367,
+      "abi": "armeabi-v7a",
+      "sha256": "89e0d1e37a11d925e437409810e7440c2311c828c269d0495366f7675222f254",
+      "size": 121464385
+    },
+    {
+      "versionName": "0.85.1.9",
+      "versionCode": 367,
+      "abi": "universal",
+      "sha256": "71bc5e79132b0187dd1d4b498475faa59ed8998da6ba5419a632de19116a6be1",
+      "size": 450614572
+    },
+    {
+      "versionName": "0.85.1.9",
+      "versionCode": 367,
+      "abi": "x86",
+      "sha256": "8de7867a124f0e8244179043ac6cc4f3cfb1cae10c144b496ee5523ae8a1d452",
+      "size": 155194617
+    },
+    {
+      "versionName": "0.85.1.9",
+      "versionCode": 367,
+      "abi": "x86_64",
+      "sha256": "133d9a6eac3d0a1b5a69288fe292843caafa8e71cf5d389cfded72b4ce4c335d",
+      "size": 163017836
+    },
+    {
+      "versionName": "0.85.1.10",
+      "versionCode": 368,
+      "abi": "arm64-v8a",
+      "sha256": "1c5404bc2491f4f8adbd7164c8f52a5f2df48f59a73cad392fa2fd055784ce67",
+      "size": 140470847
+    },
+    {
+      "versionName": "0.85.1.10",
+      "versionCode": 368,
+      "abi": "armeabi-v7a",
+      "sha256": "5754a5c4aab74868e4f6bbd291e82e63fecb44e766d309f4690c6b2d377b9fda",
+      "size": 121464445
+    },
+    {
+      "versionName": "0.85.1.10",
+      "versionCode": 368,
+      "abi": "universal",
+      "sha256": "026e7967029717779c95e06dceb762ccda0381f5d536585e479943d1a84bbb10",
+      "size": 450614632
+    },
+    {
+      "versionName": "0.85.1.10",
+      "versionCode": 368,
+      "abi": "x86",
+      "sha256": "20db4536381302952b0d5d369bdc3c0ce4382645419e76f9bc701133b6b6f414",
+      "size": 155194677
+    },
+    {
+      "versionName": "0.85.1.10",
+      "versionCode": 368,
+      "abi": "x86_64",
+      "sha256": "a510b8debdfa09316c1575deccba2b6a25954a3337bc990fcd9ba4d908602f69",
+      "size": 163017896
+    },
+    {
+      "versionName": "0.86.0.0",
+      "versionCode": 369,
+      "abi": "arm64-v8a",
+      "sha256": "dd271188fbe56ce5c54776efad7bd4e3f06e0e98738011eb12fa8211c41284f1",
+      "size": 140539763
+    },
+    {
+      "versionName": "0.86.0.0",
+      "versionCode": 369,
+      "abi": "armeabi-v7a",
+      "sha256": "2091b1575c2e57d9faea33f5ca23a4512563b5fda485cb14b90a4643280b4b17",
+      "size": 121533361
+    },
+    {
+      "versionName": "0.86.0.0",
+      "versionCode": 369,
+      "abi": "universal",
+      "sha256": "5f777cced162cd1cc274dc247c397ebf1f825ac43550c689067be8a8de4d9316",
+      "size": 450683548
+    },
+    {
+      "versionName": "0.86.0.0",
+      "versionCode": 369,
+      "abi": "x86",
+      "sha256": "a45cd8a65931d801b2aecba517ee2d8d65febdb6f6506a0b633dd435c2420a24",
+      "size": 155263593
+    },
+    {
+      "versionName": "0.86.0.0",
+      "versionCode": 369,
+      "abi": "x86_64",
+      "sha256": "153d42a0734f3bda056be4c6a9ec2ea7557cecd796085212c6291e4404a6e728",
+      "size": 163086812
+    },
+    {
+      "versionName": "0.86.0.1",
+      "versionCode": 370,
+      "abi": "arm64-v8a",
+      "sha256": "20b13e9e9a473471f8a90be7c361b4c0137647b643b57a97c441c2cfbd95cd89",
+      "size": 140590355
+    },
+    {
+      "versionName": "0.86.0.1",
+      "versionCode": 370,
+      "abi": "armeabi-v7a",
+      "sha256": "a59d85532b5312080d6b8c36b5cee10a230337b7431acb273bd444f7720ce434",
+      "size": 121583953
+    },
+    {
+      "versionName": "0.86.0.1",
+      "versionCode": 370,
+      "abi": "universal",
+      "sha256": "2c5c73428686b58711a950508dfbc6fea5625c47cacbf454a04345100fc04fee",
+      "size": 450734140
+    },
+    {
+      "versionName": "0.86.0.1",
+      "versionCode": 370,
+      "abi": "x86",
+      "sha256": "27ff2ed3ae1b13c28d6e7c935ecfb3c2aeb7569ed8d5c2fab36120934b857c17",
+      "size": 155314185
+    },
+    {
+      "versionName": "0.86.0.1",
+      "versionCode": 370,
+      "abi": "x86_64",
+      "sha256": "c7cb2c8e1cc7c82e096df2625dd0ade815070465be697a43911787e619956e5b",
+      "size": 163137404
+    },
+    {
+      "versionName": "0.86.0.2",
+      "versionCode": 371,
+      "abi": "arm64-v8a",
+      "sha256": "48ef5126f80051bd6d98eee22790cf9db802dc3c7874c3047fe1abed7629b781",
+      "size": 140590411
+    },
+    {
+      "versionName": "0.86.0.2",
+      "versionCode": 371,
+      "abi": "armeabi-v7a",
+      "sha256": "0f56af6a3d9096b2aa6517a1a26683164f4cc40e5764d6beeb4b5c55ecfad1c8",
+      "size": 121584009
+    },
+    {
+      "versionName": "0.86.0.2",
+      "versionCode": 371,
+      "abi": "universal",
+      "sha256": "6ec38635adde0cfacdde9bb996f917b61ba5ae6752b6cbd34b403be3937a8b2b",
+      "size": 450734196
+    },
+    {
+      "versionName": "0.86.0.2",
+      "versionCode": 371,
+      "abi": "x86",
+      "sha256": "522767401205ba86c7c2cbe9b792b6cce68e9f584e66f56df5902e7b37a2a102",
+      "size": 155314241
+    },
+    {
+      "versionName": "0.86.0.2",
+      "versionCode": 371,
+      "abi": "x86_64",
+      "sha256": "030c000c11fb87be62eef7717603e4fb6ee4e6bfba02a4748674163140332462",
+      "size": 163137460
+    },
+    {
+      "versionName": "0.86.1.0",
+      "versionCode": 372,
+      "abi": "arm64-v8a",
+      "sha256": "81a550ce0f0138174a3499e930a02e56ff1047e5802e636abcb766670e41443d",
+      "size": 140591671
+    },
+    {
+      "versionName": "0.86.1.0",
+      "versionCode": 372,
+      "abi": "armeabi-v7a",
+      "sha256": "602488bb4d979edaa654e1d85967ce7effeb6a45d2af3b5c8c20a67ddcafb9a9",
+      "size": 121585269
+    },
+    {
+      "versionName": "0.86.1.0",
+      "versionCode": 372,
+      "abi": "universal",
+      "sha256": "3e3d63cd0e4b19575f0c9ee2fac053151deec5b1d987a4a88972a0122e9ac1d6",
+      "size": 450735456
+    },
+    {
+      "versionName": "0.86.1.0",
+      "versionCode": 372,
+      "abi": "x86",
+      "sha256": "f7e58cb34f8f4576478381b252af3634ddb4fae0391b8d9daee0c039eada1110",
+      "size": 155315501
+    },
+    {
+      "versionName": "0.86.1.0",
+      "versionCode": 372,
+      "abi": "x86_64",
+      "sha256": "95bd4ff75d82cdb2b68303111c9f38913b203b271a30b77f79a8930a919c2df1",
+      "size": 163138720
+    },
+    {
+      "versionName": "0.86.1.1",
+      "versionCode": 373,
+      "abi": "arm64-v8a",
+      "sha256": "0d138db543cf3433ac45f53d2e4f950970a110ff15c5c4605feaf4368a596025",
+      "size": 140594923
+    },
+    {
+      "versionName": "0.86.1.1",
+      "versionCode": 373,
+      "abi": "armeabi-v7a",
+      "sha256": "baa5c54b19d702006b1cf35957505e4c576d133d519e68aa1195a4108d6c85da",
+      "size": 121588521
+    },
+    {
+      "versionName": "0.86.1.1",
+      "versionCode": 373,
+      "abi": "universal",
+      "sha256": "082e410ce9e325ebf811430cef31711289442f04c2715d506adde6f7f82d7333",
+      "size": 450738708
+    },
+    {
+      "versionName": "0.86.1.1",
+      "versionCode": 373,
+      "abi": "x86",
+      "sha256": "57bd5bd141d585714ebec2ac6be472027400e6e15187580da17b838d959f0fc6",
+      "size": 155318753
+    },
+    {
+      "versionName": "0.86.1.1",
+      "versionCode": 373,
+      "abi": "x86_64",
+      "sha256": "cd6ac908d4315e010c3c87e05d4a1a5af829c198a0421209be4fe903fb89228d",
+      "size": 163141972
+    },
+    {
+      "versionName": "0.86.1.2",
+      "versionCode": 374,
+      "abi": "arm64-v8a",
+      "sha256": "16f2d800b4afbc19e29143799d36bc7a0afc2e857fb0ceb46a98176adbe26e56",
+      "size": 140594999
+    },
+    {
+      "versionName": "0.86.1.2",
+      "versionCode": 374,
+      "abi": "armeabi-v7a",
+      "sha256": "5443f667feaf9caba92867220cec5eae150b91d4a867b7103f4a1eb2fefa9a08",
+      "size": 121588597
+    },
+    {
+      "versionName": "0.86.1.2",
+      "versionCode": 374,
+      "abi": "universal",
+      "sha256": "ddbb3bdae72be4f69a34425b2d329af63dc137879800956b86ac855cd2cbe9b4",
+      "size": 450738784
+    },
+    {
+      "versionName": "0.86.1.2",
+      "versionCode": 374,
+      "abi": "x86",
+      "sha256": "de06017e11ab0b0567f29657a6c90da9fdd2f61145991b8afef6fa84352ff582",
+      "size": 155318829
+    },
+    {
+      "versionName": "0.86.1.2",
+      "versionCode": 374,
+      "abi": "x86_64",
+      "sha256": "cde35939a929b6a197835ee9c97fb07b8b6a0fcb3f1596d27531a9bed3dbf4c4",
+      "size": 163142048
+    },
+    {
+      "versionName": "0.86.2.0",
+      "versionCode": 375,
+      "abi": "arm64-v8a",
+      "sha256": "84ac8895a1f13415edc303bcc77d16da04c01948dc884f67e76d2bcfbcffee3e",
+      "size": 140611623
+    },
+    {
+      "versionName": "0.86.2.0",
+      "versionCode": 375,
+      "abi": "armeabi-v7a",
+      "sha256": "71f7a954903bddc8fa25e8b9a8e3c3942a56efd614bfb9f63688f55cd555ad92",
+      "size": 121605221
+    },
+    {
+      "versionName": "0.86.2.0",
+      "versionCode": 375,
+      "abi": "universal",
+      "sha256": "c8d6e5031336227ac75e4a4d7f7ce2e105485acd56eaab94ec848f03b8d87220",
+      "size": 450755408
+    },
+    {
+      "versionName": "0.86.2.0",
+      "versionCode": 375,
+      "abi": "x86",
+      "sha256": "419fe36c9375a994504e8f37f7e1fa6477d8caf4307e5bc44d77262ef81e82aa",
+      "size": 155335453
+    },
+    {
+      "versionName": "0.86.2.0",
+      "versionCode": 375,
+      "abi": "x86_64",
+      "sha256": "f8c6a95847444936f5a99660c30db2fca11705120b2701929f937f72d3feefa1",
+      "size": 163158672
+    },
+    {
+      "versionName": "0.86.2.1",
+      "versionCode": 376,
+      "abi": "arm64-v8a",
+      "sha256": "53bdafb45be28c5d86425c37cec2cd492105c792c7533c11ab54875b07a503b6",
+      "size": 140611731
+    },
+    {
+      "versionName": "0.86.2.1",
+      "versionCode": 376,
+      "abi": "armeabi-v7a",
+      "sha256": "810019c553b8a57a6bdeb749bf7d7d077865392a34616fc7d1109562fa5aaf57",
+      "size": 121605329
+    },
+    {
+      "versionName": "0.86.2.1",
+      "versionCode": 376,
+      "abi": "universal",
+      "sha256": "51b5c7c88296530734f1e3723ff891ef5a1e2f13dbd52b2d3334ba5cb0148513",
+      "size": 450755516
+    },
+    {
+      "versionName": "0.86.2.1",
+      "versionCode": 376,
+      "abi": "x86",
+      "sha256": "d3696efbd832a45e38a52a4f171458fff961cfd7718c85978536159f4e1c39e8",
+      "size": 155335561
+    },
+    {
+      "versionName": "0.86.2.1",
+      "versionCode": 376,
+      "abi": "x86_64",
+      "sha256": "709f0d5ad0bbe94007b0292915606da633886717ac9b544ac8cd04e5d771ba48",
+      "size": 163158780
+    }
+  ],
+  "patches": [
+    {
+      "from": "be3aa2b92fa3b423cf8374c500b1491060570adba449007dac2ec95c5e0fc931",
+      "to": "94d326e5444c61de4b708a988cc7ebf8a0e7ad15555f4faf5cad36c6337d3dc1",
+      "size": 14907706,
+      "sha256": "2eb7cf3e36dc56ab9c12e3a3cf24ee9d047c17b10f2fd577779516e333aa84ea",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.85.0.16/Nyanime-Delta-be3aa2b92fa3b423-0.85.0.16-arm64-v8a.vcdiff"
+    },
+    {
+      "from": "45a060ad35606af7ba30291f09b2f827d27cf843ba0dcb55ba4806ff657430f2",
+      "to": "39026b56e83309893d727cb962475ef68b59e78f10310dea348f2b5f7970028c",
+      "size": 14912632,
+      "sha256": "e2863274ea273a2fd6f9c868aeaf39bc17c498187a3b6b754e8e4473fc091a31",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.85.0.16/Nyanime-Delta-45a060ad35606af7-0.85.0.16-armeabi-v7a.vcdiff"
+    },
+    {
+      "from": "c4e34d735d7578078b4b96845c905ee0a88522e8774369812229eb146709b81b",
+      "to": "e8dfa56d4419a14167c0c013dc32919a18b690d7aacd1d4f56132e776bc2e39b",
+      "size": 14911906,
+      "sha256": "667843a5535996cfdd4dd76e2f07d52fb54d5c653c401a153ca6b8163a7b72aa",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.85.0.16/Nyanime-Delta-c4e34d735d757807-0.85.0.16-universal.vcdiff"
+    },
+    {
+      "from": "a6364435989c5862b90f77e966c0c49929487cbdc5a009214ba36814364985ee",
+      "to": "50c426f8f45991956d42bed9ad32fa63005c3c603c4e2cf100f87d442ad163cd",
+      "size": 14908856,
+      "sha256": "0f180c6eb56e05f0087682d0fdbfb17fe9976f942d343e23b0fd2747a851888d",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.85.0.16/Nyanime-Delta-a6364435989c5862-0.85.0.16-x86.vcdiff"
+    },
+    {
+      "from": "b5d1ce64db223fc93552e02644cf74feaf1da44f39a005dce1e70c9431afc53f",
+      "to": "268d2630381a6dd74a55235d2af0a612bb591b23b4499417a5d684a0cd964c5a",
+      "size": 14908857,
+      "sha256": "34a1b654647e7ce72bc04bbebee30ec14aa67d98a22b2cdc5a9bfdbcbb21ce28",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.85.0.16/Nyanime-Delta-b5d1ce64db223fc9-0.85.0.16-x86_64.vcdiff"
+    },
+    {
+      "from": "be3aa2b92fa3b423cf8374c500b1491060570adba449007dac2ec95c5e0fc931",
+      "to": "0044f820f6d13496b327ec034a62f222b8ec0c5aaddb529b0523032b1bf88ee0",
+      "size": 15721285,
+      "sha256": "c55e55b8ac7a0d558826078a6642239e152d2185e16fc96d7bfa0788e96d249d",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.85.1.0/Nyanime-Delta-be3aa2b92fa3b423-0.85.1.0-arm64-v8a.vcdiff"
+    },
+    {
+      "from": "45a060ad35606af7ba30291f09b2f827d27cf843ba0dcb55ba4806ff657430f2",
+      "to": "a2db1cb0574f2142af583c10d4df975878e58f04e8910ec3cf9a9c1c2ab34653",
+      "size": 15757434,
+      "sha256": "4f5a710bac65af8233a30e10353948db23b3ef39657c15f58a821855a6721dd5",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.85.1.0/Nyanime-Delta-45a060ad35606af7-0.85.1.0-armeabi-v7a.vcdiff"
+    },
+    {
+      "from": "c4e34d735d7578078b4b96845c905ee0a88522e8774369812229eb146709b81b",
+      "to": "80777fb203d42f7b7065a779b9d811f2db31afd4d760ccd5b43793eab373998f",
+      "size": 15700941,
+      "sha256": "66938e42a3b140af34187213e8c464dc5be88fb5ca8fa4d4b4fd7a8c9ce5f9fb",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.85.1.0/Nyanime-Delta-c4e34d735d757807-0.85.1.0-universal.vcdiff"
+    },
+    {
+      "from": "a6364435989c5862b90f77e966c0c49929487cbdc5a009214ba36814364985ee",
+      "to": "fcb18d949b1e806f32216bcca6aa869e475325a2526dce236c37482ce6d6c6f3",
+      "size": 15730856,
+      "sha256": "1dd43d2ca615879b5604c077bf8c3ae95d9ab01190e009d9cd8e6a3ff988612c",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.85.1.0/Nyanime-Delta-a6364435989c5862-0.85.1.0-x86.vcdiff"
+    },
+    {
+      "from": "b5d1ce64db223fc93552e02644cf74feaf1da44f39a005dce1e70c9431afc53f",
+      "to": "97652682ab7fb34a9633f4ad43f0ac8f4adefe91b9f8544eb5c918fdf549ba5a",
+      "size": 15732382,
+      "sha256": "616bb1fd072baaaaf313d5b4c879640a3ed0fff192565215af1bb946c776744b",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.85.1.0/Nyanime-Delta-b5d1ce64db223fc9-0.85.1.0-x86_64.vcdiff"
+    },
+    {
+      "from": "94d326e5444c61de4b708a988cc7ebf8a0e7ad15555f4faf5cad36c6337d3dc1",
+      "to": "0044f820f6d13496b327ec034a62f222b8ec0c5aaddb529b0523032b1bf88ee0",
+      "size": 15713945,
+      "sha256": "409a6d04303eb70aed41aee779f46d03815edca6ef46c6156da6a100ef96e0ff",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.85.1.0/Nyanime-Delta-94d326e5444c61de-0.85.1.0-arm64-v8a.vcdiff"
+    },
+    {
+      "from": "39026b56e83309893d727cb962475ef68b59e78f10310dea348f2b5f7970028c",
+      "to": "a2db1cb0574f2142af583c10d4df975878e58f04e8910ec3cf9a9c1c2ab34653",
+      "size": 15746934,
+      "sha256": "01c8912bcdbe0ee90507301f78d8f4fa5a91764dc6e3ba2bd317fc87fb7e21a5",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.85.1.0/Nyanime-Delta-39026b56e8330989-0.85.1.0-armeabi-v7a.vcdiff"
+    },
+    {
+      "from": "e8dfa56d4419a14167c0c013dc32919a18b690d7aacd1d4f56132e776bc2e39b",
+      "to": "80777fb203d42f7b7065a779b9d811f2db31afd4d760ccd5b43793eab373998f",
+      "size": 15693956,
+      "sha256": "fa12a04fb95f405fe87e8bb41772d4aca624a50e0638e098f0352388801224a7",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.85.1.0/Nyanime-Delta-e8dfa56d4419a141-0.85.1.0-universal.vcdiff"
+    },
+    {
+      "from": "50c426f8f45991956d42bed9ad32fa63005c3c603c4e2cf100f87d442ad163cd",
+      "to": "fcb18d949b1e806f32216bcca6aa869e475325a2526dce236c37482ce6d6c6f3",
+      "size": 15723100,
+      "sha256": "b68af2d1eb9e08d9f13dbba507c017a52206d3e2f8229e7bf09a3bcfe1242da1",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.85.1.0/Nyanime-Delta-50c426f8f4599195-0.85.1.0-x86.vcdiff"
+    },
+    {
+      "from": "268d2630381a6dd74a55235d2af0a612bb591b23b4499417a5d684a0cd964c5a",
+      "to": "97652682ab7fb34a9633f4ad43f0ac8f4adefe91b9f8544eb5c918fdf549ba5a",
+      "size": 15721581,
+      "sha256": "c9c8342f121c7ad6f3b44f713b2f268ad7371a47b1b106f4a47df8dbab56a14a",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.85.1.0/Nyanime-Delta-268d2630381a6dd7-0.85.1.0-x86_64.vcdiff"
+    },
+    {
+      "from": "0044f820f6d13496b327ec034a62f222b8ec0c5aaddb529b0523032b1bf88ee0",
+      "to": "fd6df71d6baeafe9506027bad79977d73c68ecd23f12cc81089284d0bda346f6",
+      "size": 14871310,
+      "sha256": "7c3db38e2acf9e862d738b4a7161f5863ce823802f31a48ff8f10ccd56643133",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.85.1.2/Nyanime-Delta-0044f820f6d13496-0.85.1.2-arm64-v8a.vcdiff"
+    },
+    {
+      "from": "a2db1cb0574f2142af583c10d4df975878e58f04e8910ec3cf9a9c1c2ab34653",
+      "to": "5f98bf5789f3271f053f341bdc4e62661a984fa26c8ec906de6dcf850718bad7",
+      "size": 14877261,
+      "sha256": "bb412f565a67e40614cec052e6eb4e883a509d40b5957ca67a661749835f8d29",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.85.1.2/Nyanime-Delta-a2db1cb0574f2142-0.85.1.2-armeabi-v7a.vcdiff"
+    },
+    {
+      "from": "80777fb203d42f7b7065a779b9d811f2db31afd4d760ccd5b43793eab373998f",
+      "to": "5ddb1e4a54dd09b6694e6ec99f6a9618186bbf84f8949866dd01de78bf8584b3",
+      "size": 14881657,
+      "sha256": "b474733b553ef070eb7acbad0ab7236c0dc306cb5088aaade3ec8118fc3027b0",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.85.1.2/Nyanime-Delta-80777fb203d42f7b-0.85.1.2-universal.vcdiff"
+    },
+    {
+      "from": "fcb18d949b1e806f32216bcca6aa869e475325a2526dce236c37482ce6d6c6f3",
+      "to": "0d39dc5670202190484c3cd829150680178d4b7e97531a532c0cba4c83e6f96f",
+      "size": 14873381,
+      "sha256": "07234c4241f80368f48e1561c522635f726ed41c7f0871d7d7606a20d8d3ea91",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.85.1.2/Nyanime-Delta-fcb18d949b1e806f-0.85.1.2-x86.vcdiff"
+    },
+    {
+      "from": "97652682ab7fb34a9633f4ad43f0ac8f4adefe91b9f8544eb5c918fdf549ba5a",
+      "to": "c15de7dca3bbaae7b407228395e7790b23e80f528357a002d0d7fada34755bef",
+      "size": 14872825,
+      "sha256": "dd2bb44bccd725c3d8b7196a0440cb13c9f66c3b91cd3216f75180720e6cf0a3",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.85.1.2/Nyanime-Delta-97652682ab7fb34a-0.85.1.2-x86_64.vcdiff"
+    },
+    {
+      "from": "be3aa2b92fa3b423cf8374c500b1491060570adba449007dac2ec95c5e0fc931",
+      "to": "fd6df71d6baeafe9506027bad79977d73c68ecd23f12cc81089284d0bda346f6",
+      "size": 15721988,
+      "sha256": "b0d70c776edb2faf48cc70ba32477780854e38c0f2fa3c7d0e9deba226c7ec10",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.85.1.2/Nyanime-Delta-be3aa2b92fa3b423-0.85.1.2-arm64-v8a.vcdiff"
+    },
+    {
+      "from": "45a060ad35606af7ba30291f09b2f827d27cf843ba0dcb55ba4806ff657430f2",
+      "to": "5f98bf5789f3271f053f341bdc4e62661a984fa26c8ec906de6dcf850718bad7",
+      "size": 15758299,
+      "sha256": "70018083d21e635dcd9fd6946e51be474a1f2885e6b4b0376aaaa528031e6d74",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.85.1.2/Nyanime-Delta-45a060ad35606af7-0.85.1.2-armeabi-v7a.vcdiff"
+    },
+    {
+      "from": "c4e34d735d7578078b4b96845c905ee0a88522e8774369812229eb146709b81b",
+      "to": "5ddb1e4a54dd09b6694e6ec99f6a9618186bbf84f8949866dd01de78bf8584b3",
+      "size": 15701421,
+      "sha256": "ecbb773915609dcc05aa3cce3dfebbdb3ebb84330744d0f66a71e893b5805dc7",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.85.1.2/Nyanime-Delta-c4e34d735d757807-0.85.1.2-universal.vcdiff"
+    },
+    {
+      "from": "a6364435989c5862b90f77e966c0c49929487cbdc5a009214ba36814364985ee",
+      "to": "0d39dc5670202190484c3cd829150680178d4b7e97531a532c0cba4c83e6f96f",
+      "size": 15731809,
+      "sha256": "f1b5482625dfd7dc905f1e6b65fc87ff4ceba1cf6952ad046d0b6fc1978c0c6d",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.85.1.2/Nyanime-Delta-a6364435989c5862-0.85.1.2-x86.vcdiff"
+    },
+    {
+      "from": "b5d1ce64db223fc93552e02644cf74feaf1da44f39a005dce1e70c9431afc53f",
+      "to": "c15de7dca3bbaae7b407228395e7790b23e80f528357a002d0d7fada34755bef",
+      "size": 15733249,
+      "sha256": "16198c72b133369f31336c08a47fc2d96dee67119e912e7e6db2251311402363",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.85.1.2/Nyanime-Delta-b5d1ce64db223fc9-0.85.1.2-x86_64.vcdiff"
+    },
+    {
+      "from": "fd6df71d6baeafe9506027bad79977d73c68ecd23f12cc81089284d0bda346f6",
+      "to": "4c83750af61ee8ce3da1426475522a53893ddbac751d67d7d1fa63d421625184",
+      "size": 14882766,
+      "sha256": "23c487b29b2f6ee1891ec204a88fea96970869a81508bc3d835ffbe09d017711",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.85.1.6/Nyanime-Delta-fd6df71d6baeafe9-0.85.1.6-arm64-v8a.vcdiff"
+    },
+    {
+      "from": "5f98bf5789f3271f053f341bdc4e62661a984fa26c8ec906de6dcf850718bad7",
+      "to": "321ed26cbe0b5b074b7f1f71f38aefec8f50dca59aa0aca4df4adc4ca96ffd68",
+      "size": 14887892,
+      "sha256": "e6a2ad83120138305ecb69aae1a3aee363c1b5870cc47663983201bad22906ff",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.85.1.6/Nyanime-Delta-5f98bf5789f3271f-0.85.1.6-armeabi-v7a.vcdiff"
+    },
+    {
+      "from": "5ddb1e4a54dd09b6694e6ec99f6a9618186bbf84f8949866dd01de78bf8584b3",
+      "to": "8b58c2a9823b62415191cab5c9861b67b49c4df47901d1432a084054cb110bcf",
+      "size": 14898526,
+      "sha256": "988e11dca6c0fbbdcb0561b83feae97c23df6ce97cb23fe3103aa6fe1369fd5c",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.85.1.6/Nyanime-Delta-5ddb1e4a54dd09b6-0.85.1.6-universal.vcdiff"
+    },
+    {
+      "from": "0d39dc5670202190484c3cd829150680178d4b7e97531a532c0cba4c83e6f96f",
+      "to": "3038ec3ce9abb59526f298508470f4a4294aa46df29ef82e677dabf95fd6622a",
+      "size": 14883426,
+      "sha256": "19ec555e93d83a66edb4c643ec8476a5dbb3471e791cf49ed5f77b767b736b50",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.85.1.6/Nyanime-Delta-0d39dc5670202190-0.85.1.6-x86.vcdiff"
+    },
+    {
+      "from": "c15de7dca3bbaae7b407228395e7790b23e80f528357a002d0d7fada34755bef",
+      "to": "503a1d376932993829f18c053b1c2d0de59e423e710b26e84900bf1937fc5497",
+      "size": 14883792,
+      "sha256": "25db50fa342843bd15b1f357cc4618908ee1e80e9f8d739950353ea925987796",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.85.1.6/Nyanime-Delta-c15de7dca3bbaae7-0.85.1.6-x86_64.vcdiff"
+    },
+    {
+      "from": "be3aa2b92fa3b423cf8374c500b1491060570adba449007dac2ec95c5e0fc931",
+      "to": "4c83750af61ee8ce3da1426475522a53893ddbac751d67d7d1fa63d421625184",
+      "size": 15720350,
+      "sha256": "b65e755b74962823a1d64e072fc8d8ecfa179573340aa5836bf9c76e2c53397f",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.85.1.6/Nyanime-Delta-be3aa2b92fa3b423-0.85.1.6-arm64-v8a.vcdiff"
+    },
+    {
+      "from": "45a060ad35606af7ba30291f09b2f827d27cf843ba0dcb55ba4806ff657430f2",
+      "to": "321ed26cbe0b5b074b7f1f71f38aefec8f50dca59aa0aca4df4adc4ca96ffd68",
+      "size": 15756826,
+      "sha256": "cac57c32be9de2eef5bae7a44b298870cfa89395b3076b450f51a6c0f9ab80cc",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.85.1.6/Nyanime-Delta-45a060ad35606af7-0.85.1.6-armeabi-v7a.vcdiff"
+    },
+    {
+      "from": "c4e34d735d7578078b4b96845c905ee0a88522e8774369812229eb146709b81b",
+      "to": "8b58c2a9823b62415191cab5c9861b67b49c4df47901d1432a084054cb110bcf",
+      "size": 15700114,
+      "sha256": "30a91dc898e145dffe39d405b05127374eff28007e906bd95125c641d1ecd713",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.85.1.6/Nyanime-Delta-c4e34d735d757807-0.85.1.6-universal.vcdiff"
+    },
+    {
+      "from": "a6364435989c5862b90f77e966c0c49929487cbdc5a009214ba36814364985ee",
+      "to": "3038ec3ce9abb59526f298508470f4a4294aa46df29ef82e677dabf95fd6622a",
+      "size": 15730253,
+      "sha256": "37a141b2f9bea563f84f9f5313f5c23653219c8aee13a08201d2bb80def3b235",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.85.1.6/Nyanime-Delta-a6364435989c5862-0.85.1.6-x86.vcdiff"
+    },
+    {
+      "from": "b5d1ce64db223fc93552e02644cf74feaf1da44f39a005dce1e70c9431afc53f",
+      "to": "503a1d376932993829f18c053b1c2d0de59e423e710b26e84900bf1937fc5497",
+      "size": 15731586,
+      "sha256": "4b4a62ddf25338ee821b074830edb80ea0922037386345e7da50898c50121488",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.85.1.6/Nyanime-Delta-b5d1ce64db223fc9-0.85.1.6-x86_64.vcdiff"
+    },
+    {
+      "from": "4c83750af61ee8ce3da1426475522a53893ddbac751d67d7d1fa63d421625184",
+      "to": "400b1837b490b83311e882a7243cceee70f95232fc5a3e36def22dbc2482bdc9",
+      "size": 15303478,
+      "sha256": "c83491ec1f7fc7875df0c0c3c680e813c54179be8da770f9aff1360be9d8665c",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.85.1.7/Nyanime-Delta-4c83750af61ee8ce-0.85.1.7-arm64-v8a.vcdiff"
+    },
+    {
+      "from": "321ed26cbe0b5b074b7f1f71f38aefec8f50dca59aa0aca4df4adc4ca96ffd68",
+      "to": "1eb38fa87971858f0fdcfb6c3ca46d98f20097741cd943a261df068fd24d5ead",
+      "size": 15350842,
+      "sha256": "6cfe5b63243e5cd7aac02275138de567673576a1d4b00b308bd2ef958db364e5",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.85.1.7/Nyanime-Delta-321ed26cbe0b5b07-0.85.1.7-armeabi-v7a.vcdiff"
+    },
+    {
+      "from": "8b58c2a9823b62415191cab5c9861b67b49c4df47901d1432a084054cb110bcf",
+      "to": "ba9113a78f82e0b0e7d63871e3f0ec9b3a2b2e3475d1b9889273daecb91325a1",
+      "size": 15313797,
+      "sha256": "42c4ae0f891b2e383096105816357cd101b198735ecbf9e84da81a85dabf43b7",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.85.1.7/Nyanime-Delta-8b58c2a9823b6241-0.85.1.7-universal.vcdiff"
+    },
+    {
+      "from": "3038ec3ce9abb59526f298508470f4a4294aa46df29ef82e677dabf95fd6622a",
+      "to": "a76e8577e657b270547ce3c86705095e9a4aa461b8860147300edcaf1aef323b",
+      "size": 15307412,
+      "sha256": "ffc424dada64fa07e0e448847a58ae300dc8ce61966fb9e1ec672c24a0ba3938",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.85.1.7/Nyanime-Delta-3038ec3ce9abb595-0.85.1.7-x86.vcdiff"
+    },
+    {
+      "from": "503a1d376932993829f18c053b1c2d0de59e423e710b26e84900bf1937fc5497",
+      "to": "13f3f2015059da90f8d828e31af8d55b0ae73a0fb6e1013d7720c584f1a39f5b",
+      "size": 15351163,
+      "sha256": "5218ac30d4aa204ba3825779c64c1767d99cb7e7392b50fd5272b3220050aa88",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.85.1.7/Nyanime-Delta-503a1d3769329938-0.85.1.7-x86_64.vcdiff"
+    },
+    {
+      "from": "be3aa2b92fa3b423cf8374c500b1491060570adba449007dac2ec95c5e0fc931",
+      "to": "400b1837b490b83311e882a7243cceee70f95232fc5a3e36def22dbc2482bdc9",
+      "size": 15729825,
+      "sha256": "c40b81ed8eb6b0dff88da25cbc8ff75735905fbd5e4b3291597d6020330533e7",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.85.1.7/Nyanime-Delta-be3aa2b92fa3b423-0.85.1.7-arm64-v8a.vcdiff"
+    },
+    {
+      "from": "45a060ad35606af7ba30291f09b2f827d27cf843ba0dcb55ba4806ff657430f2",
+      "to": "1eb38fa87971858f0fdcfb6c3ca46d98f20097741cd943a261df068fd24d5ead",
+      "size": 15767553,
+      "sha256": "089aa69dfd7b74b6fe950d27d604ab7e768dc6e306cd5f295eb14f749e67615d",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.85.1.7/Nyanime-Delta-45a060ad35606af7-0.85.1.7-armeabi-v7a.vcdiff"
+    },
+    {
+      "from": "c4e34d735d7578078b4b96845c905ee0a88522e8774369812229eb146709b81b",
+      "to": "ba9113a78f82e0b0e7d63871e3f0ec9b3a2b2e3475d1b9889273daecb91325a1",
+      "size": 15707764,
+      "sha256": "d830739519596194beb4a6893282190f9d67dc17b47bfa3520f075ce6bf5abfd",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.85.1.7/Nyanime-Delta-c4e34d735d757807-0.85.1.7-universal.vcdiff"
+    },
+    {
+      "from": "a6364435989c5862b90f77e966c0c49929487cbdc5a009214ba36814364985ee",
+      "to": "a76e8577e657b270547ce3c86705095e9a4aa461b8860147300edcaf1aef323b",
+      "size": 15737911,
+      "sha256": "7bdb1938b056249293e15dc4cd04fa5ae87f5d7d710d986ec3401634af5fb098",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.85.1.7/Nyanime-Delta-a6364435989c5862-0.85.1.7-x86.vcdiff"
+    },
+    {
+      "from": "b5d1ce64db223fc93552e02644cf74feaf1da44f39a005dce1e70c9431afc53f",
+      "to": "13f3f2015059da90f8d828e31af8d55b0ae73a0fb6e1013d7720c584f1a39f5b",
+      "size": 15742706,
+      "sha256": "bb6f1d911200b6a34d1d1dad2b0a105b6cb07258895d671fdc398ad2266211d0",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.85.1.7/Nyanime-Delta-b5d1ce64db223fc9-0.85.1.7-x86_64.vcdiff"
+    },
+    {
+      "from": "400b1837b490b83311e882a7243cceee70f95232fc5a3e36def22dbc2482bdc9",
+      "to": "95732b0c16bd8855250a23e2acd1993ef0af44a26506b57e827f6f1b997d5634",
+      "size": 15624218,
+      "sha256": "451537e940c7708e52c3fa1875169937b9100c8c985fe8771107d52487261109",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.85.1.8/Nyanime-Delta-400b1837b490b833-0.85.1.8-arm64-v8a.vcdiff"
+    },
+    {
+      "from": "1eb38fa87971858f0fdcfb6c3ca46d98f20097741cd943a261df068fd24d5ead",
+      "to": "6c5b7076bb98a094b6dbdb79fdd9f67720047e30edb1a2219e4b18c7a7634285",
+      "size": 15663134,
+      "sha256": "21e75c5826c764dd99e410c47febfba80037bdd72f8edcbcb6f616c6624c75a1",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.85.1.8/Nyanime-Delta-1eb38fa87971858f-0.85.1.8-armeabi-v7a.vcdiff"
+    },
+    {
+      "from": "ba9113a78f82e0b0e7d63871e3f0ec9b3a2b2e3475d1b9889273daecb91325a1",
+      "to": "8799b775eb00c9c9ab686def34dd078ca3588cf2ed0f199960b45b8cf7b03e73",
+      "size": 15614329,
+      "sha256": "cedb4da4d72b0821ff8f8edaec6d5fa4f2b7204cd67581ecb1d2066838831b2d",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.85.1.8/Nyanime-Delta-ba9113a78f82e0b0-0.85.1.8-universal.vcdiff"
+    },
+    {
+      "from": "a76e8577e657b270547ce3c86705095e9a4aa461b8860147300edcaf1aef323b",
+      "to": "97cfdb6ce7b1c09fcf06f4037c6b96095736e0fe1b54d06124d59804ea5dcd89",
+      "size": 15641172,
+      "sha256": "fd6da341796c432b580a8aaee7753cfa616c45782e7f1798d16786f94c6541cf",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.85.1.8/Nyanime-Delta-a76e8577e657b270-0.85.1.8-x86.vcdiff"
+    },
+    {
+      "from": "13f3f2015059da90f8d828e31af8d55b0ae73a0fb6e1013d7720c584f1a39f5b",
+      "to": "9246539d33197fdeeec7ebe4a54e91f1aa18827c86f5a5ee93a344317738c6a3",
+      "size": 15645542,
+      "sha256": "862e70a50df89632b12c5a23c8b965d1b6bd7d6a4c04ff64a1ce93eea01bbd02",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.85.1.8/Nyanime-Delta-13f3f2015059da90-0.85.1.8-x86_64.vcdiff"
+    },
+    {
+      "from": "be3aa2b92fa3b423cf8374c500b1491060570adba449007dac2ec95c5e0fc931",
+      "to": "95732b0c16bd8855250a23e2acd1993ef0af44a26506b57e827f6f1b997d5634",
+      "size": 15724542,
+      "sha256": "8b8434a4f016e9aeee8e08e9e03063f5234e6a711bbfd78346c5175a0b388b13",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.85.1.8/Nyanime-Delta-be3aa2b92fa3b423-0.85.1.8-arm64-v8a.vcdiff"
+    },
+    {
+      "from": "45a060ad35606af7ba30291f09b2f827d27cf843ba0dcb55ba4806ff657430f2",
+      "to": "6c5b7076bb98a094b6dbdb79fdd9f67720047e30edb1a2219e4b18c7a7634285",
+      "size": 15764382,
+      "sha256": "ae823c26071efad550956a086f9f9bedf26d7d6f6cec128020743c82f08d8d23",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.85.1.8/Nyanime-Delta-45a060ad35606af7-0.85.1.8-armeabi-v7a.vcdiff"
+    },
+    {
+      "from": "c4e34d735d7578078b4b96845c905ee0a88522e8774369812229eb146709b81b",
+      "to": "8799b775eb00c9c9ab686def34dd078ca3588cf2ed0f199960b45b8cf7b03e73",
+      "size": 15699190,
+      "sha256": "c00462a8d24e34422a0279e97d26759ebbbf2e4ced1fb48ac1d5c63a977af1e2",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.85.1.8/Nyanime-Delta-c4e34d735d757807-0.85.1.8-universal.vcdiff"
+    },
+    {
+      "from": "a6364435989c5862b90f77e966c0c49929487cbdc5a009214ba36814364985ee",
+      "to": "97cfdb6ce7b1c09fcf06f4037c6b96095736e0fe1b54d06124d59804ea5dcd89",
+      "size": 15732526,
+      "sha256": "bb1f6e9f03eb1edecb11441a7624c09eccede069a4f9430051d73aac60535832",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.85.1.8/Nyanime-Delta-a6364435989c5862-0.85.1.8-x86.vcdiff"
+    },
+    {
+      "from": "b5d1ce64db223fc93552e02644cf74feaf1da44f39a005dce1e70c9431afc53f",
+      "to": "9246539d33197fdeeec7ebe4a54e91f1aa18827c86f5a5ee93a344317738c6a3",
+      "size": 15736735,
+      "sha256": "a9036a9bad1ca9e6941974bd3766bd2c7bddc20560b280802a5be68f51f15f25",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.85.1.8/Nyanime-Delta-b5d1ce64db223fc9-0.85.1.8-x86_64.vcdiff"
+    },
+    {
+      "from": "95732b0c16bd8855250a23e2acd1993ef0af44a26506b57e827f6f1b997d5634",
+      "to": "1f22ddff52fad5f8ffaf4fbb1b5414d259297abe3a6cf56b50d3260300e58402",
+      "size": 14894464,
+      "sha256": "e491bb9f9bab6e27522923815653f1f48c2e7e629db1a077a305fe42d2e0ad74",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.85.1.9/Nyanime-Delta-95732b0c16bd8855-0.85.1.9-arm64-v8a.vcdiff"
+    },
+    {
+      "from": "6c5b7076bb98a094b6dbdb79fdd9f67720047e30edb1a2219e4b18c7a7634285",
+      "to": "89e0d1e37a11d925e437409810e7440c2311c828c269d0495366f7675222f254",
+      "size": 14896879,
+      "sha256": "eec7d218a0e01f46b7eb9675290e2d752441f6414dd66d751d2fc4c866c0eb31",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.85.1.9/Nyanime-Delta-6c5b7076bb98a094-0.85.1.9-armeabi-v7a.vcdiff"
+    },
+    {
+      "from": "8799b775eb00c9c9ab686def34dd078ca3588cf2ed0f199960b45b8cf7b03e73",
+      "to": "71bc5e79132b0187dd1d4b498475faa59ed8998da6ba5419a632de19116a6be1",
+      "size": 14901875,
+      "sha256": "958df0db0c0de30ff094971f77865b71ce8176a2e3921cb069708fe1d3f1be87",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.85.1.9/Nyanime-Delta-8799b775eb00c9c9-0.85.1.9-universal.vcdiff"
+    },
+    {
+      "from": "97cfdb6ce7b1c09fcf06f4037c6b96095736e0fe1b54d06124d59804ea5dcd89",
+      "to": "8de7867a124f0e8244179043ac6cc4f3cfb1cae10c144b496ee5523ae8a1d452",
+      "size": 14895001,
+      "sha256": "8ed53cfda7b6f4498ee54ab91d0593c5f197e750fcdc57f88770d1894c5300c6",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.85.1.9/Nyanime-Delta-97cfdb6ce7b1c09f-0.85.1.9-x86.vcdiff"
+    },
+    {
+      "from": "9246539d33197fdeeec7ebe4a54e91f1aa18827c86f5a5ee93a344317738c6a3",
+      "to": "133d9a6eac3d0a1b5a69288fe292843caafa8e71cf5d389cfded72b4ce4c335d",
+      "size": 14895289,
+      "sha256": "8f6957e39ec5d9fc05f7031f5f06fb21dd626eec4865ba3c305bcdd6264ecdfa",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.85.1.9/Nyanime-Delta-9246539d33197fde-0.85.1.9-x86_64.vcdiff"
+    },
+    {
+      "from": "be3aa2b92fa3b423cf8374c500b1491060570adba449007dac2ec95c5e0fc931",
+      "to": "1f22ddff52fad5f8ffaf4fbb1b5414d259297abe3a6cf56b50d3260300e58402",
+      "size": 15721647,
+      "sha256": "03bfd39cc2710d34e608740ac5033e7d1a3ec1278ad9b67fd30f22b9d0b50acb",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.85.1.9/Nyanime-Delta-be3aa2b92fa3b423-0.85.1.9-arm64-v8a.vcdiff"
+    },
+    {
+      "from": "45a060ad35606af7ba30291f09b2f827d27cf843ba0dcb55ba4806ff657430f2",
+      "to": "89e0d1e37a11d925e437409810e7440c2311c828c269d0495366f7675222f254",
+      "size": 15761510,
+      "sha256": "d259c563937c4210cf7f195e6ac579e2ae6c619fec4da93106149b950b60198e",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.85.1.9/Nyanime-Delta-45a060ad35606af7-0.85.1.9-armeabi-v7a.vcdiff"
+    },
+    {
+      "from": "c4e34d735d7578078b4b96845c905ee0a88522e8774369812229eb146709b81b",
+      "to": "71bc5e79132b0187dd1d4b498475faa59ed8998da6ba5419a632de19116a6be1",
+      "size": 15695577,
+      "sha256": "e4916882fef7284427ca7e79d31540735d5b7907a4fa217856c7831b37cb2494",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.85.1.9/Nyanime-Delta-c4e34d735d757807-0.85.1.9-universal.vcdiff"
+    },
+    {
+      "from": "a6364435989c5862b90f77e966c0c49929487cbdc5a009214ba36814364985ee",
+      "to": "8de7867a124f0e8244179043ac6cc4f3cfb1cae10c144b496ee5523ae8a1d452",
+      "size": 15729324,
+      "sha256": "6c53c9c8932c03ae1d5c2adde481e494b4b8dc366dede4a565d0a4fdde856c5e",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.85.1.9/Nyanime-Delta-a6364435989c5862-0.85.1.9-x86.vcdiff"
+    },
+    {
+      "from": "b5d1ce64db223fc93552e02644cf74feaf1da44f39a005dce1e70c9431afc53f",
+      "to": "133d9a6eac3d0a1b5a69288fe292843caafa8e71cf5d389cfded72b4ce4c335d",
+      "size": 15733488,
+      "sha256": "d8cb13b8c5cea27898a4df9229ce0e9bc435a7c3e524054acad2dcac5ba83463",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.85.1.9/Nyanime-Delta-b5d1ce64db223fc9-0.85.1.9-x86_64.vcdiff"
+    },
+    {
+      "from": "1f22ddff52fad5f8ffaf4fbb1b5414d259297abe3a6cf56b50d3260300e58402",
+      "to": "1c5404bc2491f4f8adbd7164c8f52a5f2df48f59a73cad392fa2fd055784ce67",
+      "size": 14864279,
+      "sha256": "0f63caa12c24bd5f505069404387ae48f233dcc0984206920ee12a93b8ae450f",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.85.1.10/Nyanime-Delta-1f22ddff52fad5f8-0.85.1.10-arm64-v8a.vcdiff"
+    },
+    {
+      "from": "89e0d1e37a11d925e437409810e7440c2311c828c269d0495366f7675222f254",
+      "to": "5754a5c4aab74868e4f6bbd291e82e63fecb44e766d309f4690c6b2d377b9fda",
+      "size": 14868661,
+      "sha256": "3d712409fcf94d2c1af832a1bf2c0c3b0f50c1362169fc756bff4e8ef659b548",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.85.1.10/Nyanime-Delta-89e0d1e37a11d925-0.85.1.10-armeabi-v7a.vcdiff"
+    },
+    {
+      "from": "71bc5e79132b0187dd1d4b498475faa59ed8998da6ba5419a632de19116a6be1",
+      "to": "026e7967029717779c95e06dceb762ccda0381f5d536585e479943d1a84bbb10",
+      "size": 14870976,
+      "sha256": "530b63b3de3fe16161b65e7ae314d69676ee0b95d126c02d9aa8c18f7e3bd144",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.85.1.10/Nyanime-Delta-71bc5e79132b0187-0.85.1.10-universal.vcdiff"
+    },
+    {
+      "from": "8de7867a124f0e8244179043ac6cc4f3cfb1cae10c144b496ee5523ae8a1d452",
+      "to": "20db4536381302952b0d5d369bdc3c0ce4382645419e76f9bc701133b6b6f414",
+      "size": 14864629,
+      "sha256": "342099a47ac930f08692cf55052c12628eb752e04399ce96099c55978ab3d87f",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.85.1.10/Nyanime-Delta-8de7867a124f0e82-0.85.1.10-x86.vcdiff"
+    },
+    {
+      "from": "133d9a6eac3d0a1b5a69288fe292843caafa8e71cf5d389cfded72b4ce4c335d",
+      "to": "a510b8debdfa09316c1575deccba2b6a25954a3337bc990fcd9ba4d908602f69",
+      "size": 14865411,
+      "sha256": "329239585449140b111ee7bb8a5e3183750e00b49647e8697ecd4ba2e6ded945",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.85.1.10/Nyanime-Delta-133d9a6eac3d0a1b-0.85.1.10-x86_64.vcdiff"
+    },
+    {
+      "from": "be3aa2b92fa3b423cf8374c500b1491060570adba449007dac2ec95c5e0fc931",
+      "to": "1c5404bc2491f4f8adbd7164c8f52a5f2df48f59a73cad392fa2fd055784ce67",
+      "size": 15723195,
+      "sha256": "c1227f3eb22beb6dd0365e5114d0af0172702b41fb2e7f1ee277c7544fcb9292",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.85.1.10/Nyanime-Delta-be3aa2b92fa3b423-0.85.1.10-arm64-v8a.vcdiff"
+    },
+    {
+      "from": "45a060ad35606af7ba30291f09b2f827d27cf843ba0dcb55ba4806ff657430f2",
+      "to": "5754a5c4aab74868e4f6bbd291e82e63fecb44e766d309f4690c6b2d377b9fda",
+      "size": 15763057,
+      "sha256": "020c66e3a702496410c0d1a6b83faa3d368aa84c0f93740a8f5da0f10f0e12af",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.85.1.10/Nyanime-Delta-45a060ad35606af7-0.85.1.10-armeabi-v7a.vcdiff"
+    },
+    {
+      "from": "c4e34d735d7578078b4b96845c905ee0a88522e8774369812229eb146709b81b",
+      "to": "026e7967029717779c95e06dceb762ccda0381f5d536585e479943d1a84bbb10",
+      "size": 15697530,
+      "sha256": "cccaf8723fbac49ee3aae4fac65e01953a5c528fe6c225b6f6979faa42a3a09a",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.85.1.10/Nyanime-Delta-c4e34d735d757807-0.85.1.10-universal.vcdiff"
+    },
+    {
+      "from": "a6364435989c5862b90f77e966c0c49929487cbdc5a009214ba36814364985ee",
+      "to": "20db4536381302952b0d5d369bdc3c0ce4382645419e76f9bc701133b6b6f414",
+      "size": 15730948,
+      "sha256": "df55979cf0675fff770a594385c1895654d826dacc052c5554c92061355b9730",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.85.1.10/Nyanime-Delta-a6364435989c5862-0.85.1.10-x86.vcdiff"
+    },
+    {
+      "from": "b5d1ce64db223fc93552e02644cf74feaf1da44f39a005dce1e70c9431afc53f",
+      "to": "a510b8debdfa09316c1575deccba2b6a25954a3337bc990fcd9ba4d908602f69",
+      "size": 15735160,
+      "sha256": "ad3e3151d92cd406f69f466c948a6480db77472de558a76eff96c670b8dc11f6",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.85.1.10/Nyanime-Delta-b5d1ce64db223fc9-0.85.1.10-x86_64.vcdiff"
+    },
+    {
+      "from": "1c5404bc2491f4f8adbd7164c8f52a5f2df48f59a73cad392fa2fd055784ce67",
+      "to": "dd271188fbe56ce5c54776efad7bd4e3f06e0e98738011eb12fa8211c41284f1",
+      "size": 15763939,
+      "sha256": "980f305d5de42d0a8d9c40b0a032ed7cd52ce8ee30e13a89de42bd6838846710",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.86.0.0/Nyanime-Delta-1c5404bc2491f4f8-0.86.0.0-arm64-v8a.vcdiff"
+    },
+    {
+      "from": "5754a5c4aab74868e4f6bbd291e82e63fecb44e766d309f4690c6b2d377b9fda",
+      "to": "2091b1575c2e57d9faea33f5ca23a4512563b5fda485cb14b90a4643280b4b17",
+      "size": 15801848,
+      "sha256": "6a2299fc2a3633c75f2e2a6db87314d205147daf342987732671aaa3db8776e1",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.86.0.0/Nyanime-Delta-5754a5c4aab74868-0.86.0.0-armeabi-v7a.vcdiff"
+    },
+    {
+      "from": "026e7967029717779c95e06dceb762ccda0381f5d536585e479943d1a84bbb10",
+      "to": "5f777cced162cd1cc274dc247c397ebf1f825ac43550c689067be8a8de4d9316",
+      "size": 15736274,
+      "sha256": "c35ef7be5e506f99790b21bcf920babee073ebab4b9d7b7884a0f8269390bb58",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.86.0.0/Nyanime-Delta-026e796702971777-0.86.0.0-universal.vcdiff"
+    },
+    {
+      "from": "20db4536381302952b0d5d369bdc3c0ce4382645419e76f9bc701133b6b6f414",
+      "to": "a45cd8a65931d801b2aecba517ee2d8d65febdb6f6506a0b633dd435c2420a24",
+      "size": 15780862,
+      "sha256": "5405e05a774dbd62bbfb2d0c427ef742664f7b3da7a2c4077e34f52b939a593f",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.86.0.0/Nyanime-Delta-20db453638130295-0.86.0.0-x86.vcdiff"
+    },
+    {
+      "from": "a510b8debdfa09316c1575deccba2b6a25954a3337bc990fcd9ba4d908602f69",
+      "to": "153d42a0734f3bda056be4c6a9ec2ea7557cecd796085212c6291e4404a6e728",
+      "size": 15767140,
+      "sha256": "162f912d6b112ec17335c9a681b8f7e613032c7c767853c0786ea0b1c44284e7",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.86.0.0/Nyanime-Delta-a510b8debdfa0931-0.86.0.0-x86_64.vcdiff"
+    },
+    {
+      "from": "be3aa2b92fa3b423cf8374c500b1491060570adba449007dac2ec95c5e0fc931",
+      "to": "dd271188fbe56ce5c54776efad7bd4e3f06e0e98738011eb12fa8211c41284f1",
+      "size": 15755776,
+      "sha256": "ce1d1cb83ed9e8ab0ae24841d2c4375a9c40852354083bcc6ef518e0bf0d69e8",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.86.0.0/Nyanime-Delta-be3aa2b92fa3b423-0.86.0.0-arm64-v8a.vcdiff"
+    },
+    {
+      "from": "45a060ad35606af7ba30291f09b2f827d27cf843ba0dcb55ba4806ff657430f2",
+      "to": "2091b1575c2e57d9faea33f5ca23a4512563b5fda485cb14b90a4643280b4b17",
+      "size": 15795487,
+      "sha256": "cdc8a440957da1e85391f31042c740b7c979443e7219aaf181e8bba66c920d28",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.86.0.0/Nyanime-Delta-45a060ad35606af7-0.86.0.0-armeabi-v7a.vcdiff"
+    },
+    {
+      "from": "c4e34d735d7578078b4b96845c905ee0a88522e8774369812229eb146709b81b",
+      "to": "5f777cced162cd1cc274dc247c397ebf1f825ac43550c689067be8a8de4d9316",
+      "size": 15736054,
+      "sha256": "4b6131ddceb371a4778c4b05027d2119dbc2ee28d1ecdd591a6fcc84bfb4dd5e",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.86.0.0/Nyanime-Delta-c4e34d735d757807-0.86.0.0-universal.vcdiff"
+    },
+    {
+      "from": "a6364435989c5862b90f77e966c0c49929487cbdc5a009214ba36814364985ee",
+      "to": "a45cd8a65931d801b2aecba517ee2d8d65febdb6f6506a0b633dd435c2420a24",
+      "size": 15776977,
+      "sha256": "924fd424ba50e55d5a531d445f621de682a0348dcc3c4ddca1de3c5bd8cab149",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.86.0.0/Nyanime-Delta-a6364435989c5862-0.86.0.0-x86.vcdiff"
+    },
+    {
+      "from": "b5d1ce64db223fc93552e02644cf74feaf1da44f39a005dce1e70c9431afc53f",
+      "to": "153d42a0734f3bda056be4c6a9ec2ea7557cecd796085212c6291e4404a6e728",
+      "size": 15766334,
+      "sha256": "70cdda4b42e589a5016bb804c786a5b00df2cf0c3de8aa0119922a160b841a03",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.86.0.0/Nyanime-Delta-b5d1ce64db223fc9-0.86.0.0-x86_64.vcdiff"
+    },
+    {
+      "from": "dd271188fbe56ce5c54776efad7bd4e3f06e0e98738011eb12fa8211c41284f1",
+      "to": "20b13e9e9a473471f8a90be7c361b4c0137647b643b57a97c441c2cfbd95cd89",
+      "size": 15687701,
+      "sha256": "7707ed059ca6394f4e8fccbe8aabbe213e561d6c85de5562052c5fe3d8b5b080",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.86.0.1/Nyanime-Delta-dd271188fbe56ce5-0.86.0.1-arm64-v8a.vcdiff"
+    },
+    {
+      "from": "2091b1575c2e57d9faea33f5ca23a4512563b5fda485cb14b90a4643280b4b17",
+      "to": "a59d85532b5312080d6b8c36b5cee10a230337b7431acb273bd444f7720ce434",
+      "size": 15727052,
+      "sha256": "a1bcca3253ebb509f77b64b9c3611211992ebabea1a43d83af954e16c06a908c",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.86.0.1/Nyanime-Delta-2091b1575c2e57d9-0.86.0.1-armeabi-v7a.vcdiff"
+    },
+    {
+      "from": "5f777cced162cd1cc274dc247c397ebf1f825ac43550c689067be8a8de4d9316",
+      "to": "2c5c73428686b58711a950508dfbc6fea5625c47cacbf454a04345100fc04fee",
+      "size": 15660227,
+      "sha256": "2364698249b83942be3be13ecdf84ac4f2e8ac33bc51c8b96403f7fd2245caca",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.86.0.1/Nyanime-Delta-5f777cced162cd1c-0.86.0.1-universal.vcdiff"
+    },
+    {
+      "from": "a45cd8a65931d801b2aecba517ee2d8d65febdb6f6506a0b633dd435c2420a24",
+      "to": "27ff2ed3ae1b13c28d6e7c935ecfb3c2aeb7569ed8d5c2fab36120934b857c17",
+      "size": 15715052,
+      "sha256": "b77016f43b681204245efddd4d334afb7614b624d231a2b45da8623f47d6082c",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.86.0.1/Nyanime-Delta-a45cd8a65931d801-0.86.0.1-x86.vcdiff"
+    },
+    {
+      "from": "153d42a0734f3bda056be4c6a9ec2ea7557cecd796085212c6291e4404a6e728",
+      "to": "c7cb2c8e1cc7c82e096df2625dd0ade815070465be697a43911787e619956e5b",
+      "size": 15695580,
+      "sha256": "454abbd2d73e88339d9f3eec0a7cd607d608a635baee1089d623812e7ddc160a",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.86.0.1/Nyanime-Delta-153d42a0734f3bda-0.86.0.1-x86_64.vcdiff"
+    },
+    {
+      "from": "be3aa2b92fa3b423cf8374c500b1491060570adba449007dac2ec95c5e0fc931",
+      "to": "20b13e9e9a473471f8a90be7c361b4c0137647b643b57a97c441c2cfbd95cd89",
+      "size": 15812295,
+      "sha256": "e7a405643e895532f604ea13be902992275f1d620cf0fe3c04731d00e975a842",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.86.0.1/Nyanime-Delta-be3aa2b92fa3b423-0.86.0.1-arm64-v8a.vcdiff"
+    },
+    {
+      "from": "45a060ad35606af7ba30291f09b2f827d27cf843ba0dcb55ba4806ff657430f2",
+      "to": "a59d85532b5312080d6b8c36b5cee10a230337b7431acb273bd444f7720ce434",
+      "size": 15843486,
+      "sha256": "8f213f57b14a2fff30a8b1dfc5c97d76c37cd890c8115b60f1ccaed227782d3a",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.86.0.1/Nyanime-Delta-45a060ad35606af7-0.86.0.1-armeabi-v7a.vcdiff"
+    },
+    {
+      "from": "c4e34d735d7578078b4b96845c905ee0a88522e8774369812229eb146709b81b",
+      "to": "2c5c73428686b58711a950508dfbc6fea5625c47cacbf454a04345100fc04fee",
+      "size": 15784103,
+      "sha256": "2f8968c13ea18ff782a43fb80f7647aa7c9ce55ffac84ae56234e15c88ff6b36",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.86.0.1/Nyanime-Delta-c4e34d735d757807-0.86.0.1-universal.vcdiff"
+    },
+    {
+      "from": "a6364435989c5862b90f77e966c0c49929487cbdc5a009214ba36814364985ee",
+      "to": "27ff2ed3ae1b13c28d6e7c935ecfb3c2aeb7569ed8d5c2fab36120934b857c17",
+      "size": 15842622,
+      "sha256": "9dfcefa23c9ced00acc4962d3229fbbc1a294537ae7e3701dc1f3f1730668faf",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.86.0.1/Nyanime-Delta-a6364435989c5862-0.86.0.1-x86.vcdiff"
+    },
+    {
+      "from": "b5d1ce64db223fc93552e02644cf74feaf1da44f39a005dce1e70c9431afc53f",
+      "to": "c7cb2c8e1cc7c82e096df2625dd0ade815070465be697a43911787e619956e5b",
+      "size": 15813569,
+      "sha256": "4c9c2407ab9cf8f2256c9494264e6725910b6216a68a40f5e396ec5603927bd3",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.86.0.1/Nyanime-Delta-b5d1ce64db223fc9-0.86.0.1-x86_64.vcdiff"
+    },
+    {
+      "from": "20b13e9e9a473471f8a90be7c361b4c0137647b643b57a97c441c2cfbd95cd89",
+      "to": "48ef5126f80051bd6d98eee22790cf9db802dc3c7874c3047fe1abed7629b781",
+      "size": 14946364,
+      "sha256": "952ed61430b25207951a2b6de2ee3e1f3ec060390014c7ef69010da05c8dadb8",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.86.0.2/Nyanime-Delta-20b13e9e9a473471-0.86.0.2-arm64-v8a.vcdiff"
+    },
+    {
+      "from": "a59d85532b5312080d6b8c36b5cee10a230337b7431acb273bd444f7720ce434",
+      "to": "0f56af6a3d9096b2aa6517a1a26683164f4cc40e5764d6beeb4b5c55ecfad1c8",
+      "size": 14953108,
+      "sha256": "290b80969b3204de4276ec8e8bfb30fb2d728a94b4eb39b4c7a4c87d20984442",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.86.0.2/Nyanime-Delta-a59d85532b531208-0.86.0.2-armeabi-v7a.vcdiff"
+    },
+    {
+      "from": "2c5c73428686b58711a950508dfbc6fea5625c47cacbf454a04345100fc04fee",
+      "to": "6ec38635adde0cfacdde9bb996f917b61ba5ae6752b6cbd34b403be3937a8b2b",
+      "size": 14971319,
+      "sha256": "6db2c6fcc70ca27ae180eee9780e1431e48f8a48d5bbd62c2253996fa20e3305",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.86.0.2/Nyanime-Delta-2c5c73428686b587-0.86.0.2-universal.vcdiff"
+    },
+    {
+      "from": "27ff2ed3ae1b13c28d6e7c935ecfb3c2aeb7569ed8d5c2fab36120934b857c17",
+      "to": "522767401205ba86c7c2cbe9b792b6cce68e9f584e66f56df5902e7b37a2a102",
+      "size": 14948192,
+      "sha256": "be42f3cf5aa5dea61c2fb7ab5f0c677b02e15e905de7caea5e037af570ed45a5",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.86.0.2/Nyanime-Delta-27ff2ed3ae1b13c2-0.86.0.2-x86.vcdiff"
+    },
+    {
+      "from": "c7cb2c8e1cc7c82e096df2625dd0ade815070465be697a43911787e619956e5b",
+      "to": "030c000c11fb87be62eef7717603e4fb6ee4e6bfba02a4748674163140332462",
+      "size": 14947373,
+      "sha256": "14c08b8ffccc3fddb2ed551aba5a7d75fac3b2459755500221fa39762e6a6633",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.86.0.2/Nyanime-Delta-c7cb2c8e1cc7c82e-0.86.0.2-x86_64.vcdiff"
+    },
+    {
+      "from": "be3aa2b92fa3b423cf8374c500b1491060570adba449007dac2ec95c5e0fc931",
+      "to": "48ef5126f80051bd6d98eee22790cf9db802dc3c7874c3047fe1abed7629b781",
+      "size": 15802554,
+      "sha256": "a3b45b1c89cf13c911fdebb3dab310f299540c3eb5e91035637742ff74564f98",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.86.0.2/Nyanime-Delta-be3aa2b92fa3b423-0.86.0.2-arm64-v8a.vcdiff"
+    },
+    {
+      "from": "45a060ad35606af7ba30291f09b2f827d27cf843ba0dcb55ba4806ff657430f2",
+      "to": "0f56af6a3d9096b2aa6517a1a26683164f4cc40e5764d6beeb4b5c55ecfad1c8",
+      "size": 15833905,
+      "sha256": "46d96115d17fba984a8e6975bca64e1cb8d516d4033053f86f7cf120681e086a",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.86.0.2/Nyanime-Delta-45a060ad35606af7-0.86.0.2-armeabi-v7a.vcdiff"
+    },
+    {
+      "from": "c4e34d735d7578078b4b96845c905ee0a88522e8774369812229eb146709b81b",
+      "to": "6ec38635adde0cfacdde9bb996f917b61ba5ae6752b6cbd34b403be3937a8b2b",
+      "size": 15775050,
+      "sha256": "26b3f7918b27e2a54a61fa9df58ef56afa12dbc356218ec0a712632d03d41d3b",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.86.0.2/Nyanime-Delta-c4e34d735d757807-0.86.0.2-universal.vcdiff"
+    },
+    {
+      "from": "a6364435989c5862b90f77e966c0c49929487cbdc5a009214ba36814364985ee",
+      "to": "522767401205ba86c7c2cbe9b792b6cce68e9f584e66f56df5902e7b37a2a102",
+      "size": 15832785,
+      "sha256": "984e92fd42a4691c2174956fd7a5b4a3f6773ae36dcf82e6ac0be6e67c397dd4",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.86.0.2/Nyanime-Delta-a6364435989c5862-0.86.0.2-x86.vcdiff"
+    },
+    {
+      "from": "b5d1ce64db223fc93552e02644cf74feaf1da44f39a005dce1e70c9431afc53f",
+      "to": "030c000c11fb87be62eef7717603e4fb6ee4e6bfba02a4748674163140332462",
+      "size": 15803967,
+      "sha256": "9b8e7c4b826ee59eb4744dee6bd794968cfaa198bb421dd1fa5873ce63e99c8c",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.86.0.2/Nyanime-Delta-b5d1ce64db223fc9-0.86.0.2-x86_64.vcdiff"
+    },
+    {
+      "from": "48ef5126f80051bd6d98eee22790cf9db802dc3c7874c3047fe1abed7629b781",
+      "to": "81a550ce0f0138174a3499e930a02e56ff1047e5802e636abcb766670e41443d",
+      "size": 15683147,
+      "sha256": "7cd2446ea62ee1fd21bc7a4fa112ea7b9dd980a0a99ee7bbf7d27e3f07f59189",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.86.1.0/Nyanime-Delta-48ef5126f80051bd-0.86.1.0-arm64-v8a.vcdiff"
+    },
+    {
+      "from": "0f56af6a3d9096b2aa6517a1a26683164f4cc40e5764d6beeb4b5c55ecfad1c8",
+      "to": "602488bb4d979edaa654e1d85967ce7effeb6a45d2af3b5c8c20a67ddcafb9a9",
+      "size": 15723941,
+      "sha256": "b3e13266181becfbd9e50ec6b676210f304398db91eb25bb638b587c48411d23",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.86.1.0/Nyanime-Delta-0f56af6a3d9096b2-0.86.1.0-armeabi-v7a.vcdiff"
+    },
+    {
+      "from": "6ec38635adde0cfacdde9bb996f917b61ba5ae6752b6cbd34b403be3937a8b2b",
+      "to": "3e3d63cd0e4b19575f0c9ee2fac053151deec5b1d987a4a88972a0122e9ac1d6",
+      "size": 15654369,
+      "sha256": "58b0d788dcf9844a8f8bcac05ec794f688b9bba9c6596646d9901174eb72f47b",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.86.1.0/Nyanime-Delta-6ec38635adde0cfa-0.86.1.0-universal.vcdiff"
+    },
+    {
+      "from": "522767401205ba86c7c2cbe9b792b6cce68e9f584e66f56df5902e7b37a2a102",
+      "to": "f7e58cb34f8f4576478381b252af3634ddb4fae0391b8d9daee0c039eada1110",
+      "size": 15717863,
+      "sha256": "ff960dd9eab2f2b11dc139f5e8d4f7a060e243053b6e8674636e6e1c4ee7654f",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.86.1.0/Nyanime-Delta-522767401205ba86-0.86.1.0-x86.vcdiff"
+    },
+    {
+      "from": "030c000c11fb87be62eef7717603e4fb6ee4e6bfba02a4748674163140332462",
+      "to": "95bd4ff75d82cdb2b68303111c9f38913b203b271a30b77f79a8930a919c2df1",
+      "size": 15689545,
+      "sha256": "8e5c4fbb54faa555e55b515d234f8d169ce94ca37bb5e1ba6ea1cfca46976b91",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.86.1.0/Nyanime-Delta-030c000c11fb87be-0.86.1.0-x86_64.vcdiff"
+    },
+    {
+      "from": "be3aa2b92fa3b423cf8374c500b1491060570adba449007dac2ec95c5e0fc931",
+      "to": "81a550ce0f0138174a3499e930a02e56ff1047e5802e636abcb766670e41443d",
+      "size": 15818069,
+      "sha256": "488d8a82963f6ec8434e12ad051eabe51eacecbace46e00a5e7b770dbbbd859e",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.86.1.0/Nyanime-Delta-be3aa2b92fa3b423-0.86.1.0-arm64-v8a.vcdiff"
+    },
+    {
+      "from": "45a060ad35606af7ba30291f09b2f827d27cf843ba0dcb55ba4806ff657430f2",
+      "to": "602488bb4d979edaa654e1d85967ce7effeb6a45d2af3b5c8c20a67ddcafb9a9",
+      "size": 15847821,
+      "sha256": "b73f6ca8f653aeda0c3ffdbe72c5ac6f5652c49f4866e3624f951ace88f0f5a9",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.86.1.0/Nyanime-Delta-45a060ad35606af7-0.86.1.0-armeabi-v7a.vcdiff"
+    },
+    {
+      "from": "c4e34d735d7578078b4b96845c905ee0a88522e8774369812229eb146709b81b",
+      "to": "3e3d63cd0e4b19575f0c9ee2fac053151deec5b1d987a4a88972a0122e9ac1d6",
+      "size": 15789096,
+      "sha256": "5eb6163232d9951048e9e4b15c74a1b36e7a008e4c29be480261f4d700c6018b",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.86.1.0/Nyanime-Delta-c4e34d735d757807-0.86.1.0-universal.vcdiff"
+    },
+    {
+      "from": "a6364435989c5862b90f77e966c0c49929487cbdc5a009214ba36814364985ee",
+      "to": "f7e58cb34f8f4576478381b252af3634ddb4fae0391b8d9daee0c039eada1110",
+      "size": 15845120,
+      "sha256": "639cb5af2a81c3d0f0853fc668b3c6ef684d2263f4109230275986e71044c69f",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.86.1.0/Nyanime-Delta-a6364435989c5862-0.86.1.0-x86.vcdiff"
+    },
+    {
+      "from": "b5d1ce64db223fc93552e02644cf74feaf1da44f39a005dce1e70c9431afc53f",
+      "to": "95bd4ff75d82cdb2b68303111c9f38913b203b271a30b77f79a8930a919c2df1",
+      "size": 15819041,
+      "sha256": "12bbf46169376d6a3f5556f0c7476c5a279433133a403bc2d73826097677de23",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.86.1.0/Nyanime-Delta-b5d1ce64db223fc9-0.86.1.0-x86_64.vcdiff"
+    },
+    {
+      "from": "81a550ce0f0138174a3499e930a02e56ff1047e5802e636abcb766670e41443d",
+      "to": "0d138db543cf3433ac45f53d2e4f950970a110ff15c5c4605feaf4368a596025",
+      "size": 15628972,
+      "sha256": "aae0b6f2233ef0741529b6950e5a5f0da5d7ff0b82891a707f186083b9bd18d6",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.86.1.1/Nyanime-Delta-81a550ce0f013817-0.86.1.1-arm64-v8a.vcdiff"
+    },
+    {
+      "from": "602488bb4d979edaa654e1d85967ce7effeb6a45d2af3b5c8c20a67ddcafb9a9",
+      "to": "baa5c54b19d702006b1cf35957505e4c576d133d519e68aa1195a4108d6c85da",
+      "size": 15674807,
+      "sha256": "a8210c51477b2b6bf86241beb0184e071ca529503e0db7df01ce75666f4caa17",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.86.1.1/Nyanime-Delta-602488bb4d979eda-0.86.1.1-armeabi-v7a.vcdiff"
+    },
+    {
+      "from": "3e3d63cd0e4b19575f0c9ee2fac053151deec5b1d987a4a88972a0122e9ac1d6",
+      "to": "082e410ce9e325ebf811430cef31711289442f04c2715d506adde6f7f82d7333",
+      "size": 15609848,
+      "sha256": "f1f3818f8e25fa8abaf9116a6b0a8c0e4af69e20b665f14e44335fc1f71bfca5",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.86.1.1/Nyanime-Delta-3e3d63cd0e4b1957-0.86.1.1-universal.vcdiff"
+    },
+    {
+      "from": "f7e58cb34f8f4576478381b252af3634ddb4fae0391b8d9daee0c039eada1110",
+      "to": "57bd5bd141d585714ebec2ac6be472027400e6e15187580da17b838d959f0fc6",
+      "size": 15661133,
+      "sha256": "6ddc6971da3b33d2f210a21e58f35eb24287ca131f0c28a39da87771d22dcf6d",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.86.1.1/Nyanime-Delta-f7e58cb34f8f4576-0.86.1.1-x86.vcdiff"
+    },
+    {
+      "from": "95bd4ff75d82cdb2b68303111c9f38913b203b271a30b77f79a8930a919c2df1",
+      "to": "cd6ac908d4315e010c3c87e05d4a1a5af829c198a0421209be4fe903fb89228d",
+      "size": 15636490,
+      "sha256": "d5fabf961f3c6f8d4195915b62c60599d8342656e70112f22f5d523960bd1f30",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.86.1.1/Nyanime-Delta-95bd4ff75d82cdb2-0.86.1.1-x86_64.vcdiff"
+    },
+    {
+      "from": "be3aa2b92fa3b423cf8374c500b1491060570adba449007dac2ec95c5e0fc931",
+      "to": "0d138db543cf3433ac45f53d2e4f950970a110ff15c5c4605feaf4368a596025",
+      "size": 15820327,
+      "sha256": "49bf8011fbad2d9f86f7d7ea85a95880662d2ddc6070a28c6e791cf9b6103f10",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.86.1.1/Nyanime-Delta-be3aa2b92fa3b423-0.86.1.1-arm64-v8a.vcdiff"
+    },
+    {
+      "from": "45a060ad35606af7ba30291f09b2f827d27cf843ba0dcb55ba4806ff657430f2",
+      "to": "baa5c54b19d702006b1cf35957505e4c576d133d519e68aa1195a4108d6c85da",
+      "size": 15850817,
+      "sha256": "06dd1df60d9f9ddc44097b0544eaa58e17d79871d13f2f64da4b49a56e013b8a",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.86.1.1/Nyanime-Delta-45a060ad35606af7-0.86.1.1-armeabi-v7a.vcdiff"
+    },
+    {
+      "from": "c4e34d735d7578078b4b96845c905ee0a88522e8774369812229eb146709b81b",
+      "to": "082e410ce9e325ebf811430cef31711289442f04c2715d506adde6f7f82d7333",
+      "size": 15791299,
+      "sha256": "71ea306481366d58d893b1d70650f81c7015b5e63fe03fc4331ee70e8babbcbd",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.86.1.1/Nyanime-Delta-c4e34d735d757807-0.86.1.1-universal.vcdiff"
+    },
+    {
+      "from": "a6364435989c5862b90f77e966c0c49929487cbdc5a009214ba36814364985ee",
+      "to": "57bd5bd141d585714ebec2ac6be472027400e6e15187580da17b838d959f0fc6",
+      "size": 15847613,
+      "sha256": "70ae1a5e0f69aeb0135bbf5334d0db0eb42b8d78a4d6343362cebe3f8a37c435",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.86.1.1/Nyanime-Delta-a6364435989c5862-0.86.1.1-x86.vcdiff"
+    },
+    {
+      "from": "b5d1ce64db223fc93552e02644cf74feaf1da44f39a005dce1e70c9431afc53f",
+      "to": "cd6ac908d4315e010c3c87e05d4a1a5af829c198a0421209be4fe903fb89228d",
+      "size": 15821702,
+      "sha256": "0e9f10857613f3e67d8cdce87491461151e5fbbc23f30f7fec27c6758b8da6eb",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.86.1.1/Nyanime-Delta-b5d1ce64db223fc9-0.86.1.1-x86_64.vcdiff"
+    },
+    {
+      "from": "0d138db543cf3433ac45f53d2e4f950970a110ff15c5c4605feaf4368a596025",
+      "to": "16f2d800b4afbc19e29143799d36bc7a0afc2e857fb0ceb46a98176adbe26e56",
+      "size": 14983398,
+      "sha256": "1d16fdd7da9ab14acab7c79a35474e17f82fb9221b0f211850e7a8b82c6e845d",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.86.1.2/Nyanime-Delta-0d138db543cf3433-0.86.1.2-arm64-v8a.vcdiff"
+    },
+    {
+      "from": "baa5c54b19d702006b1cf35957505e4c576d133d519e68aa1195a4108d6c85da",
+      "to": "5443f667feaf9caba92867220cec5eae150b91d4a867b7103f4a1eb2fefa9a08",
+      "size": 14989481,
+      "sha256": "c3c79c307784731da5cb1ddf68a1c976f73cf1662f8b9a0c585f53b45ec8dd28",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.86.1.2/Nyanime-Delta-baa5c54b19d70200-0.86.1.2-armeabi-v7a.vcdiff"
+    },
+    {
+      "from": "082e410ce9e325ebf811430cef31711289442f04c2715d506adde6f7f82d7333",
+      "to": "ddbb3bdae72be4f69a34425b2d329af63dc137879800956b86ac855cd2cbe9b4",
+      "size": 14992434,
+      "sha256": "e2059905a7892068e4661acb95ffb84b8529d801a5aeb86f49aa8803be861b1a",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.86.1.2/Nyanime-Delta-082e410ce9e325eb-0.86.1.2-universal.vcdiff"
+    },
+    {
+      "from": "57bd5bd141d585714ebec2ac6be472027400e6e15187580da17b838d959f0fc6",
+      "to": "de06017e11ab0b0567f29657a6c90da9fdd2f61145991b8afef6fa84352ff582",
+      "size": 14984864,
+      "sha256": "fe78d6e8fef819226b0733688f286ba5b4afbcb97667aaede5938e5eae2f3f97",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.86.1.2/Nyanime-Delta-57bd5bd141d58571-0.86.1.2-x86.vcdiff"
+    },
+    {
+      "from": "cd6ac908d4315e010c3c87e05d4a1a5af829c198a0421209be4fe903fb89228d",
+      "to": "cde35939a929b6a197835ee9c97fb07b8b6a0fcb3f1596d27531a9bed3dbf4c4",
+      "size": 14984823,
+      "sha256": "39a2f58240ba98f200635f36fe1fd3c1fe3d503efa312c12af56ceec04d9577d",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.86.1.2/Nyanime-Delta-cd6ac908d4315e01-0.86.1.2-x86_64.vcdiff"
+    },
+    {
+      "from": "be3aa2b92fa3b423cf8374c500b1491060570adba449007dac2ec95c5e0fc931",
+      "to": "16f2d800b4afbc19e29143799d36bc7a0afc2e857fb0ceb46a98176adbe26e56",
+      "size": 15823768,
+      "sha256": "fb800d3809696d35100fe21cdd652d0cd9c80c83b96a3d091cdfacee97441b95",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.86.1.2/Nyanime-Delta-be3aa2b92fa3b423-0.86.1.2-arm64-v8a.vcdiff"
+    },
+    {
+      "from": "45a060ad35606af7ba30291f09b2f827d27cf843ba0dcb55ba4806ff657430f2",
+      "to": "5443f667feaf9caba92867220cec5eae150b91d4a867b7103f4a1eb2fefa9a08",
+      "size": 15853960,
+      "sha256": "1f238b3139f9bc2b308c61fa50a64586b4a68b4710ce307b51b3e97bea34ca15",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.86.1.2/Nyanime-Delta-45a060ad35606af7-0.86.1.2-armeabi-v7a.vcdiff"
+    },
+    {
+      "from": "c4e34d735d7578078b4b96845c905ee0a88522e8774369812229eb146709b81b",
+      "to": "ddbb3bdae72be4f69a34425b2d329af63dc137879800956b86ac855cd2cbe9b4",
+      "size": 15794410,
+      "sha256": "594ce87ff06bfea09318026d58f255e9cd18e542268717dcf9ca7bd3fa022e84",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.86.1.2/Nyanime-Delta-c4e34d735d757807-0.86.1.2-universal.vcdiff"
+    },
+    {
+      "from": "a6364435989c5862b90f77e966c0c49929487cbdc5a009214ba36814364985ee",
+      "to": "de06017e11ab0b0567f29657a6c90da9fdd2f61145991b8afef6fa84352ff582",
+      "size": 15851134,
+      "sha256": "fcfa7f03b340c5b01b1e60ced36e3c6fa77232c046144c89b1f712f474c28e6b",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.86.1.2/Nyanime-Delta-a6364435989c5862-0.86.1.2-x86.vcdiff"
+    },
+    {
+      "from": "b5d1ce64db223fc93552e02644cf74feaf1da44f39a005dce1e70c9431afc53f",
+      "to": "cde35939a929b6a197835ee9c97fb07b8b6a0fcb3f1596d27531a9bed3dbf4c4",
+      "size": 15824844,
+      "sha256": "7d0194bd54ce25805edf4deebacee9fa768b22c6fbcefb29ff6690cf9b4713c3",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.86.1.2/Nyanime-Delta-b5d1ce64db223fc9-0.86.1.2-x86_64.vcdiff"
+    },
+    {
+      "from": "16f2d800b4afbc19e29143799d36bc7a0afc2e857fb0ceb46a98176adbe26e56",
+      "to": "84ac8895a1f13415edc303bcc77d16da04c01948dc884f67e76d2bcfbcffee3e",
+      "size": 15271489,
+      "sha256": "017431847dfb9c47ccab48cb2e1d987fee0aedd6a8812cdc87083d0c1d484199",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.86.2.0/Nyanime-Delta-16f2d800b4afbc19-0.86.2.0-arm64-v8a.vcdiff"
+    },
+    {
+      "from": "5443f667feaf9caba92867220cec5eae150b91d4a867b7103f4a1eb2fefa9a08",
+      "to": "71f7a954903bddc8fa25e8b9a8e3c3942a56efd614bfb9f63688f55cd555ad92",
+      "size": 15281944,
+      "sha256": "1a5575a46c19e00a5aed54a45d213d26bf8d834a253a31578a4980d993fb43fc",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.86.2.0/Nyanime-Delta-5443f667feaf9cab-0.86.2.0-armeabi-v7a.vcdiff"
+    },
+    {
+      "from": "ddbb3bdae72be4f69a34425b2d329af63dc137879800956b86ac855cd2cbe9b4",
+      "to": "c8d6e5031336227ac75e4a4d7f7ce2e105485acd56eaab94ec848f03b8d87220",
+      "size": 15277506,
+      "sha256": "4d2dcb44cc5e1ca13d209685f7d770325759d712555ec99871e4be259fcbbf8a",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.86.2.0/Nyanime-Delta-ddbb3bdae72be4f6-0.86.2.0-universal.vcdiff"
+    },
+    {
+      "from": "de06017e11ab0b0567f29657a6c90da9fdd2f61145991b8afef6fa84352ff582",
+      "to": "419fe36c9375a994504e8f37f7e1fa6477d8caf4307e5bc44d77262ef81e82aa",
+      "size": 15276513,
+      "sha256": "b311daa5ba00f500272f94c0cdf58781d725c4b1214ce29a85dff085d48b92fb",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.86.2.0/Nyanime-Delta-de06017e11ab0b05-0.86.2.0-x86.vcdiff"
+    },
+    {
+      "from": "cde35939a929b6a197835ee9c97fb07b8b6a0fcb3f1596d27531a9bed3dbf4c4",
+      "to": "f8c6a95847444936f5a99660c30db2fca11705120b2701929f937f72d3feefa1",
+      "size": 15273023,
+      "sha256": "c3fa44bf139a9bcba412bd62a03fb55b4846bb7cd1f4b39e025efedf90d7a185",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.86.2.0/Nyanime-Delta-cde35939a929b6a1-0.86.2.0-x86_64.vcdiff"
+    },
+    {
+      "from": "be3aa2b92fa3b423cf8374c500b1491060570adba449007dac2ec95c5e0fc931",
+      "to": "84ac8895a1f13415edc303bcc77d16da04c01948dc884f67e76d2bcfbcffee3e",
+      "size": 15847975,
+      "sha256": "26ba7ccd42a09b0bca5818ec49b2e4a28b5d409a5c82072263efe48fb24e37ab",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.86.2.0/Nyanime-Delta-be3aa2b92fa3b423-0.86.2.0-arm64-v8a.vcdiff"
+    },
+    {
+      "from": "45a060ad35606af7ba30291f09b2f827d27cf843ba0dcb55ba4806ff657430f2",
+      "to": "71f7a954903bddc8fa25e8b9a8e3c3942a56efd614bfb9f63688f55cd555ad92",
+      "size": 15858464,
+      "sha256": "ed9a75f3d44d2a8bebd356a0acac84671b6fd549d0cf966546aca3535367a9f9",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.86.2.0/Nyanime-Delta-45a060ad35606af7-0.86.2.0-armeabi-v7a.vcdiff"
+    },
+    {
+      "from": "c4e34d735d7578078b4b96845c905ee0a88522e8774369812229eb146709b81b",
+      "to": "c8d6e5031336227ac75e4a4d7f7ce2e105485acd56eaab94ec848f03b8d87220",
+      "size": 15798664,
+      "sha256": "af739a5d9fef11c4c7b7ffae58508a9d02400cc839ef796f1bd2bb0887135aef",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.86.2.0/Nyanime-Delta-c4e34d735d757807-0.86.2.0-universal.vcdiff"
+    },
+    {
+      "from": "a6364435989c5862b90f77e966c0c49929487cbdc5a009214ba36814364985ee",
+      "to": "419fe36c9375a994504e8f37f7e1fa6477d8caf4307e5bc44d77262ef81e82aa",
+      "size": 15851218,
+      "sha256": "bdc17accbb6f1d7a954c375da715668dcfa61721f2e7e741ef2642cea0b1f1cc",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.86.2.0/Nyanime-Delta-a6364435989c5862-0.86.2.0-x86.vcdiff"
+    },
+    {
+      "from": "b5d1ce64db223fc93552e02644cf74feaf1da44f39a005dce1e70c9431afc53f",
+      "to": "f8c6a95847444936f5a99660c30db2fca11705120b2701929f937f72d3feefa1",
+      "size": 15827979,
+      "sha256": "15871f0b9d2e4576c3dcd5ed12beac8f9312004693db4f9fe489d7dda601d703",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.86.2.0/Nyanime-Delta-b5d1ce64db223fc9-0.86.2.0-x86_64.vcdiff"
+    },
+    {
+      "from": "84ac8895a1f13415edc303bcc77d16da04c01948dc884f67e76d2bcfbcffee3e",
+      "to": "53bdafb45be28c5d86425c37cec2cd492105c792c7533c11ab54875b07a503b6",
+      "size": 15022349,
+      "sha256": "3a534c24f869b00c9edb41f1e5178dcfbe8a6c86b40d5e9f170a9babd4703147",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.86.2.1/Nyanime-Delta-84ac8895a1f13415-0.86.2.1-arm64-v8a.vcdiff"
+    },
+    {
+      "from": "71f7a954903bddc8fa25e8b9a8e3c3942a56efd614bfb9f63688f55cd555ad92",
+      "to": "810019c553b8a57a6bdeb749bf7d7d077865392a34616fc7d1109562fa5aaf57",
+      "size": 15027783,
+      "sha256": "2e5736cdeb7d938cc929180a1a1b35c40ab1d78f6deed2bd662900df7b475bcf",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.86.2.1/Nyanime-Delta-71f7a954903bddc8-0.86.2.1-armeabi-v7a.vcdiff"
+    },
+    {
+      "from": "c8d6e5031336227ac75e4a4d7f7ce2e105485acd56eaab94ec848f03b8d87220",
+      "to": "51b5c7c88296530734f1e3723ff891ef5a1e2f13dbd52b2d3334ba5cb0148513",
+      "size": 15028290,
+      "sha256": "db1f35f1c00bb708e5c88cf7363ad5c32767e1f6830543a053e5e07e98e41ba6",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.86.2.1/Nyanime-Delta-c8d6e5031336227a-0.86.2.1-universal.vcdiff"
+    },
+    {
+      "from": "419fe36c9375a994504e8f37f7e1fa6477d8caf4307e5bc44d77262ef81e82aa",
+      "to": "d3696efbd832a45e38a52a4f171458fff961cfd7718c85978536159f4e1c39e8",
+      "size": 15023206,
+      "sha256": "73386ce216d3a7ccf5b86255470eb34d57666214f7d247ddd67f61de71b7e988",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.86.2.1/Nyanime-Delta-419fe36c9375a994-0.86.2.1-x86.vcdiff"
+    },
+    {
+      "from": "f8c6a95847444936f5a99660c30db2fca11705120b2701929f937f72d3feefa1",
+      "to": "709f0d5ad0bbe94007b0292915606da633886717ac9b544ac8cd04e5d771ba48",
+      "size": 15023778,
+      "sha256": "83f09ef9e36b28970551a85dab065d7ca98d01ccfb740405e610c031a1199812",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.86.2.1/Nyanime-Delta-f8c6a95847444936-0.86.2.1-x86_64.vcdiff"
+    },
+    {
+      "from": "be3aa2b92fa3b423cf8374c500b1491060570adba449007dac2ec95c5e0fc931",
+      "to": "53bdafb45be28c5d86425c37cec2cd492105c792c7533c11ab54875b07a503b6",
+      "size": 15854343,
+      "sha256": "b02d65a2416e247fa5f76e4e8ca9e87440bd23e0c4a1b841e6030f7feffe7d49",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.86.2.1/Nyanime-Delta-be3aa2b92fa3b423-0.86.2.1-arm64-v8a.vcdiff"
+    },
+    {
+      "from": "45a060ad35606af7ba30291f09b2f827d27cf843ba0dcb55ba4806ff657430f2",
+      "to": "810019c553b8a57a6bdeb749bf7d7d077865392a34616fc7d1109562fa5aaf57",
+      "size": 15864635,
+      "sha256": "bccb68b72940a730100d4f4a91fe7f5c044fcaf92579f4b1d890c0b79abd8200",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.86.2.1/Nyanime-Delta-45a060ad35606af7-0.86.2.1-armeabi-v7a.vcdiff"
+    },
+    {
+      "from": "c4e34d735d7578078b4b96845c905ee0a88522e8774369812229eb146709b81b",
+      "to": "51b5c7c88296530734f1e3723ff891ef5a1e2f13dbd52b2d3334ba5cb0148513",
+      "size": 15804309,
+      "sha256": "5147704c8b03a16dba54ba00a307663ee460dc8ad59e8b6f68635ed211f8df38",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.86.2.1/Nyanime-Delta-c4e34d735d757807-0.86.2.1-universal.vcdiff"
+    },
+    {
+      "from": "a6364435989c5862b90f77e966c0c49929487cbdc5a009214ba36814364985ee",
+      "to": "d3696efbd832a45e38a52a4f171458fff961cfd7718c85978536159f4e1c39e8",
+      "size": 15857279,
+      "sha256": "159150c78d3c5fb5897b69aa20747645ca9a8bb0f81a3e2ce6d22f1869c265da",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.86.2.1/Nyanime-Delta-a6364435989c5862-0.86.2.1-x86.vcdiff"
+    },
+    {
+      "from": "b5d1ce64db223fc93552e02644cf74feaf1da44f39a005dce1e70c9431afc53f",
+      "to": "709f0d5ad0bbe94007b0292915606da633886717ac9b544ac8cd04e5d771ba48",
+      "size": 15833779,
+      "sha256": "e9e1fea6c34fd2f425a3d42a5a8dcc0ca39e6ead4847d9ad6316b0ba5685e1a1",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.86.2.1/Nyanime-Delta-b5d1ce64db223fc9-0.86.2.1-x86_64.vcdiff"
+    }
+  ]
+}
