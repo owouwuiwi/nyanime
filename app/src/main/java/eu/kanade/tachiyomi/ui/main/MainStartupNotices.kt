@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import eu.kanade.presentation.theme.ChooseVisualStyleOnce
 import eu.kanade.tachiyomi.BuildConfig
 import eu.kanade.tachiyomi.data.migration.MigrationInstallDialog
 import eu.kanade.tachiyomi.data.migration.MigrationInstallOffer
@@ -88,5 +89,8 @@ internal fun MainStartupNotices(
                 showChangelog = false
             }
         }
+    }
+    if (removalOfferChecked && !showRemovalOffer && !showChangelog) {
+        ChooseVisualStyleOnce()
     }
 }

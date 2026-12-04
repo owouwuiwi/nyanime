@@ -2,6 +2,12 @@
 <resources>
     <string name="liquid_glass_style">Liquid Glass</string>
     <string name="liquid_glass_style_description">Applica gli effetti vetro in tutta l’app, compresa la barra di navigazione inferiore.</string>
+    <string name="visual_style_title">Scegli il tuo stile</string>
+    <string name="visual_style_flat">Flat</string>
+    <string name="visual_style_flat_description">Superfici opache e la barra di navigazione classica.</string>
+    <string name="visual_style_glass_description">Controlli traslucidi e una goccia di navigazione che reagisce al tocco.</string>
+    <string name="visual_style_settings_hint">Puoi cambiare stile in qualsiasi momento da Impostazioni → Aspetto.</string>
+    <string name="visual_style_confirm">Usa %1$s</string>
     <string name="classic_home_layout">Home classica</string>
     <string name="classic_home_layout_description">Usa il layout precedente per i contenuti della Home.</string>
     <string name="home_content_featured">In primo piano</string>

@@ -9,6 +9,12 @@ Le vecchie revisioni `rNNNN` restano riconosciute dal sistema OTA. Gli hash qui 
 identificano modifiche nel repository, non garantiscono che ogni commit sia stato
 distribuito come APK.
 
+## 4 dicembre 2026 — 0.86.1.1
+
+### Interfaccia
+
+- Al primo avvio, scegli tra Flat e Liquid Glass confrontando le due anteprime. Nyanime ricorda la scelta e puoi cambiarla in Impostazioni → Aspetto.
+
 ## 4 dicembre 2026 — 0.86.1.0
 
 ### Interfaccia
