@@ -77,6 +77,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
@@ -102,7 +103,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import dev.chrisbanes.haze.HazeState
 import eu.kanade.presentation.discovery.SourceHomeArtwork
 import eu.kanade.presentation.motion.ModernMotion
 import eu.kanade.presentation.motion.PosterDestinationContent
@@ -113,11 +113,14 @@ import eu.kanade.presentation.motion.modernMotionEnabled
 import eu.kanade.presentation.motion.posterDetailPreview
 import eu.kanade.presentation.motion.posterForeground
 import eu.kanade.presentation.theme.NyanimeFloatingSurface
+import dev.chrisbanes.haze.HazeState
+import eu.kanade.presentation.theme.LocalLiquidGlass
 import eu.kanade.presentation.theme.NyanimeGlassHeader
-import eu.kanade.presentation.theme.nyanimeArtworkScrim
+import eu.kanade.presentation.theme.NyanimeHeader
 import eu.kanade.presentation.theme.nyanimeBackdropSource
-import eu.kanade.presentation.theme.nyanimeBrandColors
 import eu.kanade.presentation.theme.nyanimePinnedBackdrop
+import eu.kanade.presentation.theme.nyanimeArtworkScrim
+import eu.kanade.presentation.theme.nyanimeBrandColors
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.ui.watch.WatchTogetherActivity
 import it.lorelore.nyanime.presentation.entries.PersonalTrackingSummary
@@ -291,7 +294,6 @@ internal fun TitleDetailsScreen(
             highlightedId = null
         }
     }
-    val backdrop = remember { HazeState() }
     val enabled = !loading
     val motion = modernMotionEnabled()
     val plural = partLabel ?: stringResource(if (manga) R.string.detail_chapters else R.string.detail_episodes)
@@ -366,12 +368,18 @@ internal fun TitleDetailsScreen(
             }
         }
     }
+    val glassBackdrop = if (LocalLiquidGlass.current) remember { HazeState() } else null
     Scaffold(
         modifier = modifier.background(MaterialTheme.colorScheme.background),
         containerColor = Color.Transparent,
         topBar = {
-            NyanimeGlassHeader(backdrop) {
+            val content: @Composable () -> Unit = {
                 DetailTopBar(title, manga, onBack, onShare.takeIf { enabled }, { menu = actions }, enabled)
+            }
+            if (glassBackdrop != null) {
+                NyanimeGlassHeader(glassBackdrop, content = content)
+            } else {
+                NyanimeHeader(content = content)
             }
         },
         snackbarHost = { SnackbarHost(snackbar) },
@@ -389,9 +397,9 @@ internal fun TitleDetailsScreen(
             indicatorOnGestureOnly = true,
             indicatorPadding = padding,
         ) {
+            val pageBackdrop = if (glassBackdrop != null) Modifier.nyanimeBackdropSource(glassBackdrop) else Modifier
             BoxWithConstraints(
-                modifier = Modifier.fillMaxSize().nyanimeBackdropSource(backdrop)
-                    .padding(padding).consumeWindowInsets(padding),
+                modifier = Modifier.fillMaxSize().then(pageBackdrop).padding(padding).consumeWindowInsets(padding),
             ) {
                 // Use the same measure constraints as the list. An onSizeChanged state update
                 // arrives a frame late and lets a growing viewport clamp the saved position.
@@ -988,7 +996,7 @@ private fun TitleDetailsPage(content: @Composable () -> Unit) = PosterDetailsCon
     }
 }
 
-/** Transparent within the page; continues its stationary backdrop when covering scrolling rows. */
+/** Cover the scrolling rows once the filter reaches its pinned position. */
 @Composable
 private fun Modifier.detailPinnedSurface(listState: LazyListState, viewportWidth: Dp, topInset: Dp): Modifier {
     val pinned by remember(listState) {
@@ -999,7 +1007,9 @@ private fun Modifier.detailPinnedSurface(listState: LazyListState, viewportWidth
         tween(if (modernMotionEnabled()) ModernMotion.EXIT_MILLIS else 0),
         label = "detail_pinned_surface",
     )
-    return nyanimePinnedBackdrop(viewportWidth, topInset) { opacity.value }
+    if (LocalLiquidGlass.current) return nyanimePinnedBackdrop(viewportWidth, topInset) { opacity.value }
+    val background = MaterialTheme.colorScheme.background
+    return drawBehind { drawRect(background, alpha = opacity.value) }
 }
 
 @Composable

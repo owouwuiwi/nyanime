@@ -46,7 +46,7 @@ fun Modifier.nyanimeBackdropSource(state: HazeState): Modifier {
 @Composable
 fun Modifier.nyanimePageBackdrop(): Modifier {
     val atmosphere = nyanimeBrandColors.atmosphere
-    return nyanimeAtmosphere(atmosphere)
+    return if (LocalLiquidGlass.current) nyanimeAtmosphere(atmosphere) else this
 }
 
 /** A pinned control paints the same stationary backdrop, rather than a flat opaque stripe. */
@@ -219,6 +219,17 @@ fun NyanimeFloatingSurface(
     shape: Shape,
     content: @Composable BoxScope.() -> Unit,
 ) {
+    if (!LocalLiquidGlass.current) {
+        val colors = MaterialTheme.colorScheme
+        Surface(
+            modifier = modifier,
+            shape = shape,
+            color = colors.surfaceContainerHigh,
+            contentColor = colors.onSurface,
+            border = BorderStroke(1.dp, colors.outlineVariant),
+        ) { Box(content = content) }
+        return
+    }
     val brand = nyanimeBrandColors
     val brush = remember(brand) {
         Brush.horizontalGradient(listOf(brand.floatingStart, brand.floatingEnd))

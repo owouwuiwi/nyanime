@@ -112,6 +112,11 @@ object SettingsAppearanceScreen : SearchableSettings {
                     },
                 ),
                 Preference.PreferenceItem.SwitchPreference(
+                    preference = uiPreferences.liquidGlass(),
+                    title = androidStringResource(R.string.liquid_glass_style),
+                    subtitle = androidStringResource(R.string.liquid_glass_style_description),
+                ),
+                Preference.PreferenceItem.SwitchPreference(
                     preference = uiPreferences.sourceHomeLogo(),
                     title = stringResource(AYMR.strings.nyanime_source_logo_title),
                     subtitle = stringResource(AYMR.strings.nyanime_source_logo_description),

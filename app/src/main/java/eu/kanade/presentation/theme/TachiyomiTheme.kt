@@ -50,6 +50,7 @@ fun TachiyomiTheme(
     val repository = remember { Injekt.get<ThemeSettingsRepository>() }
     val settings by repository.settings.collectAsState(repository.current())
     val isAmoled by uiPreferences.themeDarkAmoled().collectAsState()
+    val liquidGlass by uiPreferences.liquidGlass().collectAsState()
     val activity = LocalContext.current as? Activity
     LaunchedEffect(activity, settings.identity, isAmoled, settings.mode) {
         activity?.let { ThemingDelegateImpl().applyAppTheme(it) }
@@ -60,6 +61,7 @@ fun TachiyomiTheme(
         modernUi = appTheme?.let { it == AppTheme.NYANIME } ?: true,
         darkTheme = resolveDarkTheme(settings.mode, isSystemInDarkTheme()),
         identity = settings.identity,
+        liquidGlass = liquidGlass,
         content = { ProvideMotionPreferences(content) },
     )
 }
@@ -72,7 +74,7 @@ fun TachiyomiPreviewTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     identity: NyanimeIdentity = NyanimeIdentity.CLASSIC,
     content: @Composable () -> Unit,
-) = AppThemeContent(appTheme, isAmoled, modernUi, darkTheme, identity, content)
+) = AppThemeContent(appTheme, isAmoled, modernUi, darkTheme, identity, false, content)
 
 @Composable
 private fun AppThemeContent(
@@ -81,11 +83,13 @@ private fun AppThemeContent(
     modernUi: Boolean,
     darkTheme: Boolean,
     identity: NyanimeIdentity,
+    liquidGlass: Boolean,
     content: @Composable () -> Unit,
 ) {
     val uriHandler = rememberSafeUriHandler()
     CompositionLocalProvider(
         LocalNyanimeIdentity provides identity,
+        LocalLiquidGlass provides (modernUi && liquidGlass),
         LocalUriHandler provides uriHandler,
     ) {
         NyanimeTheme(

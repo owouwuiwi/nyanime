@@ -30,7 +30,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import eu.kanade.presentation.components.MediaGlassSelector
+import eu.kanade.presentation.components.MediaSelector
 import it.lorelore.nyanime.presentation.main.MediaSelectorPalette
 import eu.kanade.presentation.motion.ModernMotion
 import eu.kanade.presentation.motion.appMotionEnabled
@@ -45,7 +45,7 @@ private val allReleaseMedia: List<ReleaseMedium?> = listOf(null) + ReleaseMedium
 internal fun ReleaseMediaFilters(medium: ReleaseMedium?, allowAllMedia: Boolean, onMedium: (ReleaseMedium?) -> Unit) {
     val modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
     if (allowAllMedia && LocalNyanimeStyle.current) {
-        MediaGlassSelector(
+        MediaSelector(
             items = allReleaseMedia.map { value ->
                 FloatingNavigationItem(
                     label = stringResource(value.labelResource()),

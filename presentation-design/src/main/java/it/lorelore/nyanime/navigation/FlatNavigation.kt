@@ -1,0 +1,207 @@
+package it.lorelore.nyanime.navigation
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.horizontalDrag
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.flow.collectLatest
+import kotlin.math.roundToInt
+
+private val itemSpacing = 2.dp
+private val itemShape = RoundedCornerShape(20.dp)
+private const val SelectionDurationMillis = 180
+
+@Composable
+fun FlatNavigationSurface(content: @Composable (compact: Boolean) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        modifier = Modifier.fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(
+                start = 12.dp,
+                end = 12.dp,
+                top = FloatingNavigationLayout.topMargin,
+                bottom = FloatingNavigationLayout.bottomMargin,
+            ),
+        shape = RoundedCornerShape(26.dp),
+        color = colors.surfaceContainerHigh,
+        border = BorderStroke(1.dp, colors.outlineVariant),
+        shadowElevation = 6.dp,
+    ) {
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val compact = maxWidth < 350.dp || LocalDensity.current.fontScale > 1.3f
+            Box(Modifier.fillMaxWidth().padding(FloatingNavigationLayout.contentPadding)) {
+                content(compact)
+            }
+        }
+    }
+}
+
+@Composable
+fun FlatNavigationItems(
+    items: List<FloatingNavigationItem>,
+    selectedIndex: Int,
+    compact: Boolean,
+    motionEnabled: Boolean,
+    draggable: Boolean = false,
+) {
+    if (items.isEmpty()) return
+    val currentItems by rememberUpdatedState(items)
+    val direction = LocalLayoutDirection.current
+    val colors = MaterialTheme.colorScheme
+    val selection = items.getOrNull(selectedIndex)
+    val tint = selection?.tint ?: Color.Unspecified
+    val indicatorColor = if (tint == Color.Unspecified) colors.primaryContainer else tint
+    var dragPosition by remember { mutableFloatStateOf(Float.NaN) }
+    val destination by rememberUpdatedState(selectedIndex.coerceAtLeast(0).toFloat())
+    val position = remember { Animatable(destination) }
+    LaunchedEffect(motionEnabled) {
+        snapshotFlow { dragPosition to destination }.collectLatest { (drag, target) ->
+            when {
+                !drag.isNaN() -> position.snapTo(drag)
+                motionEnabled -> position.animateTo(target, tween(SelectionDurationMillis))
+                else -> position.snapTo(target)
+            }
+        }
+    }
+    Row(
+        Modifier.fillMaxWidth().selectableGroup().drawWithCache {
+            val gap = itemSpacing.toPx()
+            val cellWidth = ((size.width - gap * (items.size - 1)) / items.size).coerceAtLeast(0f)
+            val corner = CornerRadius(20.dp.toPx())
+            onDrawBehind {
+                if (selection != null) {
+                    val fromStart = (if (dragPosition.isNaN()) position.value else dragPosition) * (cellWidth + gap)
+                    val left = if (layoutDirection == LayoutDirection.Ltr) fromStart else size.width - cellWidth - fromStart
+                    drawRoundRect(indicatorColor, Offset(left, 0f), Size(cellWidth, size.height), corner)
+                }
+            }
+        },
+        horizontalArrangement = Arrangement.spacedBy(itemSpacing),
+    ) {
+        items.forEachIndexed { index, item ->
+            val selected = selectedIndex == index
+            val drag = if (draggable && selected && items.size > 1) {
+                Modifier.pointerInput(index, items.size, direction) {
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        val step = (size.width + itemSpacing.toPx()).coerceAtLeast(1f)
+                        val sign = if (direction == LayoutDirection.Rtl) -1 else 1
+                        fun move(delta: Float) {
+                            val current = if (dragPosition.isNaN()) index.toFloat() else dragPosition
+                            dragPosition = (current + sign * delta / step)
+                                .coerceIn(0f, currentItems.lastIndex.coerceAtLeast(0).toFloat())
+                        }
+                        try {
+                            val start = awaitHorizontalTouchSlopOrCancellation(down.id) { change, over ->
+                                move(over)
+                                change.consume()
+                            } ?: return@awaitEachGesture
+                            if (horizontalDrag(start.id) { change ->
+                                    move(change.positionChange().x)
+                                    change.consume()
+                                }
+                            ) {
+                                val destination = dragPosition.roundToInt()
+                                if (destination != index) currentItems.getOrNull(destination)?.onClick?.invoke()
+                            }
+                        } finally {
+                            dragPosition = Float.NaN
+                        }
+                    }
+                }
+            } else {
+                Modifier
+            }
+            val contentColor = when {
+                !selected -> colors.onSurfaceVariant
+                tint == Color.Unspecified -> colors.onPrimaryContainer
+                else -> Color.White
+            }
+            Column(
+                Modifier.weight(1f)
+                    .heightIn(min = FloatingNavigationLayout.itemMinHeight(compact))
+                    .clip(itemShape)
+                    .then(drag)
+                    .combinedClickable(
+                        role = Role.Tab,
+                        onClick = item.onClick,
+                        onLongClick = item.onLongClick,
+                        onLongClickLabel = item.longClickLabel,
+                    )
+                    .semantics {
+                        this.selected = selected
+                        contentDescription = item.label
+                    }
+                    .testTag(item.testTag),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                item.icon?.let { icon ->
+                    CompositionLocalProvider(LocalContentColor provides contentColor) {
+                        Box(Modifier.size(30.dp), contentAlignment = Alignment.Center) { icon(selected) }
+                    }
+                }
+                Text(
+                    item.label,
+                    modifier = Modifier.padding(horizontal = 3.dp),
+                    color = contentColor,
+                    style = if (item.icon == null) MaterialTheme.typography.labelLarge else MaterialTheme.typography.labelSmall,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}

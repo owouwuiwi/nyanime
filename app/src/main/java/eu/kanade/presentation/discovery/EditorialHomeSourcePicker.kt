@@ -1,5 +1,17 @@
 package eu.kanade.presentation.discovery
 
+import it.lorelore.nyanime.navigation.navigationGlassTrack
+import it.lorelore.nyanime.navigation.glassReflectionSource
+import it.lorelore.nyanime.navigation.GlassCategorySelection
+import eu.kanade.tachiyomi.util.system.DeviceUtil
+import eu.kanade.presentation.theme.LocalLiquidGlass
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.LocalIndication
 import android.os.Build
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -19,27 +31,24 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CollectionInfo
 import androidx.compose.ui.semantics.Role
@@ -49,20 +58,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import com.kyant.backdrop.backdrops.LayerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import eu.kanade.presentation.motion.appMotionEnabled
-import eu.kanade.presentation.theme.LocalNyanimeStyle
 import eu.kanade.tachiyomi.R
-import eu.kanade.tachiyomi.util.system.DeviceUtil
-import it.lorelore.nyanime.navigation.GlassCategorySelection
-import it.lorelore.nyanime.navigation.glassReflectionSource
-import it.lorelore.nyanime.navigation.navigationGlassTrack
+import it.lorelore.nyanime.navigation.FlatCategorySelection
 import kotlin.math.abs
 
 internal data class EditorialHomeSource(val id: String, val label: String)
-
-private val sourceRailInset = 4.dp
 
 @Composable
 internal fun EditorialHomeSourcePicker(
@@ -73,171 +74,170 @@ internal fun EditorialHomeSourcePicker(
     if (choices.size < 2) return
     val selectedIndex = remember(choices, selectedId) { choices.indexOfFirst { it.id == selectedId } + 1 }
     val scroll = rememberLazyListState(initialFirstVisibleItemIndex = selectedIndex)
-    val gesture = remember(choices) { SourceRailGesture() }
-    LaunchedEffect(selectedIndex, gesture) {
-        gesture.pendingIndex = null
+    val dragTarget = remember(choices) { mutableStateOf<Rect?>(null) }
+    var pressed by remember(choices) { mutableStateOf(false) }
+    var fromDrag by remember(choices) { mutableStateOf(false) }
+    var covered by remember(choices) { mutableStateOf<Rect?>(null) }
+    val useGlass = LocalLiquidGlass.current
+    val railInset = if (useGlass) 4.dp else 0.dp
+    val verticalInset = with(LocalDensity.current) { railInset.roundToPx() }
+    val active = LocalHomeContentActive.current
+    val allLabel = stringResource(R.string.home_editorial_all_sources)
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val currentSelection by rememberUpdatedState(selectedIndex)
+    val currentSelect by rememberUpdatedState(onSelect)
+    val selectedBounds by remember(scroll, rtl, verticalInset) {
+        derivedStateOf { scroll.sourceBounds(currentSelection, rtl, verticalInset) }
+    }
+    LaunchedEffect(selectedIndex) {
         if (scroll.layoutInfo.visibleItemsInfo.none { it.index == selectedIndex }) {
             scroll.scrollToItem(selectedIndex)
         }
     }
 
-    val modern = LocalNyanimeStyle.current
-    val active = LocalHomeContentActive.current
+    val colors = MaterialTheme.colorScheme
     val context = LocalContext.current
+    val motion = active && appMotionEnabled()
     val supportsRefraction = remember(context) {
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !DeviceUtil.isLowRamDevice(context)
     }
-    val refractionEnabled = modern && active && supportsRefraction && LocalView.current.isHardwareAccelerated
-    val motion = modern && appMotionEnabled() && active
+    val refractionEnabled = useGlass && active && supportsRefraction && LocalView.current.isHardwareAccelerated
     val backdrop = if (refractionEnabled && motion) rememberLayerBackdrop() else null
-    val allLabel = stringResource(R.string.home_editorial_all_sources)
-    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val verticalInset = with(LocalDensity.current) { sourceRailInset.roundToPx() }
-    val currentSelection by rememberUpdatedState(selectedIndex)
-    val currentSelect by rememberUpdatedState(onSelect)
-    val highlightedIndex by remember(scroll, gesture, rtl, verticalInset) {
-        derivedStateOf {
-            val target = gesture.dragged ?: scroll.sourceBounds(gesture.focusedIndex(currentSelection), rtl, verticalInset)
-            if (target == null) null else gesture.covered?.let { scroll.closestSource(it.center.x, rtl) }
-        }
-    }
-
-    Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-        if (modern) {
+    val highlighted = if (useGlass) covered?.let { scroll.closestSource(it.center.x, rtl) } else null
+    val frame = if (useGlass) Modifier.padding(horizontal = 16.dp) else Modifier.clipToBounds()
+    Box(Modifier.fillMaxWidth().then(frame)) {
+        if (useGlass) {
             Box(Modifier.matchParentSize().navigationGlassTrack(refractionEnabled))
-            SourceRailLens(
-                scroll, selectedIndex, gesture, rtl, verticalInset, motion, refractionEnabled, backdrop,
-                Modifier.matchParentSize(),
+            GlassCategorySelection(
+                target = dragTarget.value ?: selectedBounds,
+                motionEnabled = motion,
+                modifier = Modifier.matchParentSize(),
+                refractionEnabled = refractionEnabled,
+                pressed = pressed,
+                fromDrag = fromDrag,
+                onSettled = { if (dragTarget.value == null) fromDrag = false },
+                reflectionSources = remember(backdrop) { listOfNotNull(backdrop) },
+                dockOptics = true,
+                onCoveredTargetChange = { covered = it },
+            )
+        } else {
+            Box(Modifier.matchParentSize().drawBehind {
+                val viewport = scroll.layoutInfo
+                for (item in viewport.visibleItemsInfo) {
+                    val bounds = viewport.sourceBounds(item.offset, item.size, rtl, 0)
+                    drawRoundRect(
+                        colors.surfaceContainerHigh,
+                        topLeft = bounds.topLeft,
+                        size = bounds.size,
+                        cornerRadius = CornerRadius(bounds.height / 2f),
+                    )
+                }
+            })
+            FlatCategorySelection(
+                selectedBounds,
+                dragBounds = { dragTarget.value },
+                motionEnabled = motion,
+                color = colors.primaryContainer,
+                modifier = Modifier.matchParentSize(),
+                radius = null,
             )
         }
         LazyRow(
             state = scroll,
-            contentPadding = if (modern) PaddingValues(horizontal = sourceRailInset) else PaddingValues(),
-            horizontalArrangement = Arrangement.spacedBy(if (modern) sourceRailInset else 8.dp),
-            modifier = Modifier.fillMaxWidth()
-                .padding(vertical = if (modern) sourceRailInset else 0.dp)
-                .glassReflectionSource(backdrop)
-                .selectableGroup()
+            contentPadding = PaddingValues(horizontal = if (useGlass) railInset else 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (useGlass) railInset else 8.dp),
+            modifier = Modifier.fillMaxWidth().padding(vertical = railInset)
+                .glassReflectionSource(backdrop).selectableGroup()
                 .semantics { collectionInfo = CollectionInfo(1, choices.size + 1) },
         ) {
             items(count = choices.size + 1, key = { index -> choices.getOrNull(index - 1)?.let { "source:${it.id}" } ?: "all" }) { index ->
                 val source = choices.getOrNull(index - 1)
-                val label = source?.label ?: allLabel
                 val selected = selectedIndex == index
-                if (modern) {
-                    // Like the Home categories, only the selected lens handles press and drag.
-                    val touch = if (selected && active) Modifier.pointerInput(index, scroll, gesture, rtl, verticalInset) {
+                val touch = if (selected && active) {
+                    Modifier.pointerInput(index, choices, rtl, useGlass, verticalInset) {
                         awaitEachGesture {
                             val down = awaitFirstDown(requireUnconsumed = false)
-                            gesture.pressed = true
+                            val origin = scroll.sourceBounds(index, rtl, verticalInset) ?: return@awaitEachGesture
+                            pressed = useGlass
                             try {
-                                val origin = scroll.sourceBounds(index, rtl, verticalInset) ?: return@awaitEachGesture
-                                var overSlop = 0f
                                 val start = awaitHorizontalTouchSlopOrCancellation(down.id) { change, over ->
-                                    overSlop = over
+                                    fromDrag = useGlass
+                                    dragTarget.value = origin.shiftHorizontally(over, scroll.layoutInfo.viewportSize.width)
                                     change.consume()
                                 } ?: return@awaitEachGesture
-                                gesture.fromDrag = true
-                                gesture.dragged = origin.shiftHorizontally(overSlop, scroll.layoutInfo.viewportSize.width)
-                                val completed = horizontalDrag(start.id) { change ->
-                                    gesture.dragged = gesture.dragged?.shiftHorizontally(
-                                        change.positionChange().x, scroll.layoutInfo.viewportSize.width,
-                                    )
-                                    change.consume()
-                                }
-                                if (completed) {
-                                    val center = gesture.dragged?.center?.x ?: origin.center.x
+                                if (horizontalDrag(start.id) { change ->
+                                        dragTarget.value = dragTarget.value?.shiftHorizontally(
+                                            change.positionChange().x,
+                                            scroll.layoutInfo.viewportSize.width,
+                                        )
+                                        change.consume()
+                                    }
+                                ) {
+                                    val center = dragTarget.value?.center?.x ?: origin.center.x
                                     val destination = scroll.closestSource(center, rtl)
                                     if (destination != null && destination != currentSelection) {
-                                        gesture.pendingIndex = destination
                                         currentSelect(choices.getOrNull(destination - 1)?.id)
                                     }
                                 }
                             } finally {
-                                gesture.dragged = null
-                                gesture.pressed = false
+                                dragTarget.value = null
+                                pressed = false
                             }
                         }
-                    } else Modifier
-                    Box(
-                        Modifier.heightIn(min = 48.dp).widthIn(max = 280.dp).then(touch)
-                            .selectable(
-                                selected = selected,
-                                interactionSource = null,
-                                indication = null,
-                                enabled = active,
-                                role = Role.Tab,
-                                onClick = {
-                                    gesture.fromDrag = false
-                                    if (index != currentSelection) gesture.pendingIndex = index
-                                    currentSelect(source?.id)
-                                },
-                            ),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        SourceLabel(label, highlightedIndex?.let { it == index } ?: (!motion && selected))
                     }
                 } else {
-                    ClassicSourcePill(label, selected) { currentSelect(source?.id) }
+                    Modifier
+                }
+                Box(
+                    Modifier.heightIn(min = 48.dp).widthIn(max = 280.dp)
+                        .clip(RoundedCornerShape(percent = 50)).then(touch)
+                        .selectable(
+                            selected = selected,
+                            enabled = active,
+                            interactionSource = null,
+                            indication = if (useGlass) null else LocalIndication.current,
+                            role = Role.Tab,
+                            onClick = {
+                                fromDrag = false
+                                currentSelect(source?.id)
+                            },
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        source?.label ?: allLabel,
+                        Modifier.padding(horizontal = 16.dp, vertical = 13.dp),
+                        color = when {
+                            useGlass && (highlighted == index || !motion && selected) -> Color.White
+                            !useGlass && selected -> colors.onPrimaryContainer
+                            else -> colors.onSurface
+                        },
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = when {
+                            useGlass -> FontWeight.SemiBold
+                            selected -> FontWeight.Bold
+                            else -> FontWeight.Medium
+                        },
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
         }
     }
 }
 
-@Composable
-private fun SourceRailLens(
-    scroll: LazyListState,
-    selectedIndex: Int,
-    gesture: SourceRailGesture,
-    rtl: Boolean,
-    verticalInset: Int,
-    motion: Boolean,
-    refractionEnabled: Boolean,
-    backdrop: LayerBackdrop?,
-    modifier: Modifier,
-) {
-    val sources = remember(backdrop) { listOfNotNull(backdrop) }
-    val index by rememberUpdatedState(selectedIndex)
-    val target by remember(scroll, gesture, rtl, verticalInset) {
-        derivedStateOf { gesture.dragged ?: scroll.sourceBounds(gesture.focusedIndex(index), rtl, verticalInset) }
-    }
-    val visible = target != null
-    LaunchedEffect(visible) { if (!visible) gesture.covered = null }
-    GlassCategorySelection(
-        target = target,
-        motionEnabled = motion,
-        modifier = modifier,
-        refractionEnabled = refractionEnabled,
-        pressed = gesture.pressed,
-        fromDrag = gesture.fromDrag,
-        onSettled = { if (gesture.dragged == null) gesture.fromDrag = false },
-        reflectionSources = sources,
-        dockOptics = true,
-        onCoveredTargetChange = { gesture.covered = it },
-    )
-}
-
-@Stable
-private class SourceRailGesture {
-    var pressed by mutableStateOf(false)
-    var pendingIndex by mutableStateOf<Int?>(null)
-    var dragged by mutableStateOf<Rect?>(null)
-    var fromDrag by mutableStateOf(false)
-    var covered by mutableStateOf<Rect?>(null)
-
-    fun focusedIndex(selectedIndex: Int): Int = pendingIndex ?: selectedIndex
-}
-
-private fun LazyListState.sourceBounds(index: Int, rtl: Boolean, verticalInset: Int): Rect? {
+private fun LazyListState.sourceBounds(index: Int, rtl: Boolean, inset: Int): Rect? {
     val viewport = layoutInfo
     val item = viewport.visibleItemsInfo.firstOrNull { it.index == index } ?: return null
-    val width = viewport.viewportSize.width
-    val start = item.offset - viewport.viewportStartOffset
-    val left = (if (rtl) width - start - item.size else start).coerceIn(0, width)
-    val right = (if (rtl) width - start else start + item.size).coerceIn(0, width)
-    if (left >= right || viewport.viewportSize.height == 0) return null
-    return Rect(left.toFloat(), verticalInset.toFloat(), right.toFloat(), (verticalInset + viewport.viewportSize.height).toFloat())
+    val bounds = viewport.sourceBounds(item.offset, item.size, rtl, inset)
+    return bounds.takeUnless { it.isEmpty || it.left >= viewport.viewportSize.width || it.right <= 0f }
+}
+
+private fun androidx.compose.foundation.lazy.LazyListLayoutInfo.sourceBounds(offset: Int, size: Int, rtl: Boolean, inset: Int): Rect {
+    val start = offset - viewportStartOffset
+    val left = if (rtl) viewportSize.width - start - size else start
+    return Rect(left.toFloat(), inset.toFloat(), (left + size).toFloat(), (inset + viewportSize.height).toFloat())
 }
 
 private fun LazyListState.closestSource(center: Float, rtl: Boolean): Int? {
@@ -253,35 +253,4 @@ private fun LazyListState.closestSource(center: Float, rtl: Boolean): Int? {
 private fun Rect.shiftHorizontally(distance: Float, viewportWidth: Int): Rect {
     val newLeft = (left + distance).coerceIn(0f, (viewportWidth - width).coerceAtLeast(0f))
     return translate(newLeft - left, 0f)
-}
-
-@Composable
-private fun ClassicSourcePill(label: String, selected: Boolean, onSelect: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    Surface(
-        selected = selected,
-        onClick = onSelect,
-        shape = RoundedCornerShape(percent = 50),
-        color = if (selected) colors.primaryContainer else colors.surfaceContainerHigh,
-        contentColor = if (selected) colors.onPrimaryContainer else colors.onSurface,
-        modifier = Modifier.heightIn(min = 48.dp).widthIn(max = 280.dp),
-    ) { SourceLabel(label, selected, glass = false) }
-}
-
-@Composable
-private fun SourceLabel(label: String, highlighted: Boolean, glass: Boolean = true) {
-    Text(
-        label,
-        Modifier.padding(horizontal = 16.dp, vertical = 13.dp),
-        color = if (glass && highlighted) Color.White else Color.Unspecified,
-        style = MaterialTheme.typography.labelLarge,
-        // Keep the label width stable while the glass crosses it.
-        fontWeight = when {
-            glass -> FontWeight.SemiBold
-            highlighted -> FontWeight.Bold
-            else -> FontWeight.Medium
-        },
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-    )
 }

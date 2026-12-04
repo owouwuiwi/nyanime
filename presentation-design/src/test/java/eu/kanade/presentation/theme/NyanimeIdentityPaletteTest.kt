@@ -91,6 +91,17 @@ class NyanimeIdentityPaletteTest {
         }
     }
 
+    @Test
+    fun flatDockUsesReadableSolidColors() {
+        for (dark in listOf(false, true)) {
+            val scheme = NyanimeColorScheme.getColorScheme(dark, false)
+            assertEquals(1f, scheme.surfaceContainerHigh.alpha)
+            assertEquals(1f, scheme.primaryContainer.alpha)
+            assertTrue(contrast(scheme.onSurfaceVariant, scheme.surfaceContainerHigh) >= 4.5)
+            assertTrue(contrast(scheme.onPrimaryContainer, scheme.primaryContainer) >= 4.5)
+        }
+    }
+
     private fun roles(s: ColorScheme) = mapOf(
         "primary" to s.primary, "onPrimary" to s.onPrimary,
         "primaryContainer" to s.primaryContainer, "onPrimaryContainer" to s.onPrimaryContainer,

@@ -16,6 +16,7 @@ class HomeContinuityState {
     val backdrop = HazeState()
 }
 
+val LocalHomeFixedHeader = compositionLocalOf { false }
 val LocalHomeContinuity = compositionLocalOf<HomeContinuityState?> { null }
 val LocalHomeLogoInset = compositionLocalOf { 0.dp }
 

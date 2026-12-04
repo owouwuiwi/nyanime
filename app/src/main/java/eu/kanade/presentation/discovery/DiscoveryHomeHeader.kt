@@ -1,5 +1,9 @@
 package eu.kanade.presentation.discovery
 
+import eu.kanade.presentation.theme.LocalLiquidGlass
+import eu.kanade.tachiyomi.util.system.DeviceUtil
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalContext
 import android.os.Build
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
@@ -33,8 +37,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.isContainer
 import androidx.compose.ui.semantics.semantics
@@ -47,7 +49,6 @@ import eu.kanade.presentation.motion.posterForeground
 import eu.kanade.presentation.theme.LocalNyanimeStyle
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import eu.kanade.tachiyomi.R
-import eu.kanade.tachiyomi.util.system.DeviceUtil
 import tachiyomi.domain.discovery.SourceHomeGroup
 import androidx.compose.ui.res.stringResource as androidStringResource
 import it.lorelore.nyanime.presentation.main.HomeCategory
@@ -86,20 +87,19 @@ fun DiscoveryHomeHeader(
         )
     }
     val host = LocalDiscoveryHeaderHost.current
-    val continuity = LocalHomeContinuity.current
+    val fixedHeader = LocalHomeFixedHeader.current
     if (host != null && LocalHomeContentActive.current) {
         SideEffect { host.update(logo, artworkRefreshKey, hasUpdates, onUpdates) }
     }
     val colors = MaterialTheme.colorScheme
-    val headerColor = if (continuity != null) Color.Transparent else colors.background
+    val headerColor = if (fixedHeader) Color.Transparent else colors.background
     val background = if (headerColor == colors.surface && LocalTonalElevationEnabled.current) {
         colors.surfaceColorAtElevation(LocalAbsoluteTonalElevation.current)
     } else {
         headerColor
     }
-    val foreground = if (continuity == null) Modifier.posterForeground(zIndex = 3f) else Modifier
+    val foreground = if (!fixedHeader) Modifier.posterForeground(zIndex = 3f) else Modifier
     CompositionLocalProvider(LocalContentColor provides contentColorFor(headerColor)) {
-        // Let the lifted selector draw beyond the first and last category rows.
         Column(
             foreground.background(background)
                 .semantics {
@@ -136,6 +136,7 @@ fun DiscoveryHomeHeader(
                 HomeCategories.choices(homes, categoryOrder, nativeFallback)
             }
             val contentActive = LocalHomeContentActive.current
+            val useGlass = LocalLiquidGlass.current
             val context = LocalContext.current
             val supportsRefraction = remember(context) {
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !DeviceUtil.isLowRamDevice(context)
@@ -145,7 +146,8 @@ fun DiscoveryHomeHeader(
                 choices = choices,
                 contentActive = contentActive,
                 motionEnabled = modernMotionEnabled() && contentActive,
-                refractionEnabled = supportsRefraction && LocalView.current.isHardwareAccelerated,
+                refractionEnabled = useGlass && supportsRefraction && LocalView.current.isHardwareAccelerated,
+                useGlass = useGlass,
                 prioritizeLabel = { androidStringResource(R.string.home_prioritize, it) },
                 onSelect = onSelect,
                 onPrioritizeCategory = onPrioritizeCategory,

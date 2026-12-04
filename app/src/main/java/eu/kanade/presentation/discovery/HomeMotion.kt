@@ -25,7 +25,7 @@ internal object HomeMotion {
 }
 
 internal val LocalHomeContentActive = compositionLocalOf { true }
-internal val LocalHomeLiveGlass = compositionLocalOf { false }
+internal val LocalRetainedHomeContent = compositionLocalOf { false }
 
 /** The header keeps its own layout and state while the body changes. */
 @Composable
@@ -36,14 +36,14 @@ internal fun <T> HomeCategoryTransition(
 ) {
     val motion = appMotionEnabled() && !posterNavigationRunning()
     val tabActive = LocalHomeContentActive.current
-    val liveGlass = LocalHomeLiveGlass.current
+    val retainedContent = LocalRetainedHomeContent.current
     Crossfade(
         targetState = page,
         modifier = modifier,
-        animationSpec = tween(if (motion && !liveGlass) HomeMotion.CONTENT_MILLIS else 0),
+        animationSpec = tween(if (motion && !retainedContent) HomeMotion.CONTENT_MILLIS else 0),
         label = "homeCategoryContent",
     ) { displayed ->
-        if (liveGlass && displayed != page) return@Crossfade
+        if (retainedContent && displayed != page) return@Crossfade
         val active = tabActive && displayed == page
         CompositionLocalProvider(LocalHomeContentActive provides active) {
             Box(Modifier.fillMaxSize().zIndex(if (active) 1f else 0f).blockInactiveContent(active)) {

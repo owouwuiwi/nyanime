@@ -9,6 +9,14 @@ Le vecchie revisioni `rNNNN` restano riconosciute dal sistema OTA. Gli hash qui 
 identificano modifiche nel repository, non garantiscono che ogni commit sia stato
 distribuito come APK.
 
+## 4 dicembre 2026 — 0.86.1.0
+
+### Interfaccia
+
+- Torna lo stile flat in tutta l’app, con superfici opache e la barra di navigazione della serie 0.80.
+- In Impostazioni → Aspetto, «Liquid Glass» riattiva gli effetti vetro in tutta l’app. È disattivato di default.
+- I selettori di categorie e fonti in Home e i filtri di Libreria, Uscite e Download usano un indicatore pieno. Tocca e rilascia per selezionare oppure trascina l’indicatore attivo dove disponibile.
+
 ## 3 dicembre 2026 — 0.86.0.2
 
 ### Correzioni

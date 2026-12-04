@@ -1,4 +1,4 @@
-// Modified by the Nyanime contributors for the Nyanime home and glass navigation.
+// Modified by the Nyanime contributors for the Nyanime home and navigation.
 package eu.kanade.tachiyomi.ui.home
 
 import android.os.Build
@@ -63,7 +63,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
@@ -83,12 +82,6 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
-import eu.kanade.presentation.navigation.rememberScreenModel
-import eu.kanade.presentation.navigation.LocalNavigator
-import eu.kanade.presentation.navigation.currentOrThrow
-import eu.kanade.presentation.navigation.LocalTabNavigator
-import eu.kanade.presentation.navigation.TabNavigator
-import eu.kanade.presentation.navigation.TabOptions
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
@@ -99,13 +92,21 @@ import eu.kanade.presentation.discovery.HomeContinuityState
 import eu.kanade.presentation.discovery.LocalDiscoveryHeaderHost
 import eu.kanade.presentation.discovery.LocalHomeContentActive
 import eu.kanade.presentation.discovery.LocalHomeContinuity
-import eu.kanade.presentation.discovery.LocalHomeLiveGlass
+import eu.kanade.presentation.discovery.LocalHomeFixedHeader
 import eu.kanade.presentation.discovery.LocalHomeLogoInset
+import eu.kanade.presentation.discovery.LocalRetainedHomeContent
 import eu.kanade.presentation.discovery.SourceHomeWordmark
 import eu.kanade.presentation.motion.ModernMotion
 import eu.kanade.presentation.motion.modernMotionEnabled
 import eu.kanade.presentation.motion.posterForeground
+import eu.kanade.presentation.navigation.LocalNavigator
+import eu.kanade.presentation.navigation.LocalTabNavigator
+import eu.kanade.presentation.navigation.TabNavigator
+import eu.kanade.presentation.navigation.TabOptions
+import eu.kanade.presentation.navigation.currentOrThrow
+import eu.kanade.presentation.navigation.rememberScreenModel
 import eu.kanade.presentation.privacy.baseActivity
+import eu.kanade.presentation.theme.LocalLiquidGlass
 import eu.kanade.presentation.theme.LocalNyanimeStyle
 import eu.kanade.presentation.theme.MangaSectionTheme
 import eu.kanade.presentation.util.Screen
@@ -136,6 +137,8 @@ import eu.kanade.tachiyomi.ui.search.UnifiedSearchUpgradeDialog
 import eu.kanade.tachiyomi.ui.search.UnifiedSearchUpgradeNotice
 import eu.kanade.tachiyomi.ui.updates.UpdatesTab
 import eu.kanade.tachiyomi.util.system.DeviceUtil
+import it.lorelore.nyanime.navigation.FlatNavigationItems
+import it.lorelore.nyanime.navigation.FlatNavigationSurface
 import it.lorelore.nyanime.navigation.FloatingNavigationItem
 import it.lorelore.nyanime.navigation.FloatingNavigationItems
 import it.lorelore.nyanime.navigation.FloatingNavigationLayout
@@ -199,7 +202,6 @@ object HomeScreen : Screen() {
         val upgradeNotice = remember { UnifiedSearchUpgradeNotice(Injekt.get()) }
         val upgradeNoticeState by upgradeNotice.state.collectAsState()
         val headerHost = remember { DiscoveryHeaderHost() }
-        val continuity = remember { HomeContinuityState() }
         TabNavigator(
             tab = defaultTab,
             key = TAB_NAVIGATOR_KEY,
@@ -261,6 +263,8 @@ object HomeScreen : Screen() {
             }
             MangaSectionTheme(legacy = false) {
                 val modern = LocalNyanimeStyle.current
+                val useGlass = LocalLiquidGlass.current
+                val glassContinuity = if (useGlass) remember { HomeContinuityState() } else null
                 val motion = modernMotionEnabled()
                 // Provide usable navigator to content screen
                 CompositionLocalProvider(
@@ -285,25 +289,24 @@ object HomeScreen : Screen() {
                                     tabNavigator.current == BrowseTab
                                 )
                     val context = LocalContext.current
-                    val supportsGlass = remember(context) {
-                        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !DeviceUtil.isLowRamDevice(context)
-                    }
-                    val privacy = context.baseActivity()?.privacyDisplayController?.configuration?.collectAsState()?.value
-                    val privacyRequested = privacy?.let { it.enabled || true in it.temporaryOverrides.values } == true
-                    // Keep outgoing More in the same layout as its destination enters.
-                    val contentBackdrop = if (
-                        modern && showNavigation && supportsGlass && !privacyRequested &&
-                        (activeHome || moreSelected) && LocalView.current.isHardwareAccelerated
+                    val canRetainTabs = remember(context) { !DeviceUtil.isLowRamDevice(context) }
+                    val retainTabContent = modern && showNavigation && canRetainTabs && (activeHome || moreSelected)
+                    val contentBackdrop = if (useGlass && retainTabContent &&
+                        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && LocalView.current.isHardwareAccelerated
                     ) {
-                        val background = MaterialTheme.colorScheme.background
-                        rememberLayerBackdrop {
-                            drawRect(background)
-                            drawContent()
+                        val privacy = context.baseActivity()?.privacyDisplayController?.configuration?.collectAsState()?.value
+                        if (privacy?.let { it.enabled || true in it.temporaryOverrides.values } != true) {
+                            val background = MaterialTheme.colorScheme.background
+                            rememberLayerBackdrop {
+                                drawRect(background)
+                                drawContent()
+                            }
+                        } else {
+                            null
                         }
                     } else {
                         null
                     }
-                    val liveGlass = contentBackdrop != null
                     val density = LocalDensity.current
                     val windowWidth = with(density) { LocalWindowInfo.current.containerSize.width.toDp() }
                     Box(Modifier.fillMaxSize()) {
@@ -322,10 +325,10 @@ object HomeScreen : Screen() {
                         var moreComposed by remember { mutableStateOf(false) }
                         var searchComposed by remember { mutableStateOf(false) }
                         // Keep the visited Home viewport; most tabs lead back to it.
-                        val retainDiscovery = liveGlass && !(searching && newsSearch) &&
+                        val retainDiscovery = retainTabContent && !(searching && newsSearch) &&
                             (discoverySelected || discoveryComposed)
-                        val retainMore = liveGlass && (moreSelected || moreComposed && discoverySelected)
-                        val retainSearch = liveGlass && !newsSearch &&
+                        val retainMore = retainTabContent && (moreSelected || moreComposed && discoverySelected)
+                        val retainSearch = retainTabContent && !newsSearch &&
                             (searching || searchComposed && discoverySelected)
                         SideEffect {
                             discoveryComposed = retainDiscovery
@@ -372,11 +375,11 @@ object HomeScreen : Screen() {
                                         val pinned = modern && tab == UnifiedSearchTab
                                         CompositionLocalProvider(
                                             LocalHomeContentActive provides active,
-                                            LocalHomeLiveGlass provides liveGlass,
+                                            LocalRetainedHomeContent provides retainTabContent,
                                             LocalFloatingNavigationInset provides floatingInset,
                                             LocalSearchFooterInset provides if (pinned) footerInset else null,
-                                            LocalHomeContinuity provides
-                                                if (modern) continuity else null,
+                                            LocalHomeFixedHeader provides modern,
+                                            LocalHomeContinuity provides glassContinuity,
                                             LocalHomeLogoInset provides
                                                 if (modern && tab == DiscoveryTab) {
                                                     headerInset
@@ -396,16 +399,12 @@ object HomeScreen : Screen() {
                                         }
                                     }
                                 }
-                                Box(
-                                    Modifier.fillMaxSize().then(
-                                        if (contentBackdrop == null) {
-                                            Modifier
-                                        } else {
-                                            // The visible screen and backdrop use the same recorded content.
-                                            Modifier.layerBackdrop(contentBackdrop).graphicsLayer()
-                                        },
-                                    ),
-                                ) {
+                                val contentModifier = if (contentBackdrop != null) {
+                                    Modifier.layerBackdrop(contentBackdrop).graphicsLayer()
+                                } else {
+                                    Modifier
+                                }
+                                Box(Modifier.fillMaxSize().then(contentModifier)) {
                                     val unplaced = Modifier.layout { _, constraints ->
                                         layout(constraints.maxWidth, constraints.maxHeight) {}
                                     }
@@ -422,7 +421,7 @@ object HomeScreen : Screen() {
                                     when {
                                         retainDiscovery && discoverySelected ||
                                             retainMore && moreSelected || retainSearch && searching -> Unit
-                                        liveGlass -> showTab(tabNavigator.current, true, Modifier)
+                                        retainTabContent -> showTab(tabNavigator.current, true, Modifier)
                                         else -> AnimatedContent(
                                             targetState = tabNavigator.current,
                                             transitionSpec = {
@@ -752,19 +751,7 @@ object HomeScreen : Screen() {
                                 ),
                         ) {
                             Box(
-                                Modifier.fillMaxWidth()
-                                    .background(
-                                        Brush.verticalGradient(
-                                            listOf(
-                                                MaterialTheme.colorScheme.background.copy(
-                                                    alpha = 0f,
-                                                ),
-                                                MaterialTheme.colorScheme.background.copy(
-                                                    alpha = 0.65f,
-                                                ),
-                                            ),
-                                        ),
-                                    ),
+                                Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background),
                             ) {
                                 if (eu.kanade.tachiyomi.ui.news.LocalNewsSearch.current) {
                                     eu.kanade.tachiyomi.ui.news.NewsFilterBar(
@@ -777,7 +764,13 @@ object HomeScreen : Screen() {
                                 }
                             }
                         }
-                        FloatingNavigationBar(tabs, backdrop)
+                        if (LocalLiquidGlass.current) {
+                            FloatingNavigationSurface(backdrop) { compact ->
+                                DockTabs(tabs, compact, motion, useGlass = true, refractionEnabled = backdrop != null)
+                            }
+                        } else {
+                            FlatNavigationBar(tabs, searching, motion)
+                        }
                     }
                 } else {
                     NavigationBar(
@@ -792,17 +785,28 @@ object HomeScreen : Screen() {
     }
 
     @Composable
-    private fun FloatingNavigationBar(tabs: List<eu.kanade.presentation.util.Tab>, backdrop: Backdrop?) {
-        FloatingNavigationSurface(backdrop) { compact ->
-            FloatingNavigationTabs(tabs, compact, refractionEnabled = backdrop != null)
+    private fun FlatNavigationBar(
+        tabs: List<eu.kanade.presentation.util.Tab>,
+        searching: Boolean,
+        motion: Boolean,
+    ) {
+        val selectTab = LocalSelectHomeTab.current
+        FlatNavigationSurface { compact ->
+            if (searching) {
+                FloatingSearchQuery(compact, onBrowse = { selectTab(BrowseTab) })
+            } else {
+                DockTabs(tabs, compact, motion, useGlass = false)
+            }
         }
     }
 
     @Composable
-    private fun FloatingNavigationTabs(
+    private fun DockTabs(
         tabs: List<eu.kanade.presentation.util.Tab>,
         compact: Boolean,
-        refractionEnabled: Boolean,
+        motion: Boolean,
+        useGlass: Boolean,
+        refractionEnabled: Boolean = false,
     ) {
         val navigator = LocalNavigator.currentOrThrow
         val scope = rememberCoroutineScope()
@@ -810,18 +814,21 @@ object HomeScreen : Screen() {
         val current = LocalTabNavigator.current.current
         val selectedTab = if (current == BrowseTab) MoreTab else current
         val selectedIndex = tabs.indexOfFirst { it::class == selectedTab::class }
-        val searchIndex = tabs.indexOf(UnifiedSearchTab).takeIf { it >= 0 } ?: tabs.size / 2
         val browseTitle = BrowseTab.options.title
         val items = tabs.map { tab ->
             val isSearch = tab == UnifiedSearchTab
             val options = tab.options
-            val satinGlyph = when (tab) {
-                DiscoveryTab -> SatinNavigationGlyph.Home
-                LibrariesTab -> SatinNavigationGlyph.Library
-                UnifiedSearchTab -> SatinNavigationGlyph.Search
-                ReleasesTab -> SatinNavigationGlyph.Releases
-                MoreTab -> SatinNavigationGlyph.More
-                else -> null
+            val satinGlyph = if (useGlass) {
+                when (tab) {
+                    DiscoveryTab -> SatinNavigationGlyph.Home
+                    LibrariesTab -> SatinNavigationGlyph.Library
+                    UnifiedSearchTab -> SatinNavigationGlyph.Search
+                    ReleasesTab -> SatinNavigationGlyph.Releases
+                    MoreTab -> SatinNavigationGlyph.More
+                    else -> null
+                }
+            } else {
+                null
             }
             FloatingNavigationItem(
                 label = options.title,
@@ -838,16 +845,20 @@ object HomeScreen : Screen() {
                 icon = { highlighted -> NavigationIconItem(tab, options, satinGlyph, highlighted) },
             )
         }
-        FloatingNavigationItems(
-            items = items,
-            selectedIndex = selectedIndex,
-            compact = compact,
-            elasticMotion = modernMotionEnabled(),
-            refractionEnabled = refractionEnabled,
-            expansionIndex = searchIndex,
-            expanded = current == UnifiedSearchTab,
-            expandedContent = { FloatingSearchQuery(compact, onBrowse = { selectTab(BrowseTab) }) },
-        )
+        if (useGlass) {
+            FloatingNavigationItems(
+                items = items,
+                selectedIndex = selectedIndex,
+                compact = compact,
+                elasticMotion = motion,
+                refractionEnabled = refractionEnabled,
+                expansionIndex = tabs.indexOf(UnifiedSearchTab).takeIf { it >= 0 } ?: tabs.size / 2,
+                expanded = current == UnifiedSearchTab,
+                expandedContent = { FloatingSearchQuery(compact, onBrowse = { selectTab(BrowseTab) }) },
+            )
+        } else {
+            FlatNavigationItems(items, selectedIndex, compact, motion)
+        }
     }
 
     @Composable

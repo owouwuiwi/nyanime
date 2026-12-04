@@ -31,6 +31,8 @@ class UiPreferences(
 
     fun classicHomeLayout() = preferenceStore.getBoolean("nyanime_classic_home_layout", false)
 
+    fun liquidGlass() = preferenceStore.getBoolean("nyanime_liquid_glass", false)
+
     fun homeCategoryOrder() = preferenceStore.getString("nyanime_home_category_order", "[]")
 
     fun showMangaInOtherLanguages() = preferenceStore.getBoolean("nyanime_manga_home_other_languages", true)

@@ -15,7 +15,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -24,6 +23,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.android.tools.screenshot.PreviewTest
 import eu.kanade.domain.ui.model.AppTheme
+import eu.kanade.presentation.theme.NyanimeHeader
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import tachiyomi.domain.discovery.SourceHomeGroup
 
@@ -42,11 +42,10 @@ fun HomeContinuityScrolledScreenshot() = ContinuityPreview(scrolled = true)
 @Composable
 private fun ContinuityPreview(scrolled: Boolean) {
     TachiyomiPreviewTheme(appTheme = AppTheme.NYANIME) {
-        val state = remember { HomeContinuityState() }
-        CompositionLocalProvider(LocalHomeContinuity provides state) {
+        CompositionLocalProvider(LocalHomeFixedHeader provides true) {
             Scaffold(
                 topBar = {
-                    HomeContinuityHeader(state, 0.dp) {
+                    NyanimeHeader {
                         DiscoveryHomeHeader(
                             selectedHome = "films",
                             onSelect = {},
@@ -62,7 +61,7 @@ private fun ContinuityPreview(scrolled: Boolean) {
                 },
             ) { padding ->
                 LazyColumn(
-                    Modifier.fillMaxSize().homeContinuitySource(state),
+                    Modifier.fillMaxSize(),
                     state = rememberLazyListState(
                         initialFirstVisibleItemIndex = if (scrolled) 2 else 0,
                         initialFirstVisibleItemScrollOffset = with(LocalDensity.current) {

@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 
 val LocalNyanimeStyle = staticCompositionLocalOf { false }
+val LocalLiquidGlass = staticCompositionLocalOf { false }
 
 /** Renders the chosen appearance using only visual inputs. */
 @Composable

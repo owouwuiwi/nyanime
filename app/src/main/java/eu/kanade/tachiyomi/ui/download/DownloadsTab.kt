@@ -40,7 +40,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.AppBarActions
 import eu.kanade.presentation.components.DropdownMenu
-import eu.kanade.presentation.components.MediaGlassSelector
+import eu.kanade.presentation.components.MediaSelector
 import it.lorelore.nyanime.presentation.design.components.CenteredActivityIndicator
 import it.lorelore.nyanime.presentation.main.MediaSelectorPalette
 import eu.kanade.presentation.components.NestedMenuItem
@@ -148,7 +148,7 @@ private fun DownloadsHub(initialPage: Int) {
     ) { contentPadding ->
         val direction = LocalLayoutDirection.current
         Column(
-            Modifier.fillMaxSize().then(if (modern) Modifier.nyanimePageBackdrop() else Modifier).padding(
+            Modifier.fillMaxSize().nyanimePageBackdrop().padding(
                 top = contentPadding.calculateTopPadding(),
                 start = contentPadding.calculateStartPadding(direction),
                 end = contentPadding.calculateEndPadding(direction),
@@ -251,7 +251,7 @@ private fun DownloadMediaTabs(
     if (modern) {
         val tints = listOf(MediaSelectorPalette.anime, MediaSelectorPalette.manga, MediaSelectorPalette.all, MediaSelectorPalette.novel)
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            MediaGlassSelector(
+            MediaSelector(
                 items = labels.mapIndexed { index, label ->
                     FloatingNavigationItem(
                         label = label,

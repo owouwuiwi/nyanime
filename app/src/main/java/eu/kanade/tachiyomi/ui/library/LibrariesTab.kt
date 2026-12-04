@@ -22,7 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalFocusManager
-import eu.kanade.presentation.components.MediaGlassSelector
+import eu.kanade.presentation.components.MediaSelector
 import eu.kanade.presentation.motion.ModernMotion
 import eu.kanade.presentation.motion.appMotionEnabled
 import eu.kanade.presentation.motion.blockInactiveContent
@@ -92,7 +92,7 @@ data object LibrariesTab : AppTab {
             modern = modern,
             labels = labels,
             onSelect = { selectedMedium.value = it },
-            glassSelector = { tabs, selectedIndex -> MediaGlassSelector(tabs, selectedIndex) },
+            mediaSelector = { tabs, selectedIndex -> MediaSelector(tabs, selectedIndex) },
         ) {
             LibraryMediumContent(medium)
         }

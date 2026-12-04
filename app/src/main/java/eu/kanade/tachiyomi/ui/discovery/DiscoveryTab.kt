@@ -56,7 +56,6 @@ import eu.kanade.presentation.discovery.EditorialHomeHeroSkeleton
 import eu.kanade.presentation.discovery.FeaturedCarousel
 import eu.kanade.presentation.discovery.HomeCategories
 import eu.kanade.presentation.discovery.HomeCategoryTransition
-import eu.kanade.presentation.discovery.HomeContinuityHeader
 import eu.kanade.presentation.discovery.HomeHeroSkeleton
 import eu.kanade.presentation.discovery.HomeLoadingSkeleton
 import eu.kanade.presentation.discovery.HomeLoadingTransition
@@ -65,13 +64,16 @@ import eu.kanade.presentation.discovery.LoadNotice
 import eu.kanade.presentation.discovery.LocalAnimeRow
 import eu.kanade.presentation.discovery.LocalHomeContentInset
 import eu.kanade.presentation.discovery.LocalHomeContinuity
+import eu.kanade.presentation.discovery.HomeContinuityHeader
+import eu.kanade.presentation.discovery.homeContinuitySource
+import eu.kanade.presentation.discovery.LocalHomeFixedHeader
+import eu.kanade.presentation.theme.NyanimeHeader
 import eu.kanade.presentation.discovery.LocalHomeLogoInset
 import eu.kanade.presentation.discovery.LocalSourceHomeArtworkMotion
 import eu.kanade.presentation.discovery.PosterCard
 import eu.kanade.presentation.discovery.SectionHeader
 import eu.kanade.presentation.discovery.awaitingContent
 import eu.kanade.presentation.discovery.displayTitle
-import eu.kanade.presentation.discovery.homeContinuitySource
 import eu.kanade.presentation.motion.appMotionEnabled
 import eu.kanade.presentation.theme.LocalNyanimeStyle
 import eu.kanade.presentation.util.Tab
@@ -191,8 +193,8 @@ data object DiscoveryTab : Tab {
             )
         val header = page.headerState(headerHomes)
         val navigator = LocalNavigator.currentOrThrow
-        val continuity = LocalHomeContinuity.current
-        val continuousHeader = continuity != null
+        val continuousHeader = LocalHomeFixedHeader.current
+        val glassContinuity = LocalHomeContinuity.current
         Scaffold(
             containerColor =
             if (continuousHeader) Color.Transparent else MaterialTheme.colorScheme.background,
@@ -228,10 +230,14 @@ data object DiscoveryTab : Tab {
                         nativeFallback = availability.nativeFallback,
                     )
                 }
-                if (continuity != null) {
-                    HomeContinuityHeader(continuity, LocalHomeLogoInset.current, controls)
-                } else {
-                    controls()
+                when {
+                    glassContinuity != null -> HomeContinuityHeader(glassContinuity, LocalHomeLogoInset.current, controls)
+                    continuousHeader -> NyanimeHeader(
+                        topInset = LocalHomeLogoInset.current,
+                        sharedTransitionOverlay = true,
+                        content = controls,
+                    )
+                    else -> controls()
                 }
             },
         ) { padding ->
@@ -243,18 +249,10 @@ data object DiscoveryTab : Tab {
                     padding
                 }
             CompositionLocalProvider(LocalHomeContentInset provides topInset) {
+                val pageBackdrop = if (glassContinuity != null) Modifier.homeContinuitySource(glassContinuity) else Modifier
                 HomeCategoryTransition(
                     page = page,
-                    modifier =
-                    Modifier.fillMaxSize()
-                        .then(
-                            if (continuity != null) {
-                                Modifier.homeContinuitySource(continuity)
-                            } else {
-                                Modifier
-                            },
-                        )
-                        .padding(bodyPadding),
+                    modifier = Modifier.fillMaxSize().then(pageBackdrop).padding(bodyPadding),
                 ) { displayed, active ->
                     savedState.SaveableStateProvider(displayed.key) {
                         when (displayed) {
