@@ -49,10 +49,14 @@ import eu.kanade.presentation.motion.posterForeground
 import eu.kanade.presentation.theme.LocalNyanimeStyle
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import eu.kanade.tachiyomi.R
+import tachiyomi.domain.discovery.HomeSourceBrandMark
 import tachiyomi.domain.discovery.SourceHomeGroup
 import androidx.compose.ui.res.stringResource as androidStringResource
 import it.lorelore.nyanime.presentation.main.HomeCategory
 import it.lorelore.nyanime.presentation.main.HomeContentSwitch
+
+internal val homeCategoryBrandWidth = 88.dp
+internal val homeCategoryBrandHeight = 24.dp
 
 @Composable
 fun DiscoveryHomeHeader(
@@ -70,6 +74,7 @@ fun DiscoveryHomeHeader(
     onPrioritizeCategory: (HomeCategory) -> Unit = {},
     nativeFallback: Boolean = false,
     categoryChoices: List<HomeCategory>? = null,
+    categoryBranding: Map<String?, HomeSourceBrandMark> = emptyMap(),
 ) {
     if (!LocalNyanimeStyle.current) {
         return eu.kanade.presentation.discovery.legacy.DiscoveryHomeHeader(
@@ -84,6 +89,7 @@ fun DiscoveryHomeHeader(
             onUpdates,
             hasUpdates,
             nativeFallback,
+            categoryBranding,
         )
     }
     val host = LocalDiscoveryHeaderHost.current
@@ -141,6 +147,7 @@ fun DiscoveryHomeHeader(
             val supportsRefraction = remember(context) {
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !DeviceUtil.isLowRamDevice(context)
             }
+            val labelWidths = remember(categoryBranding) { categoryBranding.mapValues { homeCategoryBrandWidth } }
             HomeContentSwitch(
                 selectedHome = selectedHome,
                 choices = choices,
@@ -151,6 +158,17 @@ fun DiscoveryHomeHeader(
                 prioritizeLabel = { androidStringResource(R.string.home_prioritize, it) },
                 onSelect = onSelect,
                 onPrioritizeCategory = onPrioritizeCategory,
+                labelWidths = labelWidths,
+                labelContent = { category, color, style ->
+                    HomeSourceBrandLabel(
+                        brand = categoryBranding[category.id],
+                        label = category.title,
+                        color = color,
+                        style = style,
+                        imageHeight = homeCategoryBrandHeight,
+                        modifier = Modifier.padding(horizontal = 8.dp),
+                    )
+                },
             )
         }
     }

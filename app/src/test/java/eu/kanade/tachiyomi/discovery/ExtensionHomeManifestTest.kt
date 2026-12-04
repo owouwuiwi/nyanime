@@ -4,11 +4,21 @@ import eu.kanade.tachiyomi.animesource.model.AnimeFilterList
 import eu.kanade.tachiyomi.data.discovery.ExtensionHomeFilters
 import eu.kanade.tachiyomi.data.discovery.ExtensionHomeManifest
 import eu.kanade.tachiyomi.data.discovery.MangaHomeFilters
+import eu.kanade.tachiyomi.data.discovery.extensionHomeBranding
+import eu.kanade.tachiyomi.data.discovery.homeLogoAsset
+import eu.kanade.tachiyomi.extension.ExtensionPackageInspector
 import eu.kanade.tachiyomi.source.model.FilterList
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import tachiyomi.domain.discovery.HomeSourceLogoAsset
 import tachiyomi.domain.discovery.SourceHomeSectionRole
+import java.nio.file.Files
+import java.nio.file.Path
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 
 class ExtensionHomeManifestTest {
     private val grouped = """{"id":"films","title":"Film","source":{"name":"Ciao","lang":"it"},
@@ -171,4 +181,92 @@ class ExtensionHomeManifestTest {
         ).replace("\"version\":1", "\"version\":1,\"remoteUrl\":\"https://example.invalid/ignored\"")
         assertEquals(ExtensionHomeManifest.parse(wrap(film)), ExtensionHomeManifest.parse(input))
     }
+
+    @Test fun bridgeBrandingInheritsExistingAssetsPerVariant() {
+        val bridgeCompact = "https://example.invalid/current/compact.webp"
+        val baseCompact = "https://example.invalid/base/compact.png"
+        val baseWordmark = "https://example.invalid/base/wordmark.png"
+        val bridge = manifestWithBranding("""{"compact":"$bridgeCompact"}""")
+        val native = manifestWithBranding("""{"compact":"$baseCompact","wordmark":"$baseWordmark"}""")
+
+        val branding = extensionHomeBranding("org.example.source", "base-revision", bridge, listOf(native))
+
+        assertEquals("org.example.source", branding.extensionPackage)
+        assertEquals(
+            listOf(
+                HomeSourceLogoAsset.Remote(bridgeCompact),
+                HomeSourceLogoAsset.Remote(baseCompact),
+                HomeSourceLogoAsset.ExtensionIcon("org.example.source", "base-revision"),
+            ),
+            branding.compact,
+        )
+        assertEquals(listOf(HomeSourceLogoAsset.Remote(baseWordmark)), branding.wordmark)
+    }
+
+    @Test fun malformedBrandingDoesNotDiscardTheHomeOrItsOtherLogo() {
+        for (invalid in listOf("false", "42", "[]", "null", "\"brand\"")) {
+            val manifest = manifestWithBranding(invalid)
+            val branding = extensionHomeBranding("org.example.source", "revision", manifest)
+            assertEquals("films", manifest.id)
+            assertEquals("popular", manifest.sections.single().id)
+            assertEquals(listOf(HomeSourceLogoAsset.ExtensionIcon("org.example.source", "revision")), branding.compact)
+            assertTrue(branding.wordmark.isEmpty())
+        }
+
+        val wordmark = "https://example.invalid/wordmark.png"
+        val partial = manifestWithBranding("""{"compact":{},"wordmark":"$wordmark"}""")
+        val partialBranding = extensionHomeBranding("org.example.source", "revision", partial)
+        assertEquals(listOf(HomeSourceLogoAsset.Remote(wordmark)), partialBranding.wordmark)
+    }
+
+    @Test fun packagedLogoUsesOnlyTheArchiveThatSuppliedItsHome(@TempDir directory: Path) {
+        val asset = "assets/aniyomi/branding/compact.png"
+        val declaration = film.dropLast(1) + """, "archivePath":"another.apk", "branding":{"compact":"$asset"}}"""
+        val json = wrap(declaration)
+        val archive = directory.resolve("extension.apk").toAbsolutePath()
+        ZipOutputStream(Files.newOutputStream(archive)).use { zip ->
+            zip.putNextEntry(ZipEntry(ExtensionHomeManifest.ASSET_PATH))
+            zip.write(json.toByteArray(Charsets.UTF_8))
+            zip.closeEntry()
+        }
+
+        val standalone = ExtensionHomeManifest.parse(json).single()
+        assertNull(standalone.archivePath)
+        assertNull(homeLogoAsset(asset, standalone.archivePath, "revision"))
+        val apk = archive.toString()
+        val verified = ExtensionPackageInspector.homes(apk).single()
+        val branding = extensionHomeBranding("org.example.source", "revision", verified)
+        assertEquals(apk, verified.archivePath)
+        assertEquals(HomeSourceLogoAsset.Archive(apk, asset, "revision"), branding.compact.first())
+    }
+
+    @Test fun logoReferencesRejectUnsafePathsAndNonHttpUrls() {
+        val archive = "extension.apk"
+        val revision = "revision"
+        for (invalid in listOf(
+            "",
+            "file:///storage/compact.png",
+            "content://org.example/compact.png",
+            "data:image/png;base64,abc",
+            "ftp://example.invalid/compact.png",
+            "//example.invalid/compact.png",
+            "https:/compact.png",
+            "https://user@example.invalid/compact.png",
+            "https://example.invalid/compact.png\n",
+            "https://example.invalid/${"x".repeat(2_048)}",
+            "assets/aniyomi/../compact.png",
+            "assets/aniyomi/%2e%2e/compact.png",
+            "assets/aniyomi/compact.png?version=1",
+            "assets/aniyomi/compact.svg",
+            "assets/other/compact.png",
+        )) {
+            assertNull(homeLogoAsset(invalid, archive, revision), invalid)
+        }
+        for (valid in listOf("https://example.invalid/logo.png?v=2", "http://example.invalid/logo.webp")) {
+            assertEquals(HomeSourceLogoAsset.Remote(valid), homeLogoAsset(valid, archive, revision))
+        }
+    }
+
+    private fun manifestWithBranding(branding: String) =
+        ExtensionHomeManifest.parse(wrap(film.dropLast(1) + """, "branding":$branding}""")).single()
 }

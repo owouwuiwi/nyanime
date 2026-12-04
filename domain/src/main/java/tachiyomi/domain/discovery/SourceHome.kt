@@ -61,6 +61,7 @@ data class SourceHomeSource(
     val browseFilters: List<SourceHomeFilter> = emptyList(),
     val random: SourceHomeSection? = null,
     val randomEpisode: SourceHomeSection? = null,
+    val branding: SourceHomeBranding? = null,
 )
 
 data class SourceHomeListing(
@@ -76,7 +77,12 @@ data class SourceHomeListing(
     }.sortedWith(compareBy({ it.title }, { it.id }))
 }
 
-data class SourceHomeBrowseSource(val id: Long, val name: String, val language: String)
+data class SourceHomeBrowseSource(
+    val id: Long,
+    val name: String,
+    val language: String,
+    val branding: SourceHomeBranding? = null,
+)
 
 /** A content kind can be provided by several extensions; concrete source identities never get merged. */
 data class SourceHomeGroup(val id: String, val title: String, val providers: List<SourceHomeSource>) {

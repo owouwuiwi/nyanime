@@ -603,8 +603,8 @@
     <string name="nyanime_theme_change_later">Puoi cambiarlo quando vuoi in Impostazioni → Aspetto.</string>
     <string name="nyanime_appearance_title">Aspetto di Nyanime</string>
     <string name="nyanime_amoled_description">Superfici completamente nere, disponibili con l’aspetto scuro.</string>
-    <string name="nyanime_source_logo_title">Logo della fonte nella Home</string>
-    <string name="nyanime_source_logo_description">Mostra il logo originale fornito dall’estensione. Se non disponibile, usa il logo Nyanime del tema scelto.</string>
+    <string name="nyanime_source_logo_title">Loghi delle fonti nella Home</string>
+    <string name="nyanime_source_logo_description">Mostra il logo nel selettore delle categorie quando c’è una sola estensione o nel selettore delle fonti quando ce ne sono più. Se manca un logo, mostra il nome.</string>
     <string name="privacy_display_title">Protezione laterale</string>
     <string name="privacy_display_enable">Usa protezione laterale</string>
     <string name="privacy_display_video">Video e sottotitoli</string>

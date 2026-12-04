@@ -21,7 +21,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -54,7 +53,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.collectionInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
@@ -69,9 +67,19 @@ import it.lorelore.nyanime.navigation.glassReflectionSource
 import it.lorelore.nyanime.navigation.navigationGlassTrack
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import tachiyomi.domain.discovery.HomeSourceBrandMark
 import kotlin.math.abs
 
-internal data class EditorialHomeSource(val id: String, val label: String)
+private val sourceLabelHorizontalPadding = 16.dp
+private val sourceBrandTabMinWidth = 120.dp
+private val sourceBrandLabelMinWidth = sourceBrandTabMinWidth - sourceLabelHorizontalPadding * 2
+private val sourceBrandHeight = 22.dp
+
+internal data class EditorialHomeSource(
+    val id: String,
+    val label: String,
+    val brand: HomeSourceBrandMark? = null,
+)
 
 @Composable
 internal fun EditorialHomeSourcePicker(
@@ -80,6 +88,7 @@ internal fun EditorialHomeSourcePicker(
     onSelect: (String?) -> Unit,
 ) {
     if (choices.size < 2) return
+    val showSourceBrands = sourceHomeLogoEnabled()
     val selectedIndex = remember(choices, selectedId) { choices.indexOfFirst { it.id == selectedId } + 1 }
     val scroll = rememberScrollState()
     val sourceBounds = remember(choices) { mutableStateMapOf<Int, Rect>() }
@@ -114,6 +123,7 @@ internal fun EditorialHomeSourcePicker(
     }
 
     val colors = MaterialTheme.colorScheme
+    val labelStyle = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
     val context = LocalContext.current
     val motion = active && appMotionEnabled()
     val supportsRefraction = remember(context) {
@@ -182,6 +192,7 @@ internal fun EditorialHomeSourcePicker(
                     for (index in 0..choices.size) {
                         val source = choices.getOrNull(index - 1)
                         key(source?.id) {
+                            val brand = source?.brand.takeIf { showSourceBrands }
                             val selected = selectedIndex == index
                             val touch = if (selected && active) {
                                 Modifier.dragSourceSelection(
@@ -234,18 +245,18 @@ internal fun EditorialHomeSourcePicker(
                                     ),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Text(
-                                    source?.label ?: allLabel,
-                                    Modifier.padding(horizontal = 16.dp, vertical = 13.dp),
+                                HomeSourceBrandLabel(
+                                    brand = brand,
+                                    label = source?.label ?: allLabel,
                                     color = when {
                                         useGlass && (highlighted == index || !motion && selected) -> Color.White
                                         !useGlass && selected -> colors.onPrimaryContainer
                                         else -> colors.onSurface
                                     },
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
+                                    style = labelStyle,
+                                    imageHeight = sourceBrandHeight,
+                                    modifier = Modifier.padding(horizontal = sourceLabelHorizontalPadding, vertical = 13.dp)
+                                        .widthIn(min = if (brand != null) sourceBrandLabelMinWidth else 0.dp),
                                 )
                             }
                         }

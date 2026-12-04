@@ -30,7 +30,9 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import tachiyomi.domain.discovery.SourceHomeGroup
+import tachiyomi.domain.discovery.HomeSourceBrandMark
 import tachiyomi.domain.discovery.SourceHomeListing
+import tachiyomi.domain.discovery.singleExtensionHomeBrand
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
@@ -40,6 +42,7 @@ internal data class HomeNavigationState(
     val availability: DiscoveryHomeAvailability = DiscoveryHomeAvailability(),
     val homes: List<SourceHomeGroup> = emptyList(),
     val choices: List<HomeCategory> = emptyList(),
+    val categoryBranding: Map<String?, HomeSourceBrandMark> = emptyMap(),
     val hasNews: Boolean = false,
     val hasTv: Boolean = false,
     val hasNovels: Boolean = false,
@@ -99,10 +102,25 @@ class DiscoveryHomeScreenModel(
                     if (features.hasTv) add(SourceHomeGroup(DiscoveryTab.TV_CATEGORY, titles.tv, emptyList()))
                     if (features.hasNovels) add(SourceHomeGroup(NovelHome.CATEGORY, titles.novel, emptyList()))
                 }
+                val branding = buildMap<String?, HomeSourceBrandMark> {
+                    for (home in homes) {
+                        val providers = home.providers.map { it.branding }
+                        val browseOnly = if (home.id == MangaHomeCategories.DEFAULT_CATEGORY) {
+                            manga.browseSources.map { it.branding }
+                        } else {
+                            emptyList()
+                        }
+                        singleExtensionHomeBrand(providers + browseOnly)?.let { put(home.id, it) }
+                    }
+                    if (anime.nativeFallback) {
+                        singleExtensionHomeBrand(anime.browseSources.map { it.branding })?.let { put(null, it) }
+                    }
+                }
                 features.copy(
                     availability = anime,
                     homes = homes,
                     choices = HomeCategories.choices(homes, order, anime.nativeFallback),
+                    categoryBranding = branding,
                     loading = anime.loading || manga.loading || features.loading,
                 )
             }.flowOn(Dispatchers.Default).collect { result.value = it }

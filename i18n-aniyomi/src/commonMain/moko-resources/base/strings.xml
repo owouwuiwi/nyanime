@@ -694,8 +694,8 @@
     <string name="nyanime_theme_change_later">You can change this anytime in Settings → Appearance.</string>
     <string name="nyanime_appearance_title">The Nyanime look</string>
     <string name="nyanime_amoled_description">Pure black surfaces, available with the dark look.</string>
-    <string name="nyanime_source_logo_title">Source logo in Home</string>
-    <string name="nyanime_source_logo_description">Display the extension’s original logo. If unavailable, use the Nyanime logo in the selected theme.</string>
+    <string name="nyanime_source_logo_title">Source logos in Home</string>
+    <string name="nyanime_source_logo_description">Show the logo in the category selector when there is one extension, or in the source selector when there are several. Keep the name if a logo is unavailable.</string>
     <string name="privacy_display_title">Side-view privacy</string>
     <string name="privacy_display_enable">Use side-view protection</string>
     <string name="privacy_display_video">Video and subtitles</string>

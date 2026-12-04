@@ -27,7 +27,8 @@ class UiPreferences(
 
     fun themeDarkAmoled() = preferenceStore.getBoolean("pref_theme_dark_amoled_key", false)
 
-    fun sourceHomeLogo() = preferenceStore.getBoolean("source_home_logo", false)
+    // The previous setting controlled the app wordmark. Start the new category and source logos enabled once.
+    fun sourceHomeLogo() = preferenceStore.getBoolean("source_home_logo_v2", true)
 
     fun classicHomeLayout() = preferenceStore.getBoolean("nyanime_classic_home_layout", false)
 

@@ -41,6 +41,7 @@ object ExtensionPackageInspector {
 
     fun homes(apk: String): List<ExtensionHomeManifest> =
         readAsset(apk, ExtensionHomeManifest.ASSET_PATH)?.let(ExtensionHomeManifest::parse).orEmpty()
+            .map { it.copy(archivePath = apk) }
 
     @Suppress("DEPRECATION")
     fun inspect(info: PackageInfo, supportedSections: (ExtensionHomeManifest) -> Int): ExtensionPackageMetadata {

@@ -9,6 +9,13 @@ Le vecchie revisioni `rNNNN` restano riconosciute dal sistema OTA. Gli hash qui 
 identificano modifiche nel repository, non garantiscono che ogni commit sia stato
 distribuito come APK.
 
+## 4 dicembre 2026 — 0.86.2.0
+
+### Interfaccia
+
+- In Impostazioni → Aspetto, «Loghi delle fonti in Home» mostra il logo nella categoria se c’è una sola estensione. Quando più estensioni condividono una categoria, il nome della categoria resta visibile e il selettore sottostante usa i loghi orizzontali disponibili.
+- I loghi si attivano al primo avvio dopo l’aggiornamento. Puoi disattivarli da Aspetto e Nyanime ricorda la nuova scelta.
+
 ## 4 dicembre 2026 — 0.86.1.2
 
 ### Correzioni

@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.ui.discovery
 
 import tachiyomi.domain.discovery.SourceHomeAccess
+import tachiyomi.domain.discovery.SourceHomeBrowseSource
 import tachiyomi.domain.discovery.SourceHomeGroup
 import tachiyomi.domain.discovery.SourceHomeGroupAccess
 import tachiyomi.domain.discovery.SourceHomeListing
@@ -10,6 +11,7 @@ data class DiscoveryHomeAvailability(
     val loading: Boolean = true,
     val homes: List<SourceHomeGroup> = emptyList(),
     val nativeFallback: Boolean = false,
+    val browseSources: List<SourceHomeBrowseSource> = emptyList(),
 ) {
     fun selectedHome(
         requested: String?,
@@ -46,6 +48,7 @@ data class DiscoveryHomeAvailability(
             listing.loading,
             listing.groups,
             listing.nativeFallback,
+            listing.browseSources,
         )
     }
 }

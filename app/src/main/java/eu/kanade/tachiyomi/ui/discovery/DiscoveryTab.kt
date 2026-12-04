@@ -152,6 +152,11 @@ data object DiscoveryTab : Tab {
         val headerHomes = navigation.homes
         val choices = navigation.choices
         val initializing = navigation.loading
+        val categoryBranding = if (eu.kanade.presentation.discovery.sourceHomeLogoEnabled() && !initializing) {
+            navigation.categoryBranding
+        } else {
+            emptyMap()
+        }
         val effectiveSelection =
             if (initializing) {
                 selected
@@ -223,9 +228,9 @@ data object DiscoveryTab : Tab {
                         onRefresh = header.onRefresh,
                         onUpdates = header.onUpdates,
                         hasUpdates = header.hasUpdates,
-                        logo = header.logo,
                         artworkRefreshKey = header.artworkRefreshKey,
                         categoryChoices = choices,
+                        categoryBranding = categoryBranding,
                         onPrioritizeCategory = model::prioritizeCategory,
                         nativeFallback = availability.nativeFallback,
                     )

@@ -9,7 +9,6 @@ import eu.kanade.presentation.navigation.rememberScreenModel
 import eu.kanade.presentation.navigation.LocalNavigator
 import eu.kanade.presentation.navigation.currentOrThrow
 import eu.kanade.domain.ui.UiPreferences
-import eu.kanade.presentation.discovery.SourceHomeLogo
 import eu.kanade.tachiyomi.data.discovery.MangaHomeCategories
 import eu.kanade.tachiyomi.ui.discovery.manga.MangaHomeScreenModel
 import eu.kanade.tachiyomi.ui.discovery.manga.archiveDestination
@@ -20,7 +19,6 @@ import eu.kanade.tachiyomi.ui.updates.markLibraryUpdateNoticesSeen
 import tachiyomi.domain.discovery.CatalogFeed
 import tachiyomi.domain.discovery.SourceHomeGroup
 import tachiyomi.domain.discovery.SourceHomeRequest
-import tachiyomi.domain.discovery.homePresentation
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
@@ -115,7 +113,6 @@ internal data class DiscoveryHeaderState(
     val onRefresh: () -> Unit = {},
     val onUpdates: (() -> Unit)? = null,
     val hasUpdates: Boolean = false,
-    val logo: SourceHomeLogo? = null,
     val artworkRefreshKey: Int = 0,
 )
 
@@ -163,20 +160,6 @@ internal fun DiscoveryHomePage.headerState(homes: List<SourceHomeGroup>): Discov
                 // during model startup.
                 val group = state.access.group ?: homes.firstOrNull { it.id == homeKey }
                 updateKeys = state.updates.data.orEmpty().mapNotNull { it.updateKey }.toSet()
-                val provider =
-                    group
-                        ?.providers
-                        ?.takeUnless { state.access.offline }
-                        ?.distinctBy { it.id }
-                        ?.singleOrNull()
-                val presentation = provider?.let {
-                    state.sections.values
-                        .asSequence()
-                        .flatMap { it.data?.items.orEmpty().asSequence() }
-                        .filter { item -> item.source == it.id }
-                        .mapNotNull { item -> item.homePresentation }
-                        .firstOrNull { item -> item.logoUrl != null }
-                }
                 DiscoveryHeaderState(
                     onSearch =
                     if (!state.access.offline && group?.searchable == true) {
@@ -195,18 +178,6 @@ internal fun DiscoveryHomePage.headerState(homes: List<SourceHomeGroup>): Discov
                     },
                     onRefresh = model::refresh,
                     artworkRefreshKey = state.artworkRefreshKey,
-                    logo =
-                    if (provider != null && presentation?.logoUrl != null) {
-                        SourceHomeLogo(
-                            provider.id,
-                            provider.sourceName,
-                            requireNotNull(presentation.logoUrl),
-                            presentation.logoName,
-                            presentation.logoBackground,
-                        )
-                    } else {
-                        null
-                    },
                 )
             }
             is DiscoveryHomePage.Manga -> {

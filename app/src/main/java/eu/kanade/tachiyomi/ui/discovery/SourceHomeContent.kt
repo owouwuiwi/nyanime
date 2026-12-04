@@ -210,7 +210,7 @@ private fun DiscoveryTab.SourceHomeReadyContent(
     val providers = remember(state.availableProviders) {
         state.availableProviders.map {
             val label = listOf(it.sourceName, it.language.uppercase()).filter(String::isNotBlank).joinToString(" · ")
-            EditorialHomeSource(it.key, label.ifBlank { it.title })
+            EditorialHomeSource(it.key, label.ifBlank { it.title }, it.branding?.sourceMark())
         }
     }
     val showSourcePicker = providers.size > 1

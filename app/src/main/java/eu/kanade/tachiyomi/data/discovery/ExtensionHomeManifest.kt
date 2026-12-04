@@ -1,7 +1,11 @@
 package eu.kanade.tachiyomi.data.discovery
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
@@ -23,7 +27,12 @@ data class ExtensionHomeManifest(
     val random: Section? = null,
     val randomEpisode: Section? = null,
     private val additionalSections: List<Section> = emptyList(),
+    private val branding: JsonElement? = null,
+    @Transient val archivePath: String? = null,
 ) {
+    internal fun logoDeclaration(variant: String): String? =
+        ((branding as? JsonObject)?.get(variant) as? JsonPrimitive)?.takeIf { it.isString }?.content
+
     @Serializable
     data class Source(val name: String, val lang: String)
 

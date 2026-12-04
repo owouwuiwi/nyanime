@@ -80,6 +80,7 @@ class MangaHomeRegistry(
                 if (owned.isEmpty()) return@flatMap emptyList()
                 // Cache declarations even when feed visibility is off, to classify local history correctly.
                 val declarationsByExtension = cached.getOrPut(extension) { manifests.read(extension) }
+                val baseRevision = "${extension.versionCode}:${extension.versionName}"
                 owned.filter { isEnabled(it.id, it.lang, extension) }.flatMap { source ->
                     val native = declarationsByExtension.filter {
                         it.source.name == source.name && it.source.lang == source.lang
@@ -88,10 +89,12 @@ class MangaHomeRegistry(
                     if (native.isEmpty() && overlay.isEmpty()) return@flatMap emptyList()
                     val filters = source.layerFilters()
                     val declarations = overlay.filter { MangaHomeFilters.sections(it, filters).isNotEmpty() }.ifEmpty { native }
+                    val layerRevision = layers?.homeRevision(source).orEmpty()
                     declarations.map { manifest ->
+                        val revision = "$baseRevision:${manifest.hashCode()}:$layerRevision"
                     SourceHomeSource(
                         id = source.id,
-                        revision = "${extension.versionCode}:${extension.versionName}:${manifest.hashCode()}:${layers?.homeRevision(source).orEmpty()}",
+                            revision = revision,
                         sections = MangaHomeFilters.sections(manifest, filters),
                         categories = MangaHomeFilters.categories(manifest, filters),
                         key = "${extension.pkgName}:${manifest.id}:${source.id}",
@@ -102,6 +105,7 @@ class MangaHomeRegistry(
                         homeId = manifest.id,
                         primary = manifest.primary,
                         browseFilters = MangaHomeFilters.browseFilters(manifest, filters),
+                            branding = extensionHomeBranding(extension.pkgName, baseRevision, manifest, native, revision),
                     )
                     }
                 }
@@ -117,11 +121,12 @@ class MangaHomeRegistry(
         val orderedHomes = homes.distinctBy { it.key }.sortedWith(compareBy({ it.title }, { it.key }))
         val declared = homes.map { it.id }.toSet()
         val browseSources = installed.flatMap { extension ->
+            val branding = extensionHomeBranding(extension.pkgName, "${extension.versionCode}:${extension.versionName}")
             extension.sources.filterIsInstance<CatalogueSource>().mapNotNull { source ->
                 if (source.id in declared || manager.get(source.id) !== source ||
                     !isEnabled(source.id, source.lang, extension)
                 ) return@mapNotNull null
-                SourceHomeBrowseSource(source.id, source.name, source.lang)
+                SourceHomeBrowseSource(source.id, source.name, source.lang, branding)
             }
         }.distinctBy { it.id }.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
         return SourceHomeListing(

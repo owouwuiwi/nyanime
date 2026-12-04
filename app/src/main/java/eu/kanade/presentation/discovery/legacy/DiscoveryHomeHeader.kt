@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -48,16 +49,19 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
+import eu.kanade.presentation.discovery.HomeSourceBrandLabel
 import eu.kanade.presentation.discovery.SourceHomeArtwork
 import eu.kanade.presentation.discovery.SourceHomeLogo
 import eu.kanade.presentation.discovery.SourceHomeWordmark
+import eu.kanade.presentation.discovery.homeCategoryBrandHeight
+import eu.kanade.presentation.discovery.homeCategoryBrandWidth
 import eu.kanade.presentation.discovery.sourceHomeLogoEnabled
 import eu.kanade.presentation.motion.appMotionEnabled
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
+import tachiyomi.domain.discovery.HomeSourceBrandMark
 import tachiyomi.domain.discovery.SourceHomeGroup
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -74,6 +78,7 @@ fun DiscoveryHomeHeader(
     onUpdates: (() -> Unit)? = null,
     hasUpdates: Boolean = false,
     nativeFallback: Boolean = false,
+    categoryBranding: Map<String?, HomeSourceBrandMark> = emptyMap(),
 ) {
     val motion = appMotionEnabled()
     val branded = sourceHomeLogoEnabled() && logo != null
@@ -82,8 +87,8 @@ fun DiscoveryHomeHeader(
             title = {
                 if (branded) {
                     SourceHomeWordmark(logo, Modifier.fillMaxWidth(), refreshKey = artworkRefreshKey)
-                } else if (homes.isNotEmpty()) {
-                    HomeContentSwitch(selectedHome, homes, onSelect, nativeFallback)
+                } else if (homes.isNotEmpty() || categoryBranding.isNotEmpty()) {
+                    HomeContentSwitch(selectedHome, homes, onSelect, nativeFallback, categoryBranding)
                 } else {
                     Text("Home", style = MaterialTheme.typography.headlineMedium)
                 }
@@ -118,7 +123,7 @@ fun DiscoveryHomeHeader(
                 IconButton(onClick = onRefresh) { Icon(Icons.Outlined.Refresh, "Aggiorna Home") }
             },
         )
-        if (branded) HomeContentSwitch(selectedHome, homes, onSelect, nativeFallback)
+        if (branded) HomeContentSwitch(selectedHome, homes, onSelect, nativeFallback, categoryBranding)
     }
 }
 
@@ -129,6 +134,7 @@ private fun HomeContentSwitch(
     homes: List<SourceHomeGroup>,
     onSelect: (String?) -> Unit,
     nativeFallback: Boolean,
+    categoryBranding: Map<String?, HomeSourceBrandMark>,
 ) {
     val shape = RoundedCornerShape(50)
     val choices = eu.kanade.presentation.discovery.HomeCategories.choices(homes, "", nativeFallback)
@@ -144,6 +150,7 @@ private fun HomeContentSwitch(
     ) {
         choices.forEach { (value, label) ->
             key(value) {
+                val brand = categoryBranding[value]
                 val bringIntoView = remember { BringIntoViewRequester() }
                 val selected = selectedHome == value
                 LaunchedEffect(selected) {
@@ -161,9 +168,13 @@ private fun HomeContentSwitch(
                     },
                     label = "Home selection text",
                 )
+                val width = if (brand == null) {
+                    Modifier.widthIn(min = 80.dp, max = 200.dp)
+                } else {
+                    Modifier.width(homeCategoryBrandWidth)
+                }
                 Box(
-                    Modifier
-                        .widthIn(min = 80.dp, max = 200.dp)
+                    width
                         .heightIn(min = 48.dp)
                         .bringIntoViewRequester(bringIntoView)
                         .clip(shape)
@@ -173,13 +184,12 @@ private fun HomeContentSwitch(
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(
-                        label,
+                    HomeSourceBrandLabel(
+                        brand = brand,
+                        label = label,
                         color = foreground,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                        imageHeight = homeCategoryBrandHeight,
                     )
                 }
             }

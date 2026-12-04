@@ -28,6 +28,20 @@ Le chiavi e i valori di `defaults`/`filters` corrispondono alle etichette pubbli
 
 ## Home condivise
 
+### Loghi della fonte
+
+Ogni voce `homes` può dichiarare `branding` con `compact` per il simbolo compatto
+e `wordmark` per il logo orizzontale. `compactDark` e `wordmarkDark` sono le varianti
+facoltative per i temi scuri. Ogni valore può essere un URL HTTP(S) o il percorso di
+un PNG, WebP o JPEG entro `assets/aniyomi/` nello stesso APK firmato.
+
+Un bridge può lasciare assenti le varianti già dichiarate dall’estensione di base.
+Le immagini nel bridge e nella base vengono lette ciascuna dal proprio APK. In Home
+il simbolo può sostituire il nome di una categoria con una sola estensione abilitata.
+Il selettore delle singole fonti usa la variante orizzontale. Fonti e categorie prive
+di un’immagine utilizzabile conservano il nome. «Loghi delle fonti in Home» controlla
+entrambe le posizioni in Impostazioni → Aspetto.
+
 ### Presentazione e Home principale
 
 La dichiarazione può aggiungere `"primary": true`: quando la fonte è inizializzata e disponibile,
