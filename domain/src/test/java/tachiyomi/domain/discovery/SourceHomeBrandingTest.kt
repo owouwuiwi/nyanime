@@ -37,7 +37,7 @@ class SourceHomeBrandingTest {
     }
 
     @Test
-    fun categoryFallsBackToWordmarkThenIconAndSourceTabUsesOnlyWordmark() {
+    fun categoryFallsBackToWordmarkThenIconAndSourceTabCanUseEither() {
         val withoutCompact = SourceHomeBranding(packageName, compact = listOf(icon), wordmark = listOf(wordmark))
         val iconOnly = withoutCompact.copy(wordmark = emptyList())
 
@@ -45,5 +45,6 @@ class SourceHomeBrandingTest {
         assertEquals(HomeSourceBrandMark(listOf(icon)), singleExtensionHomeBrand(listOf(iconOnly)))
         assertEquals(HomeSourceBrandMark(listOf(wordmark)), withoutCompact.sourceMark())
         assertNull(iconOnly.sourceMark())
+        assertEquals(HomeSourceBrandMark(listOf(icon)), iconOnly.sourceIcon())
     }
 }

@@ -26,18 +26,16 @@ class HomeCategoriesTest {
         assertEquals("reading", HomeCategories.choices(homes, saved).first().id)
     }
 
-    @Test fun narrowScreenShowsAtMostTwoRowsWithoutLosingCategories() {
-        val phone = categoryPages(listOf(71f, 66f, 68f, 65f, 64f, 79f), 328f, 12f)
-        assertEquals(listOf(0, 1, 2, 3), phone.single().first())
-        assertEquals(listOf(4, 5), phone.single().last())
+    @Test fun fiveCategoriesWithFourCompactMarksFitOnEvenANarrowPhone() {
+        val widths = listOf(48f, 64f, 48f, 48f, 48f)
+        assertEquals(listOf(widths.indices.toList()), categoryPages(widths, availableWidth = 288f, gap = 8f))
+    }
 
+    @Test fun oversizedCategoryListsContinueHorizontallyWithoutLosingCategories() {
         val widths = List(9) { 80f }
         val pages = categoryPages(widths, availableWidth = 288f, gap = 12f)
-        assertTrue(pages.size > 1)
-        assertEquals(widths.indices.toList(), pages.flatten().flatten())
-        assertTrue(pages.all { it.size <= 2 })
-        assertTrue(pages.flatMap { it }.all { row -> row.size * 80f + (row.size - 1) * 12f <= 288f })
-        assertEquals(1, categoryPages(listOf(70f, 80f), 288f, 12f).single().size)
+        assertEquals(listOf(listOf(0, 1, 2), listOf(3, 4, 5), listOf(6, 7, 8)), pages)
+        assertEquals(listOf(listOf(0), listOf(1)), categoryPages(listOf(320f, 80f), 288f, 12f))
     }
 
     @Test fun noSourcesHaveNoCategoriesEvenWhenAnOldFallbackSelectionWasSaved() {

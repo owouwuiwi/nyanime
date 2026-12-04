@@ -178,7 +178,7 @@ internal fun MangaHomeContent(
         state.homes.map { source ->
             val label = listOf(source.sourceName, source.language.uppercase()).filter { it.isNotBlank() }
                 .joinToString(" · ")
-            EditorialHomeSource(source.key, label, source.branding?.sourceMark())
+            EditorialHomeSource(source.key, label, source.branding)
         }
     }
     var sourceSheetOpen by remember { mutableStateOf(false) }

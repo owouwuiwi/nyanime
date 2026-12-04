@@ -25,6 +25,8 @@ data class SourceHomeBranding(
     val wordmarkDark: List<HomeSourceLogoAsset> = emptyList(),
 ) {
     fun sourceMark(): HomeSourceBrandMark? = mark(wordmark, wordmarkDark)
+
+    fun sourceIcon(): HomeSourceBrandMark? = mark(compact, compactDark)
 }
 
 /** One package can expose several Home variants. Unbranded packages still count. */

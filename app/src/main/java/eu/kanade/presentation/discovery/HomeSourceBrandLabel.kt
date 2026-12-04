@@ -3,7 +3,11 @@ package eu.kanade.presentation.discovery
 import android.content.Context
 import android.graphics.Bitmap
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -54,67 +58,99 @@ internal fun HomeSourceBrandLabel(
     style: TextStyle,
     imageHeight: Dp,
     modifier: Modifier = Modifier,
+    compactFallback: HomeSourceBrandMark? = null,
 ) {
     val dark = LocalDarkTheme.current
-    val assets = remember(brand, dark) { brand?.forTheme(dark).orEmpty() }
-    var attempt by remember(assets) { mutableIntStateOf(0) }
+    val marks = remember(brand, dark) { brand?.forTheme(dark).orEmpty() }
+    val icons = remember(compactFallback, dark) { compactFallback?.forTheme(dark).orEmpty() }
+    var attempt by remember(marks, icons) { mutableIntStateOf(0) }
     val index = attempt
-    val asset = assets.getOrNull(index)
+    val showCompact = index >= marks.size
+    val asset = if (showCompact) icons.getOrNull(index - marks.size) else marks[index]
+    val compactSlot = if (icons.isEmpty()) 0.dp else imageHeight + 6.dp
     Box(
-        modifier.heightIn(min = if (brand == null) 0.dp else imageHeight)
+        modifier.heightIn(min = if (marks.isEmpty() && icons.isEmpty()) 0.dp else imageHeight)
             .clearAndSetSemantics { text = AnnotatedString(label) },
         contentAlignment = Alignment.Center,
     ) {
-        key(asset) {
+        key(asset, showCompact) {
             var displayed by remember { mutableStateOf(false) }
-            Text(
-                label,
-                Modifier.alpha(if (displayed) 0f else 1f),
-                color = color,
-                style = style,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (asset != null) {
-                val context = LocalContext.current
-                val density = LocalDensity.current
-                val width = with(density) { logoDecodeWidth.roundToPx() }
-                val height = with(density) { imageHeight.roundToPx() }
-                val iconSize = with(density) { extensionIconDecodeSize.roundToPx() }
-                val model by produceState<Any?>(null, asset, context, iconSize) {
-                    when (asset) {
-                        is HomeSourceLogoAsset.Remote -> value = asset.url
-                        else -> {
-                            value = withContext(Dispatchers.IO) { context.loadSourceLogo(asset, iconSize) }
-                            if (value == null && attempt == index) attempt++
+            val onUnavailable = {
+                displayed = false
+                if (attempt == index) attempt++
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (compactSlot > 0.dp) {
+                    Box(Modifier.width(compactSlot)) {
+                        if (showCompact && asset != null) {
+                            HomeSourceLogoImage(
+                                asset, imageHeight, imageHeight, Modifier.size(imageHeight),
+                                onDisplayed = { displayed = true },
+                                onUnavailable = onUnavailable,
+                            )
                         }
                     }
                 }
-                val data = model
-                if (data != null) {
-                    val request = remember(context, asset, data, width, height) {
-                        ImageRequest.Builder(context)
-                            .data(data)
-                            .size(width, height)
-                            .memoryCacheKey("home-provider-logo:$asset:$width:$height")
-                            .artworkTimeout(ArtworkRequestPolicy.HOME_TIMEOUT_MILLIS)
-                            .build()
-                    }
-                    AsyncImage(
-                        model = request,
-                        contentDescription = null,
-                        modifier = Modifier.matchParentSize(),
-                        contentScale = ContentScale.Fit,
-                        onSuccess = { displayed = true },
-                        onError = {
-                            displayed = false
-                            if (attempt == index) attempt++
-                        },
-                    )
-                }
+                Text(
+                    label,
+                    Modifier.offset(x = if (showCompact && displayed) 0.dp else -(compactSlot / 2))
+                        .alpha(if (!showCompact && displayed) 0f else 1f),
+                    color = color,
+                    style = style,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (!showCompact && asset != null) {
+                HomeSourceLogoImage(
+                    asset, logoDecodeWidth, imageHeight, Modifier.matchParentSize(),
+                    onDisplayed = { displayed = true },
+                    onUnavailable = onUnavailable,
+                )
             }
         }
     }
+}
+
+@Composable
+private fun HomeSourceLogoImage(
+    asset: HomeSourceLogoAsset,
+    decodeWidth: Dp,
+    decodeHeight: Dp,
+    modifier: Modifier,
+    onDisplayed: () -> Unit,
+    onUnavailable: () -> Unit,
+) {
+    val context = LocalContext.current
+    val density = LocalDensity.current
+    val width = with(density) { decodeWidth.roundToPx() }
+    val height = with(density) { decodeHeight.roundToPx() }
+    val iconSize = with(density) { extensionIconDecodeSize.roundToPx() }
+    val model by produceState<Any?>(null, asset, context, iconSize) {
+        if (asset is HomeSourceLogoAsset.Remote) {
+            value = asset.url
+        } else {
+            value = withContext(Dispatchers.IO) { context.loadSourceLogo(asset, iconSize) }
+            if (value == null) onUnavailable()
+        }
+    }
+    val data = model ?: return
+    val request = remember(context, asset, data, width, height) {
+        ImageRequest.Builder(context)
+            .data(data)
+            .size(width, height)
+            .memoryCacheKey("home-provider-logo:$asset:$width:$height")
+            .artworkTimeout(ArtworkRequestPolicy.HOME_TIMEOUT_MILLIS)
+            .build()
+    }
+    AsyncImage(
+        model = request,
+        contentDescription = null,
+        modifier = modifier,
+        contentScale = ContentScale.Fit,
+        onSuccess = { onDisplayed() },
+        onError = { onUnavailable() },
+    )
 }
 
 private fun Context.loadSourceLogo(asset: HomeSourceLogoAsset, iconSize: Int): Any? = runCatching {

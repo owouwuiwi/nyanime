@@ -9,6 +9,13 @@ Le vecchie revisioni `rNNNN` restano riconosciute dal sistema OTA. Gli hash qui 
 identificano modifiche nel repository, non garantiscono che ogni commit sia stato
 distribuito come APK.
 
+## 4 dicembre 2026 — 0.86.2.1
+
+### Correzioni
+
+- In Home, le categorie restano su una sola riga, distanziata dal selettore delle fonti. I loghi compatti occupano meno spazio e, quando le categorie sono tante, puoi scorrere in orizzontale.
+- Con «Loghi delle fonti nella Home» attivo, il selettore delle fonti mostra il logo lungo se disponibile. Se manca o non si carica, mostra l’icona accanto al nome, quando disponibile.
+
 ## 4 dicembre 2026 — 0.86.2.0
 
 ### Interfaccia

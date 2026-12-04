@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -67,18 +68,18 @@ import it.lorelore.nyanime.navigation.glassReflectionSource
 import it.lorelore.nyanime.navigation.navigationGlassTrack
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
-import tachiyomi.domain.discovery.HomeSourceBrandMark
+import tachiyomi.domain.discovery.SourceHomeBranding
 import kotlin.math.abs
 
 private val sourceLabelHorizontalPadding = 16.dp
-private val sourceBrandTabMinWidth = 120.dp
-private val sourceBrandLabelMinWidth = sourceBrandTabMinWidth - sourceLabelHorizontalPadding * 2
+private val sourceWordmarkWidth = 80.dp
+private val categoryToSourcesSpacing = 8.dp
 private val sourceBrandHeight = 22.dp
 
 internal data class EditorialHomeSource(
     val id: String,
     val label: String,
-    val brand: HomeSourceBrandMark? = null,
+    val branding: SourceHomeBranding? = null,
 )
 
 @Composable
@@ -138,7 +139,7 @@ internal fun EditorialHomeSourcePicker(
     }
     val frame = if (useGlass) Modifier.padding(horizontal = 16.dp) else Modifier
     val viewportClip = if (useGlass) Modifier.clipToNavigationGlassTrack() else Modifier.clipToBounds()
-    Box(Modifier.fillMaxWidth().then(frame)) {
+    Box(Modifier.fillMaxWidth().padding(top = categoryToSourcesSpacing).then(frame)) {
         val viewport = Modifier.matchParentSize().then(viewportClip)
         if (useGlass) {
             Box(Modifier.matchParentSize().navigationGlassTrack(refractionEnabled))
@@ -192,7 +193,8 @@ internal fun EditorialHomeSourcePicker(
                     for (index in 0..choices.size) {
                         val source = choices.getOrNull(index - 1)
                         key(source?.id) {
-                            val brand = source?.brand.takeIf { showSourceBrands }
+                            val branding = source?.branding.takeIf { showSourceBrands }
+                            val wordmark = branding?.sourceMark()
                             val selected = selectedIndex == index
                             val touch = if (selected && active) {
                                 Modifier.dragSourceSelection(
@@ -246,7 +248,8 @@ internal fun EditorialHomeSourcePicker(
                                 contentAlignment = Alignment.Center,
                             ) {
                                 HomeSourceBrandLabel(
-                                    brand = brand,
+                                    brand = wordmark,
+                                    compactFallback = branding?.sourceIcon(),
                                     label = source?.label ?: allLabel,
                                     color = when {
                                         useGlass && (highlighted == index || !motion && selected) -> Color.White
@@ -256,7 +259,7 @@ internal fun EditorialHomeSourcePicker(
                                     style = labelStyle,
                                     imageHeight = sourceBrandHeight,
                                     modifier = Modifier.padding(horizontal = sourceLabelHorizontalPadding, vertical = 13.dp)
-                                        .widthIn(min = if (brand != null) sourceBrandLabelMinWidth else 0.dp),
+                                        .then(if (wordmark != null) Modifier.width(sourceWordmarkWidth) else Modifier),
                                 )
                             }
                         }
