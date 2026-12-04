@@ -246,6 +246,9 @@ fun Modifier.navigationGlassTrack(refractionEnabled: Boolean): Modifier {
     return navigationGlassRail(backdrop, colors.outlineVariant)
 }
 
+/** Clips scrolling content to the same outline used by the glass track. */
+fun Modifier.clipToNavigationGlassTrack(): Modifier = clip(barShape)
+
 @Composable
 private fun Modifier.navigationGlassRail(
     backdrop: Backdrop?,

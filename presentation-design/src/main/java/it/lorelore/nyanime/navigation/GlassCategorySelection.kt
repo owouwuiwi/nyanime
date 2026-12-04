@@ -41,6 +41,7 @@ fun GlassCategorySelection(
     reflectionSources: List<LayerBackdrop> = emptyList(),
     dockOptics: Boolean = false,
     onCoveredTargetChange: (Rect?) -> Unit,
+    horizontalOffset: () -> Int = { 0 },
 ) {
     if (target == null) return
     val unit = with(LocalDensity.current) { categoryMotionUnit.toPx() }
@@ -99,12 +100,12 @@ fun GlassCategorySelection(
         GlassSelection(
             modifier = Modifier.matchParentSize()
                 .layout { measurable, constraints ->
-                    val width = size.width.coerceIn(0, constraints.maxWidth)
+                    val width = size.width.coerceAtLeast(0)
                     val height = size.height.coerceIn(0, constraints.maxHeight)
                     val lens = measurable.measure(Constraints.fixed(width, height))
                     layout(constraints.maxWidth, constraints.maxHeight) {
                         val bounds = displayed
-                        lens.place((bounds.left * unit).roundToInt(), (bounds.top * unit).roundToInt())
+                        lens.place((bounds.left * unit).roundToInt() + horizontalOffset(), (bounds.top * unit).roundToInt())
                     }
                 },
             reflection = reflectedLabels,

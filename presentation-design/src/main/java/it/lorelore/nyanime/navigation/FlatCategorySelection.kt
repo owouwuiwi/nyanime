@@ -30,6 +30,7 @@ fun FlatCategorySelection(
     color: Color,
     modifier: Modifier = Modifier,
     radius: Dp? = 16.dp,
+    horizontalOffset: () -> Int = { 0 },
 ) {
     if (selectedBounds == null) return
     val unit = with(LocalDensity.current) { categoryMotionUnit.toPx() }
@@ -61,7 +62,7 @@ fun FlatCategorySelection(
         }
         drawRoundRect(
             color,
-            topLeft = bounds.topLeft,
+            topLeft = bounds.translate(horizontalOffset().toFloat(), 0f).topLeft,
             size = bounds.size,
             cornerRadius = CornerRadius(radius?.toPx() ?: bounds.height / 2f),
         )

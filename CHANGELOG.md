@@ -9,6 +9,12 @@ Le vecchie revisioni `rNNNN` restano riconosciute dal sistema OTA. Gli hash qui 
 identificano modifiche nel repository, non garantiscono che ogni commit sia stato
 distribuito come APK.
 
+## 4 dicembre 2026 — 0.86.1.2
+
+### Correzioni
+
+- In Home, l’indicatore delle fonti segue lo scorrimento della barra. Quando selezioni una fonte mentre l’indicatore è fuori vista, rientra dal bordo e scorre fino alla nuova scelta, sia in Flat sia in Liquid Glass.
+
 ## 4 dicembre 2026 — 0.86.1.1
 
 ### Interfaccia
