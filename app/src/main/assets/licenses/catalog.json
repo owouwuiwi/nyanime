@@ -1,5 +1,19 @@
 [
   {
+    "name": "DM Sans",
+    "website": "https://github.com/googlefonts/dm-fonts",
+    "licenseName": "OFL-1.1",
+    "asset": "licenses/dmsans-OFL.txt",
+    "assetSha256": "7ec15e79c59bc14b86436a17e5eb7926b46cbcaeb08e1a7e6c110b415e6eb2a2"
+  },
+  {
+    "name": "Manrope",
+    "website": "https://github.com/googlefonts/manrope",
+    "licenseName": "OFL-1.1",
+    "asset": "licenses/manrope-OFL.txt",
+    "assetSha256": "d6a309fcfb963d329a93baf9df66fa5f3c23a4be2b5f67edf24d6cafecde12ac"
+  },
+  {
     "name": "Nyanime — copyright and attribution",
     "website": "https://github.com/owouwuiwi/nyanime",
     "licenseName": "Apache-2.0 · third-party licenses apply separately",

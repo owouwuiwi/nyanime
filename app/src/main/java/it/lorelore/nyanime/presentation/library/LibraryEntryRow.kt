@@ -4,12 +4,12 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,8 +19,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.Download
@@ -34,9 +36,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.discovery.SourceHomeArtwork
 import eu.kanade.presentation.motion.ModernMotion
@@ -86,19 +96,22 @@ internal fun LibraryEntryRow(
         tween(if (motion) ModernMotion.RESIZE_MILLIS else 0),
         label = "library-entry-surface",
     )
-    val completion by animateFloatAsState(
-        fraction?.coerceIn(0f, 1f) ?: 0f,
-        tween(if (motion) ModernMotion.RESIZE_MILLIS else 0),
-        label = "library-entry-progress",
-    )
+    val largeText = LocalDensity.current.fontScale > 1.3f
+    val coverWidth = if (largeText) 76.dp else 90.dp
+    val medium = if (manga) R.string.library_medium_manga else R.string.library_medium_anime
+    val colors = MaterialTheme.colorScheme
+    val secondary = if (selected) colors.onSecondaryContainer else colors.onSurfaceVariant
     Surface(
         modifier = modifier.fillMaxWidth().padding(vertical = 4.dp).nsfwPrivacy(cover, labels)
+            .semantics { this.selected = selected }
             .combinedClickable(
+                role = Role.Button,
                 onClick = if (posterTransition) posterOpen(poster, title, onOpen) else onOpen,
                 onLongClick = onLongClick,
             ),
         shape = shape,
         color = container,
+        contentColor = if (selected) colors.onSecondaryContainer else colors.onSurface,
         border = BorderStroke(
             if (selected) 2.dp else 1.dp,
             if (selected || news) {
@@ -108,116 +121,159 @@ internal fun LibraryEntryRow(
             },
         ),
     ) {
-        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).heightIn(min = 140.dp)) {
-            Box(Modifier.width(78.dp).fillMaxHeight().posterSource(poster)) {
-                SourceHomeArtwork(
-                    cover,
-                    Modifier.fillMaxSize(),
-                    initialPainter = poster.painter,
-                    animateAppearance = false,
-                    onPainterReady = { poster.painter = it },
-                )
-            }
-            Column(
-                Modifier.weight(1f).posterForeground(poster).padding(
-                    start = 14.dp,
-                    end = 8.dp,
-                    top = 14.dp,
-                    bottom = 14.dp,
-                ),
-                verticalArrangement = Arrangement.spacedBy(7.dp),
-            ) {
-                Text(
-                    mediumLabel
-                        ?: stringResource(if (manga) R.string.library_medium_manga else R.string.library_medium_anime),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Text(
-                    title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    status,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (news) {
-                        accent
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                progress?.let {
-                    Text(
-                        it,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        // The text sets the row height. The poster follows without an intrinsic pass over every child.
+        Box(Modifier.fillMaxWidth().heightIn(min = 136.dp)) {
+            Box(Modifier.matchParentSize()) {
+                Box(Modifier.width(coverWidth).fillMaxHeight().posterSource(poster)) {
+                    SourceHomeArtwork(
+                        cover,
+                        Modifier.fillMaxSize(),
+                        initialPainter = poster.painter,
+                        animateAppearance = false,
+                        onPainterReady = { poster.painter = it },
                     )
-                }
-                if (downloads > 0) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
+                    if (selected) {
                         Icon(
-                            Icons.Outlined.Download,
+                            Icons.Filled.Check,
                             null,
-                            Modifier.size(14.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            Modifier.padding(8.dp).background(accent, CircleShape).padding(5.dp).size(18.dp),
+                            tint = colors.onPrimary,
                         )
-                        Text(
-                            stringResource(R.string.library_downloaded_count, downloads),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-                fraction?.let {
-                    Box(
-                        Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp))
-                            .background(MaterialTheme.colorScheme.surfaceContainerHighest),
-                    ) {
-                        Box(Modifier.fillMaxWidth(completion).fillMaxHeight().background(accent))
                     }
                 }
             }
-            Column(
-                Modifier.padding(end = 6.dp, top = 8.dp, bottom = 8.dp).align(Alignment.CenterVertically),
-                horizontalAlignment = Alignment.CenterHorizontally,
+            Row(
+                Modifier.fillMaxWidth().padding(start = coverWidth).align(Alignment.CenterStart),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                onContinue?.let {
-                    QuietActionIconButton(
-                        icon = if (manga) Icons.Outlined.AutoStories else Icons.Filled.PlayArrow,
-                        contentDescription = stringResource(
-                            if (manga) {
-                                R.string.library_shelf_continue_reading
-                            } else {
-                                R.string.library_shelf_continue_watching
-                            },
-                        ),
-                        onClick = it,
-                        modifier = Modifier.size(48.dp),
+                Column(
+                    Modifier.weight(1f).posterForeground(poster).padding(
+                        start = 14.dp,
+                        end = 8.dp,
+                        top = 14.dp,
+                        bottom = 14.dp,
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    Text(
+                        mediumLabel ?: stringResource(medium),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = secondary,
                     )
-                }
-                if (onDownload != null) {
-                    IconButton(onClick = onDownload, enabled = !downloading) {
-                        if (downloading) {
-                            ActivityIndicator(Modifier.size(18.dp))
-                        } else {
+                    Text(
+                        title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = if (largeText) 3 else 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        status,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (news && !selected) accent else secondary,
+                        fontWeight = if (news) FontWeight.SemiBold else FontWeight.Normal,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    progress?.let {
+                        Text(
+                            it,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = secondary,
+                        )
+                    }
+                    if (downloads > 0) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
                             Icon(
                                 Icons.Outlined.Download,
-                                stringResource(R.string.library_shelf_download_all),
-                                Modifier.size(20.dp),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                null,
+                                Modifier.size(14.dp),
+                                tint = secondary,
+                            )
+                            Text(
+                                stringResource(R.string.library_downloaded_count, downloads),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = secondary,
                             )
                         }
+                    }
+                    fraction?.takeIf { it.isFinite() }?.let {
+                        LibraryEntryProgress(fraction = it, motion = motion)
+                    }
+                    if (largeText && (onContinue != null || onDownload != null)) {
+                        Row {
+                            LibraryRowActions(title, manga, downloading, onContinue, onDownload)
+                        }
+                    }
+                }
+                if (!largeText && (onContinue != null || onDownload != null)) {
+                    Column(
+                        Modifier.padding(end = 8.dp, top = 8.dp, bottom = 8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        LibraryRowActions(title, manga, downloading, onContinue, onDownload)
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun LibraryRowActions(
+    title: String,
+    manga: Boolean,
+    downloading: Boolean,
+    onContinue: (() -> Unit)?,
+    onDownload: (() -> Unit)?,
+) {
+    if (onContinue != null) {
+        val label = if (manga) R.string.library_shelf_continue_reading else R.string.library_shelf_continue_watching
+        QuietActionIconButton(
+            icon = if (manga) Icons.Outlined.AutoStories else Icons.Filled.PlayArrow,
+            contentDescription = stringResource(R.string.library_item_action, stringResource(label), title),
+            onClick = onContinue,
+        )
+    }
+    if (onDownload != null) {
+        val label = if (downloading) R.string.download_hub_in_progress else R.string.library_shelf_download_all
+        val description = stringResource(R.string.library_item_action, stringResource(label), title)
+        IconButton(
+            onClick = onDownload,
+            enabled = !downloading,
+            modifier = Modifier.size(48.dp).semantics { contentDescription = description },
+        ) {
+            if (downloading) {
+                ActivityIndicator(Modifier.size(18.dp))
+            } else {
+                Icon(
+                    Icons.Outlined.Download,
+                    null,
+                    Modifier.size(20.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LibraryEntryProgress(fraction: Float, motion: Boolean) {
+    val progress by animateFloatAsState(
+        fraction.coerceIn(0f, 1f),
+        tween(if (motion) ModernMotion.RESIZE_MILLIS else 0),
+        label = "library-entry-progress",
+    )
+    val colors = MaterialTheme.colorScheme
+    // Read the animated fraction in draw only, avoiding recomposition and layout on every frame.
+    Canvas(Modifier.fillMaxWidth().padding(top = 2.dp).height(4.dp).clip(CircleShape)) {
+        drawRect(colors.surfaceContainerHighest)
+        val width = size.width * progress
+        val x = if (layoutDirection == LayoutDirection.Rtl) size.width - width else 0f
+        drawRect(colors.primary, Offset(x, 0f), Size(width, size.height))
     }
 }

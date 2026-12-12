@@ -82,3 +82,8 @@ presentation-player retains Apache-2.0. No upstream trademark rights are granted
 Optional MediaPipe Face Landmarker and CameraX, Apache-2.0 with the original
 CameraX embedded BSD notices; model identity and local statistics-factory
 modification are documented in core/attention.
+
+The launch animation uses Manrope 700 by the Manrope Project Authors and
+DM Sans 500 by the DM Sans Project Authors, distributed under the SIL Open
+Font License 1.1. Copyright and license texts are included in
+app/src/main/assets/licenses/manrope-OFL.txt and dmsans-OFL.txt.

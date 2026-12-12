@@ -4,6 +4,7 @@ import android.os.Handler
 import android.os.Looper
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
@@ -58,7 +59,7 @@ fun ArtworkProbe() {
         }.build()
     }
     DisposableEffect(loader) { onDispose { loader.shutdown() } }
-    Column(Modifier.padding(24.dp)) {
+    Column(Modifier.safeDrawingPadding().padding(24.dp)) {
         Text("ARTWORK_SCENARIO=$scenario")
         Text("ARTWORK_REQUESTS=$attempts")
         Text("ARTWORK_RESPONSE=$response")

@@ -225,6 +225,7 @@ class BenchmarkSetupActivity : ComponentActivity() {
         }
         Injekt.get<UiPreferences>().apply {
             installDiscoveryNavigationOnce()
+            confirmVisualStyle(glass = false)
             startScreen().set(StartScreen.HOME)
             navStyle().set(NavStyle.DISCOVERY)
         }

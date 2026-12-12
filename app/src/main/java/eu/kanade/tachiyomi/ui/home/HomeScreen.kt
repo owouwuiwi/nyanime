@@ -97,6 +97,7 @@ import eu.kanade.presentation.discovery.LocalHomeLogoInset
 import eu.kanade.presentation.discovery.LocalRetainedHomeContent
 import eu.kanade.presentation.discovery.SourceHomeWordmark
 import eu.kanade.presentation.motion.ModernMotion
+import eu.kanade.presentation.motion.blockInactiveContent
 import eu.kanade.presentation.motion.modernMotionEnabled
 import eu.kanade.presentation.motion.posterForeground
 import eu.kanade.presentation.navigation.LocalNavigator
@@ -251,6 +252,7 @@ object HomeScreen : Screen() {
             BackHandler(enabled = activeHome && searching && !imeVisible, onBack = closeUnifiedSearch)
             if (
                 upgradeNoticeState == UnifiedSearchUpgradeNotice.PENDING &&
+                !eu.kanade.tachiyomi.ui.main.LocalIntroVisible.current &&
                 navigator.lastItem == HomeScreen
             ) {
                 UnifiedSearchUpgradeDialog(
@@ -291,10 +293,13 @@ object HomeScreen : Screen() {
                     val context = LocalContext.current
                     val canRetainTabs = remember(context) { !DeviceUtil.isLowRamDevice(context) }
                     val retainTabContent = modern && showNavigation && canRetainTabs && (activeHome || moreSelected)
-                    val contentBackdrop = if (useGlass && retainTabContent &&
-                        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && LocalView.current.isHardwareAccelerated
+                    val contentBackdrop = if (useGlass &&
+                        retainTabContent &&
+                        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                        LocalView.current.isHardwareAccelerated
                     ) {
-                        val privacy = context.baseActivity()?.privacyDisplayController?.configuration?.collectAsState()?.value
+                        val config = context.baseActivity()?.privacyDisplayController?.configuration
+                        val privacy = config?.collectAsState()?.value
                         if (privacy?.let { it.enabled || true in it.temporaryOverrides.values } != true) {
                             val background = MaterialTheme.colorScheme.background
                             rememberLayerBackdrop {
@@ -325,10 +330,12 @@ object HomeScreen : Screen() {
                         var moreComposed by remember { mutableStateOf(false) }
                         var searchComposed by remember { mutableStateOf(false) }
                         // Keep the visited Home viewport; most tabs lead back to it.
-                        val retainDiscovery = retainTabContent && !(searching && newsSearch) &&
+                        val retainDiscovery = retainTabContent &&
+                            !(searching && newsSearch) &&
                             (discoverySelected || discoveryComposed)
                         val retainMore = retainTabContent && (moreSelected || moreComposed && discoverySelected)
-                        val retainSearch = retainTabContent && !newsSearch &&
+                        val retainSearch = retainTabContent &&
+                            !newsSearch &&
                             (searching || searchComposed && discoverySelected)
                         SideEffect {
                             discoveryComposed = retainDiscovery
@@ -339,7 +346,8 @@ object HomeScreen : Screen() {
                             if (modern && showNavigation) {
                                 FloatingNavigationLayout.itemMinHeight(compactNavigation) +
                                     FloatingNavigationLayout.verticalInset +
-                                    systemNavigationInset + auxiliaryFooterHeight
+                                    systemNavigationInset +
+                                    auxiliaryFooterHeight
                             } else {
                                 0.dp
                             }
@@ -370,7 +378,11 @@ object HomeScreen : Screen() {
                                     .padding(contentPadding)
                                     .consumeWindowInsets(contentPadding),
                             ) {
-                                val showTab: @Composable (eu.kanade.presentation.util.Tab, Boolean, Modifier) -> Unit = { tab, active, modifier ->
+                                val showTab: @Composable (
+                                    eu.kanade.presentation.util.Tab,
+                                    Boolean,
+                                    Modifier,
+                                ) -> Unit = { tab, active, modifier ->
                                     tabNavigator.saveableState(key = "currentTab", tab) {
                                         val pinned = modern && tab == UnifiedSearchTab
                                         CompositionLocalProvider(
@@ -389,6 +401,7 @@ object HomeScreen : Screen() {
                                         ) {
                                             Box(
                                                 modifier.fillMaxSize()
+                                                    .blockInactiveContent(active)
                                                     .padding(
                                                         top = if (pinned) headerInset else 0.dp,
                                                     )
@@ -410,7 +423,11 @@ object HomeScreen : Screen() {
                                     }
                                     // Retained tabs stay composed with no drawing or hit-testing until visible again.
                                     if (retainDiscovery) {
-                                        showTab(DiscoveryTab, discoverySelected, if (discoverySelected) Modifier else unplaced)
+                                        showTab(
+                                            DiscoveryTab,
+                                            discoverySelected,
+                                            if (discoverySelected) Modifier else unplaced,
+                                        )
                                     }
                                     if (retainMore) {
                                         showTab(MoreTab, moreSelected, if (moreSelected) Modifier else unplaced)
@@ -419,8 +436,12 @@ object HomeScreen : Screen() {
                                         showTab(UnifiedSearchTab, searching, if (searching) Modifier else unplaced)
                                     }
                                     when {
-                                        retainDiscovery && discoverySelected ||
-                                            retainMore && moreSelected || retainSearch && searching -> Unit
+                                        retainDiscovery &&
+                                            discoverySelected ||
+                                            retainMore &&
+                                            moreSelected ||
+                                            retainSearch &&
+                                            searching -> Unit
                                         retainTabContent -> showTab(tabNavigator.current, true, Modifier)
                                         else -> AnimatedContent(
                                             targetState = tabNavigator.current,
@@ -431,7 +452,8 @@ object HomeScreen : Screen() {
                                                     materialFadeThroughIn(
                                                         initialScale = 1f,
                                                         durationMillis = TAB_FADE_DURATION,
-                                                    ) togetherWith materialFadeThroughOut(durationMillis = TAB_FADE_DURATION)
+                                                    ) togetherWith
+                                                        materialFadeThroughOut(durationMillis = TAB_FADE_DURATION)
                                                 }
                                             },
                                             label = "tabContent",
@@ -519,7 +541,8 @@ object HomeScreen : Screen() {
                 tabNavigator.current = defaultTab
             }
             BackHandler(
-                enabled = activeHome && tabNavigator.current != defaultTab &&
+                enabled = activeHome &&
+                    tabNavigator.current != defaultTab &&
                     tabNavigator.current != UnifiedSearchTab,
                 onBack = goToStartScreen,
             )
@@ -706,8 +729,12 @@ object HomeScreen : Screen() {
                 .then(if (padForIme) Modifier.imePadding() else Modifier),
         ) {
             Column(
-                if (onAuxiliaryHeightChanged == null) Modifier else Modifier.onSizeChanged {
-                    onAuxiliaryHeightChanged(it.height)
+                if (onAuxiliaryHeightChanged == null) {
+                    Modifier
+                } else {
+                    Modifier.onSizeChanged {
+                        onAuxiliaryHeightChanged(it.height)
+                    }
                 },
             ) {
                 if (currentTab != MoreTab) ReadyAppUpdateSurface(allowDismiss = true)
@@ -1054,11 +1081,11 @@ object HomeScreen : Screen() {
             },
         ) {
             if (satinGlyph != null) {
-                SatinNavigationIcon(satinGlyph, options.title, highlighted)
+                SatinNavigationIcon(satinGlyph, highlighted)
             } else {
                 Icon(
                     painter = options.icon!!,
-                    contentDescription = options.title,
+                    contentDescription = null,
                 )
             }
         }

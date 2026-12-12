@@ -1,12 +1,10 @@
 package eu.kanade.tachiyomi.ui.library
 
-import eu.kanade.tachiyomi.ui.entries.merge.toGroupScreen
-import it.lorelore.nyanime.presentation.design.components.ActivityIndicator
-import tachiyomi.domain.entries.merge.model.EntryMerge
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -22,6 +20,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.CollectionsBookmark
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Refresh
@@ -57,13 +57,15 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import eu.kanade.presentation.navigation.LocalNavigator
-import eu.kanade.presentation.navigation.currentOrThrow
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.category.visualName
 import eu.kanade.presentation.library.components.DownloadsBadge
@@ -77,6 +79,8 @@ import eu.kanade.presentation.library.components.LibraryShelfPosition
 import eu.kanade.presentation.library.components.LibraryShelfSectionHeader
 import eu.kanade.presentation.library.components.UnviewedBadge
 import eu.kanade.presentation.motion.appMotionEnabled
+import eu.kanade.presentation.navigation.LocalNavigator
+import eu.kanade.presentation.navigation.currentOrThrow
 import eu.kanade.presentation.privacy.privacyRegion
 import eu.kanade.presentation.util.animateItemFastScroll
 import eu.kanade.tachiyomi.R
@@ -84,6 +88,7 @@ import eu.kanade.tachiyomi.data.library.anime.AnimeLibraryUpdateJob
 import eu.kanade.tachiyomi.data.library.manga.MangaLibraryUpdateJob
 import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreen
 import eu.kanade.tachiyomi.ui.entries.manga.MangaScreen
+import eu.kanade.tachiyomi.ui.entries.merge.toGroupScreen
 import eu.kanade.tachiyomi.ui.library.anime.AnimeLibraryScreenModel
 import eu.kanade.tachiyomi.ui.library.manga.MangaLibraryScreenModel
 import eu.kanade.tachiyomi.ui.main.MainActivity
@@ -95,16 +100,22 @@ import it.lorelore.nyanime.novel.ui.NovelReaderActivity
 import it.lorelore.nyanime.novel.ui.NovelRemoveDialog
 import it.lorelore.nyanime.novel.ui.NovelShelfSnapshot
 import it.lorelore.nyanime.novel.ui.rememberNovelShelf
+import it.lorelore.nyanime.presentation.design.components.ActivityIndicator
+import it.lorelore.nyanime.presentation.library.LibraryFilterEmpty
 import it.lorelore.nyanime.presentation.library.LibraryQuickFilter
 import it.lorelore.nyanime.presentation.library.LibraryQuickFilters
+import it.lorelore.nyanime.presentation.library.LibraryRecovery
+import it.lorelore.nyanime.presentation.library.libraryRecovery
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import tachiyomi.core.common.util.lang.launchIO
+import tachiyomi.domain.entries.merge.model.EntryMerge
 import tachiyomi.domain.library.model.LibraryDisplayMode
 import tachiyomi.domain.library.service.LibraryPreferences
+import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.FastScrollLazyColumn
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.util.collectAsState
@@ -114,6 +125,7 @@ import tachiyomi.source.local.entries.manga.isLocal
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import androidx.compose.foundation.lazy.grid.items as gridItems
+import tachiyomi.presentation.core.i18n.stringResource as translated
 
 @Composable
 internal fun rememberAllLibrariesContent(
@@ -286,12 +298,21 @@ internal fun rememberAllLibrariesContent(
                             Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
                                 ActivityIndicator(Modifier.size(24.dp))
                             }
-                        } else if (filteredEntries.isEmpty()) {
-                            Text(
-                                stringResource(R.string.library_quick_filter_empty),
-                                Modifier.padding(24.dp),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                        } else if (filteredEntries.isEmpty() && !novelShelf.error && !novelShelf.more) {
+                            libraryRecovery(quickFilter, query, collection)?.let { recovery ->
+                                LibraryFilterEmpty(
+                                    quickFilter = quickFilter,
+                                    recovery = recovery,
+                                    modifier = Modifier.padding(bottom = contentPadding.calculateBottomPadding()),
+                                    onReset = {
+                                        when (recovery) {
+                                            LibraryRecovery.QUICK_FILTER -> quickFilter = LibraryQuickFilter.ALL
+                                            LibraryRecovery.QUERY -> query = ""
+                                            LibraryRecovery.COLLECTION -> collection = null
+                                        }
+                                    },
+                                )
+                            }
                         }
                         AllLibraryShelf(
                             entries = filteredEntries,
@@ -307,9 +328,15 @@ internal fun rememberAllLibrariesContent(
                                 acknowledgeShelfNotices(viewedNotices, entry.status)
                                 when (entry) {
                                     is UnifiedLibraryEntry.Anime ->
-                                        navigator.push(entry.linkedGroup?.toGroupScreen() ?: AnimeScreen(entry.item.libraryAnime.id))
+                                        navigator.push(
+                                            entry.linkedGroup?.toGroupScreen()
+                                                ?: AnimeScreen(entry.item.libraryAnime.id),
+                                        )
                                     is UnifiedLibraryEntry.Manga ->
-                                        navigator.push(entry.linkedGroup?.toGroupScreen() ?: MangaScreen(entry.item.libraryManga.id))
+                                        navigator.push(
+                                            entry.linkedGroup?.toGroupScreen()
+                                                ?: MangaScreen(entry.item.libraryManga.id),
+                                        )
                                     is UnifiedLibraryEntry.Novel ->
                                         context.startActivity(
                                             NovelReaderActivity.intent(context, entry.shelf.id),
@@ -439,85 +466,94 @@ private fun AllLibraryControls(
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         if (query == null) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 2.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    Icons.Outlined.CollectionsBookmark,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                )
-                Box(Modifier.weight(1f)) {
-                    androidx.compose.material3.TextButton(onClick = { collectionMenu = true }) {
-                        Text(
-                            collections.find { it.first == collection }?.second
-                                ?: stringResource(R.string.library_filter_all_titles),
-                            modifier = Modifier.weight(1f, fill = false),
-                            maxLines = 2,
-                            style = MaterialTheme.typography.titleSmall,
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val compact = maxWidth < 360.dp || LocalDensity.current.fontScale > 1.15f
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(start = if (compact) 2.dp else 14.dp, end = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (!compact) {
+                        Icon(
+                            Icons.Outlined.CollectionsBookmark,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
                         )
-                        Icon(Icons.Outlined.ExpandMore, contentDescription = null, modifier = Modifier.size(16.dp))
                     }
-                    DropdownMenu(
-                        expanded = collectionMenu,
-                        onDismissRequest = { collectionMenu = false },
-                    ) {
-                        DropdownMenuItem(
-                            text = {
-                                Text(stringResource(R.string.library_filter_all_titles))
-                            },
-                            onClick = {
-                                onCollection(null)
-                                collectionMenu = false
-                            },
-                        )
-                        collections.forEach { (key, label) ->
+                    Box(Modifier.weight(1f)) {
+                        androidx.compose.material3.TextButton(onClick = { collectionMenu = true }) {
+                            Text(
+                                collections.find { it.first == collection }?.second
+                                    ?: stringResource(R.string.library_filter_all_titles),
+                                modifier = Modifier.weight(1f, fill = false),
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                style = MaterialTheme.typography.titleSmall,
+                            )
+                            Icon(Icons.Outlined.ExpandMore, contentDescription = null, modifier = Modifier.size(16.dp))
+                        }
+                        DropdownMenu(
+                            expanded = collectionMenu,
+                            onDismissRequest = { collectionMenu = false },
+                        ) {
                             DropdownMenuItem(
-                                text = { Text(label) },
+                                modifier = Modifier.semantics { selected = collection == null },
+                                text = {
+                                    Text(stringResource(R.string.library_all_categories))
+                                },
                                 onClick = {
-                                    onCollection(key)
+                                    onCollection(null)
                                     collectionMenu = false
                                 },
                             )
+                            collections.forEach { (key, label) ->
+                                DropdownMenuItem(
+                                    text = { Text(label) },
+                                    modifier = Modifier.semantics { selected = collection == key },
+                                    onClick = {
+                                        onCollection(key)
+                                        collectionMenu = false
+                                    },
+                                )
+                            }
                         }
                     }
-                }
-                Text(
-                    text = count.toString(),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Box {
-                    IconButton(onClick = { displayMenu = true }) {
-                        Icon(Icons.Outlined.ViewModule, "Visualizzazione")
-                    }
-                    DropdownMenu(
-                        expanded = displayMenu,
-                        onDismissRequest = { displayMenu = false },
-                    ) {
-                        allLibraryDisplayModes.forEach { (mode, label) ->
-                            DropdownMenuItem(
-                                text = { Text(label) },
-                                onClick = {
-                                    onDisplayMode(mode)
-                                    displayMenu = false
-                                },
-                                leadingIcon =
-                                if (displayMode == mode) {
-                                    { Icon(Icons.Outlined.CollectionsBookmark, null) }
-                                } else {
-                                    null
-                                },
-                            )
+                    Text(
+                        text = count.toString(),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Box {
+                        IconButton(onClick = { displayMenu = true }) {
+                            Icon(Icons.Outlined.ViewModule, translated(MR.strings.action_display_mode))
+                        }
+                        DropdownMenu(
+                            expanded = displayMenu,
+                            onDismissRequest = { displayMenu = false },
+                        ) {
+                            allLibraryDisplayModes.forEach { (mode, label) ->
+                                DropdownMenuItem(
+                                    text = { Text(translated(label)) },
+                                    modifier = Modifier.semantics { selected = displayMode == mode },
+                                    onClick = {
+                                        onDisplayMode(mode)
+                                        displayMenu = false
+                                    },
+                                    leadingIcon =
+                                    if (displayMode == mode) {
+                                        { Icon(Icons.Outlined.Check, null) }
+                                    } else {
+                                        null
+                                    },
+                                )
+                            }
                         }
                     }
-                }
-                IconButton(onClick = { onQueryChange("") }) {
-                    Icon(Icons.Outlined.Search, stringResource(R.string.library_search_action))
-                }
-                IconButton(onClick = onRefresh) {
-                    Icon(Icons.Outlined.Refresh, stringResource(R.string.library_all_refresh))
+                    IconButton(onClick = { onQueryChange("") }) {
+                        Icon(Icons.Outlined.Search, stringResource(R.string.library_search_action))
+                    }
+                    IconButton(onClick = onRefresh) {
+                        Icon(Icons.Outlined.Refresh, stringResource(R.string.library_all_refresh))
+                    }
                 }
             }
         } else {
@@ -528,7 +564,7 @@ private fun AllLibraryControls(
                         onQueryChange(null)
                     },
                 ) {
-                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = null)
+                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.library_close_search))
                 }
                 TextField(
                     value = query,
@@ -536,6 +572,15 @@ private fun AllLibraryControls(
                     modifier = Modifier.weight(1f).focusRequester(focusRequester),
                     placeholder = { Text(stringResource(R.string.library_search_action)) },
                     singleLine = true,
+                    trailingIcon = if (query.isNotEmpty()) {
+                        {
+                            IconButton(onClick = { onQueryChange("") }) {
+                                Icon(Icons.Outlined.Close, stringResource(R.string.library_clear_query))
+                            }
+                        }
+                    } else {
+                        null
+                    },
                     keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
                     colors =
                     TextFieldDefaults.colors(
@@ -555,11 +600,11 @@ private fun AllLibraryControls(
 
 private val allLibraryDisplayModes =
     listOf(
-        LibraryDisplayMode.CompactGrid to "Griglia",
-        LibraryDisplayMode.ComfortableGrid to "Griglia ampia",
-        LibraryDisplayMode.CoverOnlyGrid to "Solo copertine",
-        LibraryDisplayMode.List to "Elenco",
-        LibraryDisplayMode.Shelf to "Scaffale",
+        LibraryDisplayMode.CompactGrid to MR.strings.action_display_grid,
+        LibraryDisplayMode.ComfortableGrid to MR.strings.action_display_comfortable_grid,
+        LibraryDisplayMode.CoverOnlyGrid to MR.strings.action_display_cover_only_grid,
+        LibraryDisplayMode.List to MR.strings.action_display_list,
+        LibraryDisplayMode.Shelf to MR.strings.action_display_shelf,
     )
 
 @Composable
@@ -581,7 +626,13 @@ private fun AllLibraryShelf(
     val haptic = LocalHapticFeedback.current
     val motion = appMotionEnabled()
 
-    LaunchedEffect(Unit) {
+    val needsClock = displayMode == LibraryDisplayMode.Shelf &&
+        remember(entries) {
+            entries.any { it.status.nextReleaseAt != null }
+        }
+    LaunchedEffect(needsClock) {
+        if (!needsClock) return@LaunchedEffect
+        now = System.currentTimeMillis()
         while (isActive) {
             delay(60_000L - (System.currentTimeMillis() % 60_000L))
             now = System.currentTimeMillis()

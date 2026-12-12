@@ -9,6 +9,31 @@ import kotlin.math.absoluteValue
 
 class SelectorMotionTest {
     @Test
+    fun wholeMillisecondSamplingKeepsFractionalFramesAtHighRefreshRates() {
+        val clock = SelectorClock()
+        val frames = List(120) { clock.advance(8_333_333L, scale = 10f) }
+        assertTrue(frames.all { it == 0L || it == 1_000_000L })
+        assertTrue(frames.sum() in 99_000_000L..100_000_000L)
+        assertEquals(50_000_000L, clock.advance(2_000_000_000L, scale = 1f))
+    }
+
+    @Test
+    fun dragCentresMirrorAndReversingAtTheEdgeDoesNotAccumulateDrift() {
+        val ltr = SelectorTrack(width = 398, gap = 2, count = 4, rtl = false)
+        val rtl = SelectorTrack(width = 398, gap = 2, count = 4, rtl = true)
+        for (x in listOf(49f, 160f, 349f, 510f, 304f, -100f, 82f)) {
+            assertEquals(ltr.positionAt(x), rtl.positionAt(398f - x))
+        }
+        assertEquals(3f, ltr.positionAt(510f))
+        assertEquals(2.55f, ltr.positionAt(304f), .001f)
+        assertEquals(0f, ltr.positionAt(-100f))
+        assertEquals(1, ltr.releaseIndex(1f, 5000f))
+        assertEquals(2, ltr.releaseIndex(1.3f, 500f))
+        assertEquals(2, rtl.releaseIndex(1.3f, -500f))
+        assertEquals(0, rtl.releaseIndex(0f, 500f))
+    }
+
+    @Test
     fun reflectionStartsFadingOnReleaseAndDoesNotFollowTheRestOfThatGesture() {
         val pressed = ReflectionActivity().update(true, ReflectionTravel.Moving)
         val released = pressed.update(false, ReflectionTravel.Moving)
@@ -75,7 +100,10 @@ class SelectorMotionTest {
             if (tapArrival == 0 && (tap.position - 4f).absoluteValue < .06f) tapArrival = index + 1
             if (dragArrival == 0 && (drag.position - 4f).absoluteValue < .06f) dragArrival = index + 1
         }
-        assertTrue(tapArrival > 0 && dragArrival - tapArrival in 2..8, "tap: $tapArrival frames, drag: $dragArrival frames")
+        assertTrue(
+            tapArrival > 0 && dragArrival - tapArrival in 2..8,
+            "tap: $tapArrival frames, drag: $dragArrival frames",
+        )
         assertTrue(tap.isStillAt(4f))
         assertEquals(tap, drag)
     }

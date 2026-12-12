@@ -6,8 +6,11 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import org.junit.Test
+import java.util.regex.Pattern
 
 class AccessibilitySmokeTest {
+    private val retryImage = By.desc(Pattern.compile("Reload image|Ricarica immagine"))
+
     @Test fun sourceArtworkRecoversAutomaticallyManuallyAndAfterHomeRefresh() {
         val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
         device.wakeUp()
@@ -22,10 +25,10 @@ class AccessibilitySmokeTest {
             clickFresh(device, By.text("Caso manuale"))
             check(device.waitForFresh(By.text("ARTWORK_SCENARIO=manuale"), 5_000))
             check(device.waitForFresh(By.text("ARTWORK_REQUESTS=2"), 15_000))
-            check(device.waitForFresh(By.desc("Ricarica immagine"), 5_000))
+            check(device.waitForFresh(retryImage, 5_000))
             device.waitForIdle()
             capture(device, "artwork-retry-visible")
-            clickFresh(device, By.desc("Ricarica immagine"))
+            clickFresh(device, retryImage)
             check(device.waitForFresh(By.text("ARTWORK_RESPONSE=ready"), 5_000))
             check(device.waitForFresh(By.text("ARTWORK_REQUESTS=3"), 5_000))
             capture(device, "artwork-manual-recovery")
@@ -34,7 +37,7 @@ class AccessibilitySmokeTest {
             check(device.waitForFresh(By.text("ARTWORK_SCENARIO=refresh"), 5_000))
             check(device.waitForFresh(By.text("ARTWORK_RESPONSE=failed"), 5_000))
             check(device.waitForFresh(By.text("ARTWORK_REQUESTS=2"), 15_000))
-            check(device.waitForFresh(By.desc("Ricarica immagine"), 5_000))
+            check(device.waitForFresh(retryImage, 5_000))
             clickFresh(device, By.text("Aggiorna Home"))
             check(device.waitForFresh(By.text("ARTWORK_RESPONSE=ready"), 5_000))
             check(device.waitForFresh(By.text("ARTWORK_REQUESTS=3"), 5_000))
@@ -68,12 +71,11 @@ class AccessibilitySmokeTest {
             device.executeShellCommand("wm density 320")
             launchHome(device)
             capture(device, "home-tablet-large-text")
-            check(device.hasObject(By.res("library_anime")))
-            check(device.hasObject(By.res("library_manga")))
-            check(device.hasObject(By.res("browse")))
-            check(device.hasObject(By.res("more")))
-            check(device.findObject(By.res("library_manga")).visibleBounds.centerX() < device.displayWidth / 4) {
-                "Tablet configuration did not activate the navigation rail"
+            for (tab in listOf("discovery", "libraries", "search", "releases", "more")) {
+                val destination = checkNotNull(device.findObject(By.res(tab))) { "Missing tablet tab: $tab" }
+                check(destination.visibleBounds.centerX() < device.displayWidth / 4) {
+                    "Tablet configuration did not put $tab in the navigation rail"
+                }
             }
             device.executeShellCommand("am start -W -n $TARGET_PACKAGE/$FIXTURE_ACTIVITY --ez reader true")
             check(device.waitForFresh(By.res(TARGET_PACKAGE, "reader_pager"), 15_000))

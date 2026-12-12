@@ -5,6 +5,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -20,8 +21,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.LiveTv
+import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -58,9 +62,6 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import eu.kanade.presentation.navigation.LocalNavigator
-import eu.kanade.presentation.navigation.currentOrThrow
-import eu.kanade.presentation.navigation.TabOptions
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
@@ -70,6 +71,9 @@ import eu.kanade.presentation.discovery.LocalHomeContentActive
 import eu.kanade.presentation.discovery.SourceHomeWordmark
 import eu.kanade.presentation.motion.ModernMotion
 import eu.kanade.presentation.motion.appMotionEnabled
+import eu.kanade.presentation.navigation.LocalNavigator
+import eu.kanade.presentation.navigation.TabOptions
+import eu.kanade.presentation.navigation.currentOrThrow
 import eu.kanade.presentation.privacy.privacyRegion
 import eu.kanade.presentation.theme.LocalDarkTheme
 import eu.kanade.presentation.util.Tab
@@ -274,28 +278,51 @@ private fun UnifiedSearchContent(
         MainSearchResults(
             state = frame.view,
             contentPadding = searchContentPadding(horizontal = 20.dp, top = 16.dp),
-            motion = if (motion) SearchResultMotion(
-                ModernMotion.PAGE_MILLIS,
-                ModernMotion.RESIZE_MILLIS,
-                ModernMotion.EXIT_MILLIS,
-            ) else null,
+            motion = if (motion) {
+                SearchResultMotion(
+                    ModernMotion.PAGE_MILLIS,
+                    ModernMotion.RESIZE_MILLIS,
+                    ModernMotion.EXIT_MILLIS,
+                )
+            } else {
+                null
+            },
             artwork = { card, modifier ->
                 val data = frame.artwork[card.key]
-                val request = remember(context, data, motion) {
-                    ImageRequest.Builder(context).data(data).crossfade(if (motion) 180 else 0).build()
+                var failed by remember(card.key, data) { mutableStateOf(false) }
+                if (data == null || failed) {
+                    Box(modifier, contentAlignment = Alignment.Center) {
+                        val icon = when (card.kind) {
+                            SearchArtworkKind.Live -> Icons.Outlined.LiveTv
+                            SearchArtworkKind.Video -> Icons.Outlined.Movie
+                            SearchArtworkKind.Manga, SearchArtworkKind.Novel -> Icons.Outlined.AutoStories
+                        }
+                        Icon(icon, null, Modifier.size(36.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                } else {
+                    // The grid owns the entrance transition and the card already announces its title.
+                    val request = remember(context, data) {
+                        ImageRequest.Builder(context).data(data).crossfade(false).build()
+                    }
+                    AsyncImage(
+                        model = request,
+                        contentDescription = null,
+                        contentScale = if (card.kind == SearchArtworkKind.Live) ContentScale.Fit else ContentScale.Crop,
+                        modifier = modifier,
+                        onError = { failed = true },
+                    )
                 }
-                AsyncImage(
-                    model = request,
-                    contentDescription = card.title,
-                    contentScale = if (card.kind == SearchArtworkKind.Live) ContentScale.Fit else ContentScale.Crop,
-                    modifier = modifier,
-                )
             },
             onAction = action@{ action ->
                 if (!visible) return@action
                 when (action) {
-                    is SearchResultsAction.Open -> model.state.value.cards.firstOrNull { it.key == action.key }?.let(onOpen)
-                    is SearchResultsAction.ViewportChanged -> model.onResultsViewportChanged(action.nearEnd, action.reading)
+                    is SearchResultsAction.Open -> model.state.value.cards.firstOrNull {
+                        it.key == action.key
+                    }?.let(onOpen)
+                    is SearchResultsAction.ViewportChanged -> model.onResultsViewportChanged(
+                        action.nearEnd,
+                        action.reading,
+                    )
                     SearchResultsAction.ChooseCategory -> model.showPanel(UnifiedSearchPanel.CATEGORIES)
                     SearchResultsAction.OpenAssistance -> model.showPanel(UnifiedSearchPanel.ASSISTANCE)
                     SearchResultsAction.ShowOtherTitles -> model.showOtherResults()
@@ -470,8 +497,11 @@ private fun UnifiedSearchPanelContent(
                         item(key = "extension-medium:$medium") {
                             Text(
                                 stringResource(
-                                    if (medium == SearchMedium.VIDEO) R.string.unified_search_video
-                                    else R.string.unified_search_manga,
+                                    if (medium == SearchMedium.VIDEO) {
+                                        R.string.unified_search_video
+                                    } else {
+                                        R.string.unified_search_manga
+                                    },
                                 ),
                                 modifier = Modifier.padding(start = 12.dp, top = 12.dp),
                                 style = MaterialTheme.typography.titleSmall,

@@ -51,6 +51,7 @@ import eu.kanade.tachiyomi.ui.more.InitialAppSetupGate
 import eu.kanade.tachiyomi.ui.player.ExternalIntents
 import eu.kanade.tachiyomi.ui.player.PlayerActivity
 import eu.kanade.tachiyomi.ui.player.session.PlaybackHost
+import eu.kanade.tachiyomi.ui.player.settings.PlayerPreferences
 import eu.kanade.tachiyomi.util.system.dpToPx
 import eu.kanade.tachiyomi.util.system.isNavigationBarNeedsScrim
 import eu.kanade.tachiyomi.util.system.toast
@@ -95,6 +96,8 @@ class MainActivity : BaseActivity() {
 
     // To be checked by splash screen. If true then splash screen will be removed.
     var ready = false
+    private var showIntro by mutableStateOf(false)
+    private var splashRemoved by mutableStateOf(false)
 
     private var navigator: Navigator? = null
     private var launchIntentHandled = false
@@ -155,46 +158,70 @@ class MainActivity : BaseActivity() {
             return
         }
 
+        // LauncherActivity forwards an explicit intent without an action. Never delay a shortcut,
+        // notification, external playback request or a return to a restored task.
+        showIntro = !mainCreated &&
+            savedState == null &&
+            isTaskRoot &&
+            (intent.action == null || intent.action == Intent.ACTION_MAIN) &&
+            intent.data == null &&
+            !intent.hasExtra("notificationId") &&
+            intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0 &&
+            ValueAnimator.areAnimatorsEnabled() &&
+            !Injekt.get<PlayerPreferences>().reduceMotion().get()
+        mainCreated = true
         setComposeContent {
             var migrationResult by remember { mutableStateOf<Boolean?>(null) }
             LaunchedEffect(Unit) {
                 migrationResult = Migrator.awaitAndRelease()
             }
-            val didMigration = migrationResult
-            if (didMigration == null) {
-                LoadingScreen()
-                return@setComposeContent
-            }
-            InitialAppSetupGate(onReady = { ready = true }) {
-                MainNavigation(
-                    preferences = preferences,
-                    mangaIndexing = downloadCache.isInitializing,
-                    animeIndexing = animeDownloadCache.isInitializing,
-                    mangaIncognito = getMangaIncognitoState,
-                    animeIncognito = getAnimeIncognitoState,
-                    needsNavigationScrim = this::isNavigationBarNeedsScrim,
-                    onSystemBarColors = ::applySystemBarColors,
-                    onNavigatorReady = { navigator -> attachNavigator(navigator, isLaunch) },
-                    navigatorEffects = { navigator ->
-                        HandleNewIntents(navigator)
-                        MainUpdateChecks(navigator)
-                    },
-                    overlays = {
-                        PlaybackHost(this)
-                        AttentionHost(this)
-                    },
-                )
-                MainStartupNotices(this, lifecycleScope, wasConfigured, didMigration)
+            StartupIntroHost(showIntro, splashRemoved, onFinished = { showIntro = false }) {
+                val didMigration = migrationResult
+                if (didMigration == null) {
+                    LoadingScreen()
+                    return@StartupIntroHost
+                }
+                InitialAppSetupGate(onReady = { ready = true }) {
+                    MainNavigation(
+                        preferences = preferences,
+                        mangaIndexing = downloadCache.isInitializing,
+                        animeIndexing = animeDownloadCache.isInitializing,
+                        mangaIncognito = getMangaIncognitoState,
+                        animeIncognito = getAnimeIncognitoState,
+                        needsNavigationScrim = this::isNavigationBarNeedsScrim,
+                        onSystemBarColors = ::applySystemBarColors,
+                        onNavigatorReady = { navigator -> attachNavigator(navigator, isLaunch) },
+                        navigatorEffects = { navigator ->
+                            HandleNewIntents(navigator)
+                            if (!LocalIntroVisible.current) MainUpdateChecks(navigator)
+                        },
+                        overlays = {
+                            PlaybackHost(this)
+                            AttentionHost(this)
+                        },
+                    )
+                    if (!LocalIntroVisible.current) {
+                        MainStartupNotices(this, lifecycleScope, wasConfigured, didMigration)
+                    }
+                }
             }
         }
 
         splashScreen?.let { splash ->
-            val startedAt = SystemClock.elapsedRealtime()
-            splash.setKeepOnScreenCondition {
-                !ready && SystemClock.elapsedRealtime() - startedAt <= SPLASH_MAX_DURATION
+            if (showIntro) {
+                // The curtain covers loading. Start its clock after the system icon is gone.
+                splash.setOnExitAnimationListener { provider ->
+                    provider.remove()
+                    splashRemoved = true
+                }
+            } else {
+                val startedAt = SystemClock.elapsedRealtime()
+                splash.setKeepOnScreenCondition {
+                    !ready && SystemClock.elapsedRealtime() - startedAt <= SPLASH_MAX_DURATION
+                }
+                setSplashScreenExitAnimation(splash)
             }
         }
-        setSplashScreenExitAnimation(splashScreen)
 
         if (isLaunch && libraryPreferences.autoClearItemCache().get()) {
             lifecycleScope.launchIO {
@@ -261,6 +288,7 @@ class MainActivity : BaseActivity() {
     }
 
     override fun onNewIntent(intent: Intent) {
+        showIntro = false
         setIntent(intent)
         if (navigator == null) launchIntentHandled = false
         super.onNewIntent(intent)
@@ -367,6 +395,8 @@ class MainActivity : BaseActivity() {
     }
 
     companion object {
+        private var mainCreated = false
+
         const val INTENT_SEARCH = "eu.kanade.tachiyomi.SEARCH"
         const val INTENT_ANIMESEARCH = "eu.kanade.tachiyomi.ANIMESEARCH"
         const val INTENT_SEARCH_QUERY = "query"

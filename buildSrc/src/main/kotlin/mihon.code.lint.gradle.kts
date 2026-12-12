@@ -19,6 +19,12 @@ val xmlFormatExclude = buildList(2) {
     .toTypedArray()
 
 spotless {
+    // Delta releases lint whole files changed since the verified public source snapshot.
+    // Local checks, pull requests and full releases retain their repository-wide scope.
+    providers.gradleProperty("nyanimeFormatBase").orNull?.let { revision ->
+        require(revision.matches(Regex("[0-9a-f]{40}"))) { "Expected a full source commit" }
+        ratchetFrom(revision)
+    }
     kotlin {
         target("**/*.kt", "**/*.kts")
         targetExclude("**/build/**/*.kt")

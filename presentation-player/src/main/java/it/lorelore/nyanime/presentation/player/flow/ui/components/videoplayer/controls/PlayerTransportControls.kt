@@ -16,7 +16,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.rounded.KeyboardArrowRight
@@ -41,6 +41,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import it.lorelore.nyanime.presentation.player.R
 import it.lorelore.nyanime.presentation.player.flow.ui.components.shared.FlowLoadingIndicator
@@ -56,9 +60,6 @@ private val PlayPauseIconSize = 54.dp
 private val BufferingIndicatorSlot = 48.dp
 private val SkipButtonSize = 48.dp
 private val SkipIconSize = 36.dp
-
-/** Breathing room kept at each end, so the outer button never touches the player edge. */
-private val TransportEdgeInset = 8.dp
 
 /**
  * Previous / play-pause / next.
@@ -95,7 +96,7 @@ internal fun PlayerTransportControls(
         val buttonCount = 1 + (if (showSkipButtons) 2 else 0) + (if (showFrameStep) 2 else 0)
         val rowLayout =
             transportRowLayout(
-                availableWidth = maxWidth - TransportEdgeInset * 2,
+                availableWidth = maxWidth,
                 contentWidth = PlayPauseButtonSize + SkipButtonSize * (buttonCount - 1),
                 gaps = buttonCount - 1,
             )
@@ -103,11 +104,12 @@ internal fun PlayerTransportControls(
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(rowLayout.spacing),
-            modifier =
-            Modifier.graphicsLayer {
-                scaleX = rowLayout.scale
-                scaleY = rowLayout.scale
-            },
+            // Measure every button before scaling. A constrained Row would squeeze the last one first.
+            modifier = Modifier.wrapContentWidth(unbounded = true)
+                .graphicsLayer {
+                    scaleX = rowLayout.scale
+                    scaleY = rowLayout.scale
+                },
         ) {
             if (showSkipButtons) {
                 SkipButton(
@@ -128,6 +130,14 @@ internal fun PlayerTransportControls(
             }
 
             val playPauseInteractionSource = remember { MutableInteractionSource() }
+            val actionLabel = stringResource(
+                when {
+                    hasEnded -> R.string.flow_player_replay
+                    isPlaying -> R.string.flow_pause
+                    else -> R.string.flow_play
+                },
+            )
+            val bufferingLabel = if (showIndicator) stringResource(R.string.player_ui_buffering) else null
             FilledIconButton(
                 onClick = {
                     haptics.performHapticFeedback(
@@ -145,6 +155,10 @@ internal fun PlayerTransportControls(
                 modifier =
                 Modifier
                     .size(PlayPauseButtonSize)
+                    .semantics {
+                        contentDescription = actionLabel
+                        if (bufferingLabel != null) stateDescription = bufferingLabel
+                    }
                     .pressScale(playPauseInteractionSource, pressedScale = 0.88f),
             ) {
                 val transportIcon =
@@ -156,6 +170,7 @@ internal fun PlayerTransportControls(
                     }
                 AnimatedContent(
                     targetState = transportIcon,
+                    modifier = Modifier.clearAndSetSemantics {},
                     transitionSpec = {
                         (scaleIn(iconSwapSpec, initialScale = 0.7f) + fadeIn(iconSwapSpec)) togetherWith
                             (scaleOut(iconSwapSpec, targetScale = 0.7f) + fadeOut(iconSwapSpec))
@@ -172,12 +187,7 @@ internal fun PlayerTransportControls(
                                 TransportIcon.Pause -> Icons.Rounded.Pause
                                 else -> Icons.Rounded.PlayArrow
                             },
-                            contentDescription =
-                            when (icon) {
-                                TransportIcon.Replay -> stringResource(R.string.flow_player_replay)
-                                TransportIcon.Pause -> stringResource(R.string.flow_pause)
-                                else -> stringResource(R.string.flow_play)
-                            },
+                            contentDescription = null,
                             modifier = Modifier.size(PlayPauseIconSize),
                         )
                     }

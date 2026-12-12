@@ -13,3 +13,17 @@ internal enum class LibraryQuickFilter {
         NEWS -> releases > 0
     }
 }
+
+/** Undo one temporary constraint at a time, keeping the rest of the user's context. */
+internal enum class LibraryRecovery { QUICK_FILTER, QUERY, COLLECTION }
+
+internal fun libraryRecovery(
+    quickFilter: LibraryQuickFilter,
+    query: String?,
+    collection: String?,
+): LibraryRecovery? = when {
+    quickFilter != LibraryQuickFilter.ALL -> LibraryRecovery.QUICK_FILTER
+    !query.isNullOrBlank() -> LibraryRecovery.QUERY
+    collection != null -> LibraryRecovery.COLLECTION
+    else -> null
+}

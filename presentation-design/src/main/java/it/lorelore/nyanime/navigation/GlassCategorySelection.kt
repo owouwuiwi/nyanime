@@ -12,7 +12,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.structuralEqualityPolicy
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.luminance
@@ -53,7 +52,9 @@ fun GlassCategorySelection(
     val touching by rememberUpdatedState(pressed)
     val movingFromDrag by rememberUpdatedState(fromDrag)
     var travel by remember(unit, motionEnabled) { mutableStateOf(CategoryMotion(normalized)) }
-    val displayed by remember(unit, motionEnabled) { derivedStateOf { if (motionEnabled) travel.bounds else destination } }
+    val displayed by remember(unit, motionEnabled) {
+        derivedStateOf { if (motionEnabled) travel.bounds else destination }
+    }
     val size by remember(unit, motionEnabled) {
         derivedStateOf(structuralEqualityPolicy()) {
             IntSize((displayed.width * unit).roundToInt(), (displayed.height * unit).roundToInt())
@@ -61,14 +62,12 @@ fun GlassCategorySelection(
     }
     LaunchedEffect(unit, motionEnabled) {
         snapshotFlow { destination to touching }.collect {
-            if (motionEnabled && !travel.isStillAt(destination)) {
-                var previousFrame = withFrameNanos { it }
-                while (!travel.isStillAt(destination)) {
-                    withFrameNanos { frame ->
-                        travel = travel.advance(destination, frame - previousFrame, movingFromDrag)
-                        previousFrame = frame
-                    }
-                }
+            if (motionEnabled) {
+                animateSelector(
+                    settled = { travel.isStillAt(destination) },
+                    snapToTarget = { travel = CategoryMotion(destination) },
+                    advance = { travel = travel.advance(destination, it, movingFromDrag) },
+                )
             }
             if (!touching) settle()
         }
@@ -93,7 +92,8 @@ fun GlassCategorySelection(
     val lift = rememberSelectorLift(pressed, motionEnabled, stretch)
     val material = when {
         !dockOptics -> GlassSelectionMaterial.Selector
-        MaterialTheme.colorScheme.surfaceContainerHigh.luminance() > LIGHT_DOCK_SURFACE_LUMINANCE -> GlassSelectionMaterial.LightDock
+        MaterialTheme.colorScheme.surfaceContainerHigh.luminance() > LIGHT_DOCK_SURFACE_LUMINANCE ->
+            GlassSelectionMaterial.LightDock
         else -> GlassSelectionMaterial.DarkDock
     }
     Box(modifier) {
@@ -105,7 +105,10 @@ fun GlassCategorySelection(
                     val lens = measurable.measure(Constraints.fixed(width, height))
                     layout(constraints.maxWidth, constraints.maxHeight) {
                         val bounds = displayed
-                        lens.place((bounds.left * unit).roundToInt() + horizontalOffset(), (bounds.top * unit).roundToInt())
+                        lens.place(
+                            (bounds.left * unit).roundToInt() + horizontalOffset(),
+                            (bounds.top * unit).roundToInt(),
+                        )
                     }
                 },
             reflection = reflectedLabels,
@@ -145,8 +148,11 @@ internal data class CategoryMotion(
     val stretch: Float
         get() = (horizontal.stretch + vertical.stretch * VERTICAL_DEFORMATION_WEIGHT).coerceIn(-1f, 1f)
 
-    fun isStillAt(bounds: Rect): Boolean = horizontal.isStillAt(bounds.center.x) && vertical.isStillAt(bounds.center.y) &&
-        width.isStillAt(bounds.width) && height.isStillAt(bounds.height)
+    fun isStillAt(bounds: Rect): Boolean =
+        horizontal.isStillAt(bounds.center.x) &&
+            vertical.isStillAt(bounds.center.y) &&
+            width.isStillAt(bounds.width) &&
+            height.isStillAt(bounds.height)
 
     fun hasRefractionTravel(bounds: Rect): Boolean =
         horizontal.hasRefractionTravel(bounds.center.x) || vertical.hasRefractionTravel(bounds.center.y)

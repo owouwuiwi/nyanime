@@ -8,7 +8,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
@@ -42,31 +41,31 @@ fun FlatCategorySelection(
             snapshotFlow { drag() to destination }.collectLatest { (heldBounds, target) ->
                 if (heldBounds != null) {
                     travel.value = CategoryMotion(heldBounds.scaledBy(1f / unit))
-                } else if (!travel.value.isStillAt(target)) {
-                    var previous = withFrameNanos { it }
-                    while (!travel.value.isStillAt(target)) {
-                        withFrameNanos { frame ->
-                            travel.value = travel.value.advance(target, frame - previous)
-                            previous = frame
-                        }
-                    }
+                } else {
+                    animateSelector(
+                        settled = { travel.value.isStillAt(target) },
+                        snapToTarget = { travel.value = CategoryMotion(target) },
+                        advance = { travel.value = travel.value.advance(target, it) },
+                    )
                 }
             }
         }
     }
-    Box(modifier.drawBehind {
-        val bounds = drag() ?: if (motionEnabled) {
-            travel.value.bounds.scaledBy(unit)
-        } else {
-            selectedBounds
-        }
-        drawRoundRect(
-            color,
-            topLeft = bounds.translate(horizontalOffset().toFloat(), 0f).topLeft,
-            size = bounds.size,
-            cornerRadius = CornerRadius(radius?.toPx() ?: bounds.height / 2f),
-        )
-    })
+    Box(
+        modifier.drawBehind {
+            val bounds = drag() ?: if (motionEnabled) {
+                travel.value.bounds.scaledBy(unit)
+            } else {
+                selectedBounds
+            }
+            drawRoundRect(
+                color,
+                topLeft = bounds.translate(horizontalOffset().toFloat(), 0f).topLeft,
+                size = bounds.size,
+                cornerRadius = CornerRadius(radius?.toPx() ?: bounds.height / 2f),
+            )
+        },
+    )
 }
 
 private fun Rect.scaledBy(scale: Float) = Rect(left * scale, top * scale, right * scale, bottom * scale)

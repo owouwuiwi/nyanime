@@ -9,6 +9,31 @@ Le vecchie revisioni `rNNNN` restano riconosciute dal sistema OTA. Gli hash qui 
 identificano modifiche nel repository, non garantiscono che ogni commit sia stato
 distribuito come APK.
 
+## 12 dicembre 2026 — 0.87.0.0
+
+### Novità
+
+- In Home, scegli quanti minuti hai a disposizione per vedere quali episodi puoi finire. Compaiono solo i limiti utili. Torna a «Tutti» per ritrovare anche i video senza durata.
+- All’avvio ritrovi l’animazione del sito Nyanime. Tocca lo schermo per saltarla. Con il movimento ridotto l’app si apre direttamente.
+
+### Interfaccia
+
+- In Libreria i filtri rapidi restano visibili mentre cerchi. Se la lista è vuota puoi rimuovere il filtro senza perdere il testo della ricerca.
+- In Cerca, il primo suggerimento ha la copertina in primo piano e il titolo su sfondo sfumato. Il selettore della categoria si adatta anche agli schermi stretti.
+- Le impostazioni generali e quelle del player raggruppano le voci per argomento. Puoi aprire una sezione dalla ricerca vuota o cercare più parole in qualsiasi ordine, anche senza accenti.
+
+### Correzioni
+
+- L’indicatore della barra segue i cambi di direzione durante il trascinamento. Nel player i pulsanti si adattano allo spazio disponibile e TalkBack riconosce il comando centrale anche durante il caricamento.
+
+### Prestazioni
+
+- In Cerca le copertine non eseguono due dissolvenze sovrapposte. Le animazioni di riordino si fermano durante lo scorrimento.
+
+### Distribuzione
+
+- Anteprima distribuita tramite patch VCDIFF dalla 0.86.2.2 e dalla base completa 0.84.1.8.
+
 ## 4 dicembre 2026 — 0.86.2.2
 
 ### Correzioni

@@ -3,11 +3,14 @@ package it.lorelore.nyanime.navigation
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.horizontalDrag
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -24,15 +27,18 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -42,7 +48,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -51,6 +56,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -59,7 +65,7 @@ import kotlin.math.roundToInt
 
 private val itemSpacing = 2.dp
 private val itemShape = RoundedCornerShape(20.dp)
-private const val SelectionDurationMillis = 180
+private const val SELECTION_DURATION_MILLIS = 180
 
 @Composable
 fun FlatNavigationSurface(content: @Composable (compact: Boolean) -> Unit) {
@@ -105,29 +111,48 @@ fun FlatNavigationItems(
     var dragPosition by remember { mutableFloatStateOf(Float.NaN) }
     val destination by rememberUpdatedState(selectedIndex.coerceAtLeast(0).toFloat())
     val position = remember { Animatable(destination) }
+    val displayed by remember(position, motionEnabled) {
+        derivedStateOf {
+            when {
+                !dragPosition.isNaN() -> dragPosition
+                motionEnabled -> position.value
+                else -> destination
+            }
+        }
+    }
+    val coveredIndex by remember(position, motionEnabled) {
+        derivedStateOf(structuralEqualityPolicy()) { displayed.roundToInt() }
+    }
     LaunchedEffect(motionEnabled) {
         snapshotFlow { dragPosition to destination }.collectLatest { (drag, target) ->
             when {
                 !drag.isNaN() -> position.snapTo(drag)
-                motionEnabled -> position.animateTo(target, tween(SelectionDurationMillis))
+                motionEnabled -> position.animateTo(target, tween(SELECTION_DURATION_MILLIS))
                 else -> position.snapTo(target)
             }
         }
     }
     Row(
         Modifier.fillMaxWidth().selectableGroup().drawWithCache {
-            val gap = itemSpacing.toPx()
+            val gap = itemSpacing.roundToPx().toFloat()
             val cellWidth = ((size.width - gap * (items.size - 1)) / items.size).coerceAtLeast(0f)
             val corner = CornerRadius(20.dp.toPx())
             onDrawBehind {
                 if (selection != null) {
-                    val fromStart = (if (dragPosition.isNaN()) position.value else dragPosition) * (cellWidth + gap)
-                    val left = if (layoutDirection == LayoutDirection.Ltr) fromStart else size.width - cellWidth - fromStart
+                    val fromStart = displayed * (cellWidth + gap)
+                    val left = if (layoutDirection ==
+                        LayoutDirection.Ltr
+                    ) {
+                        fromStart
+                    } else {
+                        size.width - cellWidth - fromStart
+                    }
                     drawRoundRect(indicatorColor, Offset(left, 0f), Size(cellWidth, size.height), corner)
                 }
             }
         },
         horizontalArrangement = Arrangement.spacedBy(itemSpacing),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         items.forEachIndexed { index, item ->
             val selected = selectedIndex == index
@@ -135,20 +160,19 @@ fun FlatNavigationItems(
                 Modifier.pointerInput(index, items.size, direction) {
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
-                        val step = (size.width + itemSpacing.toPx()).coerceAtLeast(1f)
+                        val step = (size.width + itemSpacing.roundToPx()).coerceAtLeast(1)
                         val sign = if (direction == LayoutDirection.Rtl) -1 else 1
-                        fun move(delta: Float) {
-                            val current = if (dragPosition.isNaN()) index.toFloat() else dragPosition
-                            dragPosition = (current + sign * delta / step)
+                        fun move(x: Float) {
+                            dragPosition = (index + sign * (x - size.width / 2f) / step)
                                 .coerceIn(0f, currentItems.lastIndex.coerceAtLeast(0).toFloat())
                         }
                         try {
-                            val start = awaitHorizontalTouchSlopOrCancellation(down.id) { change, over ->
-                                move(over)
+                            val start = awaitHorizontalTouchSlopOrCancellation(down.id) { change, _ ->
+                                move(change.position.x)
                                 change.consume()
                             } ?: return@awaitEachGesture
                             if (horizontalDrag(start.id) { change ->
-                                    move(change.positionChange().x)
+                                    move(change.position.x)
                                     change.consume()
                                 }
                             ) {
@@ -163,17 +187,24 @@ fun FlatNavigationItems(
             } else {
                 Modifier
             }
+            val highlighted = selection != null && coveredIndex == index
             val contentColor = when {
-                !selected -> colors.onSurfaceVariant
+                !highlighted -> colors.onSurfaceVariant
                 tint == Color.Unspecified -> colors.onPrimaryContainer
                 else -> Color.White
             }
+            val interactions = remember { MutableInteractionSource() }
+            val focused by interactions.collectIsFocusedAsState()
+            val focusRing = if (focused) Modifier.border(2.dp, contentColor, itemShape) else Modifier
             Column(
                 Modifier.weight(1f)
                     .heightIn(min = FloatingNavigationLayout.itemMinHeight(compact))
                     .clip(itemShape)
+                    .then(focusRing)
                     .then(drag)
                     .combinedClickable(
+                        interactionSource = interactions,
+                        indication = ripple(),
                         role = Role.Tab,
                         onClick = item.onClick,
                         onLongClick = item.onLongClick,
@@ -189,16 +220,23 @@ fun FlatNavigationItems(
             ) {
                 item.icon?.let { icon ->
                     CompositionLocalProvider(LocalContentColor provides contentColor) {
-                        Box(Modifier.size(30.dp), contentAlignment = Alignment.Center) { icon(selected) }
+                        Box(Modifier.size(30.dp), contentAlignment = Alignment.Center) { icon(highlighted) }
                     }
                 }
                 Text(
                     item.label,
                     modifier = Modifier.padding(horizontal = 3.dp),
                     color = contentColor,
-                    style = if (item.icon == null) MaterialTheme.typography.labelLarge else MaterialTheme.typography.labelSmall,
+                    style = if (item.icon ==
+                        null
+                    ) {
+                        MaterialTheme.typography.labelLarge
+                    } else {
+                        MaterialTheme.typography.labelSmall
+                    },
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                    maxLines = 1,
+                    textAlign = TextAlign.Center,
+                    maxLines = if (item.icon == null) Int.MAX_VALUE else 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }

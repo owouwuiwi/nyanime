@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -77,7 +78,7 @@ internal fun WatchResumeCard(
             modifier = Modifier.fillMaxWidth().height(height),
             shape = RoundedCornerShape(18.dp),
             color = MaterialTheme.colorScheme.surfaceContainerLow,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .3f)),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .7f)),
         ) {
             Row(Modifier.fillMaxSize()) {
                 Box(Modifier.width(coverWidth).fillMaxHeight()) {
@@ -93,19 +94,18 @@ internal fun WatchResumeCard(
                 Box(Modifier.weight(1f).fillMaxHeight().then(foregroundModifier)) {
                     Column(
                         Modifier.fillMaxSize().padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         Text(
                             title,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
-                            minLines = 2,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
+                        Spacer(Modifier.weight(1f))
                         Text(
                             episode,
-                            modifier = Modifier.padding(end = 36.dp),
+                            modifier = Modifier.padding(end = 40.dp),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
@@ -113,9 +113,10 @@ internal fun WatchResumeCard(
                         )
                         Text(
                             timing ?: resumeLabel,
-                            modifier = Modifier.padding(end = 36.dp),
+                            modifier = Modifier.padding(top = 4.dp, end = 40.dp),
                             style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -129,9 +130,9 @@ internal fun WatchResumeCard(
                     if (progress != null) {
                         LinearProgressIndicator(
                             progress = { progress.coerceIn(0f, 1f) },
-                            modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().height(2.dp),
-                            color = homeContentAccent(manga = false),
-                            trackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .4f),
+                            modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().height(3.dp),
+                            color = MaterialTheme.colorScheme.primary,
+                            trackColor = MaterialTheme.colorScheme.outlineVariant,
                             gapSize = 0.dp,
                             drawStopIndicator = {},
                         )
@@ -155,7 +156,7 @@ private fun watchResumeHeight(): Dp {
             typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
         ).size.height +
             measurer.measure("M", typography.bodySmall).size.height +
-            measurer.measure("M", typography.labelMedium).size.height
+            measurer.measure("M", typography.labelMedium.copy(fontWeight = FontWeight.SemiBold)).size.height
         (with(density) { textHeight.toDp() } + 32.dp).coerceAtLeast(116.dp)
     }
 }

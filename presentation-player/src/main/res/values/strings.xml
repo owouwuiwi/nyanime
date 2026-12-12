@@ -14,6 +14,7 @@
     <string name="player_ui_previous">Previous</string>
     <string name="player_ui_next">Next</string>
     <string name="player_ui_pause">Pause</string>
+    <string name="player_ui_buffering">Buffering</string>
     <string name="player_ui_play">Play</string>
     <string name="player_ui_more">More controls</string>
     <string name="player_ui_chapters">Chapters</string>

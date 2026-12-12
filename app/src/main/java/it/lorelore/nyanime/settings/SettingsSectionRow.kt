@@ -1,6 +1,8 @@
 package it.lorelore.nyanime.settings
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -9,12 +11,14 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.VideoSettings
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -51,21 +55,41 @@ fun SettingsSectionRow(
                 },
             )
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            modifier = Modifier.size(24.dp),
-            tint = LocalContentColor.current,
-        )
-        Spacer(Modifier.width(20.dp))
+        val colors = MaterialTheme.colorScheme
+        val active = isSelected == true
+        Box(
+            modifier = Modifier.size(34.dp).background(
+                if (active) colors.primary else colors.primary.copy(alpha = 0.12f),
+                RoundedCornerShape(10.dp),
+            ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                modifier = Modifier.size(21.dp),
+                tint = if (active) colors.onPrimary else colors.primary,
+            )
+        }
+        Spacer(Modifier.width(12.dp))
         Text(
             text = title,
             modifier = Modifier.weight(1f),
             style = MaterialTheme.typography.bodyLarge,
+            color = if (active) colors.onPrimaryContainer else colors.onSurface,
         )
+        if (isSelected == null || active) {
+            Spacer(Modifier.width(8.dp))
+            Icon(
+                if (active) Icons.Outlined.Check else Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                contentDescription = null,
+                modifier = Modifier.size(20.dp),
+                tint = if (active) colors.onPrimaryContainer else colors.onSurfaceVariant,
+            )
+        }
     }
 }
 

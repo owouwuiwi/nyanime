@@ -28,7 +28,11 @@ class CiArtifactStorageTest(unittest.TestCase):
         diagnostics = workflow.split('- name: Preserve build diagnostics', 1)[1].split('- name:', 1)[0]
         self.assertIn('continue-on-error: true', diagnostics)
         self.assertIn('retention-days: 3', diagnostics)
-        self.assertEqual(len(re.findall(r'uses: actions/upload-artifact@', workflow)), 1)
+        private = workflow.split('- name: Keep the verified private preview for testing', 1)[1].split('- name:', 1)[0]
+        self.assertIn("github.ref != 'refs/heads/main' && steps.version.outputs.channel == 'preview'", private)
+        self.assertIn('actions/upload-artifact@', private)
+        self.assertIn("if: github.ref == 'refs/heads/main'", bundle)
+        self.assertEqual(len(re.findall(r'uses: actions/upload-artifact@', workflow.replace(private, ''))), 1)
 
 if __name__ == '__main__':
     unittest.main()

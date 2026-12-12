@@ -1,6 +1,8 @@
 package it.lorelore.nyanime.presentation.library
 
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -23,5 +25,18 @@ class LibraryQuickFilterTest {
     fun `all keeps unknown totals and unstarted titles accessible`() {
         assertTrue(LibraryQuickFilter.ALL.includes(0, 0, 0, 0))
         assertTrue(LibraryQuickFilter.ALL.includes(-1, 6, 123, 0))
+    }
+
+    @Test
+    fun `recovery removes just the most specific active constraint`() {
+        val category = "manga:47"
+        listOf(LibraryQuickFilter.CONTINUE, LibraryQuickFilter.NEWS).forEach {
+            assertEquals(LibraryRecovery.QUICK_FILTER, libraryRecovery(it, "Tomo", category))
+            assertEquals(LibraryRecovery.QUICK_FILTER, libraryRecovery(it, null, null))
+        }
+        assertEquals(LibraryRecovery.QUERY, libraryRecovery(LibraryQuickFilter.ALL, "Tomo", category))
+        assertEquals(LibraryRecovery.COLLECTION, libraryRecovery(LibraryQuickFilter.ALL, " ", category))
+        assertNull(libraryRecovery(LibraryQuickFilter.ALL, "", null))
+        assertNull(libraryRecovery(LibraryQuickFilter.ALL, null, null))
     }
 }

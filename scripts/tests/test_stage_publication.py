@@ -177,11 +177,11 @@ class StagePublicationTest(unittest.TestCase):
                     self.assertNotIn('/artifacts', path)
                     if method == 'POST':
                         dispatched = True
-                        self.assertEqual(data['client_payload'], event)
+                        self.assertEqual(data['client_payload'], event | {'phase': 'build 123'})
                     if '/workflows/' in path:
                         if not dispatched:
                             return {'workflow_runs': []}
-                        return {'workflow_runs': [{'id': 999, 'display_title': 'Publish Nyanime 1.2.3.4 from build 123',
+                        return {'workflow_runs': [{'id': 999, 'display_title': 'Publish Nyanime 1.2.3.4 · build 123',
                             'status': 'completed', 'conclusion': conclusion, 'html_url': 'https://example.invalid/run'}]}
                     return None
                 with patch.dict(os.environ, environment, clear=True), patch.object(publication, 'api', side_effect=api), \

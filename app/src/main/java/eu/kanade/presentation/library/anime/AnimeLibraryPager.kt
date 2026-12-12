@@ -10,8 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -52,6 +50,7 @@ fun AnimeLibraryPager(
     onShelfChangeCategory: (LibraryAnime) -> Unit,
     onShelfSelect: (LibraryAnime) -> Unit,
     onShelfRemove: (LibraryAnime) -> Unit,
+    emptyQuickFilter: (@Composable () -> Unit)? = null,
 ) {
     BoxWithConstraints {
         val density = LocalDensity.current
@@ -74,6 +73,7 @@ fun AnimeLibraryPager(
                     hasActiveFilters = hasActiveFilters,
                     contentPadding = contentPadding,
                     onGlobalSearchClicked = onGlobalSearchClicked,
+                    emptyQuickFilter = emptyQuickFilter,
                 )
                 return@HorizontalPager
             }
@@ -156,6 +156,7 @@ private fun LibraryPagerEmptyScreen(
     hasActiveFilters: Boolean,
     contentPadding: PaddingValues,
     onGlobalSearchClicked: () -> Unit,
+    emptyQuickFilter: (@Composable () -> Unit)?,
 ) {
     val msg = when {
         !searchQuery.isNullOrEmpty() -> MR.strings.no_results_found
@@ -166,8 +167,7 @@ private fun LibraryPagerEmptyScreen(
     Column(
         modifier = Modifier
             .padding(contentPadding + PaddingValues(8.dp))
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState()),
+            .fillMaxSize(),
     ) {
         if (!searchQuery.isNullOrEmpty()) {
             GlobalSearchItem(
@@ -179,6 +179,11 @@ private fun LibraryPagerEmptyScreen(
             )
         }
 
+        // Each empty panel owns its scroll. Nesting two vertical scrolls measures with infinite height.
+        if (emptyQuickFilter != null) {
+            emptyQuickFilter()
+            return@Column
+        }
         LibraryEmptyScreen(
             stringRes = msg,
             supportingText = LocalContext.current.getString(

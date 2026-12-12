@@ -47,7 +47,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -85,7 +85,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.lerp as lerpDp
 import androidx.compose.ui.zIndex
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.BackdropEffectScope
@@ -101,10 +100,11 @@ import com.kyant.backdrop.highlight.HighlightStyle
 import com.kyant.backdrop.shadow.InnerShadow
 import com.kyant.backdrop.shadow.Shadow
 import eu.kanade.presentation.theme.nyanimeGlassColors
-import kotlin.math.absoluteValue
-import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
+import kotlin.math.absoluteValue
+import kotlin.math.roundToInt
+import androidx.compose.ui.unit.lerp as lerpDp
 
 private const val ACTIVE_COLOR_MAX_OFFSET = .48f
 private const val LIGHT_GLASS_TINT_OPACITY = .68f
@@ -133,8 +133,6 @@ private const val LANDING_EDGE_OVERTRAVEL_IN_TABS = .05f
 private const val EXPANSION_ARRIVAL_TOLERANCE_IN_TABS = .085f
 private const val RAIL_EXPANSION_MILLIS = 190
 private const val EXPANDED_CONTENT_FADE_MILLIS = 110
-private const val RELEASE_LOOK_AHEAD_SECONDS = .08f
-private const val MAX_RELEASE_TRAVEL_IN_TABS = .45f
 private const val RESTING_HIGHLIGHT_OPACITY = .81f
 private const val SELECTOR_LIGHT_ANGLE = 48f
 private const val SELECTOR_LIGHT_SWEEP = 32f
@@ -302,8 +300,10 @@ fun FloatingNavigationItems(
     var moveFromDrag by remember { mutableStateOf(false) }
     var width by remember { mutableIntStateOf(0) }
     val gap = with(LocalDensity.current) { indicatorSpacing.roundToPx() }
-    val step = (width + gap).toFloat() / items.size
-    val direction = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val track = remember(width, gap, items.size, rtl) { SelectorTrack(width, gap, items.size, rtl) }
+    val step = track.step
+    val direction = track.direction
     val currentItems by rememberUpdatedState(items)
     val currentSelection by rememberUpdatedState(selectedIndex)
     val selectItem: (Int) -> Unit = { index ->
@@ -315,31 +315,31 @@ fun FloatingNavigationItems(
     val dragExpansionIndex by rememberUpdatedState(expansionIndex.takeIf { expandedContent != null })
     val expanding by rememberUpdatedState(expanded)
     val expansion = remember { Animatable(if (expanded) 1f else 0f) }
-    val tabsLocked by remember { derivedStateOf { expanding || expansion.value > 0f } }
+    val tabsLocked by remember { derivedStateOf(structuralEqualityPolicy()) { expanding || expansion.value > 0f } }
     val target by remember {
         derivedStateOf {
             when {
                 expanding -> dragExpansionStart ?: currentExpansionIndex.toFloat()
                 tabsLocked -> currentExpansionIndex.toFloat()
-                else -> dragPosition ?: (pressedIndex ?: pendingSelection ?: currentSelection).coerceAtLeast(0).toFloat()
+                else ->
+                    dragPosition
+                        ?: (pressedIndex ?: pendingSelection ?: currentSelection).coerceAtLeast(0).toFloat()
             }
         }
     }
     val travel = remember(elasticMotion) {
-        mutableStateOf(SelectorMotion((if (expanded) currentExpansionIndex else selectedIndex.coerceAtLeast(0)).toFloat()))
+        mutableStateOf(
+            SelectorMotion((if (expanded) currentExpansionIndex else selectedIndex.coerceAtLeast(0)).toFloat()),
+        )
     }
     LaunchedEffect(elasticMotion) {
         if (!elasticMotion) return@LaunchedEffect
         snapshotFlow { target to (dragPosition != null) }.collect {
-            if (!travel.value.isStillAt(target)) {
-                var previousFrame = withFrameNanos { it }
-                while (!travel.value.isStillAt(target)) {
-                    withFrameNanos { frame ->
-                        travel.value = travel.value.advance(target, frame - previousFrame, fromDrag = moveFromDrag)
-                        previousFrame = frame
-                    }
-                }
-            }
+            animateSelector(
+                settled = { travel.value.isStillAt(target) },
+                snapToTarget = { travel.value = SelectorMotion(target) },
+                advance = { travel.value = travel.value.advance(target, it, fromDrag = moveFromDrag) },
+            )
             if (dragPosition == null) moveFromDrag = false
         }
     }
@@ -359,14 +359,16 @@ fun FloatingNavigationItems(
         expansion.animateTo(if (expanded) 1f else 0f, tween(RAIL_EXPANSION_MILLIS, easing = FastOutSlowInEasing))
     }
     val contentReady by remember(elasticMotion) {
-        derivedStateOf { expanding && (!elasticMotion || expansion.value == 1f) }
+        derivedStateOf(structuralEqualityPolicy()) { expanding && (!elasticMotion || expansion.value == 1f) }
     }
     val stretch = remember(travel, direction, elasticMotion) {
         derivedStateOf {
             if (elasticMotion) direction * travel.value.stretch * (1f - expansion.value) else 0f
         }
     }
-    val touched by remember { derivedStateOf { !tabsLocked && (pressedIndex != null || dragPosition != null) } }
+    val touched by remember {
+        derivedStateOf(structuralEqualityPolicy()) { !tabsLocked && (pressedIndex != null || dragPosition != null) }
+    }
     val glass = if (MaterialTheme.colorScheme.surfaceContainerHigh.luminance() > LIGHT_GLASS_LUMINANCE_THRESHOLD) {
         GlassSelectionMaterial.LightDock
     } else {
@@ -375,7 +377,7 @@ fun FloatingNavigationItems(
     val foreground = if (refractionEnabled && elasticMotion) rememberLayerBackdrop() else null
     val reflection = if (foreground != null) {
         val opticsTravel by remember(travel) {
-            derivedStateOf {
+            derivedStateOf(structuralEqualityPolicy()) {
                 val motion = travel.value
                 reflectionTravel(motion.hasRefractionTravel(target), motion.isStillAt(target))
             }
@@ -441,38 +443,39 @@ fun FloatingNavigationItems(
     } else {
         null
     }
-    val press = if (tabsLocked) Modifier else Modifier.pointerInput(step, direction, items.size) {
-        if (step <= 0f) return@pointerInput
-        awaitEachGesture {
-            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-            val x = if (direction > 0f) down.position.x else size.width - down.position.x
-            moveFromDrag = false
-            dragExpansionStart = null
-            pressedIndex = (x / step).toInt().coerceIn(items.indices)
-            try {
-                // Move the lens on touch-down while the button owns selection and long press.
-                do {
-                    val event = awaitPointerEvent(PointerEventPass.Final)
-                } while (event.changes.any { it.pressed })
-            } finally {
-                pressedIndex = null
+    val press = if (tabsLocked) {
+        Modifier
+    } else {
+        Modifier.pointerInput(track) {
+            if (size.width <= 0) return@pointerInput
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                moveFromDrag = false
+                dragExpansionStart = null
+                pressedIndex = track.positionAt(down.position.x).roundToInt()
+                try {
+                    // Move the lens on touch-down while the button owns selection and long press.
+                    do {
+                        val event = awaitPointerEvent(PointerEventPass.Final)
+                    } while (event.changes.any { it.pressed })
+                } finally {
+                    pressedIndex = null
+                }
             }
         }
     }
-    val drag = if (!tabsLocked && selectedIndex in items.indices && items.size > 1 && step > 0f) {
-        Modifier.pointerInput(selectedIndex, items.size, step, direction) {
+    val drag = if (!tabsLocked && selectedIndex in items.indices && items.size > 1 && width > 0) {
+        Modifier.pointerInput(selectedIndex, track) {
             val velocity = VelocityTracker()
             try {
                 detectHorizontalDragGestures(
                     onDragStart = {
                         velocity.resetTracking()
                         moveFromDrag = true
-                        dragPosition = pressedIndex?.toFloat() ?: indicatorPosition.value
+                        dragPosition = track.positionAt(it.x)
                     },
                     onDragEnd = {
-                        val releaseTravel = (direction * velocity.calculateVelocity().x / step * RELEASE_LOOK_AHEAD_SECONDS)
-                            .coerceIn(-MAX_RELEASE_TRAVEL_IN_TABS, MAX_RELEASE_TRAVEL_IN_TABS)
-                        val destination = dragPosition?.let { (it + releaseTravel).roundToInt().coerceIn(currentItems.indices) }
+                        val destination = dragPosition?.let { track.releaseIndex(it, velocity.calculateVelocity().x) }
                         if (destination != null && destination == dragExpansionIndex) {
                             dragExpansionStart = indicatorPosition.value
                         }
@@ -482,11 +485,11 @@ fun FloatingNavigationItems(
                         }
                     },
                     onDragCancel = { dragPosition = null },
-                ) { change, amount ->
+                ) { change, _ ->
                     change.consume()
                     velocity.addPosition(change.uptimeMillis, change.position)
-                    dragPosition = ((dragPosition ?: selectedIndex.toFloat()) + direction * amount / step)
-                        .coerceIn(0f, items.lastIndex.toFloat())
+                    // Integrating deltas loses the initial touch slop and drifts after reaching either edge.
+                    dragPosition = track.positionAt(change.position.x)
                 }
             } finally {
                 dragPosition = null
@@ -523,6 +526,7 @@ fun FloatingNavigationItems(
                 .graphicsLayer { alpha = 1f - expansion.value }
                 .glassReflectionSource(foreground),
             horizontalArrangement = Arrangement.spacedBy(indicatorSpacing),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             items.forEachIndexed { index, item ->
                 FloatingNavigationButton(
@@ -543,7 +547,9 @@ fun FloatingNavigationItems(
                 enter = if (elasticMotion) fadeIn(tween(EXPANDED_CONTENT_FADE_MILLIS)) else fadeIn(snap()),
                 exit = ExitTransition.None,
             ) {
-                CompositionLocalProvider(LocalContentColor provides nyanimeGlassColors.lensContent) { expandedContent() }
+                CompositionLocalProvider(LocalContentColor provides nyanimeGlassColors.lensContent) {
+                    expandedContent()
+                }
             }
         }
     }
@@ -571,7 +577,10 @@ internal fun GlassSelection(
         val palette = nyanimeGlassColors
         val tintBrush = remember(palette, material) {
             Brush.verticalGradient(
-                listOf(palette.lensTop.copy(alpha = material.topOpacity), palette.lensBottom.copy(alpha = material.bottomOpacity)),
+                listOf(
+                    palette.lensTop.copy(alpha = material.topOpacity),
+                    palette.lensBottom.copy(alpha = material.bottomOpacity),
+                ),
             )
         }
         rememberCanvasBackdrop {
@@ -691,7 +700,8 @@ private fun GlassIndicator(
                 effects = { selectorLens(lift.value, tension.value, material.chromaticAberration) },
                 highlight = {
                     selectorHighlight.copy(
-                        alpha = RESTING_HIGHLIGHT_OPACITY + (1f - RESTING_HIGHLIGHT_OPACITY) * lift.value.coerceIn(0f, 1f),
+                        alpha =
+                        RESTING_HIGHLIGHT_OPACITY + (1f - RESTING_HIGHLIGHT_OPACITY) * lift.value.coerceIn(0f, 1f),
                         style = selectorLight.copy(angle = SELECTOR_LIGHT_ANGLE + SELECTOR_LIGHT_SWEEP * tension.value),
                     )
                 },
@@ -714,9 +724,15 @@ private fun BackdropEffectScope.selectorLens(
     lens(
         // Keep the optical band broad while its displacement recedes toward the rim.
         refractionHeight = selectorRefractionDepth.toPx() * band,
-        refractionAmount = (selectorRefractionDistance.toPx() +
-            selectorLiftRefraction.toPx() * lift.coerceIn(0f, 1f) +
-            selectorMotionRefraction.toPx() * tension.absoluteValue) * strength * displacementScale,
+        refractionAmount = (
+            selectorRefractionDistance.toPx() +
+                selectorLiftRefraction.toPx() *
+                lift.coerceIn(0f, 1f) +
+                selectorMotionRefraction.toPx() *
+                tension.absoluteValue
+            ) *
+            strength *
+            displacementScale,
         depthEffect = true,
         chromaticAberration = chromaticAberration,
     )
@@ -736,13 +752,14 @@ private fun RowScope.FloatingNavigationButton(
     val icon = item.icon
     val textOnly = icon == null
     val highlighted by remember(indicator, index) {
-        derivedStateOf { indicator != null && (indicator.value - index).absoluteValue <= ACTIVE_COLOR_MAX_OFFSET }
+        derivedStateOf(structuralEqualityPolicy()) {
+            indicator != null && (indicator.value - index).absoluteValue <= ACTIVE_COLOR_MAX_OFFSET
+        }
     }
     val contentColor = if (highlighted) nyanimeGlassColors.lensContent else colorScheme.onSurface
     val interactions = remember { MutableInteractionSource() }
     val focused by interactions.collectIsFocusedAsState()
-    val focusColor = if (textOnly && highlighted) contentColor else colorScheme.primary
-    val focusRing = if (focused) Modifier.border(glassEdgeWidth, focusColor, indicatorShape) else Modifier
+    val focusRing = if (focused) Modifier.border(2.dp, contentColor, indicatorShape) else Modifier
     Column(
         Modifier.weight(1f)
             .heightIn(min = if (textOnly) textTabMinHeight else FloatingNavigationLayout.itemMinHeight(compact))

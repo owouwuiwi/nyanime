@@ -23,6 +23,11 @@ def write_apk_fixture(path, payload):
 
 
 class PublicDistributionTest(unittest.TestCase):
+    def test_public_sources_include_the_main_screen_module(self):
+        self.assertTrue(allowed_source('presentation-main/build.gradle.kts'))
+        self.assertTrue(allowed_source('presentation-main/src/main/java/MainSearchResults.kt'))
+        self.assertFalse(allowed_source('presentation-main/build/reports/report.html'))
+
     def test_source_export_materializes_a_pinned_submodule_without_fetching(self):
         def archive(entries):
             data = io.BytesIO()

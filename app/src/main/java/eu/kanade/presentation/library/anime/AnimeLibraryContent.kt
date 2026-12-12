@@ -25,8 +25,10 @@ import eu.kanade.core.preference.PreferenceMutableState
 import eu.kanade.presentation.library.components.LibraryTabs
 import eu.kanade.presentation.theme.LocalNyanimeStyle
 import eu.kanade.tachiyomi.ui.library.anime.AnimeLibraryItem
+import it.lorelore.nyanime.presentation.library.LibraryFilterEmpty
 import it.lorelore.nyanime.presentation.library.LibraryQuickFilter
 import it.lorelore.nyanime.presentation.library.LibraryQuickFilters
+import it.lorelore.nyanime.presentation.library.LibraryRecovery
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import tachiyomi.domain.category.model.Category
@@ -111,7 +113,9 @@ fun AnimeLibraryContent(
             ) { scope.launch { pagerState.animateScrollToPage(it) } }
         }
 
-        if (showModernControls) LibraryQuickFilters(quickFilter) { quickFilter = it }
+        val showQuickFilters = modern && selection.isEmpty()
+        if (showQuickFilters) LibraryQuickFilters(quickFilter) { quickFilter = it }
+        val filtering = showQuickFilters && quickFilter != LibraryQuickFilter.ALL
 
         val notSelectionMode = selection.isEmpty()
         val onClickAnime = { anime: LibraryAnime ->
@@ -140,7 +144,7 @@ fun AnimeLibraryContent(
             AnimeLibraryPager(
                 state = pagerState,
                 contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding()),
-                hasActiveFilters = hasActiveFilters || modern && quickFilter != LibraryQuickFilter.ALL,
+                hasActiveFilters = hasActiveFilters || filtering,
                 selectedAnime = selection,
                 searchQuery = searchQuery,
                 onGlobalSearchClicked = onGlobalSearchClicked,
@@ -148,7 +152,7 @@ fun AnimeLibraryContent(
                 getColumnsForOrientation = getColumnsForOrientation,
                 getLibraryForPage = { page ->
                     val rows = getAnimeLibraryForPage(page)
-                    if (!modern || selection.isNotEmpty()) {
+                    if (!filtering) {
                         rows
                     } else {
                         rows.filter { row ->
@@ -172,6 +176,17 @@ fun AnimeLibraryContent(
                 onShelfChangeCategory = onShelfChangeCategory,
                 onShelfSelect = onToggleSelection,
                 onShelfRemove = onShelfRemove,
+                emptyQuickFilter = if (filtering) {
+                    {
+                        LibraryFilterEmpty(
+                            quickFilter = quickFilter,
+                            recovery = LibraryRecovery.QUICK_FILTER,
+                            onReset = { quickFilter = LibraryQuickFilter.ALL },
+                        )
+                    }
+                } else {
+                    null
+                },
             )
         }
 

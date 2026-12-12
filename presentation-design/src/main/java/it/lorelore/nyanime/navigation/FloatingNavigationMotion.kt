@@ -1,8 +1,13 @@
 package it.lorelore.nyanime.navigation
 
 import androidx.compose.animation.core.FloatSpringSpec
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.MotionDurationScale
+import kotlin.coroutines.coroutineContext
 import kotlin.math.absoluteValue
 import kotlin.math.exp
+import kotlin.math.roundToInt
 
 private const val TRAVEL_DAMPING = .86f
 private const val DRAG_STIFFNESS = 600f
@@ -16,6 +21,64 @@ private const val STOP_DEFORMATION_SPEED_TABS_PER_SECOND = .075f
 private const val DEFORMATION_RESPONSE_SECONDS = .05f
 private const val MAX_FRAME_NANOS = 50_000_000L
 private const val NANOS_PER_SECOND = 1_000_000_000f
+private const val NANOS_PER_MILLISECOND = 1_000_000L
+private const val RELEASE_LOOK_AHEAD_SECONDS = .08f
+private const val MAX_RELEASE_TRAVEL_IN_TABS = .45f
+
+/** Match the actual cell centres, including the half gap at each logical boundary. */
+internal class SelectorTrack(private val width: Int, private val gap: Int, private val count: Int, rtl: Boolean) {
+    val direction = if (rtl) -1f else 1f
+    val step = (width + gap).toFloat() / count
+
+    fun positionAt(x: Float): Float {
+        val logicalX = if (direction > 0f) x else width - x
+        return ((logicalX + gap / 2f) / step - .5f).coerceIn(0f, count - 1f)
+    }
+
+    fun releaseIndex(position: Float, velocityX: Float): Int {
+        val travel = (direction * velocityX / step * RELEASE_LOOK_AHEAD_SECONDS)
+            .coerceIn(-MAX_RELEASE_TRAVEL_IN_TABS, MAX_RELEASE_TRAVEL_IN_TABS)
+        return (position + travel).roundToInt().coerceIn(0, count - 1)
+    }
+}
+
+/** Spring sampling uses whole milliseconds. Preserve the fraction across high refresh rate frames. */
+internal class SelectorClock {
+    private var remainder = 0L
+
+    fun advance(elapsedNanos: Long, scale: Float): Long {
+        val scaled = (elapsedNanos.coerceIn(0L, MAX_FRAME_NANOS) / scale).toLong().coerceAtMost(MAX_FRAME_NANOS)
+        val total = scaled + remainder
+        remainder = total % NANOS_PER_MILLISECOND
+        return total - remainder
+    }
+}
+
+@OptIn(ExperimentalComposeUiApi::class)
+internal suspend fun animateSelector(
+    settled: () -> Boolean,
+    snapToTarget: () -> Unit,
+    advance: (Long) -> Unit,
+) {
+    if (settled()) return
+    val durationScale = coroutineContext[MotionDurationScale]
+    val clock = SelectorClock()
+    var previous = Long.MIN_VALUE
+    while (!settled()) {
+        val scale = durationScale?.scaleFactor ?: 1f
+        if (scale <= 0f) {
+            snapToTarget()
+            return
+        }
+        withFrameNanos { frame ->
+            if (previous != Long.MIN_VALUE) {
+                val delta = clock.advance(frame - previous, scale)
+                if (delta > 0L) advance(delta)
+            }
+            previous = frame
+        }
+    }
+}
 
 private val dragSpring = FloatSpringSpec(
     dampingRatio = TRAVEL_DAMPING,

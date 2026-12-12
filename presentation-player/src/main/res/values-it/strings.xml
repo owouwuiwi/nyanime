@@ -14,6 +14,7 @@
     <string name="player_ui_previous">Precedente</string>
     <string name="player_ui_next">Successivo</string>
     <string name="player_ui_pause">Pausa</string>
+    <string name="player_ui_buffering">Caricamento in corso</string>
     <string name="player_ui_play">Riproduci</string>
     <string name="player_ui_more">Altri controlli</string>
     <string name="player_ui_chapters">Capitoli</string>

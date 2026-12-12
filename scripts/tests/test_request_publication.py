@@ -34,13 +34,14 @@ class RequestPublicationTest(unittest.TestCase):
                 dispatched = True
                 self.assertEqual(token, 'public-test-token')
                 self.assertEqual(data['client_payload']['artifact_id'], 456)
+                self.assertEqual(data['client_payload']['phase'], 'build 123')
                 return None
             if '/workflows/publish.yml/runs?' in path:
                 self.assertEqual(token, 'public-test-token')
                 if not dispatched:
                     return {'workflow_runs': list(previous_runs)}
                 polls += 1
-                current = [] if polls <= stale_polls else [{'id': 999, 'display_title': 'Publish Nyanime 1.2.3.4 from build 123',
+                current = [] if polls <= stale_polls else [{'id': 999, 'display_title': 'Publish Nyanime 1.2.3.4 · build 123',
                     'status': 'completed', 'conclusion': conclusion, 'html_url': 'https://example.invalid/run'}]
                 return {'workflow_runs': list(previous_runs) + current}
             if method == 'DELETE':
@@ -83,7 +84,7 @@ class RequestPublicationTest(unittest.TestCase):
                 self.assertFalse(any(method in ('DELETE', 'git') for method, _ in events))
 
     def test_retry_waits_for_a_new_run_even_when_the_previous_run_succeeded(self):
-        previous = {'id': 998, 'display_title': 'Publish Nyanime 1.2.3.4 from build 123',
+        previous = {'id': 998, 'display_title': 'Publish Nyanime 1.2.3.4 · build 123',
                     'status': 'completed', 'conclusion': 'success', 'html_url': 'https://example.invalid/old-run'}
         events, _, error = self.publish(previous_runs=[previous], stale_polls=1)
         self.assertIsNone(error)
@@ -95,7 +96,7 @@ class RequestPublicationTest(unittest.TestCase):
         self.assertEqual(events[-1][0], 'DELETE')
 
     def test_previous_success_cannot_hide_a_failed_retry_or_delete_its_bundle(self):
-        previous = {'id': 998, 'display_title': 'Publish Nyanime 1.2.3.4 from build 123',
+        previous = {'id': 998, 'display_title': 'Publish Nyanime 1.2.3.4 · build 123',
                     'status': 'completed', 'conclusion': 'success', 'html_url': 'https://example.invalid/old-run'}
         events, _, error = self.publish(conclusion='failure', previous_runs=[previous])
         self.assertIsInstance(error, SystemExit)

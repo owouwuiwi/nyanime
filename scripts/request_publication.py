@@ -95,12 +95,15 @@ def main():
     # A retry must not accept an earlier successful run of the same source build
     # and remove its new staging bundle before the new publisher has opened it.
     previous_runs = {item['id'] for item in api(runs_path, token)['workflow_runs']}
+    # publish.yml uses client_payload.phase as its run label. Bind it to this private run
+    # rather than accepting a parallel publication of the same version.
+    payload['phase'] = f'build {run_id}'
     api(f'repos/{PUBLIC_REPOSITORY}/dispatches', token, 'POST', {
         'event_type': 'publish-nyanime',
         'client_payload': payload,
     })
     deadline = time.monotonic() + 1200
-    title = f'Publish Nyanime {version} from build {run_id}'
+    title = f"Publish Nyanime {version} · {payload['phase']}"
     while time.monotonic() < deadline:
         runs = api(runs_path, token)['workflow_runs']
         run = next((item for item in runs if item['id'] not in previous_runs and item['display_title'] == title), None)

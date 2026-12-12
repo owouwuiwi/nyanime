@@ -25,8 +25,10 @@ import eu.kanade.core.preference.PreferenceMutableState
 import eu.kanade.presentation.library.components.LibraryTabs
 import eu.kanade.presentation.theme.LocalNyanimeStyle
 import eu.kanade.tachiyomi.ui.library.manga.MangaLibraryItem
+import it.lorelore.nyanime.presentation.library.LibraryFilterEmpty
 import it.lorelore.nyanime.presentation.library.LibraryQuickFilter
 import it.lorelore.nyanime.presentation.library.LibraryQuickFilters
+import it.lorelore.nyanime.presentation.library.LibraryRecovery
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import tachiyomi.domain.category.model.Category
@@ -111,7 +113,9 @@ fun MangaLibraryContent(
             ) { scope.launch { pagerState.animateScrollToPage(it) } }
         }
 
-        if (showModernControls) LibraryQuickFilters(quickFilter) { quickFilter = it }
+        val showQuickFilters = modern && selection.isEmpty()
+        if (showQuickFilters) LibraryQuickFilters(quickFilter) { quickFilter = it }
+        val filtering = showQuickFilters && quickFilter != LibraryQuickFilter.ALL
 
         val notSelectionMode = selection.isEmpty()
         val onClickManga = { manga: LibraryManga ->
@@ -139,7 +143,7 @@ fun MangaLibraryContent(
             MangaLibraryPager(
                 state = pagerState,
                 contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding()),
-                hasActiveFilters = hasActiveFilters || modern && quickFilter != LibraryQuickFilter.ALL,
+                hasActiveFilters = hasActiveFilters || filtering,
                 selectedManga = selection,
                 searchQuery = searchQuery,
                 onGlobalSearchClicked = onGlobalSearchClicked,
@@ -147,7 +151,7 @@ fun MangaLibraryContent(
                 getColumnsForOrientation = getColumnsForOrientation,
                 getLibraryForPage = { page ->
                     val rows = getLibraryForPage(page)
-                    if (!modern || selection.isNotEmpty()) {
+                    if (!filtering) {
                         rows
                     } else {
                         rows.filter { row ->
@@ -171,6 +175,17 @@ fun MangaLibraryContent(
                 onShelfChangeCategory = onShelfChangeCategory,
                 onShelfSelect = onToggleSelection,
                 onShelfRemove = onShelfRemove,
+                emptyQuickFilter = if (filtering) {
+                    {
+                        LibraryFilterEmpty(
+                            quickFilter = quickFilter,
+                            recovery = LibraryRecovery.QUICK_FILTER,
+                            onReset = { quickFilter = LibraryQuickFilter.ALL },
+                        )
+                    }
+                } else {
+                    null
+                },
             )
         }
 
