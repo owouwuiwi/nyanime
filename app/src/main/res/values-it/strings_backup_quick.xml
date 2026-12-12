@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="quick_backup_title">Crea backup</string>
-    <string name="quick_backup_subtitle">Tutto in Download/Nyanime, con un tocco</string>
-    <string name="quick_backup_warning">Include password e token. Il file non è cifrato.</string>
+    <string name="quick_backup_subtitle">Backup completo in Download/Nyanime</string>
+    <string name="quick_backup_warning">Le impostazioni private sono incluse. Il file non è cifrato. Chi ne ha una copia può leggere le password e i token di accesso in chiaro. Conservalo in un luogo sicuro.</string>
     <string name="quick_backup_preparing">Prepariamo il backup…</string>
     <string name="quick_backup_saving">Salviamo in Download/Nyanime…</string>
     <string name="quick_backup_verifying">Verifichiamo il backup…</string>
@@ -29,8 +29,8 @@
     <string name="quick_backup_checking">Controlliamo il contenuto del backup…</string>
     <string name="quick_backup_contents">%1$d anime · %2$d manga · %3$d episodi · %4$d capitoli · %5$d estensioni</string>
     <string name="quick_backup_downloads_excluded">Video e capitoli scaricati non sono inclusi.</string>
-    <string name="quick_backup_extensions_note">Seleziona «Estensioni» qui sotto per ripristinarle. Android conferma le installazioni di sistema. Trovi le eventuali approvazioni in Le mie estensioni.</string>
-    <string name="quick_backup_settings_contents">%1$d impostazioni · Dati di accesso: %2$s</string>
-    <string name="quick_backup_yes">inclusi</string>
-    <string name="quick_backup_no">non inclusi</string>
+    <string name="quick_backup_extensions_note">Per installare i pacchetti del backup, seleziona «Estensioni» qui sotto e conferma l’installazione. Controlla eventuali richieste in Le mie estensioni.</string>
+    <string name="quick_backup_settings_contents">%1$d impostazioni · %2$s</string>
+    <string name="quick_backup_yes">Rilevate impostazioni sensibili</string>
+    <string name="quick_backup_no">Nessuna impostazione sensibile rilevata</string>
 </resources>

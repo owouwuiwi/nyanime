@@ -20,7 +20,6 @@ import java.util.Locale
 /** Public manual exports are separate from the configured, rotating automatic backups. */
 object BackupExportStore {
     private const val FOLDER = "Nyanime"
-    private const val MIME_TYPE = "application/octet-stream"
 
     data class Entry(
         val uri: Uri,
@@ -32,20 +31,34 @@ object BackupExportStore {
 
     fun requiresLegacyStoragePermission(): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q
 
-    fun createPending(context: Context): Uri {
-        val filename = "Nyanime_${SimpleDateFormat("yyyy-MM-dd_HH-mm-ss-SSS", Locale.ROOT).format(Date())}.nyabk"
+    fun createPending(context: Context, format: BackupFormat = BackupFormat.BEYOND_CODE): Uri {
+        val filename = "Nyanime_${SimpleDateFormat(
+            "yyyy-MM-dd_HH-mm-ss-SSS",
+            Locale.ROOT,
+        ).format(Date())}.${format.extension}"
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            return createMediaStoreEntry(context, filename)
+            return createMediaStoreEntry(context, filename, format.mimeType)
         }
 
         val directory = legacyDirectory()
         if (!directory.isDirectory && !directory.mkdirs()) {
             throw IOException("Impossibile creare Download/Nyanime. Controlla lo spazio disponibile.")
         }
-        return Uri.fromFile(File(directory, filename))
+        val pending = File(directory, "$filename.part")
+        if (File(directory, filename).exists() || !pending.createNewFile()) {
+            throw IOException("Esiste già un backup con questo nome.")
+        }
+        return Uri.fromFile(pending)
     }
 
-    fun publish(context: Context, uri: Uri) {
+    fun publish(context: Context, uri: Uri): Uri {
+        if (uri.scheme == "file") {
+            val pending = File(checkNotNull(uri.path))
+            check(pending.name.endsWith(".part") && pending.parentFile == legacyDirectory())
+            val target = File(pending.parentFile, pending.name.removeSuffix(".part"))
+            if (target.exists() || !pending.renameTo(target)) throw IOException("Impossibile pubblicare il backup.")
+            return Uri.fromFile(target)
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && uri.scheme == "content") {
             val values = ContentValues().apply {
                 put(MediaStore.MediaColumns.IS_PENDING, 0)
@@ -55,6 +68,7 @@ object BackupExportStore {
                 throw IOException("Il backup è stato scritto, ma non è visibile nei Download.")
             }
         }
+        return uri
     }
 
     fun delete(context: Context, uri: Uri) {
@@ -70,14 +84,14 @@ object BackupExportStore {
             listMediaStoreEntries(context)
         } else {
             legacyDirectory().listFiles().orEmpty().mapNotNull { file ->
-                file.takeIf { it.isFile && BackupFileFormat.acceptsPath(it.name) }?.let {
+                file.takeIf { it.isFile && BackupFileFormat.isExport(it.name) }?.let {
                     Entry(Uri.fromFile(it), it.name, it.length(), it.lastModified(), false)
                 }
             }
         }
         val automatic = runCatching {
             Injekt.get<StorageManager>().getAutomaticBackupsDirectory()
-                ?.listFiles { _, name -> BackupFileFormat.acceptsPath(name) }
+                ?.listFiles { _, name -> BackupFileFormat.isExport(name) }
                 .orEmpty()
                 .mapNotNull { file ->
                     file.name?.let { Entry(file.uri, it, file.length(), file.lastModified(), true) }
@@ -87,10 +101,10 @@ object BackupExportStore {
     }
 
     @RequiresApi(Build.VERSION_CODES.Q)
-    private fun createMediaStoreEntry(context: Context, filename: String): Uri {
+    private fun createMediaStoreEntry(context: Context, filename: String, mime: String): Uri {
         val values = ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, filename)
-            put(MediaStore.MediaColumns.MIME_TYPE, MIME_TYPE)
+            put(MediaStore.MediaColumns.MIME_TYPE, mime)
             put(MediaStore.MediaColumns.RELATIVE_PATH, relativePath())
             put(MediaStore.MediaColumns.IS_PENDING, 1)
             put(MediaStore.MediaColumns.DATE_EXPIRES, System.currentTimeMillis() / 1000 + 24 * 60 * 60)
@@ -122,7 +136,7 @@ object BackupExportStore {
             buildList {
                 while (cursor.moveToNext()) {
                     val name = cursor.getString(nameColumn) ?: continue
-                    if (!BackupFileFormat.acceptsPath(name)) continue
+                    if (!BackupFileFormat.isExport(name)) continue
                     add(
                         Entry(
                             ContentUris.withAppendedId(

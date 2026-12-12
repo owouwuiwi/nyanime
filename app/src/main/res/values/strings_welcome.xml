@@ -15,10 +15,10 @@
     <string name="welcome_updates_title">Choose your updates</string>
     <string name="welcome_updates_description">Recommended releases are the simplest choice. Previews also include features to try early.</string>
     <string name="welcome_restore_title">Start fresh or pick up where you left off</string>
-    <string name="welcome_restore_description">Already used Nyanime? Bring back your library, progress and settings. Otherwise, tap Start Nyanime.</string>
+    <string name="welcome_restore_description">Already used Nyanime? Bring back your library, progress and settings before creating your first Beyond Code.</string>
     <string name="welcome_back">Back</string>
     <string name="welcome_step_count">%1$d of %2$d</string>
-    <string name="welcome_start">Start Nyanime</string>
+    <string name="welcome_start">Finish setup</string>
     <string name="welcome_continue">Continue</string>
     <string name="welcome_saving">Saving…</string>
     <string name="welcome_save_error">Could not save your choice. Please try again.</string>
@@ -45,7 +45,7 @@
     <string name="welcome_permissions_later">No permission is required to finish setup. You can manage them later in Android settings.</string>
     <string name="welcome_permission_error">This setting could not be opened. You can enable it later from Android app settings.</string>
     <string name="welcome_restore_file">Restore a backup file</string>
-    <string name="welcome_restore_file_description">Find a backup on this phone or choose a .nyabk or .tachibk file. Check its contents before restoring.</string>
+    <string name="welcome_restore_file_description">Choose an original Beyond Code PNG, a .nyabk or a .tachibk file and review the contents before restoring.</string>
     <string name="welcome_restore_later">You can restore a backup later in Settings.</string>
     <string name="welcome_restore_excludes">Downloaded videos and manga pages are not included in backups. Nothing is overwritten before you confirm.</string>
     <string name="welcome_restore_running">Restoring your backup…</string>

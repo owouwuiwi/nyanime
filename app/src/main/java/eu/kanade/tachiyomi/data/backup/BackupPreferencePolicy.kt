@@ -1,5 +1,8 @@
 package eu.kanade.tachiyomi.data.backup
 
+import eu.kanade.tachiyomi.data.backup.models.BackupPreference
+import eu.kanade.tachiyomi.data.backup.models.BackupSourcePreferences
+import eu.kanade.tachiyomi.data.backup.models.BooleanPreferenceValue
 import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.PreferenceStore
 
@@ -40,6 +43,39 @@ object BackupPreferencePolicy {
         Preference.privateKey("anime4k_episode_profile_"),
         Preference.privateKey("anime4k_calibration_"),
     )
+
+    // Extensions choose their own keys and may not use the app's private prefix. Split only
+    // on word boundaries, including camelCase and APIKey. Never inspect or log the values.
+    private val sourceKeyBoundary = Regex("(?<=[a-z])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])|[^\\p{L}]+")
+    private val credentials = setOf(
+        "password", "passwd", "pwd", "passphrase", "passcode", "pin", "secret", "clientsecret",
+        "token", "tokens", "accesstoken", "refreshtoken", "authtoken", "idtoken", "bearer", "jwt",
+        "auth", "oauth", "authorization", "authentication", "credentials", "credential",
+        "apikey", "xapikey", "accesskey", "authkey", "privatekey", "secretkey", "clientkey",
+        "session", "sessionid", "sessionkey", "cookie", "cookies", "phpsessid", "jsessionid", "cfclearance",
+        "username", "email", "login", "userlogin", "csrf", "xsrf",
+    )
+    private val metadata = setOf(
+        "enabled", "disabled", "visible", "visibility", "policy", "banner", "timeout",
+        "expiry", "expires", "duration", "interval", "count", "method", "mode",
+    )
+
+    fun isPrivateSource(preference: BackupPreference): Boolean {
+        if (Preference.isPrivate(preference.key)) return true
+        if (preference.value is BooleanPreferenceValue) return false
+        var previous = ""
+        var sensitive = false
+        for (part in sourceKeyBoundary.splitToSequence(preference.key)) {
+            if (part.isEmpty()) continue
+            val word = part.lowercase()
+            if (word in credentials || previous + word in credentials) sensitive = true
+            previous = word
+        }
+        return sensitive && previous !in metadata
+    }
+
+    fun containsPrivateSettings(app: List<BackupPreference>, sources: List<BackupSourcePreferences>) =
+        app.any { Preference.isPrivate(it.key) } || sources.any { it.prefs.any(::isPrivateSource) }
 
     fun isPortable(key: String): Boolean =
         !isRetired(key) &&

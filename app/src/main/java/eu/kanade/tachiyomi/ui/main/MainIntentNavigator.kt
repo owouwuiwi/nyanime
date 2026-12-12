@@ -3,11 +3,11 @@ package eu.kanade.tachiyomi.ui.main
 import android.app.SearchManager
 import android.content.Context
 import android.content.Intent
-import eu.kanade.presentation.navigation.Navigator
 import eu.kanade.presentation.more.settings.screen.browse.AnimeExtensionStoresScreen
 import eu.kanade.presentation.more.settings.screen.browse.ExtensionCatalogueScreen
 import eu.kanade.presentation.more.settings.screen.browse.MangaExtensionReposScreen
 import eu.kanade.presentation.more.settings.screen.data.RestoreBackupScreen
+import eu.kanade.presentation.navigation.Navigator
 import eu.kanade.tachiyomi.core.common.Constants
 import eu.kanade.tachiyomi.data.backup.BackupFileFormat
 import eu.kanade.tachiyomi.data.notification.NotificationReceiver
@@ -36,6 +36,14 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
+
+/** A document provider can grant an opaque URI with no filename. Only consume local views. */
+internal fun Intent.isBackupViewIntent(): Boolean {
+    val uri = data ?: return false
+    if (action != Intent.ACTION_VIEW || (uri.scheme != "content" && uri.scheme != "file")) return false
+    return BackupFileFormat.acceptsPath(uri.path) ||
+        (uri.scheme == "content" && type in setOf("image/png", "image/jpeg", "image/webp"))
+}
 
 /** Translates Android intents into actions on the Navigation 3 stack. */
 internal class MainIntentNavigator(
@@ -157,7 +165,7 @@ internal class MainIntentNavigator(
                     navigator.push(SharedContentScreen(intent.data.toString()))
                 }
                 // Handling opening of backup files
-                else if (BackupFileFormat.acceptsPath(intent.data?.path)) {
+                else if (intent.isBackupViewIntent()) {
                     navigator.popUntilRoot()
                     navigator.push(RestoreBackupScreen(intent.data.toString()))
                 } else if (intent.scheme == "nyanime" && intent.data?.host == "extension-catalogue") {

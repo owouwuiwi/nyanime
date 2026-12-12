@@ -7,6 +7,7 @@ import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.backup.BackupDecoder
 import eu.kanade.tachiyomi.data.backup.BackupNotifier
 import eu.kanade.tachiyomi.data.backup.EntryMergeBackup
+import eu.kanade.tachiyomi.data.backup.models.Backup
 import eu.kanade.tachiyomi.data.backup.models.BackupAnime
 import eu.kanade.tachiyomi.data.backup.models.BackupCategory
 import eu.kanade.tachiyomi.data.backup.models.BackupCustomButtons
@@ -17,6 +18,7 @@ import eu.kanade.tachiyomi.data.backup.models.BackupHiddenResumeState
 import eu.kanade.tachiyomi.data.backup.models.BackupManga
 import eu.kanade.tachiyomi.data.backup.models.BackupPreference
 import eu.kanade.tachiyomi.data.backup.models.BackupSourcePreferences
+import eu.kanade.tachiyomi.data.backup.models.repeatEntries
 import eu.kanade.tachiyomi.data.backup.restore.restorers.AnimeCategoriesRestorer
 import eu.kanade.tachiyomi.data.backup.restore.restorers.AnimeExtensionStoreRestorer
 import eu.kanade.tachiyomi.data.backup.restore.restorers.AnimeRestorer
@@ -26,7 +28,6 @@ import eu.kanade.tachiyomi.data.backup.restore.restorers.MangaCategoriesRestorer
 import eu.kanade.tachiyomi.data.backup.restore.restorers.MangaExtensionRepoRestorer
 import eu.kanade.tachiyomi.data.backup.restore.restorers.MangaRestorer
 import eu.kanade.tachiyomi.data.backup.restore.restorers.PreferenceRestorer
-import eu.kanade.tachiyomi.data.backup.models.repeatEntries
 import eu.kanade.tachiyomi.data.track.repeat.RepeatSessions
 import eu.kanade.tachiyomi.util.system.createFileInCacheDir
 import kotlinx.coroutines.CancellationException
@@ -79,11 +80,12 @@ class BackupRestorer(
     private var animeSourceMapping: Map<Long, String> = emptyMap()
     private var mangaSourceMapping: Map<Long, String> = emptyMap()
 
-    suspend fun restore(uri: Uri, options: RestoreOptions): BackupRestoreResult {
+    suspend fun restore(uri: Uri, options: RestoreOptions, expectedSha256: String? = null): BackupRestoreResult {
         val startTime = System.currentTimeMillis()
+        val backup = BackupDecoder(context).decodeForRestore(uri, expectedSha256)
 
         eu.kanade.tachiyomi.data.releases.ReleaseRestoreGuard.during {
-            restoreFromFile(uri, options)
+            restoreDecoded(backup, options)
         }
         val time = System.currentTimeMillis() - startTime
 
@@ -101,9 +103,7 @@ class BackupRestorer(
         return BackupRestoreResult(errors.size, time, logFile.takeIf { it.isFile }?.path)
     }
 
-    private suspend fun restoreFromFile(uri: Uri, options: RestoreOptions) {
-        val backup = BackupDecoder(context).decode(uri)
-
+    private suspend fun restoreDecoded(backup: Backup, options: RestoreOptions) {
         // Store source mapping for error messages
         val backupAnimeMaps = backup.backupAnimeSources
         animeSourceMapping = backupAnimeMaps.associate { it.sourceId to it.name }

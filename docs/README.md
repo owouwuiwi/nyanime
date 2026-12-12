@@ -70,6 +70,7 @@ Il progetto segue il modello [bring your own content](responsible-use.md).
 | [Cast](casting.md) | Google Cast, UPnP/DLNA, telecomando, relay locale e limiti. |
 | [TV in diretta](live-tv.md) | Home TV, guida, player live, ricerca, stanze e contratto generico delle estensioni. |
 | [Affidabilità](app-reliability.md) | Ricerca, download, backup, copertine e prestazioni. |
+| [Backup con Beyond Code](beyond-code.md) | Prima copia, salvataggio, ripristino da immagine e compatibilità con i file classici. |
 | [Ripartenza dopo un crash](crash-recovery.md) | Riapertura, dettagli locali e condivisione volontaria del rapporto. |
 | [Motore di download](download-components.md) | Accelerazione adattiva, ripresa verificata, esecuzione Android e componenti riutilizzati. |
 | [Aggiornamenti delle estensioni](extension-update-alerts.md) | Frequenza dei controlli e deduplicazione delle notifiche. |

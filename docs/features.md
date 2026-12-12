@@ -399,14 +399,15 @@ la ricerca manuale. La cronologia non viene inviata a servizi senza accesso.
 Puoi creare o programmare backup, scegliere i dati da includere, ripristinarli,
 esportare gli elenchi della libreria e gestire spazio e cache. I backup automatici
 sono verificati prima della rotazione e gli errori vengono mostrati.
-In Esporta dati, **Backup completo** salva librerie anime e manga, progressi,
-cronologia, categorie, impostazioni, preferenze delle fonti e APK delle estensioni
-installate in un file `.nyabk`. I vecchi file `.tachibk` restano importabili.
-Il backup completo può contenere credenziali e token e non è cifrato: custodiscilo
-in privato. Su un altro dispositivo Android può essere necessario autorizzare
-di nuovo storage, servizi esterni e installazione delle estensioni.
-**Backup dei dati e download dei contenuti sono operazioni diverse**: video e
-pagine scaricati non vengono incorporati nel backup.
+Al primo avvio la guida crea e verifica un [Beyond Code](beyond-code.md) con
+L’albero della vita. Il PNG contiene i dati nei pixel, inclusi libreria,
+progressi, cronologia, categorie e le opzioni selezionate. Per le versioni
+precedenti scegli **Esporta .nyabk**. I vecchi file `.tachibk` restano importabili.
+Custodisci l’originale in privato. Entrambi i formati sono in chiaro e possono
+contenere credenziali se includi le impostazioni private.
+Su un altro dispositivo Android può essere necessario autorizzare di nuovo
+storage, servizi esterni e installazione delle estensioni.
+I video e le pagine scaricati restano esclusi dal backup.
 
 La modalità incognito limita la registrazione dell'attività e nasconde la ripresa
 personale nelle Home. Sono disponibili blocco biometrico, blocco dopo inattività,

@@ -94,6 +94,8 @@ internal fun StartupIntroHost(
                 // A few OEMs omit the exit callback when Android never displayed a system splash.
                 // A late callback must not restart a sequence already running via the fallback.
                 if (!ready) withTimeoutOrNull(1000) { snapshotFlow { ready }.first { it } }
+                // Count only an intro presented to the user, including one they tap to skip.
+                Injekt.get<UiPreferences>().recordStartupIntro()
                 playStartupIntro(skip) { frame.value = it }
                 finish()
             }
@@ -244,10 +246,10 @@ private fun IntroCurtain(frame: State<IntroFrame>, modal: Boolean, skip: () -> U
     }
 }
 
-private val IntroDisplay = FontFamily(Font(R.font.intro_manrope, FontWeight.Bold))
-private val IntroBody = FontFamily(Font(R.font.intro_dm_sans, FontWeight.Medium))
+internal val IntroDisplay = FontFamily(Font(R.font.intro_manrope, FontWeight.Bold))
+internal val IntroBody = FontFamily(Font(R.font.intro_dm_sans, FontWeight.Medium))
 
-private fun Modifier.introHalo(dark: Boolean) = drawWithCache {
+internal fun Modifier.introHalo(dark: Boolean) = drawWithCache {
     val center = if (dark) Color(0xFFFF375F).copy(alpha = .15f) else Color(0xFFD91F44).copy(alpha = .1f)
     val edge = if (dark) Color(0xFFFF8A65).copy(alpha = .055f) else Color(0xFFE05A2B).copy(alpha = .04f)
     val radius = size.width / 2f
@@ -295,7 +297,7 @@ private fun Modifier.introShield(frame: State<IntroFrame>, ink: Color, accent: C
 }
 
 /** A 100-degree, 220%-wide gradient translated through a cached text mask. */
-private fun Modifier.introGradient(frame: State<IntroFrame>, dark: Boolean) = drawWithCache {
+internal fun Modifier.introGradient(frame: State<IntroFrame>, dark: Boolean) = drawWithCache {
     val image = Size(size.width * 2.2f, size.height)
     val center = Offset(image.width / 2, image.height / 2)
     val direction = Offset(.98480775f, .17364818f)

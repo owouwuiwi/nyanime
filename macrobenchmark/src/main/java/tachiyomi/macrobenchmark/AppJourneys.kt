@@ -102,8 +102,15 @@ fun clickFresh(device: UiDevice, selector: BySelector) {
 }
 
 fun awaitTabContent(device: UiDevice, tag: String) {
-    if (!device.waitForFresh(By.res("content_$tag").hasDescendant(By.scrollable(true)), 15_000)) {
-        failJourney(device, "Scrollable content did not load for: $tag")
+    // The local library fixture deliberately installs no external extensions. Home then has a
+    // real, non-scrollable store action. Scroll journeys still require a scroll target below.
+    val emptyHome = tag == "discovery" &&
+        device.waitForFresh(
+            By.res("content_discovery").hasDescendant(By.text(Pattern.compile("Add extensions|Aggiungi estensioni"))),
+            10_000,
+        )
+    if (!emptyHome && !device.waitForFresh(By.res("content_$tag").hasDescendant(By.scrollable(true)), 15_000)) {
+        failJourney(device, "Expected content did not load for: $tag")
     }
     // AnimatedContent briefly retains both screens; accessibility idle alone does not await Compose.
     for (previous in listOf("discovery", "libraries") - tag) {

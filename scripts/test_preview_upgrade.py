@@ -1,5 +1,6 @@
 """Replay a signed direct OTA and check the first offline launch on a disposable Actions emulator."""
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -12,24 +13,57 @@ import zipfile
 from scripts import release_graph
 from scripts.delta_updates import sha256
 from scripts.public_distribution import APPLICATION_ID, CERTIFICATE, PUBLIC_REPOSITORY
+from scripts.request_publication import SOURCE_REPOSITORY
 from scripts.vcdiff import apply_patch
 
 PREVIEW = Path("preview")
 EVIDENCE = Path("upgrade-evidence")
 OLD = PREVIEW / "before.apk"
 NEW = PREVIEW / "after.apk"
+FIRST_BACKUP = (1, 0, 0, 0)
+DOWNLOADS = "/sdcard/Download/Nyanime"
 
 
-def prepare(metadata):
+def check_identity(metadata, expected_channel):
     version = metadata["versionName"]
     release_graph.version_parts(version)
     if (metadata["applicationId"] != APPLICATION_ID or metadata["certificateSha256"] != CERTIFICATE or
-            metadata["delivery"] != "patches" or metadata["channel"] != "preview"):
+            metadata["delivery"] != "patches" or expected_channel not in {"preview", "recommended"} or
+            metadata["channel"] != expected_channel):
         raise ValueError("Unexpected OTA identity or channel")
-    plan = json.loads(Path(f"distribution/deltas/v{version}.json").read_text())
+    return version
+
+
+def base_version(version):
+    release_graph.version_parts(version)
+    plan = json.loads(Path(f"distribution/deltas/v{version}.json").read_text(encoding="utf-8"))
+    return plan["version"]
+
+
+def checked_version(metadata):
+    dev_patch = os.environ.get("DEV_RECOMMENDED_PATCH") == "true"
+    staged = os.environ.get("MAIN_STAGE_CHANNEL")
+    published = os.environ.get("PUBLISHED_CHANNEL")
+    if sum(map(bool, (dev_patch, staged, published))) > 1:
+        raise ValueError("Conflicting upgrade inputs")
+    if staged and (os.environ.get("GITHUB_ACTIONS") != "true" or
+                   os.environ.get("GITHUB_REPOSITORY") != SOURCE_REPOSITORY or
+                   os.environ.get("GITHUB_EVENT_NAME") not in {"push", "workflow_dispatch"} or
+                   os.environ.get("GITHUB_REF") != "refs/heads/main" or
+                   metadata["sourceRevision"] != os.environ.get("GITHUB_SHA")):
+        raise ValueError("Staged patch must match the private main build")
+    if dev_patch and (os.environ.get("GITHUB_REF") != "refs/heads/dev" or
+                      metadata["sourceRevision"] != os.environ.get("GITHUB_SHA")):
+        raise ValueError("Private patch must match the dev revision")
+    return check_identity(metadata, "recommended" if dev_patch else staged or published or "preview")
+
+
+def prepare(metadata):
+    version = checked_version(metadata)
+    previous = base_version(version)
     directory = PREVIEW / "numeric"
     graph = release_graph.publication_graph(directory, metadata, PUBLIC_REPOSITORY)
-    base, = (n for n in graph["packages"] if n["abi"] == "x86_64" and n["versionName"] == plan["version"])
+    base, = (n for n in graph["packages"] if n["abi"] == "x86_64" and n["versionName"] == previous)
     target, = (n for n in graph["packages"] if n["abi"] == "x86_64" and n["sha256"] in graph["targets"])
     edge, = (e for e in graph["patches"] if e["from"] == base["sha256"] and e["to"] == target["sha256"])
 
@@ -40,6 +74,8 @@ def prepare(metadata):
     release_graph.reconstruct(graph, base["sha256"], OLD, directory, verify=verify)
     patch = directory / release_graph.patch_name(base, target, graph["schema"])
     if not patch.exists():
+        if not os.environ.get("PUBLISHED_CHANNEL"):
+            raise ValueError("Private build is missing its direct patch")
         release_graph.fetch(edge["url"], patch, edge["size"])
     if patch.stat().st_size != edge["size"] or sha256(patch) != edge["sha256"]:
         raise ValueError("Unexpected patch bytes")
@@ -57,7 +93,7 @@ def prepare(metadata):
     if version not in section.splitlines()[0]:
         raise ValueError("Bundled update history has a different version")
     EVIDENCE.mkdir(exist_ok=True)
-    (EVIDENCE / "installed.md").write_text("## " + section)
+    (EVIDENCE / "installed.md").write_text("## " + section, encoding="utf-8")
     print(f"Verified {base['versionName']} → {version}, {edge['size']} bytes, target {target['sha256']}")
     print(section)
 
@@ -75,8 +111,24 @@ def screen():
     return ET.fromstring(adb("exec-out", "cat", "/sdcard/window.xml", binary=True))
 
 
-def wait_for(*labels, tap=False):
-    deadline = time.monotonic() + 55
+def scroll_down(root):
+    for node in root.iter("node"):
+        if node.get("scrollable") != "true" or node.get("package") != APPLICATION_ID:
+            continue
+        left, top, right, bottom = map(int, re.findall(r"-?\d+", node.get("bounds")))
+        if right <= left or bottom <= top:
+            continue
+        x = (left + right) // 2
+        inset = (bottom - top) // 4
+        adb("shell", "input", "swipe", x, bottom - inset, x, top + inset, 350)
+        time.sleep(0.5)
+        return True
+    return False
+
+
+def wait_for(*labels, tap=False, timeout=55, scroll=False):
+    deadline = time.monotonic() + timeout
+    swipes = 0
     while time.monotonic() < deadline:
         try:
             root = screen()
@@ -88,13 +140,52 @@ def wait_for(*labels, tap=False):
                 continue
             if tap:
                 x, y, right, bottom = map(int, re.findall(r"-?\d+", node.get("bounds")))
+                if x >= right or y >= bottom:
+                    continue
                 adb("shell", "input", "tap", (x + right) // 2, (y + bottom) // 2)
                 time.sleep(1)
             return root
+        if scroll and swipes < 5 and scroll_down(root):
+            swipes += 1
     raise TimeoutError(f"Screen did not contain {labels}")
 
 
-def launch():
+def backup_files():
+    names = adb("shell", f"if [ -d {DOWNLOADS} ]; then ls -1 {DOWNLOADS}; fi")
+    return {name for name in names.splitlines() if re.fullmatch(r"Nyanime_[0-9_-]+\.png", name)}
+
+
+def backup_digest(name):
+    # Check the public export, but never put the backup itself into CI artifacts.
+    image = adb("exec-out", "cat", f"{DOWNLOADS}/{name}", binary=True)
+    if (not image.startswith(b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR") or b"IDAT" not in image or
+            not image.endswith(b"\x00\x00\x00\x00IEND\xae\x42\x60\x82")):
+        raise ValueError("Incomplete first backup PNG in Download/Nyanime")
+    return hashlib.sha256(image).digest()
+
+
+def create_first_backup(stage):
+    wait_for("How it works", "Come funziona", tap=True, scroll=True)
+    wait_for("Continue", "Continua", tap=True, scroll=True)
+    before = backup_files()
+    wait_for("Create and verify PNG", "Crea e verifica il PNG", tap=True, scroll=True)
+    wait_for("Confirm and save", "Confermo e salvo", tap=True, scroll=True)
+    # Cold emulators may need both independent 180s timeouts for writing and reading the PNG.
+    wait_for("Backup verified", "Backup verificato", timeout=420)
+    created = backup_files() - before
+    if len(created) != 1:
+        raise ValueError("Expected exactly one new first backup PNG in Download/Nyanime")
+    name, = created
+    digest = backup_digest(name)
+    capture(f"{stage}-first-backup")
+    wait_for("Start Nyanime", "Entra in Nyanime", tap=True, scroll=True)
+    return name, digest
+
+
+def launch(version):
+    package = adb("shell", "dumpsys", "package", APPLICATION_ID)
+    if not re.search(rf"^\s*versionName={re.escape(version)}\s*$", package, re.MULTILINE):
+        raise ValueError(f"Expected installed Nyanime version {version}")
     adb("shell", "monkey", "-p", APPLICATION_ID, "-c", "android.intent.category.LAUNCHER", "1")
 
 
@@ -108,26 +199,42 @@ def exercise(version):
     if adb("shell", "settings", "get", "global", "airplane_mode_on").strip() != "1":
         raise RuntimeError("Offline mode unavailable")
     try:
+        previous = base_version(version)
+        old_has_gate = release_graph.version_parts(previous) >= FIRST_BACKUP
         adb("install", OLD)
-        launch()
+        launch(previous)
         for _ in range(4):
             wait_for("Continue", "Continua", tap=True)
-        wait_for("Start Nyanime", "Entra in Nyanime", tap=True)
+        if old_has_gate:
+            wait_for("Finish setup", "Completa la guida", tap=True)
+            backup, digest = create_first_backup("before")
+        else:
+            wait_for("Start Nyanime", "Entra in Nyanime", tap=True)
         wait_for("Use Flat", "Usa Flat", tap=True)
         wait_for("Home", "Library", "Libreria")
         capture("before")
         adb("shell", "am", "force-stop", APPLICATION_ID)
         adb("install", "-r", NEW)
-        launch()
-        time.sleep(2.5)
-        capture("opening")
+        launch(version)
+        # Capture several real frames. Startup cost before the launcher hands control to
+        # the app varies on the hosted emulator and the first frame can be the OS icon.
+        started = time.monotonic()
+        for index in range(1, 13):
+            time.sleep(max(0, started + index * 0.8 - time.monotonic()))
+            capture(f"opening-{index:02d}")
+        # The gate is per installation. An in-place update must remember a completed gate.
+        if not old_has_gate and release_graph.version_parts(version) >= FIRST_BACKUP:
+            create_first_backup("upgrade")
         root = wait_for(version)
         capture("offline-upgrade")
-        first_item = next(line[2:] for line in (EVIDENCE / "installed.md").read_text().splitlines() if line.startswith("- "))
+        history = (EVIDENCE / "installed.md").read_text(encoding="utf-8")
+        first_item = next(line[2:] for line in history.splitlines() if line.startswith("- "))
         if not any(first_item[:32] in (node.get("text") or "") for node in root.iter("node")):
             raise ValueError("Offline release note content did not match the reviewed history")
         wait_for("Continue", "Continua", tap=True)
         wait_for("Home", "Library", "Libreria")
+        if old_has_gate and (backup not in backup_files() or backup_digest(backup) != digest):
+            raise ValueError("The first backup PNG changed during the in-place upgrade")
         capture("after")
     except Exception:
         capture("failure")

@@ -1,0 +1,33 @@
+Beyond Code
+Copyright 2026 noire342
+https://github.com/noire342/beyond-code
+
+Software by noire342, licensed under Apache License 2.0.
+https://www.apache.org/licenses/LICENSE-2.0
+Nyanime (owouwuiwi/nyanime) is authorized to integrate, modify, build and
+redistribute this software under the same license as any other recipient.
+Attribution may be included in the application's license notices.
+
+Beyond Code artwork collection, 2026, curated by noire342.
+https://github.com/noire342/beyond-code
+The fourteen AI-assisted illustrations under android/src/main/res/drawable-nodpi
+are adaptations of historical subjects. To the extent rights are held by
+noire342, the illustrations are licensed under Creative Commons Attribution 4.0
+International (CC BY 4.0). https://creativecommons.org/licenses/by/4.0/
+The images are separated from a supplied sheet and may be color-modulated,
+scaled, and overlaid with coded patterns. The historical works themselves
+are not claimed. No trademark, endorsement or other third-party rights
+are granted. For individual encoded images produced by the software,
+noire342 additionally permits use and sharing without separate credit.
+This does not grant any rights to the data contained in those images.
+
+Third-party components in the Android assets and offline browser build
+- Android uses org.brotli:dec 0.1.2 by the Brotli Authors (MIT).
+  https://github.com/google/brotli
+  See Beyond-Code-Brotli.txt for the original terms.
+- brotli-wasm 3.0.1 by Tim Perry and contributors, Apache-2.0.
+  https://github.com/httptoolkit/brotli-wasm
+  The offline loader embeds its WASM bytes and removes network loading.
+- pako 2.1.0, Vitaly Puzrin, Andrei Tuputcyn and contributors, MIT and zlib.
+  https://github.com/nodeca/pako
+  See Beyond-Code-pako.txt alongside these notices for the original terms.

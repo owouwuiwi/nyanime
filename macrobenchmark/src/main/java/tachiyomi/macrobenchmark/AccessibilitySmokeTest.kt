@@ -83,9 +83,9 @@ class AccessibilitySmokeTest {
             capture(device, "reader-tablet-large-text")
             openReaderSettings(device)
             capture(device, "reader-settings-reading-large-text")
-            selectReaderSettingsPage(device, "General", 1)
+            selectReaderSettingsPage(device, "General|Generale", 1)
             capture(device, "reader-settings-general-large-text")
-            selectReaderSettingsPage(device, "Custom filter", 2)
+            selectReaderSettingsPage(device, "Custom filter|Filtro personalizzato", 2)
             capture(device, "reader-settings-filter-large-text")
         } finally {
             device.executeShellCommand("wm size $originalSize")
@@ -107,10 +107,17 @@ class AccessibilitySmokeTest {
             .firstOrNull { it.startsWith("Override") }?.substringAfter(":")?.trim() ?: "reset"
 
     private fun openReaderSettings(device: UiDevice) {
-        if (!device.hasObject(By.res("reader_settings_button"))) {
+        val fullScreenHint = By.res("android", "ok")
+        if (device.hasObject(By.res("android", "immersive_cling_title")) && device.hasObject(fullScreenHint)) {
+            clickFresh(device, fullScreenHint)
+            device.waitForIdle()
+        }
+        val more = By.res("reader_more_button")
+        if (!device.hasObject(more)) {
             clickFresh(device, By.res(TARGET_PACKAGE, "reader_pager"))
         }
-        clickFresh(device, By.res("reader_settings_button"))
+        clickFresh(device, more)
+        clickFresh(device, By.text(Pattern.compile("Settings|Impostazioni")))
         if (!device.waitForFresh(By.res("reader_settings_page_0"), 10_000)) {
             failJourney(device, "Reading mode settings did not open")
         }
@@ -118,7 +125,7 @@ class AccessibilitySmokeTest {
     }
 
     private fun selectReaderSettingsPage(device: UiDevice, title: String, page: Int) {
-        clickFresh(device, By.text(title))
+        clickFresh(device, By.text(Pattern.compile(title)))
         if (!device.waitForFresh(By.res("reader_settings_page_$page"), 10_000)) {
             failJourney(device, "Reader settings page did not open: $title")
         }

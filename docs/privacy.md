@@ -11,7 +11,13 @@ a un tracker collegato sono conservate sul dispositivo finché non vengono
 sincronizzate con quel servizio. Il collegamento di un account non trasferisce
 automaticamente le note o il record locale.
 
-La libreria, la cronologia, i punti di ripresa, le impostazioni, i file scaricati e i dati delle estensioni restano nell'archivio dell'app sul dispositivo. Puoi creare backup manuali o programmare copie automatiche. Il backup completo `.nyabk` può includere credenziali e token delle impostazioni selezionate. Conservalo in privato perché il file è in chiaro. I video e le pagine scaricati restano nella posizione di download. Disinstallare l'app o cancellarne i dati può eliminare le informazioni nella memoria dell'app. I file esportati separatamente seguono le regole della posizione in cui li salvi.
+La libreria, la cronologia, i punti di ripresa, le impostazioni, i file scaricati e i dati delle estensioni restano nell'archivio dell'app sul dispositivo. Puoi creare backup manuali o programmare copie automatiche.
+
+I [backup Beyond Code](beyond-code.md) sono immagini PNG che contengono i dati nei pixel. **Il PNG e il file classico `.nyabk` non sono cifrati**. Chi riceve una copia può leggerne il contenuto. Il primo backup e le copie complete includono le impostazioni private e possono contenere credenziali e token. Per escluderle nelle copie successive, personalizza il backup. La libreria e la cronologia restano dati personali.
+
+Il primo avvio richiede un backup verificato. Il percorso predefinito delle copie manuali è `Download/Nyanime`. Altre app con accesso alla cartella, incluse app di galleria o sincronizzazione, potrebbero vedere o copiare le immagini. Controlla le loro impostazioni. La codifica e la lettura avvengono sul dispositivo, senza invii a un server. Se scegli tu una cartella, valgono le regole del gestore che hai selezionato.
+
+I video e le pagine scaricati restano nella posizione di download. Disinstallare l'app o cancellarne i dati può eliminare le informazioni nella memoria dell'app. I file esportati separatamente seguono le regole della posizione in cui li salvi.
 
 ## Connessioni facoltative
 

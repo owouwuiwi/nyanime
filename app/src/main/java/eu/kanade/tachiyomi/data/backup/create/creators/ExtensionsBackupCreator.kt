@@ -10,6 +10,7 @@ import eu.kanade.tachiyomi.extension.manga.MangaExtensionManager
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.io.File
+import java.io.IOException
 
 class ExtensionsBackupCreator(
     private val context: Context,
@@ -17,10 +18,11 @@ class ExtensionsBackupCreator(
     private val mangaExtensionManager: MangaExtensionManager? = Injekt.get(),
 ) {
 
-    operator fun invoke(): List<BackupExtension> {
+    internal operator fun invoke(): List<BackupApkSource> {
         val storage = eu.kanade.tachiyomi.data.imported.ImportedApkStorage(context)
         val records = storage.records().filter { it.format == "apk" }.associateBy { it.manifest.packageName }
-        val features = ExtensionApkValidator.Kind.entries.map { it.feature }.toSet() + ExtensionPackageArchive.LAYER_FEATURE
+        val features =
+            ExtensionApkValidator.Kind.entries.map { it.feature }.toSet() + ExtensionPackageArchive.LAYER_FEATURE
         val systems = context.packageManager.getInstalledPackages(
             ExtensionPackageArchive.FLAGS,
         ).filter { info ->
@@ -40,7 +42,7 @@ class ExtensionsBackupCreator(
                 }.getOrDefault(false)
             }
             .associateBy { it.nameWithoutExtension }
-        return (records.keys + systems.keys + active.keys + legacy.keys).mapNotNull { name ->
+        return (records.keys + systems.keys + active.keys + legacy.keys).map { name ->
             val record = records[name]
             val system = systems[name]
             val preferSystem = when {
@@ -69,26 +71,33 @@ class ExtensionsBackupCreator(
                 }
             }
             if (record != null && !preferSystem) {
-                BackupExtension(
-                    name, storage.file(record).readBytes(), record.format, record.signer,
-                    record.repository, record.enabled, privatelyInstalled = true,
-                    automaticUpdates = record.automaticUpdates, storagePublisher = record.storagePublisher,
+                BackupApkSource(
+                    storage.file(record),
+                    BackupExtension(
+                        name, byteArrayOf(), record.format, record.signer,
+                        record.repository, record.enabled, privatelyInstalled = true,
+                        automaticUpdates = record.automaticUpdates, storagePublisher = record.storagePublisher,
+                    ),
                 )
             } else {
                 val private = !preferSystem && name in legacy
                 val source = if (private) {
                     requireNotNull(legacy[name])
                 } else {
-                    system?.applicationInfo?.sourceDir?.let(::File) ?: return@mapNotNull null
+                    system?.applicationInfo?.sourceDir?.let(::File)
+                        ?: throw IOException("APK dell’estensione non disponibile.")
                 }
-                BackupExtension(
-                    name,
-                    source.readBytes(),
-                    importedRepository = record?.repository.orEmpty(),
-                    rinEnabled = record?.enabled ?: true,
-                    privatelyInstalled = private,
-                    automaticUpdates = record?.automaticUpdates ?: true,
-                    storagePublisher = record?.storagePublisher.orEmpty(),
+                BackupApkSource(
+                    source,
+                    BackupExtension(
+                        name,
+                        byteArrayOf(),
+                        importedRepository = record?.repository.orEmpty(),
+                        rinEnabled = record?.enabled ?: true,
+                        privatelyInstalled = private,
+                        automaticUpdates = record?.automaticUpdates ?: true,
+                        storagePublisher = record?.storagePublisher.orEmpty(),
+                    ),
                 )
             }
         }

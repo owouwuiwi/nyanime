@@ -44,7 +44,14 @@ data class BackupOptions(
         sourceSettings
 
     companion object {
+        /** The destination and file format do not change the contents of a full backup. */
+        fun publicBackup() = complete()
+
         fun complete() = BackupOptions(privateSettings = true, extensions = true)
+
+        /** Periodic jobs have no selection. Preserve every flag in existing queued requests. */
+        internal fun forRequest(selection: BooleanArray?): BackupOptions =
+            if (selection == null) complete() else fromBooleanArray(selection)
 
         val libraryOptions = persistentListOf(
             Entry(

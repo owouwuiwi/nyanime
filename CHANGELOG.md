@@ -9,6 +9,36 @@ Le vecchie revisioni `rNNNN` restano riconosciute dal sistema OTA. Gli hash qui 
 identificano modifiche nel repository, non garantiscono che ogni commit sia stato
 distribuito come APK.
 
+## 13 dicembre 2026 — 1.0.0.0
+
+### Novità
+
+- Con Beyond Code puoi salvare il backup nei pixel di una sola immagine PNG e ripristinarlo anche senza Internet. Il primo raffigura L’albero della vita. Per le copie successive Nyanime sceglie fra 14 illustrazioni.
+- Al primo avvio della 1.0 una guida ti accompagna nella creazione di una copia obbligatoria. Puoi prima ripristinare un vecchio backup. Se ti interrompi, riprendi dal passaggio raggiunto. Dopo la verifica la guida non ricompare sulla stessa installazione.
+
+### Interfaccia
+
+- Nelle impostazioni dei backup puoi creare e ingrandire l’immagine, scegliere i dati da includere e ritrovare le copie manuali e automatiche. Le copie manuali vengono salvate in Download/Nyanime, quelle automatiche nella cartella configurata.
+- In Impostazioni → Aspetto, «Mostra sempre l’animazione di avvio» è attivo per impostazione predefinita. Disattivalo per fermare l’animazione dopo 19 visualizzazioni. Il movimento ridotto ha la precedenza.
+- I nomi delle fonti compaiono al posto delle icone finché non scegli di mostrare i loghi. Se hai già fatto una scelta, viene mantenuta.
+
+### Compatibilità
+
+- Puoi ancora importare i file .nyabk e .tachibk. Usa «Esporta .nyabk» per creare una copia leggibile dalle versioni precedenti di Nyanime.
+
+### Sicurezza
+
+- Il backup non è cifrato. Chi ottiene il file può leggerne i dati. La copia guidata e quelle automatiche includono anche le impostazioni private e possono contenere password e token di accesso. Prima di salvare, la guida ti chiede conferma e ti permette di disattivare le copie automatiche. Nyanime ti avvisa anche prima della condivisione.
+- Se il file cambia dopo l’anteprima, il ripristino si interrompe prima di applicare i dati e ti chiede di ricontrollarlo.
+
+### Distribuzione
+
+- Aggiornamento consigliato tramite patch VCDIFF dalla 0.87.0.0 e dalla versione completa 0.84.1.8. Nyanime ricostruisce e controlla il pacchetto firmato prima dell’installazione.
+
+### Limitazioni
+
+- Conserva sempre il PNG originale. Per i backup piccoli puoi provare anche una foto nitida. Quando Nyanime indica «Backup digitale» servono i pixel originali. Screenshot, ritagli e compressione delle chat possono rendere il file inutilizzabile.
+
 ## 12 dicembre 2026 — 0.87.0.0
 
 ### Novità

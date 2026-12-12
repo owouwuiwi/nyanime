@@ -36,6 +36,7 @@ import androidx.interpolator.view.animation.LinearOutSlowInInterpolator
 import androidx.lifecycle.lifecycleScope
 import eu.kanade.domain.source.anime.interactor.GetAnimeIncognitoState
 import eu.kanade.domain.source.manga.interactor.GetMangaIncognitoState
+import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.navigation.Navigator
 import eu.kanade.presentation.privacy.baseActivity
 import eu.kanade.presentation.util.AssistContentScreen
@@ -101,6 +102,10 @@ class MainActivity : BaseActivity() {
 
     private var navigator: Navigator? = null
     private var launchIntentHandled = false
+    private var pendingBackup by mutableStateOf<String?>(null)
+
+    private fun Intent.backupToPreview(): String? = dataString?.takeIf { isBackupViewIntent() }
+
     private val intentNavigator by lazy {
         MainIntentNavigator(applicationContext, lifecycleScope, onReady = { ready = true })
     }
@@ -135,6 +140,7 @@ class MainActivity : BaseActivity() {
         if (!launchIntentHandled) {
             @Suppress("DEPRECATION")
             savedInstanceState?.getParcelable<Intent>("nyanime_pending_launch_intent")?.let(::setIntent)
+            pendingBackup = intent.backupToPreview()
         }
 
         // Prevent splash screen showing up on configuration changes
@@ -168,7 +174,8 @@ class MainActivity : BaseActivity() {
             !intent.hasExtra("notificationId") &&
             intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0 &&
             ValueAnimator.areAnimatorsEnabled() &&
-            !Injekt.get<PlayerPreferences>().reduceMotion().get()
+            !Injekt.get<PlayerPreferences>().reduceMotion().get() &&
+            Injekt.get<UiPreferences>().shouldShowStartupIntro()
         mainCreated = true
         setComposeContent {
             var migrationResult by remember { mutableStateOf<Boolean?>(null) }
@@ -181,7 +188,17 @@ class MainActivity : BaseActivity() {
                     LoadingScreen()
                     return@StartupIntroHost
                 }
-                InitialAppSetupGate(onReady = { ready = true }) {
+                InitialAppSetupGate(
+                    onReady = { ready = true },
+                    pendingBackup = pendingBackup,
+                    onBackupOpened = { uri ->
+                        // Only the explicit preview consumes its intent. Other deep links wait for verification.
+                        if (pendingBackup == uri && intent.dataString == uri) {
+                            launchIntentHandled = true
+                            pendingBackup = null
+                        }
+                    },
+                ) {
                     MainNavigation(
                         preferences = preferences,
                         mangaIndexing = downloadCache.isInitializing,
@@ -290,7 +307,10 @@ class MainActivity : BaseActivity() {
     override fun onNewIntent(intent: Intent) {
         showIntro = false
         setIntent(intent)
-        if (navigator == null) launchIntentHandled = false
+        if (navigator == null) {
+            launchIntentHandled = false
+            pendingBackup = intent.backupToPreview()
+        }
         super.onNewIntent(intent)
     }
 

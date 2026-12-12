@@ -404,6 +404,7 @@ val nyanimePreviewArtwork by tasks.registering(Jar::class) {
 
 dependencies {
     implementation(projects.core.attention)
+    implementation(projects.core.beyondCode)
     implementation(projects.core.syncplay)
     implementation(libs.androidx.webkit)
     implementation(androidx.camera.view)

@@ -1,5 +1,11 @@
 package eu.kanade.tachiyomi.data.backup
 
+import android.content.Context
+import android.content.SharedPreferences
+import eu.kanade.tachiyomi.data.backup.create.BackupOptions
+import eu.kanade.tachiyomi.data.backup.create.creators.PreferenceBackupCreator
+import eu.kanade.tachiyomi.data.backup.models.BackupPreference
+import eu.kanade.tachiyomi.data.backup.models.StringPreferenceValue
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -7,10 +13,94 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.PreferenceStore
+import tachiyomi.domain.source.anime.service.AnimeSourceManager
+import tachiyomi.domain.source.manga.service.MangaSourceManager
+import java.io.File
 
 class BackupPreferencePolicyTest {
+    @Test fun nonstandardSourceCredentialsRequirePrivateExportAndAreReportedOnImport() {
+        val creator = PreferenceBackupCreator(null, null, mockk<PreferenceStore>())
+        val values = mapOf(
+            "source.password" to "sample",
+            "access_token" to "sample",
+            "clientSecret" to "sample",
+            "HTTPAuthorization" to "sample",
+            "providerAPIKey_1" to "sample",
+            "XAPIKey" to "sample",
+            "cookieJar" to setOf("sample"),
+            "sessionId" to 123L,
+            "refreshToken" to "sample",
+            "user_name" to "sample",
+            "cf_clearance" to "sample",
+            Preference.privateKey("other") to true,
+        )
+        for (entry in values) {
+            val one = mapOf(entry.key to entry.value)
+            val public = creator.createSourceGroup("source_1", one, includePrivatePreferences = false)
+            assertTrue(public.prefs.isEmpty(), entry.key)
+            val complete = creator.createSourceGroup("source_1", one, includePrivatePreferences = true)
+            assertEquals(entry.key, complete.prefs.single().key)
+            assertTrue(BackupPreferencePolicy.containsPrivateSettings(emptyList(), listOf(complete)), entry.key)
+        }
+    }
+
+    @Test fun ordinarySourcePreferencesArePreservedWithoutPrivateConsent() {
+        val creator = PreferenceBackupCreator(null, null, mockk<PreferenceStore>())
+        val values = mapOf(
+            "author" to "sample",
+            "tokenizer" to "words",
+            "keyboard" to "dark",
+            "apiVersion" to 2,
+            "showPassword" to false,
+            "allowCookies" to true,
+            "cookie_policy" to "strict",
+            "sessionTimeout" to 30,
+            "quality" to "high",
+        )
+        val public = creator.createSourceGroup("source_1", values, includePrivatePreferences = false)
+        val complete = creator.createSourceGroup("source_1", values, includePrivatePreferences = true)
+        assertEquals(values.keys.toList(), public.prefs.map { it.key })
+        assertEquals(complete, public)
+        assertFalse(BackupPreferencePolicy.containsPrivateSettings(emptyList(), listOf(public)))
+    }
+
+    @Test fun completeBackupIncludesPrivateSettingsOfUnloadedSourcesOnce(@TempDir dataDir: File) {
+        val directory = File(dataDir, "shared_prefs").apply { mkdirs() }
+        for (name in listOf("source_-42.xml", "source_-42.xml.bak", "other.xml", "source_unknown.xml")) {
+            File(directory, name).createNewFile()
+        }
+        val anime = mockk<AnimeSourceManager>()
+        val manga = mockk<MangaSourceManager>()
+        val context = mockk<Context>()
+        val preferences = mockk<SharedPreferences>()
+        every { anime.getAll() } returns emptyList()
+        every { manga.getCatalogueSources() } returns emptyList()
+        every { context.dataDir } returns dataDir
+        every { context.getSharedPreferences("source_-42", Context.MODE_PRIVATE) } returns preferences
+        every { preferences.all } returns mutableMapOf("password" to "sample")
+        val creator = PreferenceBackupCreator(anime, manga, mockk<PreferenceStore>(), context)
+        val source = creator.createSource(BackupOptions.complete().privateSettings).single()
+        assertEquals("source_-42", source.sourceKey)
+        assertEquals(BackupPreference("password", StringPreferenceValue("sample")), source.prefs.single())
+        verify(exactly = 1) { context.getSharedPreferences(any(), any()) }
+    }
+
+    @Test fun completeAppBackupIncludesCredentialsAndExplicitOptOutExcludesThem() {
+        val store = mockk<PreferenceStore>()
+        val secret = Preference.privateKey("track_token_1")
+        every { store.getAll() } returns mapOf("pref_theme" to "Dark", secret to "sample")
+        val creator = PreferenceBackupCreator(null, null, store)
+        val public = creator.createApp(includePrivatePreferences = false)
+        assertEquals(listOf(BackupPreference("pref_theme", StringPreferenceValue("Dark"))), public)
+        assertFalse(BackupPreferencePolicy.containsPrivateSettings(public, emptyList()))
+        val complete = creator.createApp(includePrivatePreferences = BackupOptions.complete().privateSettings)
+        assertTrue(BackupPreferencePolicy.containsPrivateSettings(complete, emptyList()))
+        assertEquals(StringPreferenceValue("sample"), complete.single { it.key == secret }.value)
+    }
+
     @Test fun automaticTrustCannotReturnThroughAnOlderBackup() {
         assertTrue(BackupPreferencePolicy.isRetired("automatically_trust_extensions"))
         assertFalse(BackupPreferencePolicy.isPortable("automatically_trust_extensions"))

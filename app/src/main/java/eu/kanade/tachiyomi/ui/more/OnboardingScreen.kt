@@ -10,11 +10,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
-import eu.kanade.presentation.navigation.StateScreenModel
-import eu.kanade.presentation.navigation.rememberScreenModel
-import eu.kanade.presentation.navigation.screenModelScope
-import eu.kanade.presentation.navigation.LocalNavigator
-import eu.kanade.presentation.navigation.currentOrThrow
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.ui.ThemeController
 import eu.kanade.domain.ui.ThemeSettingsRepository
@@ -22,6 +17,11 @@ import eu.kanade.domain.ui.model.ThemeMode
 import eu.kanade.presentation.more.onboarding.OnboardingScreen
 import eu.kanade.presentation.more.settings.screen.SettingsDataScreen
 import eu.kanade.presentation.more.settings.screen.data.BackupBrowserScreen
+import eu.kanade.presentation.navigation.LocalNavigator
+import eu.kanade.presentation.navigation.StateScreenModel
+import eu.kanade.presentation.navigation.currentOrThrow
+import eu.kanade.presentation.navigation.rememberScreenModel
+import eu.kanade.presentation.navigation.screenModelScope
 import eu.kanade.presentation.theme.LocalDarkTheme
 import eu.kanade.presentation.util.Screen
 import eu.kanade.tachiyomi.data.backup.restore.BackupRestoreJob
@@ -103,7 +103,7 @@ class OnboardingScreen(private val initialSetup: Boolean = false) : Screen() {
             },
             onTheme = model::theme,
             onChannel = model::channel,
-            onRestoreBackup = { navigator.push(BackupBrowserScreen(restoreExtensionsByDefault = true)) },
+            onRestoreBackup = { navigator.push(BackupBrowserScreen()) },
         )
     }
 }

@@ -20,6 +20,43 @@ import tachiyomi.core.common.preference.PreferenceStore
 
 class NyanimeThemeMigrationTest {
     @Test
+    fun theNineteenthIntroIsShownAndTheTwentiethRespectsTheSwitch() {
+        val store = store()
+        val settings = UiPreferences(store)
+        assertTrue(settings.alwaysShowStartupIntro().get())
+        repeat(18) {
+            assertTrue(settings.shouldShowStartupIntro())
+            settings.recordStartupIntro()
+        }
+        settings.alwaysShowStartupIntro().set(false)
+        val recreated = UiPreferences(store)
+        assertTrue(recreated.shouldShowStartupIntro())
+        recreated.recordStartupIntro()
+        assertFalse(recreated.shouldShowStartupIntro())
+        recreated.alwaysShowStartupIntro().set(true)
+        assertTrue(settings.shouldShowStartupIntro())
+        settings.recordStartupIntro()
+        recreated.alwaysShowStartupIntro().set(false)
+        assertFalse(settings.shouldShowStartupIntro())
+    }
+
+    @Test
+    fun sourceLogosDefaultToOffAndKeepExplicitChoicesAfterUpgrade() {
+        val initial = UiPreferences(store()).sourceHomeLogo()
+        assertFalse(initial.get())
+        assertFalse(initial.isSet())
+
+        for (enabled in listOf(true, false)) {
+            val store = store()
+            store.getBoolean("source_home_logo_v2", true).set(enabled)
+            val upgraded = UiPreferences(store)
+            upgraded.installNyanimeThemeOnce()
+            assertTrue(upgraded.sourceHomeLogo().isSet())
+            assertEquals(enabled, upgraded.sourceHomeLogo().get())
+        }
+    }
+
+    @Test
     fun animeTailDetailsAreTheDefaultAndTheLegacyChoiceSurvivesAnUpgrade() {
         val store = store()
         val initial = UiPreferences(store)
@@ -109,7 +146,12 @@ class NyanimeThemeMigrationTest {
     private fun store(): PreferenceStore {
         val objects = mutableMapOf<String, InMemoryPreference<Any>>()
         val booleans = mutableMapOf<String, InMemoryPreference<Boolean>>()
+        val numbers = mutableMapOf<String, InMemoryPreference<Int>>()
         return mockk {
+            every { getInt(any(), any()) } answers {
+                val key = firstArg<String>()
+                numbers.getOrPut(key) { InMemoryPreference(key, null, secondArg()) }
+            }
             every { getObject<Any>(any(), any(), any(), any()) } answers {
                 val key = firstArg<String>()
                 objects.getOrPut(key) { InMemoryPreference(key, null, secondArg()) }

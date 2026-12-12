@@ -87,12 +87,11 @@ class NotificationReceiver : BroadcastReceiver() {
                     intent.getStringExtra(EXTRA_URI)!!.toUri(),
                 )
             // Share backup file
-            ACTION_SHARE_BACKUP ->
-                shareFile(
-                    context,
-                    intent.getParcelableExtraCompat(EXTRA_URI)!!,
-                    "application/x-protobuf+gzip",
-                )
+            ACTION_SHARE_BACKUP -> {
+                val uri = intent.getParcelableExtraCompat<Uri>(EXTRA_URI) ?: return
+                val type = if (intent.type == "image/png") "image/png" else "application/x-protobuf+gzip"
+                shareFile(context, uri, type)
+            }
             ACTION_CANCEL_RESTORE -> cancelRestore(context)
             // Cancel library update and dismiss notification
             ACTION_CANCEL_LIBRARY_UPDATE -> cancelLibraryUpdate(context)
@@ -948,9 +947,10 @@ class NotificationReceiver : BroadcastReceiver() {
          * @param uri uri of backup file
          * @return [PendingIntent]
          */
-        internal fun shareBackupPendingBroadcast(context: Context, uri: Uri): PendingIntent {
+        internal fun shareBackupPendingBroadcast(context: Context, uri: Uri, mimeType: String): PendingIntent {
             val intent = Intent(context, NotificationReceiver::class.java).apply {
                 action = ACTION_SHARE_BACKUP
+                type = mimeType
                 putExtra(EXTRA_URI, uri)
             }
             return PendingIntent.getBroadcast(

@@ -8,11 +8,14 @@ import eu.kanade.domain.ui.model.TabletUiMode
 import eu.kanade.domain.ui.model.ThemeMode
 import eu.kanade.tachiyomi.util.system.DeviceUtil
 import eu.kanade.tachiyomi.util.system.isDynamicColorAvailable
+import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.PreferenceStore
 import tachiyomi.core.common.preference.getEnum
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
+
+private const val STARTUP_INTRO_LIMIT = 19
 
 class UiPreferences(
     private val preferenceStore: PreferenceStore,
@@ -27,8 +30,21 @@ class UiPreferences(
 
     fun themeDarkAmoled() = preferenceStore.getBoolean("pref_theme_dark_amoled_key", false)
 
-    // The previous setting controlled the app wordmark. Start the new category and source logos enabled once.
-    fun sourceHomeLogo() = preferenceStore.getBoolean("source_home_logo_v2", true)
+    fun sourceHomeLogo() = preferenceStore.getBoolean("source_home_logo_v2", false)
+
+    fun alwaysShowStartupIntro() = preferenceStore.getBoolean("nyanime_startup_intro_always", true)
+
+    // Only the user's choice follows a backup. Views belong to this installation.
+    private fun startupIntroViews() = preferenceStore.getInt(Preference.appStateKey("nyanime_startup_intro_views"))
+
+    fun shouldShowStartupIntro(): Boolean =
+        alwaysShowStartupIntro().get() || startupIntroViews().get() < STARTUP_INTRO_LIMIT
+
+    fun recordStartupIntro() {
+        val views = startupIntroViews()
+        val count = views.get().coerceAtLeast(0)
+        if (count < STARTUP_INTRO_LIMIT) views.set(count + 1)
+    }
 
     fun classicHomeLayout() = preferenceStore.getBoolean("nyanime_classic_home_layout", false)
 

@@ -66,7 +66,12 @@ import uy.kohesive.injekt.api.get
 
 /** Complete first-launch explanations before the navigator consumes the launch intent. */
 @Composable
-fun InitialAppSetupGate(onReady: () -> Unit, content: @Composable () -> Unit) {
+fun InitialAppSetupGate(
+    onReady: () -> Unit,
+    pendingBackup: String?,
+    onBackupOpened: (String) -> Unit,
+    content: @Composable () -> Unit,
+) {
     val base = remember { Injekt.get<eu.kanade.domain.base.BasePreferences>() }
     val complete by base.shownOnboardingFlow().collectAsState()
     if (!complete) {
@@ -79,7 +84,7 @@ fun InitialAppSetupGate(onReady: () -> Unit, content: @Composable () -> Unit) {
     InitialThemeChoiceGate(onReady) {
         InitialUpdateChoiceGate(onReady) {
             InitialAddonIntroductionGate(onReady) {
-                content()
+                InitialBackupGate(onReady, pendingBackup, onBackupOpened, content)
             }
         }
     }

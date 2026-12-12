@@ -83,7 +83,6 @@ fun ModernAppearancePreview() {
                     SwitchPreferenceWidget(
                         title = stringResource(AYMR.strings.nyanime_source_logo_title),
                         subtitle = stringResource(AYMR.strings.nyanime_source_logo_description),
-                        checked = true,
                         onCheckedChanged = {},
                     )
                 }

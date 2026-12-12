@@ -16,8 +16,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
-import eu.kanade.presentation.navigation.LocalNavigator
-import eu.kanade.presentation.navigation.currentOrThrow
 import eu.kanade.domain.ui.NyanimeIdentity
 import eu.kanade.domain.ui.ThemeController
 import eu.kanade.domain.ui.ThemeSettingsRepository
@@ -28,6 +26,8 @@ import eu.kanade.presentation.more.settings.Preference
 import eu.kanade.presentation.more.settings.screen.appearance.AppLanguageScreen
 import eu.kanade.presentation.more.settings.widget.SwitchPreferenceWidget
 import eu.kanade.presentation.motion.modernMotionEnabled
+import eu.kanade.presentation.navigation.LocalNavigator
+import eu.kanade.presentation.navigation.currentOrThrow
 import eu.kanade.presentation.theme.LocalDarkTheme
 import eu.kanade.presentation.theme.ThemeModeCards
 import eu.kanade.tachiyomi.R
@@ -115,6 +115,11 @@ object SettingsAppearanceScreen : SearchableSettings {
                     preference = uiPreferences.liquidGlass(),
                     title = androidStringResource(R.string.liquid_glass_style),
                     subtitle = androidStringResource(R.string.liquid_glass_style_description),
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = uiPreferences.alwaysShowStartupIntro(),
+                    title = androidStringResource(R.string.startup_intro_always),
+                    subtitle = androidStringResource(R.string.startup_intro_always_description),
                 ),
                 Preference.PreferenceItem.SwitchPreference(
                     preference = uiPreferences.sourceHomeLogo(),

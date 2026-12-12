@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="quick_backup_title">Create backup</string>
-    <string name="quick_backup_subtitle">Everything in Download/Nyanime, in one tap</string>
-    <string name="quick_backup_warning">Includes passwords and tokens. The file is not encrypted.</string>
+    <string name="quick_backup_subtitle">Complete backup in Download/Nyanime</string>
+    <string name="quick_backup_warning">Private settings are included. Anyone with the unencrypted file can read any passwords and access tokens it contains. Keep it private.</string>
     <string name="quick_backup_preparing">Preparing your backup…</string>
     <string name="quick_backup_saving">Saving to Download/Nyanime…</string>
     <string name="quick_backup_verifying">Checking the backup…</string>
@@ -29,8 +29,8 @@
     <string name="quick_backup_checking">Checking backup contents…</string>
     <string name="quick_backup_contents">%1$d anime · %2$d manga · %3$d episodes · %4$d chapters · %5$d extensions</string>
     <string name="quick_backup_downloads_excluded">Downloaded videos and chapters are not included.</string>
-    <string name="quick_backup_extensions_note">Select “Extensions” below to restore them. Android confirms system installs. Review any pending approvals in My extensions.</string>
-    <string name="quick_backup_settings_contents">%1$d settings · Login details: %2$s</string>
-    <string name="quick_backup_yes">included</string>
-    <string name="quick_backup_no">not included</string>
+    <string name="quick_backup_extensions_note">To install packages from this backup, select “Extensions” below and confirm the installation. Review any pending approvals in My extensions.</string>
+    <string name="quick_backup_settings_contents">%1$d settings · %2$s</string>
+    <string name="quick_backup_yes">Sensitive settings detected</string>
+    <string name="quick_backup_no">No sensitive settings detected</string>
 </resources>

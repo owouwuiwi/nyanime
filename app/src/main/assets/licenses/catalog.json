@@ -1,5 +1,31 @@
 [
   {
+    "name": "Beyond Code · noire342",
+    "website": "https://github.com/noire342/beyond-code",
+    "licenseName": "Apache-2.0 · CC BY 4.0 (artwork)",
+    "asset": "licenses/Beyond-Code-Apache-2.0.txt",
+    "notice": "licenses/Beyond-Code-NOTICE.txt"
+  },
+  {
+    "name": "Brotli Decoder",
+    "website": "https://github.com/google/brotli",
+    "licenseName": "MIT",
+    "asset": "licenses/Beyond-Code-Brotli.txt"
+  },
+  {
+    "name": "Brotli WASM · Beyond Code",
+    "website": "https://github.com/httptoolkit/brotli-wasm",
+    "licenseName": "Apache-2.0",
+    "asset": "licenses/Beyond-Code-Apache-2.0.txt",
+    "notice": "licenses/Beyond-Code-NOTICE.txt"
+  },
+  {
+    "name": "pako · Beyond Code",
+    "website": "https://github.com/nodeca/pako",
+    "licenseName": "MIT · Zlib",
+    "asset": "licenses/Beyond-Code-pako.txt"
+  },
+  {
     "name": "DM Sans",
     "website": "https://github.com/googlefonts/dm-fonts",
     "licenseName": "OFL-1.1",

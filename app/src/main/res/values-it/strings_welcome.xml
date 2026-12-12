@@ -15,10 +15,10 @@
     <string name="welcome_updates_title">Scegli gli aggiornamenti</string>
     <string name="welcome_updates_description">Le versioni consigliate sono la scelta più semplice. Le anteprime includono anche funzioni da provare in anticipo.</string>
     <string name="welcome_restore_title">Inizia da zero o riprendi da dove eri</string>
-    <string name="welcome_restore_description">Hai già usato Nyanime? Ritrova libreria, progressi e impostazioni. Altrimenti, premi Entra in Nyanime.</string>
+    <string name="welcome_restore_description">Hai già usato Nyanime? Recupera libreria, progressi e impostazioni prima di creare il primo Beyond Code.</string>
     <string name="welcome_back">Indietro</string>
     <string name="welcome_step_count">%1$d di %2$d</string>
-    <string name="welcome_start">Entra in Nyanime</string>
+    <string name="welcome_start">Completa la guida</string>
     <string name="welcome_continue">Continua</string>
     <string name="welcome_saving">Salvataggio…</string>
     <string name="welcome_save_error">Non è stato possibile salvare la scelta. Riprova.</string>
@@ -45,7 +45,7 @@
     <string name="welcome_permissions_later">Nessun permesso è obbligatorio per completare la guida. Puoi gestirli anche dopo nelle impostazioni di Android.</string>
     <string name="welcome_permission_error">Non è stato possibile aprire questa impostazione. Puoi attivarla dopo dalle impostazioni dell’app in Android.</string>
     <string name="welcome_restore_file">Ripristina un file backup</string>
-    <string name="welcome_restore_file_description">Trova un backup sul telefono oppure scegli un file .nyabk o .tachibk. Controlla il contenuto prima di ripristinarlo.</string>
+    <string name="welcome_restore_file_description">Scegli un PNG originale Beyond Code, un file .nyabk o .tachibk e controllane il contenuto prima del ripristino.</string>
     <string name="welcome_restore_later">Puoi ripristinare un backup anche dopo dalle Impostazioni.</string>
     <string name="welcome_restore_excludes">Video e pagine manga scaricati non sono inclusi nei backup. Nessun dato viene modificato prima della tua conferma.</string>
     <string name="welcome_restore_running">Ripristino del backup…</string>

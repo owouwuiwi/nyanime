@@ -7,6 +7,24 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class CiArtifactStorageTest(unittest.TestCase):
+    def test_every_main_patch_requires_the_exact_draft_to_pass_the_emulator(self):
+        release = (ROOT / '.github/workflows/build_push.yml').read_text()
+        replay = (ROOT / '.github/workflows/app_performance.yml').read_text()
+        stage = release.split('id: stage', 1)[1].split('- name:', 1)[0]
+        self.assertIn(r'"test_upgrade=\(.delivery == "patches")"', stage)
+        self.assertNotIn('.channel == "preview"', stage)
+        self.assertIn('staged_channel: ${{ needs.preview.outputs.channel }}', release)
+        publish = release.split('\n  publish:', 1)[1]
+        self.assertIn("needs.preview.outputs.test_upgrade == 'true' && needs.upgrade.result == 'success'", publish)
+        self.assertIn("needs.upgrade.outputs.verified_bundle != ''", publish)
+        self.assertIn("needs.upgrade.outputs.verified_bundle == needs.preview.outputs.bundle_sha256", publish)
+        self.assertIn("needs.preview.outputs.test_upgrade == 'false' && needs.upgrade.result == 'skipped'", publish)
+        self.assertIn('"$source" == "$GITHUB_SHA" && "$run" == "$GITHUB_RUN_ID"', replay)
+        self.assertIn('steps.upload.outputs.artifact-id', replay)
+        self.assertIn('actions/artifacts/$ARTIFACT_ID/zip', replay)
+        self.assertIn('verified-inputs.zip" | sha256sum --check', replay)
+        self.assertLess(replay.index('scripts.test_preview_upgrade exercise'), replay.index('id: verified'))
+
     def test_builds_restore_reviewed_reader_engines_before_compiling(self):
         for filename, compile_step in (('build_push.yml', 'Compile preview sources'),
                                        ('build_pull_request.yml', 'Build app')):
