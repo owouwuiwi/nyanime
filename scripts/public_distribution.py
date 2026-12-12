@@ -27,7 +27,7 @@ ROOT_DOCUMENTS = {'README.md', 'CHANGELOG.md', 'LICENSE', 'NOTICE', 'CONTRIBUTIN
 SOURCE_ROOTS = {'addon-api', 'app', 'artwork', 'buildSrc', 'core', 'core-metadata',
                 'data', 'distribution', 'domain', 'feature', 'gradle', 'i18n', 'i18n-aniyomi',
                 'macrobenchmark', 'news-api', 'presentation-core', 'presentation-design', 'presentation-player',
-                'presentation-widget',
+                'presentation-main', 'presentation-widget',
                 'scripts', 'source-api', 'source-local', 'tools', 'tv-api', 'vendor'}
 SOURCE_FILES = {'.editorconfig', '.gitattributes', '.gitignore', 'CODE_OF_CONDUCT.md',
                 '.gitmodules',
