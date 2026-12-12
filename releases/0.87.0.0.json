@@ -2,7 +2,7 @@
   "schema": 4,
   "versionName": "0.87.0.0",
   "versionCode": 378,
-  "channel": "preview",
+  "channel": "recommended",
   "applicationId": "it.owouwuiwi.nyanime",
   "assetPrefix": "Nyanime-Production",
   "certificateSha256": "7DD368792C4D94D1186CC4B0E2AD6C2F34FCE5DD37F19C6A1BAB45106FFC136B",
