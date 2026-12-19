@@ -9,6 +9,13 @@ Le vecchie revisioni `rNNNN` restano riconosciute dal sistema OTA. Gli hash qui 
 identificano modifiche nel repository, non garantiscono che ogni commit sia stato
 distribuito come APK.
 
+## 19 dicembre 2026 — 0.87.1.2
+
+### Correzioni
+
+- Se Android non riesce ad avviare il download di un aggiornamento, Nyanime esce dallo stato «Download in attesa» e mostra «Riprova il download».
+- Nel ripristino dei backup, le fonti anime e manga mancanti con un nome numerico vengono mostrate con il nome salvato nel backup.
+
 ## 19 dicembre 2026 — 0.87.1.1
 
 ### Correzioni

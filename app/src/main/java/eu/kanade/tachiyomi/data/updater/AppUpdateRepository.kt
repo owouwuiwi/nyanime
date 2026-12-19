@@ -5,6 +5,8 @@ import androidx.work.WorkInfo
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -14,7 +16,10 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.guava.await
 import kotlinx.coroutines.launch
+import logcat.LogPriority
+import tachiyomi.core.common.util.system.logcat
 import java.util.UUID
 
 internal data class AppUpdateDownloadState(
@@ -31,7 +36,10 @@ internal data class AppUpdateSnapshot(
     val starting: PendingUpdateDownload? = null,
 ) {
     fun forRelease(url: String): AppUpdateDownloadState {
-        if (starting?.url == url) return AppUpdateDownloadState(phase = UpdateScreenPhase.QUEUED)
+        if (starting?.url == url) {
+            val phase = if (starting.enqueueFailed) UpdateScreenPhase.FAILED else UpdateScreenPhase.QUEUED
+            return AppUpdateDownloadState(phase = phase)
+        }
         return downloads.lastOrNull { AppUpdateDownloadJob.updateTag(url) in it.work!!.tags }
             ?: AppUpdateDownloadState()
     }
@@ -40,8 +48,21 @@ internal data class AppUpdateSnapshot(
         get() = if (starting != null) null else downloads.lastOrNull { it.phase.busy } ?: downloads.lastOrNull()
 }
 
-internal data class PendingUpdateDownload(val id: UUID, val url: String)
+internal data class PendingUpdateDownload(val id: UUID, val url: String, val enqueueFailed: Boolean = false)
 internal data class UpdateValidationBatch(val revision: Int, val ready: Map<UUID, ReadyAppUpdate?>)
+
+internal suspend fun MutableStateFlow<PendingUpdateDownload?>.trackEnqueue(
+    request: PendingUpdateDownload,
+    awaitEnqueue: suspend () -> Unit,
+) {
+    try {
+        awaitEnqueue()
+    } catch (e: Exception) {
+        currentCoroutineContext().ensureActive()
+        logcat(LogPriority.WARN, e) { "Unable to enqueue app update" }
+        update { current -> if (current?.id == request.id) request.copy(enqueueFailed = true) else current }
+    }
+}
 
 /**
  * Validation keys exclude progress. All surfaces share one IO validation per completed operation;
@@ -111,13 +132,17 @@ internal class AppUpdateRepository private constructor(private val context: Cont
             validation.value.ready.values.any { it == update }
 
     @Synchronized
-    fun start(url: String, title: String) {
+    fun start(url: String, title: String? = null) {
         val pending = starting.value
-        if (pending != null && works.value.none { it.id == pending.id }) return
+        if (pending != null && !pending.enqueueFailed && works.value.none { it.id == pending.id }) return
         if (state.value.forRelease(url).phase.busy) return
-        starting.value = PendingUpdateDownload(AppUpdateDownloadJob.start(context, url, title), url)
+        val download = AppUpdateDownloadJob.start(context, url, title)
+        val request = PendingUpdateDownload(download.id, url)
+        starting.value = request
+        scope.launch { starting.trackEnqueue(request) { download.operation.result.await() } }
     }
 
+    @Synchronized
     fun stop() {
         starting.value = null
         AppUpdateDownloadJob.stop(context)

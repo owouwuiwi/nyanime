@@ -10,6 +10,7 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.ForegroundInfo
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.Operation
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import eu.kanade.tachiyomi.data.notification.Notifications
@@ -35,11 +36,14 @@ import uy.kohesive.injekt.injectLazy
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import java.util.UUID
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.cancellation.CancellationException
 
 class AppUpdateDownloadJob(private val context: Context, workerParams: WorkerParameters) :
     CoroutineWorker(context, workerParams) {
+
+    internal data class EnqueuedDownload(val id: UUID, val operation: Operation)
 
     private val notifier = AppUpdateNotifier(context)
     private val network: NetworkHelper by injectLazy()
@@ -215,7 +219,7 @@ class AppUpdateDownloadJob(private val context: Context, workerParams: WorkerPar
         const val STAGE = "STAGE"
         const val OUTPUT_APK_PATH = "APK_PATH"
 
-        fun start(context: Context, url: String, title: String? = null): java.util.UUID {
+        internal fun start(context: Context, url: String, title: String?): EnqueuedDownload {
             val constraints = Constraints(
                 requiredNetworkType = NetworkType.CONNECTED,
             )
@@ -233,8 +237,8 @@ class AppUpdateDownloadJob(private val context: Context, workerParams: WorkerPar
                 )
                 .build()
 
-            context.workManager.enqueueUniqueWork(TAG, ExistingWorkPolicy.REPLACE, request)
-            return request.id
+            val operation = context.workManager.enqueueUniqueWork(TAG, ExistingWorkPolicy.REPLACE, request)
+            return EnqueuedDownload(request.id, operation)
         }
 
         fun observe(context: Context) = context.workManager.getWorkInfosForUniqueWorkFlow(TAG)

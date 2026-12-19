@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.data.backup
 
 import android.content.Context
 import android.net.Uri
+import eu.kanade.tachiyomi.data.backup.models.Backup
 import eu.kanade.tachiyomi.data.track.TrackerManager
 import kotlinx.serialization.json.jsonObject
 import tachiyomi.core.common.preference.Preference
@@ -23,34 +24,30 @@ class BackupFileValidator(
      *
      * @return List of missing sources or missing trackers.
      */
-    fun validate(uri: Uri): Results {
-        val backup = BackupDecoder(context).decode(uri)
+    fun validate(uri: Uri): Results = validate(BackupDecoder(context).decode(uri))
 
+    internal fun validate(backup: Backup): Results {
         val sources = backup.backupSources.associate { it.sourceId to it.name }
         val animesources = backup.backupAnimeSources.associate { it.sourceId to it.name }
         val missingSources =
             sources
                 .filter { mangaSourceManager.get(it.key) == null }
-                .values
-                .map {
-                    val id = it.toLongOrNull()
-                    if (id == null) {
-                        it
-                    } else {
+                .map { (id, name) ->
+                    if (name == id.toString() || name.isBlank()) {
                         mangaSourceManager.getOrStub(id).toString()
+                    } else {
+                        name
                     }
                 }
                 .distinct()
                 .sorted() +
                 animesources
                     .filter { animeSourceManager.get(it.key) == null }
-                    .values
-                    .map {
-                        val id = it.toLongOrNull()
-                        if (id == null) {
-                            it
-                        } else {
+                    .map { (id, name) ->
+                        if (name == id.toString() || name.isBlank()) {
                             animeSourceManager.getOrStub(id).toString()
+                        } else {
+                            name
                         }
                     }
                     .distinct()
