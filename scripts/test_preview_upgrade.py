@@ -45,7 +45,7 @@ def base_version(version):
     checkpoint = checkpoint_plan(version)
     path = checkpoint if checkpoint.is_file() else Path(f"distribution/deltas/v{version}.json")
     plan = json.loads(path.read_text(encoding="utf-8"))
-    return plan["version"]
+    return plan.get("testVersion", plan["version"])
 
 
 def checked_version(metadata):
@@ -170,6 +170,15 @@ def wait_for(*labels, tap=False, timeout=55, scroll=False):
     raise TimeoutError(f"Screen did not contain {labels}")
 
 
+def wait_for_home():
+    home_labels = ("Home", "Library", "Libreria")
+    style_labels = ("Use Flat", "Usa Flat")
+    root = wait_for(*home_labels, *style_labels, scroll=True)
+    if any(node.get("text") in style_labels for node in root.iter("node")):
+        wait_for(*style_labels, tap=True, scroll=True)
+        wait_for(*home_labels)
+
+
 def backup_files():
     names = adb("shell", f"if [ -d {DOWNLOADS} ]; then ls -1 {DOWNLOADS}; fi")
     return {name for name in names.splitlines() if re.fullmatch(r"Nyanime_[0-9_-]+\.png", name)}
@@ -230,8 +239,7 @@ def exercise(version):
             backup, digest = create_first_backup("before")
         else:
             wait_for("Start Nyanime", "Entra in Nyanime", tap=True)
-        wait_for("Use Flat", "Usa Flat", tap=True)
-        wait_for("Home", "Library", "Libreria")
+        wait_for_home()
         capture("before")
         adb("shell", "am", "force-stop", APPLICATION_ID)
         adb("install", "-r", NEW)
@@ -252,7 +260,7 @@ def exercise(version):
         if not any(first_item[:32] in (node.get("text") or "") for node in root.iter("node")):
             raise ValueError("Offline release note content did not match the reviewed history")
         wait_for("Continue", "Continua", tap=True)
-        wait_for("Home", "Library", "Libreria")
+        wait_for_home()
         if old_has_gate and (backup not in backup_files() or backup_digest(backup) != digest):
             raise ValueError("The first backup PNG changed during the in-place upgrade")
         capture("after")

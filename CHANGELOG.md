@@ -9,6 +9,23 @@ Le vecchie revisioni `rNNNN` restano riconosciute dal sistema OTA. Gli hash qui 
 identificano modifiche nel repository, non garantiscono che ogni commit sia stato
 distribuito come APK.
 
+## 19 dicembre 2026 — 0.87.1.0
+
+### Correzioni
+
+- I backup manuali e automatici tornano al formato `.nyabk`; il ripristino accetta `.nyabk` e `.tachibk`. Sono stati rimossi i backup in PNG e la guida obbligatoria.
+- Quando l’animazione non viene mostrata, l’app passa alla schermata iniziale o all’indicatore di caricamento senza aspettare lo scadere dello splash.
+- Le categorie della Home già caricate restano visibili durante l’aggiornamento delle estensioni. Ogni estensione dichiara le proprie categorie e i loro nomi.
+
+### Interfaccia
+
+- L’opzione «Mostra sempre l’animazione di avvio» è disattivata per impostazione predefinita. Dopo la diciannovesima visualizzazione l’app si apre senza riprodurla. Se hai già scelto un’impostazione, Nyanime la mantiene.
+
+### Distribuzione
+
+- Torna la numerazione `0.x`. Il canale Consigliato distribuisce APK completi con un codice Android superiore alla 1.0.1.0.
+- Chi ha la 1.0.0.0 riceve prima la versione di transizione 1.0.1.0. Le versioni precedenti con pacchetto e firma compatibili possono usare il checkpoint completo.
+
 ## 19 dicembre 2026 — 1.0.1.0
 
 ### Correzioni

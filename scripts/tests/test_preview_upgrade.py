@@ -44,6 +44,12 @@ class PrivatePatchTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "identity or channel"):
                 upgrade.checked_version(candidate | dict(versionName="0.79.0.0"))
 
+    def test_return_checkpoint_uses_the_older_signed_base_for_its_emulator_check(self):
+        self.assertEqual(upgrade.base_version("0.87.1.0"), "0.84.1.8")
+        candidate = self.metadata | dict(versionName="0.87.1.0", delivery="full")
+        with patch.dict(os.environ, self.main):
+            self.assertEqual(upgrade.checked_version(candidate), "0.87.1.0")
+
     def test_main_rejects_unrelated_builds_and_channel_overrides(self):
         for change in (dict(GITHUB_REF="refs/heads/dev"), dict(GITHUB_SHA="b" * 40),
                        dict(GITHUB_EVENT_NAME="pull_request"), dict(GITHUB_REPOSITORY="other/repo"),
@@ -165,6 +171,15 @@ class OfflineUpgradeTest(unittest.TestCase):
         upgrade.exercise(self.target)
         self.assertEqual(self.windows, ["Library"])
 
+    def test_older_checkpoint_can_reach_home_before_the_style_choice_was_introduced(self):
+        self.base.return_value = "0.84.1.8"
+        self.target = "0.87.1.0"
+        self.before = ["Continue"] * 4 + ["Start Nyanime", "Home"]
+        self.after = [(self.target, NOTE, "Continue"), "Use Flat", "Home"]
+        upgrade.exercise(self.target)
+        self.assertEqual(self.windows, ["Home"])
+        self.assertEqual(self.installs, [("install", upgrade.OLD), ("install", "-r", upgrade.NEW)])
+
     def test_missing_first_gate_is_not_treated_as_success(self):
         self.after = [(self.target, NOTE, "Continue"), "Home"]
         with self.assertRaisesRegex(TimeoutError, "How it works"):
@@ -195,8 +210,8 @@ class OfflineUpgradeTest(unittest.TestCase):
         self.assertEqual(self.windows, ["Home"])
 
     def test_incomplete_previous_welcome_does_not_install_update(self):
-        self.before.remove("Use Flat")
-        with self.assertRaisesRegex(TimeoutError, "Use Flat"):
+        self.before.remove("Start Nyanime")
+        with self.assertRaisesRegex(TimeoutError, "Start Nyanime"):
             upgrade.exercise(self.target)
         self.assertEqual(self.installs, [("install", upgrade.OLD)])
 
