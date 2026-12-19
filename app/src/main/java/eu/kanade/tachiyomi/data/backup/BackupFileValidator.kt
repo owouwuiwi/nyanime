@@ -24,12 +24,7 @@ class BackupFileValidator(
      * @return List of missing sources or missing trackers.
      */
     fun validate(uri: Uri): Results {
-        val backup =
-            try {
-                BackupDecoder(context).decode(uri)
-            } catch (e: Exception) {
-                throw IllegalStateException(e)
-            }
+        val backup = BackupDecoder(context).decode(uri)
 
         val sources = backup.backupSources.associate { it.sourceId to it.name }
         val animesources = backup.backupAnimeSources.associate { it.sourceId to it.name }

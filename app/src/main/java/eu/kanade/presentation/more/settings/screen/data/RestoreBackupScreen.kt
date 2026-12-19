@@ -35,6 +35,7 @@ import eu.kanade.tachiyomi.data.backup.BackupFileValidator
 import eu.kanade.tachiyomi.data.backup.restore.BackupRestoreJob
 import eu.kanade.tachiyomi.data.backup.restore.RestoreOptions
 import eu.kanade.tachiyomi.util.system.DeviceUtil
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -46,6 +47,7 @@ import tachiyomi.presentation.core.components.SectionCard
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
+import tachiyomi.core.common.i18n.stringResource as localizedStringResource
 
 class RestoreBackupScreen(
     private val uri: String,
@@ -282,9 +284,13 @@ private class RestoreBackupScreenModel(
         val results =
             try {
                 withContext(Dispatchers.IO) { BackupFileValidator(context).validate(uri) }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
+                val message = e.localizedMessage?.takeIf(String::isNotBlank)
+                    ?: context.localizedStringResource(MR.strings.invalid_backup_file_unknown)
                 setError(
-                    error = InvalidRestore(uri, e.message.toString()),
+                    error = InvalidRestore(uri, message),
                     canRestore = false,
                     preview = null,
                 )

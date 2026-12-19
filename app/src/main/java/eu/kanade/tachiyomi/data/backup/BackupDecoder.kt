@@ -14,6 +14,7 @@ import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.i18n.MR
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
+import java.io.EOFException
 import java.io.IOException
 
 class BackupDecoder(
@@ -23,17 +24,12 @@ class BackupDecoder(
     /** Decode a potentially-gzipped backup. */
     fun decode(uri: Uri): Backup {
         val input = context.contentResolver.openInputStream(uri)
-            ?: throw IOException(context.stringResource(MR.strings.invalid_backup_file_unknown))
+            ?: throw invalidBackup()
         return input.use { inputStream ->
             val source = inputStream.source().buffer()
 
-            val peeked =
-                source.peek().apply {
-                    require(2)
-                }
-            val id1id2 = peeked.readShort()
-            val backupString =
-                when (id1id2.toInt()) {
+            val backupString = try {
+                when (source.peek().use { it.readShort().toInt() }) {
                     0x1f8b -> source.gzip().buffer() // 0x1f8b is gzip magic bytes
                     MAGIC_JSON_SIGNATURE1,
                     MAGIC_JSON_SIGNATURE2,
@@ -45,6 +41,9 @@ class BackupDecoder(
                     }
                     else -> source
                 }.use { it.readByteArray() }
+            } catch (e: EOFException) {
+                throw invalidBackup(e)
+            }
 
             try {
                 if (BackupDetector.isLegacyBackup(backupString)) {
@@ -59,26 +58,24 @@ class BackupDecoder(
                             try {
                                 it.lorelore.nyanime.novel.NovelBackup.validate(metadata)
                             } catch (error: IllegalArgumentException) {
-                                throw IOException(
-                                    context.stringResource(MR.strings.invalid_backup_file_unknown),
-                                    error,
-                                )
+                                throw invalidBackup(error)
                             }
                         }
                         if (
                             backup.personalTracking.size > 100_000 ||
                             backup.personalTracking.any { !it.valid() }
                         ) {
-                            throw IOException(
-                                context.stringResource(MR.strings.invalid_backup_file_unknown),
-                            )
+                            throw invalidBackup()
                         }
                     }
-            } catch (_: SerializationException) {
-                throw IOException(context.stringResource(MR.strings.invalid_backup_file_unknown))
+            } catch (e: SerializationException) {
+                throw invalidBackup(e)
             }
         }
     }
+
+    private fun invalidBackup(cause: Throwable? = null) =
+        IOException(context.stringResource(MR.strings.invalid_backup_file_unknown), cause)
 
     companion object {
         private const val MAGIC_JSON_SIGNATURE1 = 0x7b7d // `{}`

@@ -75,56 +75,50 @@ class ExtensionHomeRegistry(
         if (layers != null && bridgeHomes == null) return SourceHomeListing()
         cached.keys.removeAll { previous -> installed.none { it === previous } }
         val homes = installed.flatMap { extension ->
-            try {
-                val baseRevision = "${extension.versionCode}:${extension.versionName}"
-                extension.sources.groupBy { it.id }.values.mapNotNull { it.singleOrNull() }
-                    .filter { registered[it.id] === it && visibility.isEnabled(it, extension.isNsfw) }
-                    .flatMap sourceHomes@{ source ->
-                        val native = cached.getOrPut(extension) { manifests.read(extension) }.filter {
-                            it.source.name == source.name && it.source.lang == source.lang
-                        }
-                        val layerHome = bridgeHomes?.homes?.get(source)
-                        val overlay = layerHome?.manifests.orEmpty()
-                        if (native.isEmpty() && overlay.isEmpty()) return@sourceHomes emptyList()
-                        val filters = source.layerFilters()
-                        val declarations = overlay.filter {
-                            ExtensionHomeFilters.sections(it, filters).isNotEmpty()
-                        }.ifEmpty { native }
-                        val layerRevision = layerHome?.revision.orEmpty()
-                        declarations.map { manifest ->
-                            val revision = "$baseRevision:${manifest.hashCode()}:$layerRevision"
-                            SourceHomeSource(
-                                id = source.id,
-                                revision = revision,
-                                sections = ExtensionHomeFilters.sections(manifest, filters),
-                                categories = ExtensionHomeFilters.categories(manifest, filters),
-                                key = "${extension.pkgName}:${manifest.id}:${source.id}",
-                                title = manifest.title,
-                                sourceName = source.name,
-                                language = source.lang,
-                                search = ExtensionHomeFilters.search(manifest, filters),
-                                homeId = manifest.id,
-                                primary = manifest.primary,
-                                browseFilters = ExtensionHomeFilters.browseFilters(manifest, filters),
-                                random = ExtensionHomeFilters.random(manifest, filters),
-                                randomEpisode = ExtensionHomeFilters.randomEpisode(manifest, filters),
-                                branding = extensionHomeBranding(
-                                    extension.pkgName,
-                                    baseRevision,
-                                    manifest,
-                                    native,
-                                    revision,
-                                ),
-                            )
-                        }
+            val baseRevision = "${extension.versionCode}:${extension.versionName}"
+            extension.sources.groupBy { it.id }.values.mapNotNull { it.singleOrNull() }.flatMap { source ->
+                readSourceData sourceHomes@{
+                    if (registered[source.id] !== source || !visibility.isEnabled(source, extension.isNsfw)) {
+                        return@sourceHomes emptyList()
                     }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                emptyList()
-            } catch (_: LinkageError) {
-                // An incompatible optional capability must not take the Home down with it.
-                emptyList()
+                    val native = cached.getOrPut(extension) { manifests.read(extension) }.filter {
+                        it.source.name == source.name && it.source.lang == source.lang
+                    }
+                    val layerHome = bridgeHomes?.homes?.get(source)
+                    val overlay = layerHome?.manifests.orEmpty()
+                    if (native.isEmpty() && overlay.isEmpty()) return@sourceHomes emptyList()
+                    val filters = source.layerFilters()
+                    val declarations = overlay.filter {
+                        ExtensionHomeFilters.sections(it, filters).isNotEmpty()
+                    }.ifEmpty { native }
+                    val layerRevision = layerHome?.revision.orEmpty()
+                    declarations.map { manifest ->
+                        val revision = "$baseRevision:${manifest.hashCode()}:$layerRevision"
+                        SourceHomeSource(
+                            id = source.id,
+                            revision = revision,
+                            sections = ExtensionHomeFilters.sections(manifest, filters),
+                            categories = ExtensionHomeFilters.categories(manifest, filters),
+                            key = "${extension.pkgName}:${manifest.id}:${source.id}",
+                            title = manifest.title,
+                            sourceName = source.name,
+                            language = source.lang,
+                            search = ExtensionHomeFilters.search(manifest, filters),
+                            homeId = manifest.id,
+                            primary = manifest.primary,
+                            browseFilters = ExtensionHomeFilters.browseFilters(manifest, filters),
+                            random = ExtensionHomeFilters.random(manifest, filters),
+                            randomEpisode = ExtensionHomeFilters.randomEpisode(manifest, filters),
+                            branding = extensionHomeBranding(
+                                extension.pkgName,
+                                baseRevision,
+                                manifest,
+                                native,
+                                revision,
+                            ),
+                        )
+                    }
+                }.orEmpty()
             }
         }
         val orderedHomes = homes.distinctBy { it.key }.sortedWith(compareBy({ it.title }, { it.key }))
@@ -132,9 +126,11 @@ class ExtensionHomeRegistry(
         val browseSources = installed.flatMap { extension ->
             val branding = extensionHomeBranding(extension.pkgName, "${extension.versionCode}:${extension.versionName}")
             extension.sources.mapNotNull { source ->
-                if (source.id in declared || registered[source.id] !== source) return@mapNotNull null
-                if (!visibility.isEnabled(source, extension.isNsfw)) return@mapNotNull null
-                SourceHomeBrowseSource(source.id, source.name, source.lang, branding)
+                readSourceData browseSource@{
+                    if (source.id in declared || registered[source.id] !== source) return@browseSource null
+                    if (!visibility.isEnabled(source, extension.isNsfw)) return@browseSource null
+                    SourceHomeBrowseSource(source.id, source.name, source.lang, branding)
+                }
             }
         }.distinctBy { it.id }
         return SourceHomeListing(
@@ -143,6 +139,17 @@ class ExtensionHomeRegistry(
             nativeFallback = homes.none { it.primary } && browseSources.isNotEmpty(),
             browseSources = browseSources,
         )
+    }
+
+    private inline fun <T> readSourceData(read: () -> T): T? = try {
+        read()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        null
+    } catch (_: LinkageError) {
+        // A source with an incompatible API must not hide the rest of the Home.
+        null
     }
 
     fun access(key: String): SourceHomeAccess {

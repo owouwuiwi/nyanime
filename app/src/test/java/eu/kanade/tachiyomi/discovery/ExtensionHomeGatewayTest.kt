@@ -242,6 +242,22 @@ class ExtensionHomeGatewayTest {
     }
 
     @Test
+    fun aSourceWithUnreadableMetadataDoesNotHideItsSiblings() {
+        val incompatible = mockk<AnimeSource> {
+            every { id } returns 43L
+            every { name } throws NoSuchMethodError("Unavailable source metadata")
+        }
+        every { extension.sources } returns listOf(incompatible, engine)
+        every { manager.getAll() } returns listOf(incompatible, engine)
+        every { visibility.isEnabled(incompatible, false) } returns true
+
+        val listing = registry.current()
+
+        assertEquals(listOf(42L), listing.homes.map { it.id })
+        assertTrue(listing.browseSources.isEmpty())
+    }
+
+    @Test
     fun accessReflectsIncognitoAndDownloadOnly() {
         every { incognito.await(42L) } returns true
         every { base.downloadedOnly().get() } returns true

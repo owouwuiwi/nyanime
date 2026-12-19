@@ -9,6 +9,13 @@ Le vecchie revisioni `rNNNN` restano riconosciute dal sistema OTA. Gli hash qui 
 identificano modifiche nel repository, non garantiscono che ogni commit sia stato
 distribuito come APK.
 
+## 19 dicembre 2026 — 0.87.1.1
+
+### Correzioni
+
+- La Home continua a mostrare le altre fonti quando un’estensione restituisce metadati illeggibili per una fonte.
+- Il ripristino spiega che il backup è danneggiato quando il file selezionato è vuoto o troncato.
+
 ## 19 dicembre 2026 — 0.87.1.0
 
 ### Correzioni
