@@ -6,10 +6,7 @@ import android.net.Uri
 import com.hippo.unifile.UniFile
 import eu.kanade.tachiyomi.BuildConfig
 import eu.kanade.tachiyomi.animesource.model.FetchType
-import eu.kanade.tachiyomi.data.backup.BackupDecoder
 import eu.kanade.tachiyomi.data.backup.BackupFileValidator
-import eu.kanade.tachiyomi.data.backup.BackupFormat
-import eu.kanade.tachiyomi.data.backup.BackupPayload
 import eu.kanade.tachiyomi.data.backup.EntryMergeBackup
 import eu.kanade.tachiyomi.data.backup.create.creators.AnimeBackupCreator
 import eu.kanade.tachiyomi.data.backup.create.creators.AnimeCategoriesBackupCreator
@@ -22,13 +19,13 @@ import eu.kanade.tachiyomi.data.backup.create.creators.MangaCategoriesBackupCrea
 import eu.kanade.tachiyomi.data.backup.create.creators.MangaExtensionRepoBackupCreator
 import eu.kanade.tachiyomi.data.backup.create.creators.MangaSourcesBackupCreator
 import eu.kanade.tachiyomi.data.backup.create.creators.PreferenceBackupCreator
-import eu.kanade.tachiyomi.data.backup.create.creators.appendApks
 import eu.kanade.tachiyomi.data.backup.includeLinkedBackupEntries
 import eu.kanade.tachiyomi.data.backup.models.Backup
 import eu.kanade.tachiyomi.data.backup.models.BackupAnime
 import eu.kanade.tachiyomi.data.backup.models.BackupAnimeSource
 import eu.kanade.tachiyomi.data.backup.models.BackupCategory
 import eu.kanade.tachiyomi.data.backup.models.BackupCustomButtons
+import eu.kanade.tachiyomi.data.backup.models.BackupExtension
 import eu.kanade.tachiyomi.data.backup.models.BackupExtensionRepos
 import eu.kanade.tachiyomi.data.backup.models.BackupExtensionStore
 import eu.kanade.tachiyomi.data.backup.models.BackupHiddenResume
@@ -40,12 +37,12 @@ import eu.kanade.tachiyomi.data.backup.models.BackupSourcePreferences
 import eu.kanade.tachiyomi.data.backup.models.backupEntryMerges
 import eu.kanade.tachiyomi.data.backup.models.repeatEntries
 import eu.kanade.tachiyomi.data.track.repeat.RepeatSessions
-import it.noire342.beyondcode.BeyondCode
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
 import kotlinx.serialization.protobuf.ProtoBuf
 import logcat.LogPriority
+import okio.buffer
+import okio.gzip
+import okio.sink
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.PreferenceStore
@@ -89,7 +86,7 @@ class BackupCreator(
         if (emergency) {
             PreferenceBackupCreator(null, null, offlineContext = context)
         } else {
-            PreferenceBackupCreator(offlineContext = context)
+            PreferenceBackupCreator()
         },
     private val animeExtensionStoresBackupCreator: AnimeExtensionStoresBackupCreator =
         AnimeExtensionStoresBackupCreator(),
@@ -119,16 +116,27 @@ class BackupCreator(
     suspend fun backup(
         uri: Uri,
         options: BackupOptions,
-        // Private migration and recovery callers use legacy archives.
-        format: BackupFormat = if (isAutoBackup && !emergency) BackupFormat.BEYOND_CODE else BackupFormat.NYABK,
-        artwork: Int = if (format == BackupFormat.BEYOND_CODE) BeyondCode.randomArtwork() else -1,
-        nativeOnly: Boolean = false,
-        onImage: (Boolean) -> Unit = {},
         onPhase: suspend (String) -> Unit = {},
     ): String {
-        require(!emergency || format == BackupFormat.NYABK)
-        var pending: UniFile? = null
+        var file: UniFile? = null
         try {
+            file =
+                if (isAutoBackup) {
+                    // Get dir of file and create
+                    val dir = UniFile.fromUri(context, uri)
+                    // Create new file to place backup
+                    dir?.createFile(getFilename())
+                } else {
+                    UniFile.fromUri(context, uri)
+                }
+
+            if (isAutoBackup && (file == null || !file.isFile)) {
+                throw IllegalStateException(
+                    context.stringResource(MR.strings.create_backup_file_error),
+                )
+            }
+            val fileUri = file?.uri ?: uri
+
             val nonFavoriteAnime =
                 if (options.readEntries) {
                     animeRepository.getWatchedAnimeNotInLibrary()
@@ -222,6 +230,7 @@ class BackupCreator(
                     backupAnime = backupAnime,
                     backupAnimeCategories = backupAnimeCategories(options),
                     backupAnimeSources = backupAnimeSources(backupAnime),
+                    backupExtensions = backupExtensions(options),
                     backupAnimeExtensionStores = backupAnimeExtensionStores(options),
                     backupCustomButton = backupCustomButtons(options),
                     backupHiddenResume = hiddenResume,
@@ -278,69 +287,72 @@ class BackupCreator(
                     },
                 )
 
-            val animeCount = backupAnime.size
-            val mangaCount = backupManga.size
-            val apks = if (options.extensions) extensionsBackupCreator() else emptyList()
-            val apkCount = apks.size
             val byteArray = parser.encodeToByteArray(Backup.serializer(), backup)
             if (byteArray.isEmpty()) {
                 throw IllegalStateException(context.stringResource(MR.strings.empty_backup_error))
             }
 
             onPhase("saving")
-            currentCoroutineContext().ensureActive()
-            val filename = getFilename(format)
-            val fileUri = if (isAutoBackup) {
-                val directory = checkNotNull(UniFile.fromUri(context, uri))
-                check(directory.findFile(filename) == null && directory.findFile("$filename.part") == null)
-                val temporary = checkNotNull(directory.createFile("$filename.part"))
-                pending = temporary
-                check(temporary.isFile)
-                temporary.uri
-            } else {
-                uri
-            }
-            val output = context.contentResolver.openOutputStream(fileUri, "wt")
-                ?: throw IllegalStateException(context.stringResource(MR.strings.create_backup_file_error))
-            val proof = output.use { stream ->
-                (stream as? FileOutputStream)?.channel?.truncate(0)
-                BackupPayload.write(
-                    stream,
-                    byteArray,
-                    format,
-                    append = { emit -> apks.appendApks(parser, byteArray.size, emit = emit) },
-                ) { payload, out ->
-                    onImage(BeyondCode.encode(context, payload, artwork, out, nativeOnly = nativeOnly))
+            val output =
+                if (isAutoBackup) {
+                    file?.openOutputStream()
+                } else {
+                    context.contentResolver.openOutputStream(
+                        fileUri,
+                        "wt",
+                    )
                 }
-            }
+            (
+                output
+                    ?: throw IllegalStateException(
+                        context.stringResource(MR.strings.create_backup_file_error),
+                    )
+                )
+                .also {
+                    // Force overwrite old file
+                    (it as? FileOutputStream)?.channel?.truncate(0)
+                }
+                .sink()
+                .gzip()
+                .buffer()
+                .use {
+                    it.write(byteArray)
+                }
 
+            // Make sure it's a valid backup file
             onPhase("verifying")
-            val decoded = BackupDecoder(context, parser).decode(fileUri, proof)
-            check(decoded.backupExtensions.size == apkCount)
-            check(decoded.backupAnime.size == animeCount && decoded.backupManga.size == mangaCount)
-            if (!emergency) {
-                BackupFileValidator(context).validate(decoded)
+            if (emergency) {
+                val decoded = eu.kanade.tachiyomi.data.backup.BackupDecoder(context).decode(fileUri)
+                check(
+                    decoded.backupAnime.size == backupAnime.size &&
+                        decoded.backupManga.size == backupManga.size,
+                )
+                check(decoded.backupExtensions.size == backup.backupExtensions.size)
+            } else {
+                BackupFileValidator(context).validate(fileUri)
             }
 
-            currentCoroutineContext().ensureActive()
-            if (!isAutoBackup) return fileUri.toString()
-            val temporary = checkNotNull(pending)
-            check(temporary.renameTo(filename)) { context.stringResource(MR.strings.create_backup_file_error) }
-            val published = temporary.uri
-            pending = null
-            // Retention must never delete the last valid archive before its replacement is available.
-            runCatching {
+            if (isAutoBackup) {
                 backupPreferences.lastAutoBackupTimestamp().set(Instant.now().toEpochMilli())
-                val files = UniFile.fromUri(context, uri)
-                    ?.listFiles { _, name -> FILENAME_REGEX.matches(name) }
-                    .orEmpty()
-                    .sortedByDescending { it.name }
-                val obsolete = BackupRetention.obsolete(files.map { it.uri }, published)
-                files.filter { it.uri in obsolete }.forEach { it.delete() }
-            }.onFailure { logcat(LogPriority.WARN, it) }
-            return published.toString()
-        } finally {
-            pending?.let { temporary -> runCatching { temporary.delete() } }
+                // Retention cannot invalidate an already verified replacement.
+                runCatching {
+                    val directory = UniFile.fromUri(context, uri)
+                    val files =
+                        directory
+                            ?.listFiles { _, filename -> FILENAME_REGEX.matches(filename) }
+                            .orEmpty()
+                            .sortedByDescending { it.name }
+                    val obsolete = BackupRetention.obsolete(files.map { it.uri }, fileUri)
+                    files.filter { it.uri in obsolete }.forEach { it.delete() }
+                }
+                    .onFailure { logcat(LogPriority.WARN, it) }
+            }
+
+            return fileUri.toString()
+        } catch (e: Exception) {
+            logcat(LogPriority.ERROR, e)
+            file?.delete()
+            throw e
         }
     }
 
@@ -439,16 +451,22 @@ class BackupCreator(
         )
     }
 
+    private fun backupExtensions(options: BackupOptions): List<BackupExtension> {
+        if (!options.extensions) return emptyList()
+
+        return extensionsBackupCreator()
+    }
+
     companion object {
         private val FILENAME_REGEX =
             """${Regex.escape(
                 BuildConfig.APPLICATION_ID,
-            )}_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}(?:-\d{2}-\d{3})?\.(?:nyabk|png)"""
+            )}_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}(?:-\d{2}-\d{3})?\.nyabk"""
                 .toRegex()
 
-        fun getFilename(format: BackupFormat = BackupFormat.BEYOND_CODE): String {
+        fun getFilename(): String {
             val date = SimpleDateFormat("yyyy-MM-dd_HH-mm-ss-SSS", Locale.ENGLISH).format(Date())
-            return "${BuildConfig.APPLICATION_ID}_$date.${format.extension}"
+            return "${BuildConfig.APPLICATION_ID}_$date.nyabk"
         }
     }
 }

@@ -6,18 +6,16 @@ import androidx.compose.animation.graphics.res.rememberAnimatedVectorPainter
 import androidx.compose.animation.graphics.vector.AnimatedImageVector
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalContext
-import eu.kanade.presentation.navigation.Screen
-import eu.kanade.presentation.navigation.Navigator
-import eu.kanade.presentation.navigation.LocalTabNavigator
-import eu.kanade.presentation.navigation.TabOptions
 import eu.kanade.domain.ui.model.NavStyle
 import eu.kanade.presentation.components.TabbedScreen
+import eu.kanade.presentation.navigation.LocalTabNavigator
+import eu.kanade.presentation.navigation.Navigator
+import eu.kanade.presentation.navigation.Screen
+import eu.kanade.presentation.navigation.TabOptions
 import eu.kanade.presentation.util.Tab
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.ui.download.DownloadsTab
-import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.ui.updates.anime.animeUpdatesTab
 import eu.kanade.tachiyomi.ui.updates.manga.mangaUpdatesTab
 import kotlinx.collections.immutable.persistentListOf
@@ -76,7 +74,4 @@ private fun Screen.UpdatesContent(initialPage: Int, fromMore: Boolean) {
         state = pagerState,
         pageScopedTheme = true,
     )
-    LaunchedEffect(Unit) {
-        (context as? MainActivity)?.ready = true
-    }
 }

@@ -1,9 +1,11 @@
 package tachiyomi.domain.release.model
 
-/** Public versions are four numeric components, compared from left to right. */
+/** Public versions have four numeric components. The two transition releases follow 0.87.0.0. */
 data class ReleaseVersion private constructor(private val components: List<Int>) : Comparable<ReleaseVersion> {
+    private val order = transitionOrder[components] ?: (components + 0)
+
     override fun compareTo(other: ReleaseVersion): Int {
-        components.zip(other.components).forEach { (current, candidate) ->
+        order.zip(other.order).forEach { (current, candidate) ->
             val comparison = current.compareTo(candidate)
             if (comparison != 0) return comparison
         }
@@ -13,6 +15,10 @@ data class ReleaseVersion private constructor(private val components: List<Int>)
     override fun toString(): String = components.joinToString(".")
 
     companion object {
+        private val transitionOrder = mapOf(
+            listOf(1, 0, 0, 0) to listOf(0, 87, 0, 0, 1),
+            listOf(1, 0, 1, 0) to listOf(0, 87, 0, 0, 2),
+        )
         private val pattern = Regex("^v?(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)$")
         private val legacyInstalled = Regex("^(v?\\d+\\.\\d+\\.\\d+\\.\\d+)-\\d+$")
 

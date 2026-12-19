@@ -10,18 +10,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import eu.kanade.presentation.browse.store.ExtensionStoreScreen
 import eu.kanade.presentation.navigation.LocalNavigator
-import eu.kanade.presentation.navigation.currentOrThrow
 import eu.kanade.presentation.navigation.LocalTabNavigator
 import eu.kanade.presentation.navigation.TabOptions
-import eu.kanade.presentation.browse.store.ExtensionStoreScreen
+import eu.kanade.presentation.navigation.currentOrThrow
 import eu.kanade.presentation.util.Tab
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.extensionstore.StoreMedium
 import eu.kanade.tachiyomi.ui.home.LocalSelectHomeTab
-import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.ui.more.MoreTab
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
@@ -48,12 +46,10 @@ data object BrowseTab : Tab {
         var medium by rememberSaveable { mutableStateOf(StoreMedium.ANIME) }
         val selectTab = LocalSelectHomeTab.current
         val navigator = LocalNavigator.currentOrThrow
-        val context = LocalContext.current
         ExtensionStoreScreen(medium, onMedium = { medium = it }, onBack = {
             if (navigator.lastItem == BrowseTab && navigator.canPop) navigator.pop() else selectTab(MoreTab)
         })
         LaunchedEffect(Unit) {
-            (context as? MainActivity)?.ready = true
             requests.receiveAsFlow().collect { medium = it }
         }
     }

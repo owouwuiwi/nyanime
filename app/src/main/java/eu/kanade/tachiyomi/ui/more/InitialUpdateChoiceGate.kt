@@ -66,33 +66,25 @@ import uy.kohesive.injekt.api.get
 
 /** Complete first-launch explanations before the navigator consumes the launch intent. */
 @Composable
-fun InitialAppSetupGate(
-    onReady: () -> Unit,
-    pendingBackup: String?,
-    onBackupOpened: (String) -> Unit,
-    content: @Composable () -> Unit,
-) {
+fun InitialAppSetupGate(content: @Composable () -> Unit) {
     val base = remember { Injekt.get<eu.kanade.domain.base.BasePreferences>() }
     val complete by base.shownOnboardingFlow().collectAsState()
     if (!complete) {
-        LaunchedEffect(Unit) { onReady() }
         eu.kanade.presentation.navigation.Navigator(OnboardingScreen(initialSetup = true)) { navigator ->
             eu.kanade.presentation.util.DefaultNavigatorScreenTransition(navigator)
         }
         return
     }
-    InitialThemeChoiceGate(onReady) {
-        InitialUpdateChoiceGate(onReady) {
-            InitialAddonIntroductionGate(onReady) {
-                InitialBackupGate(onReady, pendingBackup, onBackupOpened, content)
-            }
+    InitialThemeChoiceGate {
+        InitialUpdateChoiceGate {
+            InitialAddonIntroductionGate(content)
         }
     }
 }
 
 /** Keep launch intents untouched until the one-time choice has been confirmed. */
 @Composable
-fun InitialUpdateChoiceGate(onReady: () -> Unit, content: @Composable () -> Unit) {
+fun InitialUpdateChoiceGate(content: @Composable () -> Unit) {
     val preferences = remember { AppUpdatePreferences(Injekt.get()) }
     val complete by preferences.choiceComplete.collectAsState()
     if (!updaterEnabled || complete) {
@@ -113,7 +105,6 @@ fun InitialUpdateChoiceGate(onReady: () -> Unit, content: @Composable () -> Unit
     val dark = colors.background.luminance() < 0.5f
     BackHandler { activity?.finish() }
     LaunchedEffect(dark) {
-        onReady()
         entered = true
         val style = if (dark) {
             SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)

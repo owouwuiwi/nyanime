@@ -45,18 +45,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
-import eu.kanade.presentation.navigation.LocalNavigator
-import eu.kanade.presentation.navigation.currentOrThrow
 import coil3.compose.AsyncImage
 import eu.kanade.presentation.discovery.rememberHomeThumbnailRequest
 import eu.kanade.presentation.motion.ModernMotion
 import eu.kanade.presentation.motion.appMotionEnabled
+import eu.kanade.presentation.navigation.LocalNavigator
+import eu.kanade.presentation.navigation.currentOrThrow
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.news.NewsInterestMatch
 import eu.kanade.tachiyomi.data.news.NewsMatchKind
@@ -77,8 +76,6 @@ fun NewsContent(model: NewsScreenModel, active: Boolean = true, search: Boolean 
     val extensions by model.repository.registry.state.collectAsState()
     val snapshot by model.repository.store.state.collectAsState()
     val navigator = LocalNavigator.currentOrThrow
-    val context = LocalContext.current
-    LaunchedEffect(Unit) { (context as? eu.kanade.tachiyomi.ui.main.MainActivity)?.ready = true }
     val list = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val motion = appMotionEnabled()

@@ -1,7 +1,5 @@
 package eu.kanade.tachiyomi.data.discovery
 
-import nyanime.extension.internal.layerFilters
-
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.source.anime.interactor.GetAnimeIncognitoState
 import eu.kanade.domain.source.service.SourcePreferences
@@ -13,6 +11,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.runningFold
+import nyanime.extension.internal.layerFilters
 import tachiyomi.domain.discovery.SourceHomeAccess
 import tachiyomi.domain.discovery.SourceHomeBrowseSource
 import tachiyomi.domain.discovery.SourceHomeGroupAccess
@@ -36,7 +36,9 @@ class ExtensionHomeRegistry(
 
     private fun changes() = combine(
         combine(
-            manager.sources, manager.isInitialized, extensions.installedExtensionsFlow,
+            manager.sources,
+            manager.isInitialized,
+            extensions.installedExtensionsFlow,
             layers?.revision ?: kotlinx.coroutines.flow.flowOf(0L),
         ) { _, _, _, _ -> Unit },
         combine(
@@ -52,6 +54,7 @@ class ExtensionHomeRegistry(
     ) { _, _, _ -> Unit }
 
     fun observe() = changes().map { current() }
+        .runningFold(SourceHomeListing()) { previous, next -> if (next.loading) previous else next }
         .distinctUntilChanged().flowOn(Dispatchers.IO)
 
     fun observeAccess(key: String) = changes().map { access(key) }
@@ -64,21 +67,30 @@ class ExtensionHomeRegistry(
     fun current(): SourceHomeListing {
         if (!manager.isInitialized.value) return SourceHomeListing()
         val installed = extensions.installedExtensionsFlow.value
+        val registered = manager.getAll().associateBy { it.id }
+        val expected = installed.asSequence().flatMap { it.sources.asSequence() }.associateBy { it.id }
+        // The extension manager, source manager and bridge registry publish in separate coroutines.
+        if (expected.any { (id, source) -> registered[id] !== source }) return SourceHomeListing()
+        val bridgeHomes = layers?.animeHomes(expected.values)
+        if (layers != null && bridgeHomes == null) return SourceHomeListing()
         cached.keys.removeAll { previous -> installed.none { it === previous } }
         val homes = installed.flatMap { extension ->
             try {
                 val baseRevision = "${extension.versionCode}:${extension.versionName}"
                 extension.sources.groupBy { it.id }.values.mapNotNull { it.singleOrNull() }
-                    .filter { manager.get(it.id) === it && visibility.isEnabled(it) }
+                    .filter { registered[it.id] === it && visibility.isEnabled(it, extension.isNsfw) }
                     .flatMap sourceHomes@{ source ->
                         val native = cached.getOrPut(extension) { manifests.read(extension) }.filter {
                             it.source.name == source.name && it.source.lang == source.lang
                         }
-                        val overlay = layers?.homes(source).orEmpty()
+                        val layerHome = bridgeHomes?.homes?.get(source)
+                        val overlay = layerHome?.manifests.orEmpty()
                         if (native.isEmpty() && overlay.isEmpty()) return@sourceHomes emptyList()
                         val filters = source.layerFilters()
-                        val declarations = overlay.filter { ExtensionHomeFilters.sections(it, filters).isNotEmpty() }.ifEmpty { native }
-                        val layerRevision = layers?.homeRevision(source).orEmpty()
+                        val declarations = overlay.filter {
+                            ExtensionHomeFilters.sections(it, filters).isNotEmpty()
+                        }.ifEmpty { native }
+                        val layerRevision = layerHome?.revision.orEmpty()
                         declarations.map { manifest ->
                             val revision = "$baseRevision:${manifest.hashCode()}:$layerRevision"
                             SourceHomeSource(
@@ -96,7 +108,13 @@ class ExtensionHomeRegistry(
                                 browseFilters = ExtensionHomeFilters.browseFilters(manifest, filters),
                                 random = ExtensionHomeFilters.random(manifest, filters),
                                 randomEpisode = ExtensionHomeFilters.randomEpisode(manifest, filters),
-                                branding = extensionHomeBranding(extension.pkgName, baseRevision, manifest, native, revision),
+                                branding = extensionHomeBranding(
+                                    extension.pkgName,
+                                    baseRevision,
+                                    manifest,
+                                    native,
+                                    revision,
+                                ),
                             )
                         }
                     }
@@ -114,7 +132,8 @@ class ExtensionHomeRegistry(
         val browseSources = installed.flatMap { extension ->
             val branding = extensionHomeBranding(extension.pkgName, "${extension.versionCode}:${extension.versionName}")
             extension.sources.mapNotNull { source ->
-                if (source.id in declared || manager.get(source.id) !== source || !visibility.isEnabled(source)) return@mapNotNull null
+                if (source.id in declared || registered[source.id] !== source) return@mapNotNull null
+                if (!visibility.isEnabled(source, extension.isNsfw)) return@mapNotNull null
                 SourceHomeBrowseSource(source.id, source.name, source.lang, branding)
             }
         }.distinctBy { it.id }

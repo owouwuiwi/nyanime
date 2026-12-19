@@ -2,6 +2,7 @@ package it.lorelore.nyanime.update
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import tachiyomi.domain.release.model.ReleaseVersion
 import java.net.URI
 import java.util.PriorityQueue
 
@@ -108,7 +109,13 @@ data class ReleaseGraph(
             require(from.abi == to.abi && from.versionCode < to.versionCode)
             require(compareVersions(from.versionName, to.versionName) < 0)
             require(HASH.matches(edge.sha256) && edge.size in 1..MAX_APK_SIZE)
-            require(edge.url == assetUrl(repository, to.versionName, patchName(from.sha256, to.versionName, to.abi, schema)))
+            require(
+                edge.url == assetUrl(
+                    repository,
+                    to.versionName,
+                    patchName(from.sha256, to.versionName, to.abi, schema),
+                ),
+            )
         }
         // Every advertised target must be installable from a retained complete base.
         selected.forEach { target ->
@@ -192,8 +199,9 @@ data class ReleaseGraph(
         }
 
         private fun compareVersions(left: String, right: String): Int =
-            left.split('.').map(String::toLong).zip(right.split('.').map(String::toLong))
-                .firstOrNull { it.first != it.second }?.let { it.first.compareTo(it.second) } ?: 0
+            requireNotNull(ReleaseVersion.parse(left)).compareTo(
+                requireNotNull(ReleaseVersion.parse(right)),
+            )
 
         private fun compatibleOrder(abi: String, supported: List<String>) =
             supported.indexOf(abi).takeIf { it >= 0 } ?: supported.size

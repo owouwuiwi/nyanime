@@ -37,6 +37,13 @@ class PrivatePatchTest(unittest.TestCase):
                 with patch.dict(os.environ, self.main | dict(MAIN_STAGE_CHANNEL=channel, GITHUB_EVENT_NAME=event)):
                     self.assertEqual(upgrade.checked_version(self.metadata | dict(channel=channel)), "1.0.0.0")
 
+    def test_signed_full_update_requires_a_checkpoint_plan(self):
+        candidate = self.metadata | dict(versionName="1.0.1.0", delivery="full")
+        with patch.dict(os.environ, self.main):
+            self.assertEqual(upgrade.checked_version(candidate), "1.0.1.0")
+            with self.assertRaisesRegex(ValueError, "identity or channel"):
+                upgrade.checked_version(candidate | dict(versionName="0.79.0.0"))
+
     def test_main_rejects_unrelated_builds_and_channel_overrides(self):
         for change in (dict(GITHUB_REF="refs/heads/dev"), dict(GITHUB_SHA="b" * 40),
                        dict(GITHUB_EVENT_NAME="pull_request"), dict(GITHUB_REPOSITORY="other/repo"),
@@ -143,8 +150,8 @@ class OfflineUpgradeTest(unittest.TestCase):
             "Completa la guida", "Come funziona", "Continua", "Crea e verifica il PNG",
             "Confermo e salvo", ("Backup verificato", "Entra in Nyanime"), "Usa Flat", "Libreria",
         ]
-        self.after = [("1.0.0.1", NOTE, "Continua"), "Libreria"]
-        self.target = "1.0.0.1"
+        self.after = [("1.0.1.0", NOTE, "Continua"), "Libreria"]
+        self.target = "1.0.1.0"
         upgrade.exercise(self.target)
         self.assertEqual(self.windows, ["Libreria"])
         self.assertTrue((upgrade.EVIDENCE / "before-first-backup.png").exists())
@@ -166,9 +173,9 @@ class OfflineUpgradeTest(unittest.TestCase):
     def test_completed_gate_must_not_reappear_on_upgrade(self):
         self.base.return_value = "1.0.0.0"
         self.before = ["Continue"] * 4 + ["Finish setup"] + GUIDE + ["Use Flat", "Home"]
-        self.target = "1.0.0.1"
+        self.target = "1.0.1.0"
         self.after = GUIDE + [(self.target, NOTE, "Continue"), "Library"]
-        with self.assertRaisesRegex(TimeoutError, "1.0.0.1"):
+        with self.assertRaisesRegex(TimeoutError, "1.0.1.0"):
             upgrade.exercise(self.target)
 
     def test_unverified_backup_screen_is_not_sufficient(self):
@@ -211,7 +218,7 @@ class OfflineUpgradeTest(unittest.TestCase):
     def test_upgrade_must_preserve_previous_backup(self):
         self.base.return_value = "1.0.0.0"
         self.before = ["Continue"] * 4 + ["Finish setup"] + GUIDE + ["Use Flat", "Home"]
-        self.target = "1.0.0.1"
+        self.target = "1.0.1.0"
         self.after = [(self.target, NOTE, "Continue"), "Library"]
         self.files = iter(["", NAME, ""])
         with self.assertRaisesRegex(ValueError, "changed"):

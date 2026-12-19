@@ -18,6 +18,7 @@ import urllib.request
 import zipfile
 
 from scripts.delta_updates import MAX_APK, MANIFEST as DELTA_MANIFEST, apply_patch, sha256
+from scripts.release_version import release_order
 
 FILE_NAME = 'Nyanime-Release-v2.json'
 MAX_BYTES = 512 * 1024
@@ -85,7 +86,7 @@ def validate(graph, repository, application_id, version):
             graph['applicationId'] != application_id or graph['versionName'] != version or
             type(graph['versionCode']) is not int or graph['versionCode'] <= 0):
         raise ValueError('Invalid OTA graph identity')
-    final_version = version_parts(version)
+    final_version = release_order(version_parts(version))
     if (not isinstance(graph['packages'], list) or not 1 <= len(graph['packages']) <= MAX_PACKAGES or
             not isinstance(graph['patches'], list) or len(graph['patches']) > MAX_PATCHES or
             not isinstance(graph['targets'], list) or not 1 <= len(graph['targets']) <= 5):
@@ -98,7 +99,7 @@ def validate(graph, repository, application_id, version):
         if (not isinstance(node['sha256'], str) or not re.fullmatch(HASH, node['sha256']) or
                 node['sha256'] in nodes or type(node['size']) is not int or not 0 < node['size'] <= MAX_APK or
                 type(node['versionCode']) is not int or not 0 < node['versionCode'] <= graph['versionCode'] or
-                node['abi'] not in ABIS or version_parts(node['versionName']) > final_version):
+                node['abi'] not in ABIS or release_order(version_parts(node['versionName'])) > final_version):
             raise ValueError('Invalid APK identity')
         if node['versionCode'] == graph['versionCode'] and node['versionName'] != version:
             raise ValueError('Conflicting target version')
@@ -125,7 +126,7 @@ def validate(graph, repository, application_id, version):
             raise ValueError('Invalid patch identity')
         base, target = nodes[edge['from']], nodes[edge['to']]
         if (base['abi'] != target['abi'] or base['versionCode'] >= target['versionCode'] or
-                version_parts(base['versionName']) >= version_parts(target['versionName']) or
+                release_order(version_parts(base['versionName'])) >= release_order(version_parts(target['versionName'])) or
                 edge['url'] != asset_url(repository, target['versionName'], patch_name(base, target, graph['schema']))):
             raise ValueError('Cyclic, incompatible or untrusted patch')
         seen_hashes.add(edge['sha256'])

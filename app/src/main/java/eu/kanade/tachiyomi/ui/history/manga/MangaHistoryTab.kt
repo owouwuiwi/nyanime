@@ -10,10 +10,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
-import eu.kanade.presentation.navigation.rememberScreenModel
-import eu.kanade.presentation.navigation.Screen
-import eu.kanade.presentation.navigation.LocalNavigator
-import eu.kanade.presentation.navigation.currentOrThrow
 import eu.kanade.presentation.category.components.ChangeCategoryDialog
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.TabContent
@@ -21,12 +17,15 @@ import eu.kanade.presentation.entries.manga.DuplicateMangaDialog
 import eu.kanade.presentation.history.HistoryDeleteAllDialog
 import eu.kanade.presentation.history.HistoryDeleteDialog
 import eu.kanade.presentation.history.manga.MangaHistoryScreen
+import eu.kanade.presentation.navigation.LocalNavigator
+import eu.kanade.presentation.navigation.Screen
+import eu.kanade.presentation.navigation.currentOrThrow
+import eu.kanade.presentation.navigation.rememberScreenModel
 import eu.kanade.tachiyomi.ui.browse.manga.migration.search.MigrateMangaDialog
 import eu.kanade.tachiyomi.ui.browse.manga.migration.search.MigrateMangaDialogScreenModel
 import eu.kanade.tachiyomi.ui.category.CategoriesTab
 import eu.kanade.tachiyomi.ui.entries.manga.MangaScreen
 import eu.kanade.tachiyomi.ui.home.HomeScreen
-import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.channels.Channel
@@ -148,12 +147,6 @@ fun Screen.mangaHistoryTab(
                     )
                 }
                 null -> {}
-            }
-
-            LaunchedEffect(state.list) {
-                if (state.list != null) {
-                    (context as? MainActivity)?.ready = true
-                }
             }
 
             LaunchedEffect(Unit) {

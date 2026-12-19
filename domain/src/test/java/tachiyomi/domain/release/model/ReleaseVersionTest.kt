@@ -7,6 +7,14 @@ import org.junit.jupiter.api.Test
 
 class ReleaseVersionTest {
     @Test
+    fun keepsUpgradeOrderWhenPublicNumberingReturnsToZero() {
+        val versions = listOf("0.87.0.0", "1.0.0.0", "1.0.1.0", "0.87.1.0", "0.87.1.1")
+            .map { requireNotNull(ReleaseVersion.parse(it)) }
+        assertTrue(versions.zipWithNext().all { (older, newer) -> older < newer })
+        assertTrue(versions[2].toString() == "1.0.1.0")
+    }
+
+    @Test
     fun numericComponentsAreComparedInOrderWithoutContinuingAfterADifference() {
         assertTrue(ReleaseVersion.parse("0.20.0.0")!! > ReleaseVersion.parse("0.19.99.999")!!)
         assertFalse(ReleaseVersion.parse("0.18.99.999")!! > ReleaseVersion.parse("0.19.0.0")!!)

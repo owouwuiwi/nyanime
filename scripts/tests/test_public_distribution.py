@@ -23,6 +23,13 @@ def write_apk_fixture(path, payload):
 
 
 class PublicDistributionTest(unittest.TestCase):
+    def test_a_complete_release_becomes_latest_by_android_code(self):
+        with patch.object(publisher, 'request', return_value={'tag_name': 'v1.0.1.0'}), \
+                patch.object(Path, 'read_text', return_value='{"versionCode": 380}') as read:
+            self.assertTrue(publisher.should_make_checkpoint_latest('repo', 'token', 381))
+            self.assertFalse(publisher.should_make_checkpoint_latest('repo', 'token', 379))
+            self.assertEqual(read.call_count, 2)
+
     def test_public_sources_include_the_main_screen_module(self):
         self.assertTrue(allowed_source('presentation-main/build.gradle.kts'))
         self.assertTrue(allowed_source('presentation-main/src/main/java/MainSearchResults.kt'))
@@ -314,13 +321,13 @@ class PublicDistributionTest(unittest.TestCase):
                 if path.endswith('?per_page=100'):
                     return [draft]
                 if path.endswith('/latest'):
-                    return {'tag_name': 'v1.2.3.3'}
+                    raise urllib.error.HTTPError('https://example.invalid', 404, 'Not found', {}, None)
                 return draft
             with patch.dict(publisher.os.environ, {'GITHUB_TOKEN': 'fixture-token'}), \
                     patch.object(publisher, 'request', side_effect=api), \
                     patch.object(publisher.subprocess, 'run') as upload:
                 publisher.published('v1.2.3.4', directory, 'Notes.',
-                                    {'versionName': '1.2.3.4', 'channel': 'recommended'}, 'fixture', True)
+                                    {'versionName': '1.2.3.4', 'versionCode': 200, 'channel': 'recommended'}, 'fixture', True)
             upload.assert_not_called()
             self.assertFalse(any(method == 'POST' for _, method in calls))
             self.assertTrue(any(method == 'PATCH' and path.endswith('/42') for path, method in calls))
@@ -383,7 +390,7 @@ class PublicDistributionTest(unittest.TestCase):
             root = Path(temp)
             (root / 'releases').mkdir()
             (root / 'README.md').write_text('Current documentation')
-            (root / 'releases/2.0.0.0.json').write_text('{}')
+            (root / 'releases/2.0.0.0.json').write_text('{"versionCode": 201}')
             bundle = root / 'bundle/public'
             bundle.mkdir(parents=True)
             (bundle / 'README.md').write_text('Older documentation')

@@ -243,8 +243,8 @@ def commit_docs(directory, metadata):
         if not (allowed_source(name) or name.startswith('releases/') and name.endswith('.json') or name in reserved):
             raise ValueError('Public repository contains an unapproved file')
     documents = directory / 'public'
-    current_versions = [tuple(map(int, file.stem.split('.'))) for file in Path('releases').glob('*.json')]
-    if not current_versions or tuple(map(int, metadata['versionName'].split('.'))) >= max(current_versions):
+    current_codes = [json.loads(file.read_text())['versionCode'] for file in Path('releases').glob('*.json')]
+    if not current_codes or metadata['versionCode'] >= max(current_codes):
         for name in git('ls-files').splitlines():
             if allowed_source(name) and name not in reserved and not (documents / name).exists():
                 Path(name).unlink()
@@ -310,6 +310,19 @@ def ensure_tag(tag, commit, create_alias_commit=False, canonical_snapshot=False)
     git('push', 'origin', f'refs/tags/{tag}')
     return commit
 
+def should_make_checkpoint_latest(base, token, version_code):
+    try:
+        tag = request(base + '/latest', token)['tag_name']
+    except urllib.error.HTTPError as error:
+        if error.code == 404:
+            return True
+        raise
+    if not re.fullmatch('v' + VERSION, tag):
+        return False
+    previous = json.loads((Path('releases') / (tag[1:] + '.json')).read_text())
+    return version_code >= previous['versionCode']
+
+
 def published(tag, directory, notes, metadata, commit, canonical):
     token = os.environ['GITHUB_TOKEN']
     base = f'repos/{PUBLIC}/releases'
@@ -346,13 +359,7 @@ def published(tag, directory, notes, metadata, commit, canonical):
                        env={**os.environ, 'GH_TOKEN': token})
     latest = False
     if canonical and metadata['channel'] == 'recommended' and metadata.get('delivery', 'full') == 'full':
-        try:
-            previous = request(base + '/latest', token)['tag_name'].removeprefix('v')
-            latest = tuple(map(int, metadata['versionName'].split('.'))) >= tuple(map(int, previous.split('.')))
-        except urllib.error.HTTPError as error:
-            if error.code != 404:
-                raise
-            latest = True
+        latest = should_make_checkpoint_latest(base, token, metadata['versionCode'])
     request(base + '/' + str(release['id']), token, 'PATCH', {'name': 'Nyanime ' + metadata['versionName'],
         'body': notes, 'draft': False, 'prerelease': not canonical or metadata['channel'] == 'preview',
         'make_latest': str(latest).lower()})
@@ -645,13 +652,7 @@ def reviewed_release(payload):
         raise ValueError('Bot publication differs from the reviewed files')
     latest = False
     if metadata['channel'] == 'recommended' and metadata.get('delivery', 'full') == 'full':
-        try:
-            previous = request(base + '/latest', token)['tag_name'].removeprefix('v')
-            latest = tuple(map(int, version.split('.'))) >= tuple(map(int, previous.split('.')))
-        except urllib.error.HTTPError as error:
-            if error.code != 404:
-                raise
-            latest = True
+        latest = should_make_checkpoint_latest(base, token, metadata['versionCode'])
     request(base + '/' + str(release['id']), token, 'PATCH', {'draft': False,
         'prerelease': metadata['channel'] == 'preview', 'make_latest': str(latest).lower()})
     print('Published reviewed APKs and corresponding sources with the public bot: ' + tag, flush=True)

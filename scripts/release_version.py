@@ -9,6 +9,11 @@ from pathlib import Path
 
 VERSION_PATTERN = re.compile(r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)")
 CHANNELS = {"recommended", "preview"}
+TRANSITION_ORDER = {(1, 0, 0, 0): (0, 87, 0, 0, 1), (1, 0, 1, 0): (0, 87, 0, 0, 2)}
+
+
+def release_order(parts: tuple[int, ...]) -> tuple[int, ...]:
+    return TRANSITION_ORDER.get(parts, (*parts, 0))
 
 
 @dataclass(frozen=True)
@@ -71,7 +76,7 @@ def check_published(version: ReleaseVersion) -> None:
         match = VERSION_PATTERN.fullmatch(tag.removeprefix("v"))
         if not match or git("rev-parse", f"{tag}^{{commit}}") == head:
             continue
-        if version.parts <= tuple(int(value) for value in match.groups()):
+        if release_order(version.parts) <= release_order(tuple(int(value) for value in match.groups())):
             raise ValueError(f"The public version must increase after {tag}")
         previous = subprocess.run(["git", "show", f"{tag}:release.properties"],
                                   text=True, encoding="utf-8", capture_output=True)

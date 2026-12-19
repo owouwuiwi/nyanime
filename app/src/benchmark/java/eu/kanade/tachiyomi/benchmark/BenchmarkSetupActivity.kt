@@ -98,10 +98,7 @@ class BenchmarkSetupActivity : ComponentActivity() {
                 Migrator.await()
                 withContext(Dispatchers.IO) {
                     val store = eu.kanade.tachiyomi.data.backup.BackupExportStore
-                    val uri = store.createPending(
-                        this@BenchmarkSetupActivity,
-                        eu.kanade.tachiyomi.data.backup.BackupFormat.NYABK,
-                    )
+                    val uri = store.createPending(this@BenchmarkSetupActivity)
                     contentResolver.openOutputStream(uri)!!.use { output ->
                         if (intent.getBooleanExtra("invalid_backup", false)) {
                             output.write("Invalid backup fixture".toByteArray())
@@ -213,7 +210,6 @@ class BenchmarkSetupActivity : ComponentActivity() {
         android.util.Log.i("BenchmarkSetup", "Preparing storage and preferences")
         val base = Injekt.get<BasePreferences>()
         base.shownOnboardingFlow().set(true)
-        eu.kanade.tachiyomi.data.backup.FirstBackupGate.markPublished(this)
         base.incognitoMode().set(false)
         base.downloadedOnly().set(false)
         // These choices belong only to the isolated fixture application. Benchmarks must reach

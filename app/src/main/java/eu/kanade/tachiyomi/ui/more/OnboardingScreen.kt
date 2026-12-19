@@ -103,7 +103,7 @@ class OnboardingScreen(private val initialSetup: Boolean = false) : Screen() {
             },
             onTheme = model::theme,
             onChannel = model::channel,
-            onRestoreBackup = { navigator.push(BackupBrowserScreen()) },
+            onRestoreBackup = { navigator.push(BackupBrowserScreen(restoreExtensionsByDefault = true)) },
         )
     }
 }

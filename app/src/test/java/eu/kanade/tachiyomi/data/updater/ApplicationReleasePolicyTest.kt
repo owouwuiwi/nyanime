@@ -46,6 +46,13 @@ class ApplicationReleasePolicyTest {
     }
 
     @Test
+    fun recommendsTheResumedSeriesAfterTheTransitionRelease() {
+        val publications = listOf(release("v1.0.1.0"), release("v0.87.1.0"), release("v1.0.0.0"))
+        val selected = ApplicationReleasePolicy.select(publications, UpdateChannel.RECOMMENDED, abis)
+        assertEquals("v0.87.1.0", selected?.version)
+    }
+
+    @Test
     fun legacyClientsStillFindTheLatestBridgeAfter999NumericPublications() {
         val releases = (999 downTo 0).flatMap { number ->
             val numeric = release("v0.19.0.$number")

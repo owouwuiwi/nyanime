@@ -44,11 +44,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import eu.kanade.domain.ui.UiPreferences
-import eu.kanade.presentation.navigation.rememberScreenModel
-import eu.kanade.presentation.navigation.LocalNavigator
-import eu.kanade.presentation.navigation.Navigator
-import eu.kanade.presentation.navigation.currentOrThrow
-import eu.kanade.presentation.navigation.TabOptions
 import eu.kanade.presentation.discovery.CatalogRow
 import eu.kanade.presentation.discovery.ContinueWatchingRow
 import eu.kanade.presentation.discovery.DiscoveryHomeHeader
@@ -56,6 +51,7 @@ import eu.kanade.presentation.discovery.EditorialHomeHeroSkeleton
 import eu.kanade.presentation.discovery.FeaturedCarousel
 import eu.kanade.presentation.discovery.HomeCategories
 import eu.kanade.presentation.discovery.HomeCategoryTransition
+import eu.kanade.presentation.discovery.HomeContinuityHeader
 import eu.kanade.presentation.discovery.HomeHeroSkeleton
 import eu.kanade.presentation.discovery.HomeLoadingSkeleton
 import eu.kanade.presentation.discovery.HomeLoadingTransition
@@ -64,18 +60,22 @@ import eu.kanade.presentation.discovery.LoadNotice
 import eu.kanade.presentation.discovery.LocalAnimeRow
 import eu.kanade.presentation.discovery.LocalHomeContentInset
 import eu.kanade.presentation.discovery.LocalHomeContinuity
-import eu.kanade.presentation.discovery.HomeContinuityHeader
-import eu.kanade.presentation.discovery.homeContinuitySource
 import eu.kanade.presentation.discovery.LocalHomeFixedHeader
-import eu.kanade.presentation.theme.NyanimeHeader
 import eu.kanade.presentation.discovery.LocalHomeLogoInset
 import eu.kanade.presentation.discovery.LocalSourceHomeArtworkMotion
 import eu.kanade.presentation.discovery.PosterCard
 import eu.kanade.presentation.discovery.SectionHeader
 import eu.kanade.presentation.discovery.awaitingContent
 import eu.kanade.presentation.discovery.displayTitle
+import eu.kanade.presentation.discovery.homeContinuitySource
 import eu.kanade.presentation.motion.appMotionEnabled
+import eu.kanade.presentation.navigation.LocalNavigator
+import eu.kanade.presentation.navigation.Navigator
+import eu.kanade.presentation.navigation.TabOptions
+import eu.kanade.presentation.navigation.currentOrThrow
+import eu.kanade.presentation.navigation.rememberScreenModel
 import eu.kanade.presentation.theme.LocalNyanimeStyle
+import eu.kanade.presentation.theme.NyanimeHeader
 import eu.kanade.presentation.util.Tab
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.discovery.ContinueWatchingRefresher
@@ -85,7 +85,6 @@ import eu.kanade.tachiyomi.ui.discovery.manga.MangaHomeTabContent
 import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreen
 import eu.kanade.tachiyomi.ui.history.HistoriesTab
 import eu.kanade.tachiyomi.ui.home.HomeScreen
-import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.ui.updates.AcknowledgeUpdateNoticeWhenVisible
 import eu.kanade.tachiyomi.ui.updates.UpdatesTab
 import eu.kanade.tachiyomi.ui.updates.dismissLibraryUpdate
@@ -236,7 +235,11 @@ data object DiscoveryTab : Tab {
                     )
                 }
                 when {
-                    glassContinuity != null -> HomeContinuityHeader(glassContinuity, LocalHomeLogoInset.current, controls)
+                    glassContinuity != null -> HomeContinuityHeader(
+                        glassContinuity,
+                        LocalHomeLogoInset.current,
+                        controls,
+                    )
                     continuousHeader -> NyanimeHeader(
                         topInset = LocalHomeLogoInset.current,
                         sharedTransitionOverlay = true,
@@ -254,7 +257,13 @@ data object DiscoveryTab : Tab {
                     padding
                 }
             CompositionLocalProvider(LocalHomeContentInset provides topInset) {
-                val pageBackdrop = if (glassContinuity != null) Modifier.homeContinuitySource(glassContinuity) else Modifier
+                val pageBackdrop = if (glassContinuity !=
+                    null
+                ) {
+                    Modifier.homeContinuitySource(glassContinuity)
+                } else {
+                    Modifier
+                }
                 HomeCategoryTransition(
                     page = page,
                     modifier = Modifier.fillMaxSize().then(pageBackdrop).padding(bodyPadding),
@@ -363,7 +372,6 @@ data object DiscoveryTab : Tab {
             markLibraryUpdateNoticesSeen(seenNotices, updateKeys)
             navigator.push(UpdatesTab)
         }
-        LaunchedEffect(Unit) { (context as? MainActivity)?.ready = true }
         val openCatalog: (CatalogAnime) -> Unit = {
             navigator.push(CatalogDetailScreen(it.id.value, it.id.provider))
         }

@@ -20,21 +20,21 @@ import tachiyomi.core.common.preference.PreferenceStore
 
 class NyanimeThemeMigrationTest {
     @Test
-    fun theNineteenthIntroIsShownAndTheTwentiethRespectsTheSwitch() {
+    fun startupIntroStopsAfterNineteenViewsByDefaultAndKeepsExplicitChoices() {
         val store = store()
         val settings = UiPreferences(store)
-        assertTrue(settings.alwaysShowStartupIntro().get())
+        assertFalse(settings.alwaysShowStartupIntro().get())
+        assertFalse(settings.alwaysShowStartupIntro().isSet())
         repeat(18) {
             assertTrue(settings.shouldShowStartupIntro())
             settings.recordStartupIntro()
         }
-        settings.alwaysShowStartupIntro().set(false)
         val recreated = UiPreferences(store)
         assertTrue(recreated.shouldShowStartupIntro())
         recreated.recordStartupIntro()
         assertFalse(recreated.shouldShowStartupIntro())
         recreated.alwaysShowStartupIntro().set(true)
-        assertTrue(settings.shouldShowStartupIntro())
+        assertTrue(UiPreferences(store).shouldShowStartupIntro())
         settings.recordStartupIntro()
         recreated.alwaysShowStartupIntro().set(false)
         assertFalse(settings.shouldShowStartupIntro())

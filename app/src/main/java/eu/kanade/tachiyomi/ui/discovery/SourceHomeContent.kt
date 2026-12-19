@@ -31,8 +31,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import eu.kanade.presentation.navigation.LocalNavigator
-import eu.kanade.presentation.navigation.currentOrThrow
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.discovery.ContinueWatchingRow
 import eu.kanade.presentation.discovery.EditorialHomeAction
@@ -42,10 +40,10 @@ import eu.kanade.presentation.discovery.FeaturedCoverSkeleton
 import eu.kanade.presentation.discovery.HomeLoadingSkeleton
 import eu.kanade.presentation.discovery.HomeLoadingTransition
 import eu.kanade.presentation.discovery.HomePosterRowSkeleton
-import eu.kanade.presentation.discovery.LocalSourceHomeArtworkMotion
 import eu.kanade.presentation.discovery.HomeSelectionChip
 import eu.kanade.presentation.discovery.LoadNotice
 import eu.kanade.presentation.discovery.LocalAnimeRow
+import eu.kanade.presentation.discovery.LocalSourceHomeArtworkMotion
 import eu.kanade.presentation.discovery.SectionHeader
 import eu.kanade.presentation.discovery.SourceFeaturedCarousel
 import eu.kanade.presentation.discovery.SourceFeaturedSection
@@ -56,12 +54,13 @@ import eu.kanade.presentation.discovery.SourceHomePosterCard
 import eu.kanade.presentation.discovery.SourceHomeRankingCard
 import eu.kanade.presentation.discovery.awaitingContent
 import eu.kanade.presentation.discovery.featuredCarouselAutoplay
+import eu.kanade.presentation.navigation.LocalNavigator
+import eu.kanade.presentation.navigation.currentOrThrow
 import eu.kanade.presentation.privacy.nsfwSourcePrivacy
 import eu.kanade.presentation.theme.LocalNyanimeStyle
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.discovery.SourceHomeSourceChoice
 import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreen
-import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.ui.privacy.PrivacyMedia
 import eu.kanade.tachiyomi.ui.updates.AcknowledgeUpdateNoticeWhenVisible
 import eu.kanade.tachiyomi.ui.updates.UpdatesTab
@@ -129,7 +128,6 @@ private fun DiscoveryTab.SourceHomeReadyContent(
     val scope = rememberCoroutineScope()
     val providerKey = state.access.selectedProviderKey
     val listState = rememberSaveable(homeKey, providerKey, classicHome, saver = LazyListState.Saver) { LazyListState() }
-    LaunchedEffect(Unit) { (context as? MainActivity)?.ready = true }
     val access = state.access
     val source = access.group
     if (source == null) {
@@ -223,7 +221,9 @@ private fun DiscoveryTab.SourceHomeReadyContent(
     val hasNewUpdates = hasNewLibraryUpdateNotice(updateKeys, lastSeenAt)
     val updatesSectionKey = "updates:" + source.id
     val updatesIndex = (if (!access.offline && heroSection != null) 1 else 0) +
-        (if (showArchive) 1 else 0) + (if (showSourcePicker) 1 else 0) + 1
+        (if (showArchive) 1 else 0) +
+        (if (showSourcePicker) 1 else 0) +
+        1
     HandleHomeUpdateRequest(listState, page.key, updatesIndex, active)
     AcknowledgeUpdateNoticeWhenVisible(
         listState,
@@ -298,7 +298,12 @@ private fun DiscoveryTab.SourceHomeReadyContent(
                         val categories = remember(source) { source.categories }
                         val browse: () -> Unit = {
                             navigator.push(
-                                SourceHomeListScreen(homeKey, SourceHomeRequest.SEARCH, archive, providerKey = providerKey),
+                                SourceHomeListScreen(
+                                    homeKey,
+                                    SourceHomeRequest.SEARCH,
+                                    archive,
+                                    providerKey = providerKey,
+                                ),
                             )
                         }
                         SectionHeader(archive, browse.takeIf { categories.isEmpty() })
@@ -308,7 +313,12 @@ private fun DiscoveryTab.SourceHomeReadyContent(
                                 onBrowse = browse,
                                 onCategory = { category ->
                                     navigator.push(
-                                        SourceHomeListScreen(homeKey, category.id, category.title, providerKey = providerKey),
+                                        SourceHomeListScreen(
+                                            homeKey,
+                                            category.id,
+                                            category.title,
+                                            providerKey = providerKey,
+                                        ),
                                     )
                                 },
                             )
@@ -317,7 +327,9 @@ private fun DiscoveryTab.SourceHomeReadyContent(
                 }
                 // Local playback never depends on a successful remote feed or a featured row.
                 item(key = "resume:" + source.id, contentType = "source_home_resume") {
-                    SectionHeader("Continua a guardare") { navigator.push(SourceHomeHistoryScreen(homeKey, providerKey)) }
+                    SectionHeader("Continua a guardare") {
+                        navigator.push(SourceHomeHistoryScreen(homeKey, providerKey))
+                    }
                     ContinueWatchingRow(
                         state.resume,
                         onOpen = { navigator.push(AnimeScreen(it)) },

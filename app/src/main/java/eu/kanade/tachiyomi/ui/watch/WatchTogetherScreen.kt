@@ -91,13 +91,11 @@ import eu.kanade.tachiyomi.data.watch.WatchShortState
 import eu.kanade.tachiyomi.data.watch.WatchTogetherManager
 import eu.kanade.tachiyomi.data.watch.roomMessage
 import eu.kanade.tachiyomi.ui.base.activity.BaseActivity
-import eu.kanade.tachiyomi.ui.more.afterFirstBackup
 import it.lorelore.nyanime.presentation.design.components.CenteredActivityIndicator
 
 class WatchTogetherActivity : BaseActivity() {
     private var incomingCode by mutableStateOf("")
     private var inviteError by mutableStateOf<String?>(null)
-    private var roomReady = false
 
     private fun acceptIntent(intent: Intent) {
         if (intent.action == OPEN_SHARED) {
@@ -123,28 +121,15 @@ class WatchTogetherActivity : BaseActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        if (roomReady || intent.action == Intent.ACTION_VIEW) acceptIntent(intent)
+        acceptIntent(intent)
     }
 
+    @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         registerSecureActivity(this)
         enableEdgeToEdge()
-        // Validate and clear invitation secrets now. Opening media must wait for setup.
-        if (intent.action == Intent.ACTION_VIEW) {
-            if (savedInstanceState != null && intent.data == null) {
-                inviteError = getString(R.string.tree_backup_reopen)
-            } else {
-                acceptIntent(intent)
-            }
-        }
-        afterFirstBackup(::openRoom)
-    }
-
-    @OptIn(ExperimentalMaterial3Api::class)
-    private fun openRoom() {
-        roomReady = true
-        if (intent.action == OPEN_SHARED) acceptIntent(intent)
+        acceptIntent(intent)
         WatchTogetherManager.get(this).present(this)
         setContent {
             TachiyomiTheme {

@@ -6,15 +6,12 @@ import androidx.compose.animation.graphics.res.rememberAnimatedVectorPainter
 import androidx.compose.animation.graphics.vector.AnimatedImageVector
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.platform.LocalContext
+import eu.kanade.presentation.components.TabbedScreen
 import eu.kanade.presentation.navigation.LocalTabNavigator
 import eu.kanade.presentation.navigation.TabOptions
-import eu.kanade.presentation.components.TabbedScreen
 import eu.kanade.presentation.util.Screen
 import eu.kanade.presentation.util.Tab
 import eu.kanade.tachiyomi.R
-import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.ui.storage.anime.animeStorageTab
 import eu.kanade.tachiyomi.ui.storage.manga.mangaStorageTab
 import kotlinx.collections.immutable.persistentListOf
@@ -46,14 +43,10 @@ internal class OfflineDownloadsRoute(private val initialPage: Int) : Screen() {
 
 @Composable
 private fun OfflineDownloads(initialPage: Int) {
-    val context = LocalContext.current
     val tabs = persistentListOf(StorageTab.animeStorageTab(), StorageTab.mangaStorageTab())
     TabbedScreen(
         titleRes = AYMR.strings.label_storage,
         tabs = tabs,
         state = rememberPagerState(initialPage = initialPage) { tabs.size },
     )
-    LaunchedEffect(Unit) {
-        (context as? MainActivity)?.ready = true
-    }
 }

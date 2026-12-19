@@ -32,7 +32,7 @@ class UiPreferences(
 
     fun sourceHomeLogo() = preferenceStore.getBoolean("source_home_logo_v2", false)
 
-    fun alwaysShowStartupIntro() = preferenceStore.getBoolean("nyanime_startup_intro_always", true)
+    fun alwaysShowStartupIntro() = preferenceStore.getBoolean("nyanime_startup_intro_always", false)
 
     // Only the user's choice follows a backup. Views belong to this installation.
     private fun startupIntroViews() = preferenceStore.getInt(Preference.appStateKey("nyanime_startup_intro_views"))

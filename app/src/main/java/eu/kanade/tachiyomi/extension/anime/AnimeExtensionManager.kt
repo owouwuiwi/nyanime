@@ -76,7 +76,6 @@ class AnimeExtensionManager(
     private val iconMap = mutableMapOf<String, Drawable>()
 
     private val installedExtensionsMapFlow = MutableStateFlow(emptyMap<String, AnimeExtension.Installed>())
-    val installedExtensionsFlow = installedExtensionsMapFlow.mapExtensions(scope)
 
     private val availableExtensionsMapFlow = MutableStateFlow(emptyMap<String, AnimeExtension.Available>())
     val availableExtensionsFlow = availableExtensionsMapFlow.mapExtensions(scope)
@@ -86,6 +85,12 @@ class AnimeExtensionManager(
 
     init {
         initAnimeExtensions()
+    }
+
+    // Seed observers from the loaded local inventory instead of the placeholder empty list.
+    val installedExtensionsFlow = installedExtensionsMapFlow.mapExtensions(scope)
+
+    init {
         AnimeExtensionInstallReceiver(AnimeInstallationListener()).register(context)
     }
 

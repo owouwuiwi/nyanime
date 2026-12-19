@@ -11,7 +11,6 @@ import android.content.Intent
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
-import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.View
 import androidx.activity.SystemBarStyle
@@ -95,19 +94,13 @@ class MainActivity : BaseActivity() {
     private val getAnimeIncognitoState: GetAnimeIncognitoState by injectLazy()
     private val getMangaIncognitoState: GetMangaIncognitoState by injectLazy()
 
-    // To be checked by splash screen. If true then splash screen will be removed.
-    var ready = false
     private var showIntro by mutableStateOf(false)
     private var splashRemoved by mutableStateOf(false)
 
     private var navigator: Navigator? = null
     private var launchIntentHandled = false
-    private var pendingBackup by mutableStateOf<String?>(null)
-
-    private fun Intent.backupToPreview(): String? = dataString?.takeIf { isBackupViewIntent() }
-
     private val intentNavigator by lazy {
-        MainIntentNavigator(applicationContext, lifecycleScope, onReady = { ready = true })
+        MainIntentNavigator(applicationContext, lifecycleScope)
     }
 
     init {
@@ -140,7 +133,6 @@ class MainActivity : BaseActivity() {
         if (!launchIntentHandled) {
             @Suppress("DEPRECATION")
             savedInstanceState?.getParcelable<Intent>("nyanime_pending_launch_intent")?.let(::setIntent)
-            pendingBackup = intent.backupToPreview()
         }
 
         // Prevent splash screen showing up on configuration changes
@@ -188,17 +180,7 @@ class MainActivity : BaseActivity() {
                     LoadingScreen()
                     return@StartupIntroHost
                 }
-                InitialAppSetupGate(
-                    onReady = { ready = true },
-                    pendingBackup = pendingBackup,
-                    onBackupOpened = { uri ->
-                        // Only the explicit preview consumes its intent. Other deep links wait for verification.
-                        if (pendingBackup == uri && intent.dataString == uri) {
-                            launchIntentHandled = true
-                            pendingBackup = null
-                        }
-                    },
-                ) {
+                InitialAppSetupGate {
                     MainNavigation(
                         preferences = preferences,
                         mangaIndexing = downloadCache.isInitializing,
@@ -232,10 +214,6 @@ class MainActivity : BaseActivity() {
                     splashRemoved = true
                 }
             } else {
-                val startedAt = SystemClock.elapsedRealtime()
-                splash.setKeepOnScreenCondition {
-                    !ready && SystemClock.elapsedRealtime() - startedAt <= SPLASH_MAX_DURATION
-                }
                 setSplashScreenExitAnimation(splash)
             }
         }
@@ -307,10 +285,7 @@ class MainActivity : BaseActivity() {
     override fun onNewIntent(intent: Intent) {
         showIntro = false
         setIntent(intent)
-        if (navigator == null) {
-            launchIntentHandled = false
-            pendingBackup = intent.backupToPreview()
-        }
+        if (navigator == null) launchIntentHandled = false
         super.onNewIntent(intent)
     }
 
@@ -474,5 +449,4 @@ class MainActivity : BaseActivity() {
 }
 
 // Splash screen
-private const val SPLASH_MAX_DURATION = 5000 // ms
 private const val SPLASH_EXIT_ANIM_DURATION = 400L // ms

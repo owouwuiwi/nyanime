@@ -5,8 +5,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.SnackbarHost
@@ -27,19 +27,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import eu.kanade.presentation.navigation.LocalNavigator
-import eu.kanade.presentation.navigation.currentOrThrow
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.discovery.HomeLoadingTransition
 import eu.kanade.presentation.discovery.HomeMangaLoadingSkeleton
 import eu.kanade.presentation.discovery.manga.MangaHomeContent
+import eu.kanade.presentation.navigation.LocalNavigator
+import eu.kanade.presentation.navigation.currentOrThrow
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.ui.browse.BrowseTab
 import eu.kanade.tachiyomi.ui.browse.manga.source.browse.BrowseMangaSourceScreen
 import eu.kanade.tachiyomi.ui.discovery.DiscoveryHomePage
 import eu.kanade.tachiyomi.ui.discovery.DiscoveryTab
 import eu.kanade.tachiyomi.ui.entries.manga.MangaScreen
-import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import eu.kanade.tachiyomi.ui.updates.AcknowledgeUpdateNoticeWhenVisible
 import eu.kanade.tachiyomi.ui.updates.MangaUpdatesScreen
@@ -155,9 +154,6 @@ internal fun MangaHomeTabContent(
             }
         }
     }
-    LaunchedEffect(state.initializing) {
-        if (!state.initializing) (context as? MainActivity)?.ready = true
-    }
     Box(Modifier.fillMaxSize()) {
         HomeLoadingTransition(
             loading = state.initializing,
@@ -220,7 +216,7 @@ internal fun MangaHomeTabContent(
     }
 }
 
-private fun List<SourceHomeSource>.archivesForSection(sectionId: String): List<Pair<SourceHomeSource, Map<String, String>>> =
+private fun List<SourceHomeSource>.archivesForSection(sectionId: String) =
     mapNotNull { source ->
         val filters = source.sections.firstOrNull { it.id == sectionId }?.moreSelections ?: return@mapNotNull null
         source to filters

@@ -204,16 +204,6 @@
                 <data android:scheme="nyanime" android:host="manga-repo" />
             </intent-filter>
 
-            <!-- A locally granted picture can be a Beyond Code. Never claim web URLs. -->
-            <intent-filter android:label="@string/pref_restore_backup">
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <data android:scheme="content" />
-                <data android:mimeType="image/png" />
-                <data android:mimeType="image/jpeg" />
-                <data android:mimeType="image/webp" />
-            </intent-filter>
-
             <intent-filter android:label="@string/pref_restore_backup">
                 <action android:name="android.intent.action.VIEW" />
 

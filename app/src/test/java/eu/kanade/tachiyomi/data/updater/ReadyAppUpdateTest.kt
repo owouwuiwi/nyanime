@@ -13,6 +13,8 @@ class ReadyAppUpdateTest {
         assertFalse(isNewerAppUpdate(134, "0.19.0.0", 134, "0.19.0.0"))
         assertTrue(isNewerAppUpdate(134, "0.19.0.9", 134, "0.19.0.10"))
         assertFalse(isNewerAppUpdate(134, "0.19.1.0", 135, "0.19.0.9"))
+        assertTrue(isNewerAppUpdate(380, "1.0.1.0", 381, "0.87.1.0"))
+        assertFalse(isNewerAppUpdate(381, "0.87.1.0", 380, "1.0.1.0"))
     }
 
     @Test

@@ -1,7 +1,6 @@
 // Modified for Nyanime.
 package eu.kanade.tachiyomi.ui.library.anime
 
-import eu.kanade.tachiyomi.ui.entries.merge.toGroupScreen
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.graphics.ExperimentalAnimationGraphicsApi
 import androidx.compose.animation.graphics.res.animatedVectorResource
@@ -26,12 +25,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.util.fastAll
-import eu.kanade.presentation.navigation.rememberScreenModel
-import eu.kanade.presentation.navigation.LocalNavigator
-import eu.kanade.presentation.navigation.Navigator
-import eu.kanade.presentation.navigation.currentOrThrow
-import eu.kanade.presentation.navigation.LocalTabNavigator
-import eu.kanade.presentation.navigation.TabOptions
 import eu.kanade.presentation.category.components.ChangeCategoryDialog
 import eu.kanade.presentation.entries.components.LibraryBottomActionMenu
 import eu.kanade.presentation.library.DeleteLibraryEntryDialog
@@ -40,6 +33,12 @@ import eu.kanade.presentation.library.anime.AnimeLibrarySettingsDialog
 import eu.kanade.presentation.library.components.LibraryEmptyScreen
 import eu.kanade.presentation.library.components.LibraryToolbar
 import eu.kanade.presentation.more.onboarding.GETTING_STARTED_URL
+import eu.kanade.presentation.navigation.LocalNavigator
+import eu.kanade.presentation.navigation.LocalTabNavigator
+import eu.kanade.presentation.navigation.Navigator
+import eu.kanade.presentation.navigation.TabOptions
+import eu.kanade.presentation.navigation.currentOrThrow
+import eu.kanade.presentation.navigation.rememberScreenModel
 import eu.kanade.presentation.privacy.privacyRegion
 import eu.kanade.presentation.util.Tab
 import eu.kanade.tachiyomi.R
@@ -47,6 +46,7 @@ import eu.kanade.tachiyomi.data.library.anime.AnimeLibraryUpdateJob
 import eu.kanade.tachiyomi.ui.browse.anime.source.globalsearch.GlobalAnimeSearchScreen
 import eu.kanade.tachiyomi.ui.category.CategoriesTab
 import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreen
+import eu.kanade.tachiyomi.ui.entries.merge.toGroupScreen
 import eu.kanade.tachiyomi.ui.home.HomeScreen
 import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.ui.player.settings.PlayerPreferences
@@ -164,7 +164,9 @@ data object AnimeLibraryTab : Tab {
                         scope.launch {
                             val randomItem = screenModel.getRandomAnimelibItemForCurrentCategory()
                             if (randomItem != null) {
-                                navigator.push(randomItem.linkedGroup?.toGroupScreen() ?: AnimeScreen(randomItem.libraryAnime.id))
+                                navigator.push(
+                                    randomItem.linkedGroup?.toGroupScreen() ?: AnimeScreen(randomItem.libraryAnime.id),
+                                )
                             } else {
                                 snackbarHostState.showSnackbar(
                                     context.stringResource(MR.strings.information_no_entries_found),
@@ -232,7 +234,9 @@ data object AnimeLibraryTab : Tab {
                         hasActiveFilters = state.hasActiveFilters,
                         showPageTabs = state.showCategoryTabs || !state.searchQuery.isNullOrEmpty(),
                         onChangeCurrentPage = { screenModel.activeCategoryIndex = it },
-                        onAnimeClicked = { navigator.push(state.findLinkedGroup(it)?.toGroupScreen() ?: AnimeScreen(it)) },
+                        onAnimeClicked = {
+                            navigator.push(state.findLinkedGroup(it)?.toGroupScreen() ?: AnimeScreen(it))
+                        },
                         onContinueWatchingClicked = continueWatching.takeIf { state.showAnimeContinueButton },
                         onShelfContinueWatching = continueWatching,
                         onShelfDownload = { item ->
@@ -253,7 +257,10 @@ data object AnimeLibraryTab : Tab {
                             scope.launch {
                                 val randomItem = screenModel.getRandomAnimelibItemForCurrentCategory()
                                 if (randomItem != null) {
-                                    navigator.push(randomItem.linkedGroup?.toGroupScreen() ?: AnimeScreen(randomItem.libraryAnime.id))
+                                    navigator.push(
+                                        randomItem.linkedGroup?.toGroupScreen()
+                                            ?: AnimeScreen(randomItem.libraryAnime.id),
+                                    )
                                 } else {
                                     snackbarHostState.showSnackbar(
                                         context.stringResource(MR.strings.information_no_entries_found),
@@ -335,12 +342,6 @@ data object AnimeLibraryTab : Tab {
 
         LaunchedEffect(active, state.selectionMode, state.dialog) {
             if (active) HomeScreen.showBottomNav(!state.selectionMode)
-        }
-
-        LaunchedEffect(state.isLoading) {
-            if (!state.isLoading) {
-                (context as? MainActivity)?.ready = true
-            }
         }
 
         LaunchedEffect(active) {

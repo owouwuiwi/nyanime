@@ -18,15 +18,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import eu.kanade.presentation.navigation.rememberScreenModel
-import eu.kanade.presentation.navigation.Screen
-import eu.kanade.presentation.navigation.LocalNavigator
-import eu.kanade.presentation.navigation.currentOrThrow
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.NavigatorAdaptiveSheet
 import eu.kanade.presentation.components.TabContent
 import eu.kanade.presentation.entries.anime.EpisodeOptionsDialogScreen
+import eu.kanade.presentation.navigation.LocalNavigator
+import eu.kanade.presentation.navigation.Screen
+import eu.kanade.presentation.navigation.currentOrThrow
+import eu.kanade.presentation.navigation.rememberScreenModel
 import eu.kanade.presentation.updates.UpdatesDeleteConfirmationDialog
 import eu.kanade.presentation.updates.anime.AnimeUpdateScreen
 import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreen
@@ -190,11 +190,6 @@ fun Screen.animeUpdatesTab(
                 HomeScreen.showBottomNav(!state.selectionMode)
             }
 
-            LaunchedEffect(state.isLoading) {
-                if (!state.isLoading) {
-                    (context as? MainActivity)?.ready = true
-                }
-            }
             DisposableEffect(Unit) {
                 screenModel.resetNewUpdatesCount()
 

@@ -1,9 +1,9 @@
 // Modified for Nyanime.
 package eu.kanade.tachiyomi.data.backup.create.creators
 
-import android.content.Context
 import eu.kanade.tachiyomi.animesource.ConfigurableAnimeSource
 import eu.kanade.tachiyomi.animesource.preferenceKey
+import eu.kanade.tachiyomi.animesource.sourcePreferences
 import eu.kanade.tachiyomi.data.backup.BackupPreferencePolicy
 import eu.kanade.tachiyomi.data.backup.models.BackupPreference
 import eu.kanade.tachiyomi.data.backup.models.BackupSourcePreferences
@@ -22,53 +22,53 @@ import tachiyomi.domain.source.anime.service.AnimeSourceManager
 import tachiyomi.domain.source.manga.service.MangaSourceManager
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
-import java.io.File
-import java.io.IOException
 
 class PreferenceBackupCreator(
     private val animeSourceManager: AnimeSourceManager? = Injekt.get(),
     private val mangaSourceManager: MangaSourceManager? = Injekt.get(),
     private val preferenceStore: PreferenceStore = Injekt.get(),
-    private val offlineContext: Context? = null,
+    private val offlineContext: android.content.Context? = null,
 ) {
 
     fun createApp(includePrivatePreferences: Boolean): List<BackupPreference> {
-        val settings = preferenceStore.getAll().toBackupPreferences()
-        return if (includePrivatePreferences) settings else settings.filterNot { Preference.isPrivate(it.key) }
+        return preferenceStore.getAll().toBackupPreferences()
+            .withPrivatePreferences(includePrivatePreferences)
     }
 
     fun createSource(includePrivatePreferences: Boolean): List<BackupSourcePreferences> {
-        val keys = linkedSetOf<String>()
-        animeSourceManager?.getAll().orEmpty().filterIsInstance<ConfigurableAnimeSource>()
-            .mapTo(keys) { it.preferenceKey() }
-        mangaSourceManager?.getCatalogueSources().orEmpty().filterIsInstance<ConfigurableSource>()
-            .mapTo(keys) { it.preferenceKey() }
-        // Disabled extensions and sources still loading on a cold start can have saved settings.
-        val context = offlineContext
-        if (context != null && (includePrivatePreferences || animeSourceManager == null)) {
-            val directory = File(context.dataDir, "shared_prefs")
-            if (directory.exists()) {
-                val names = directory.list() ?: throw IOException("Impossibile leggere le impostazioni delle fonti.")
-                val pattern = Regex("""(source_-?[0-9]+)\.xml(?:\.bak)?""")
-                names.mapNotNullTo(keys) { pattern.matchEntire(it)?.groupValues?.get(1) }
+        offlineContext?.let { context ->
+            return java.io.File(context.applicationInfo.dataDir, "shared_prefs").listFiles().orEmpty()
+                .filter { it.name.matches(Regex("source_-?[0-9]+\\.xml")) }
+                .map { file ->
+                    val name = file.name.removeSuffix(".xml")
+                    BackupSourcePreferences(
+                        name,
+                        context.getSharedPreferences(name, android.content.Context.MODE_PRIVATE).all
+                            .toBackupPreferences().withPrivatePreferences(includePrivatePreferences),
+                    )
+                }.filter { it.prefs.isNotEmpty() }
+        }
+        val animePreferences = requireNotNull(animeSourceManager).getAll()
+            .filterIsInstance<ConfigurableAnimeSource>()
+            .map {
+                BackupSourcePreferences(
+                    it.preferenceKey(),
+                    it.sourcePreferences().all.toBackupPreferences()
+                        .withPrivatePreferences(includePrivatePreferences),
+                )
             }
-        }
-        return keys.mapNotNull { key ->
-            val preferences = context?.getSharedPreferences(key, Context.MODE_PRIVATE) ?: sourcePreferences(key)
-            createSourceGroup(key, preferences.all, includePrivatePreferences).takeIf { it.prefs.isNotEmpty() }
-        }
-    }
-
-    internal fun createSourceGroup(
-        sourceKey: String,
-        values: Map<String, *>,
-        includePrivatePreferences: Boolean,
-    ): BackupSourcePreferences {
-        val settings = values.toBackupPreferences()
-        return BackupSourcePreferences(
-            sourceKey,
-            if (includePrivatePreferences) settings else settings.filterNot(BackupPreferencePolicy::isPrivateSource),
-        )
+            .filter { it.prefs.isNotEmpty() }
+        val mangaPreferences = requireNotNull(mangaSourceManager).getCatalogueSources()
+            .filterIsInstance<ConfigurableSource>()
+            .map {
+                BackupSourcePreferences(
+                    it.preferenceKey(),
+                    it.sourcePreferences().all.toBackupPreferences()
+                        .withPrivatePreferences(includePrivatePreferences),
+                )
+            }
+            .filter { it.prefs.isNotEmpty() }
+        return animePreferences + mangaPreferences
     }
 
     @Suppress("UNCHECKED_CAST")
@@ -89,4 +89,11 @@ class PreferenceBackupCreator(
                 }
             }
     }
+
+    private fun List<BackupPreference>.withPrivatePreferences(include: Boolean) =
+        if (include) {
+            this
+        } else {
+            this.filter { !Preference.isPrivate(it.key) }
+        }
 }

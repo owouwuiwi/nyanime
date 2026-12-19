@@ -23,8 +23,9 @@ new entry layouts and local episode import together earn a feature release.
 Improving the existing calendar filters can earn an improvement release. A fix
 for a missing event in that calendar belongs in a fix release.
 
-Increasing a component resets every component to its right. Comparisons are numeric
-and stop at the first difference: 0.20.0.0 is newer than 0.19.99.999.
+Increasing a component resets every component to its right. Comparisons normally follow
+the numeric components, so 0.20.0.0 is newer than 0.19.99.999. The numbering transition
+follows `0.87.0.0`, `1.0.0.0`, `1.0.1.0`, then `0.87.1.0` and later versions.
 Android `versionCode` increases separately for every publication, including previews.
 Changing channels never proposes a downgrade.
 

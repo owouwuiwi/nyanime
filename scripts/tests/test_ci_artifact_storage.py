@@ -11,7 +11,7 @@ class CiArtifactStorageTest(unittest.TestCase):
         release = (ROOT / '.github/workflows/build_push.yml').read_text()
         replay = (ROOT / '.github/workflows/app_performance.yml').read_text()
         stage = release.split('id: stage', 1)[1].split('- name:', 1)[0]
-        self.assertIn(r'"test_upgrade=\(.delivery == "patches")"', stage)
+        self.assertIn('[[ "$delivery" == patches || -f "$checkpoint" ]]', stage)
         self.assertNotIn('.channel == "preview"', stage)
         self.assertIn('staged_channel: ${{ needs.preview.outputs.channel }}', release)
         publish = release.split('\n  publish:', 1)[1]

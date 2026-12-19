@@ -68,7 +68,7 @@ class BackupNotifier(private val context: Context) {
         }
     }
 
-    fun showBackupComplete(uri: Uri, location: String? = null, format: BackupFormat = BackupFormat.NYABK) {
+    fun showBackupComplete(uri: Uri, location: String? = null) {
         context.cancelNotification(Notifications.ID_BACKUP_PROGRESS)
 
         with(completeNotificationBuilder) {
@@ -79,11 +79,7 @@ class BackupNotifier(private val context: Context) {
             addAction(
                 R.drawable.ic_share_24dp,
                 context.stringResource(MR.strings.action_share),
-                NotificationReceiver.shareBackupPendingBroadcast(
-                    context,
-                    if (uri.scheme == "file") File(checkNotNull(uri.path)).getUriCompat(context) else uri,
-                    format.mimeType,
-                ),
+                NotificationReceiver.shareBackupPendingBroadcast(context, uri),
             )
 
             show(Notifications.ID_BACKUP_COMPLETE)

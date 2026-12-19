@@ -6,14 +6,11 @@ import androidx.compose.animation.graphics.res.rememberAnimatedVectorPainter
 import androidx.compose.animation.graphics.vector.AnimatedImageVector
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.platform.LocalContext
+import eu.kanade.presentation.components.TabbedScreen
 import eu.kanade.presentation.navigation.LocalTabNavigator
 import eu.kanade.presentation.navigation.TabOptions
-import eu.kanade.presentation.components.TabbedScreen
 import eu.kanade.presentation.util.Tab
 import eu.kanade.tachiyomi.R
-import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.ui.stats.anime.animeStatsTab
 import eu.kanade.tachiyomi.ui.stats.manga.mangaStatsTab
 import kotlinx.collections.immutable.persistentListOf
@@ -36,8 +33,6 @@ data object StatsTab : Tab {
 
     @Composable
     override fun Content() {
-        val context = LocalContext.current
-
         val tabs = persistentListOf(
             animeStatsTab(),
             mangaStatsTab(),
@@ -49,9 +44,5 @@ data object StatsTab : Tab {
             tabs = tabs,
             state = state,
         )
-
-        LaunchedEffect(Unit) {
-            (context as? MainActivity)?.ready = true
-        }
     }
 }

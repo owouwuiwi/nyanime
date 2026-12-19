@@ -30,7 +30,7 @@ import uy.kohesive.injekt.api.get
 
 /** The navigator is composed only after confirmation, so launch intents stay unconsumed. */
 @Composable
-fun InitialThemeChoiceGate(onReady: () -> Unit, content: @Composable () -> Unit) {
+fun InitialThemeChoiceGate(content: @Composable () -> Unit) {
     val repository = remember { Injekt.get<ThemeSettingsRepository>() }
     val controller = remember { Injekt.get<ThemeController>() }
     val scope = rememberCoroutineScope()
@@ -49,7 +49,6 @@ fun InitialThemeChoiceGate(onReady: () -> Unit, content: @Composable () -> Unit)
     val dark = resolveDarkTheme(selected, systemDarkTheme())
     val animationsEnabled = appMotionEnabled()
     BackHandler { activity?.finish() }
-    LaunchedEffect(Unit) { onReady() }
     TachiyomiPreviewTheme(darkTheme = dark, identity = settings.identity) {
         LaunchedEffect(dark) {
             activity?.enableEdgeToEdge(

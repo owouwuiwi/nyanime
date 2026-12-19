@@ -1,4 +1,4 @@
-"""Replay a signed direct OTA and check the first offline launch on a disposable Actions emulator."""
+"""Verify a signed OTA and check the first offline launch on a disposable Actions emulator."""
 import argparse
 import hashlib
 import json
@@ -14,29 +14,37 @@ from scripts import release_graph
 from scripts.delta_updates import sha256
 from scripts.public_distribution import APPLICATION_ID, CERTIFICATE, PUBLIC_REPOSITORY
 from scripts.request_publication import SOURCE_REPOSITORY
+from scripts.restore_delta_bases import _download_graph
 from scripts.vcdiff import apply_patch
 
 PREVIEW = Path("preview")
 EVIDENCE = Path("upgrade-evidence")
 OLD = PREVIEW / "before.apk"
 NEW = PREVIEW / "after.apk"
-FIRST_BACKUP = (1, 0, 0, 0)
+LEGACY_BACKUP_GUIDE_VERSION = "1.0.0.0"
 DOWNLOADS = "/sdcard/Download/Nyanime"
 
 
-def check_identity(metadata, expected_channel):
+def check_identity(metadata, expected_channel, expected_delivery="patches"):
     version = metadata["versionName"]
     release_graph.version_parts(version)
     if (metadata["applicationId"] != APPLICATION_ID or metadata["certificateSha256"] != CERTIFICATE or
-            metadata["delivery"] != "patches" or expected_channel not in {"preview", "recommended"} or
+            metadata["delivery"] != expected_delivery or expected_channel not in {"preview", "recommended"} or
             metadata["channel"] != expected_channel):
         raise ValueError("Unexpected OTA identity or channel")
     return version
 
 
+def checkpoint_plan(version):
+    release_graph.version_parts(version)
+    return Path(f"distribution/checkpoints/v{version}.json")
+
+
 def base_version(version):
     release_graph.version_parts(version)
-    plan = json.loads(Path(f"distribution/deltas/v{version}.json").read_text(encoding="utf-8"))
+    checkpoint = checkpoint_plan(version)
+    path = checkpoint if checkpoint.is_file() else Path(f"distribution/deltas/v{version}.json")
+    plan = json.loads(path.read_text(encoding="utf-8"))
     return plan["version"]
 
 
@@ -55,7 +63,8 @@ def checked_version(metadata):
     if dev_patch and (os.environ.get("GITHUB_REF") != "refs/heads/dev" or
                       metadata["sourceRevision"] != os.environ.get("GITHUB_SHA")):
         raise ValueError("Private patch must match the dev revision")
-    return check_identity(metadata, "recommended" if dev_patch else staged or published or "preview")
+    delivery = "full" if not dev_patch and checkpoint_plan(metadata["versionName"]).is_file() else "patches"
+    return check_identity(metadata, "recommended" if dev_patch else staged or published or "preview", delivery)
 
 
 def prepare(metadata):
@@ -63,25 +72,36 @@ def prepare(metadata):
     previous = base_version(version)
     directory = PREVIEW / "numeric"
     graph = release_graph.publication_graph(directory, metadata, PUBLIC_REPOSITORY)
-    base, = (n for n in graph["packages"] if n["abi"] == "x86_64" and n["versionName"] == previous)
     target, = (n for n in graph["packages"] if n["abi"] == "x86_64" and n["sha256"] in graph["targets"])
-    edge, = (e for e in graph["patches"] if e["from"] == base["sha256"] and e["to"] == target["sha256"])
 
     def verify(file, node):
         release_graph.verify_android(file, node, APPLICATION_ID, CERTIFICATE)
 
-    # Use the same signed checkpoint as the app, then replay the direct edge from an installed base.
-    release_graph.reconstruct(graph, base["sha256"], OLD, directory, verify=verify)
-    patch = directory / release_graph.patch_name(base, target, graph["schema"])
-    if not patch.exists():
-        if not os.environ.get("PUBLISHED_CHANNEL"):
-            raise ValueError("Private build is missing its direct patch")
-        release_graph.fetch(edge["url"], patch, edge["size"])
-    if patch.stat().st_size != edge["size"] or sha256(patch) != edge["sha256"]:
-        raise ValueError("Unexpected patch bytes")
-    apply_patch(OLD, patch, NEW, target["size"])
+    if metadata["delivery"] == "full":
+        plan = json.loads(checkpoint_plan(version).read_text(encoding="utf-8"))
+        prior = _download_graph(previous, plan["sha256"], PREVIEW / "previous-graph.json")
+        base, = (n for n in prior["packages"] if n["abi"] == "x86_64" and n["sha256"] in prior["targets"])
+        release_graph.reconstruct(prior, base["sha256"], OLD, directory, verify=verify)
+        bundled = directory / release_graph.apk_name(target)
+        if os.environ.get("PUBLISHED_CHANNEL") and not bundled.exists():
+            release_graph.fetch(target["url"], NEW, target["size"])
+        else:
+            bundled.replace(NEW)
+    else:
+        base, = (n for n in graph["packages"] if n["abi"] == "x86_64" and n["versionName"] == previous)
+        edge, = (e for e in graph["patches"] if e["from"] == base["sha256"] and e["to"] == target["sha256"])
+        # Replay the same signed source and direct edge used by the app.
+        release_graph.reconstruct(graph, base["sha256"], OLD, directory, verify=verify)
+        patch = directory / release_graph.patch_name(base, target, graph["schema"])
+        if not patch.exists():
+            if not os.environ.get("PUBLISHED_CHANNEL"):
+                raise ValueError("Private build is missing its direct patch")
+            release_graph.fetch(edge["url"], patch, edge["size"])
+        if patch.stat().st_size != edge["size"] or sha256(patch) != edge["sha256"]:
+            raise ValueError("Unexpected patch bytes")
+        apply_patch(OLD, patch, NEW, target["size"])
     if sha256(NEW) != target["sha256"]:
-        raise ValueError("Installed-base reconstruction differs from signed target")
+        raise ValueError("Update bytes differ from the signed target")
     verify(NEW, target)
     history = Path("CHANGELOG.md").read_text(encoding="utf-8")
     with zipfile.ZipFile(NEW) as apk:
@@ -94,7 +114,7 @@ def prepare(metadata):
         raise ValueError("Bundled update history has a different version")
     EVIDENCE.mkdir(exist_ok=True)
     (EVIDENCE / "installed.md").write_text("## " + section, encoding="utf-8")
-    print(f"Verified {base['versionName']} → {version}, {edge['size']} bytes, target {target['sha256']}")
+    print(f"Verified {base['versionName']} → {version}, {metadata['delivery']}, target {target['sha256']}")
     print(section)
 
 
@@ -200,7 +220,7 @@ def exercise(version):
         raise RuntimeError("Offline mode unavailable")
     try:
         previous = base_version(version)
-        old_has_gate = release_graph.version_parts(previous) >= FIRST_BACKUP
+        old_has_gate = previous == LEGACY_BACKUP_GUIDE_VERSION
         adb("install", OLD)
         launch(previous)
         for _ in range(4):
@@ -222,8 +242,8 @@ def exercise(version):
         for index in range(1, 13):
             time.sleep(max(0, started + index * 0.8 - time.monotonic()))
             capture(f"opening-{index:02d}")
-        # The gate is per installation. An in-place update must remember a completed gate.
-        if not old_has_gate and release_graph.version_parts(version) >= FIRST_BACKUP:
+        # This flow is only needed when replaying the published 1.0.0.0 release.
+        if not old_has_gate and version == LEGACY_BACKUP_GUIDE_VERSION:
             create_first_backup("upgrade")
         root = wait_for(version)
         capture("offline-upgrade")

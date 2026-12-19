@@ -1,9 +1,14 @@
 import unittest
 
-from scripts.release_version import ReleaseVersion, parse
+from scripts.release_version import ReleaseVersion, parse, release_order
 
 
 class ReleaseVersionTest(unittest.TestCase):
+    def test_numeric_series_resume_after_the_two_transition_releases(self):
+        names = ['0.87.0.0', '1.0.0.0', '1.0.1.0', '0.87.1.0', '0.87.1.1']
+        versions = [tuple(map(int, name.split('.'))) for name in names]
+        self.assertEqual(sorted(reversed(versions), key=release_order), versions)
+
     def test_version_is_four_components_and_code_increases_independently(self):
         version = ReleaseVersion((0, 19, 2, 9), 134, "recommended")
         self.assertEqual(parse(version.properties()), version)

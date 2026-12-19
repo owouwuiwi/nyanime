@@ -12,17 +12,13 @@ import androidx.work.ForegroundInfo
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
-import eu.kanade.tachiyomi.R
-import eu.kanade.tachiyomi.data.backup.BackupChangedException
 import eu.kanade.tachiyomi.data.backup.BackupNotifier
-import eu.kanade.tachiyomi.data.backup.backupWorkMutex
 import eu.kanade.tachiyomi.data.notification.Notifications
 import eu.kanade.tachiyomi.util.system.cancelNotification
 import eu.kanade.tachiyomi.util.system.isRunning
 import eu.kanade.tachiyomi.util.system.workManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import logcat.LogPriority
 import tachiyomi.core.common.i18n.stringResource
@@ -36,11 +32,7 @@ class BackupRestoreJob(private val context: Context, workerParams: WorkerParamet
 
     private val notifier = BackupNotifier(context)
 
-    override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
-        backupWorkMutex.withLock { restoreBackup() }
-    }
-
-    private suspend fun restoreBackup(): Result {
+    override suspend fun doWork(): Result {
         val uri = inputData.getString(LOCATION_URI_KEY)?.toUri()
         val options = inputData.getBooleanArray(OPTIONS_KEY)?.let { RestoreOptions.fromBooleanArray(it) }
 
@@ -49,8 +41,6 @@ class BackupRestoreJob(private val context: Context, workerParams: WorkerParamet
         }
 
         val isSync = inputData.getBoolean(SYNC_KEY, false)
-        // Older queued work predates preview fingerprints. New confirmations always include one.
-        val expectedSha256 = inputData.getString(PROTOBUF_SHA256_KEY)
 
         try {
             setForeground(getForegroundInfo())
@@ -66,7 +56,7 @@ class BackupRestoreJob(private val context: Context, workerParams: WorkerParamet
                     lastPercent = percent
                     setProgress(workDataOf("completed" to completed, "total" to total))
                 }
-            }).restore(uri, options, expectedSha256)
+            }).restore(uri, options)
             Result.success(
                 workDataOf(
                     "error_count" to report.errorCount,
@@ -74,9 +64,6 @@ class BackupRestoreJob(private val context: Context, workerParams: WorkerParamet
                     "error_log" to report.errorLogPath,
                 ),
             )
-        } catch (_: BackupChangedException) {
-            runCatching { notifier.showRestoreError(context.getString(R.string.backup_static_changed)) }
-            Result.failure(workDataOf(RESULT_CHANGED to true))
         } catch (e: Exception) {
             if (e is CancellationException) {
                 notifier.showRestoreError(context.stringResource(MR.strings.restoring_backup_canceled))
@@ -104,8 +91,6 @@ class BackupRestoreJob(private val context: Context, workerParams: WorkerParamet
     }
 
     companion object {
-        const val RESULT_CHANGED = "reviewed_file_changed"
-
         fun observe(context: Context) = context.workManager.getWorkInfosForUniqueWorkFlow(TAG)
 
         fun isRunning(context: Context): Boolean {
@@ -117,13 +102,11 @@ class BackupRestoreJob(private val context: Context, workerParams: WorkerParamet
             uri: Uri,
             options: RestoreOptions,
             sync: Boolean = false,
-            expectedSha256: String? = null,
         ): UUID {
             val inputData = workDataOf(
                 LOCATION_URI_KEY to uri.toString(),
                 SYNC_KEY to sync,
                 OPTIONS_KEY to options.asBooleanArray(),
-                PROTOBUF_SHA256_KEY to expectedSha256,
             )
             val request = OneTimeWorkRequestBuilder<BackupRestoreJob>()
                 .addTag(TAG)
@@ -140,21 +123,20 @@ class BackupRestoreJob(private val context: Context, workerParams: WorkerParamet
                 .firstOrNull { !it.state.isFinished && sourceTag(uri) in it.tags }?.id
         }
 
-        suspend fun startTracked(
-            context: Context,
-            uri: Uri,
-            options: RestoreOptions,
-            expectedSha256: String,
-        ): UUID = withContext(Dispatchers.IO) {
-            require(expectedSha256.matches(Regex("[0-9a-f]{64}")))
-            // Two previews of the same URI can represent different bytes or different options.
-            // Never report another request kept by WorkManager as the newly confirmed restore.
-            if (context.workManager.getWorkInfosForUniqueWork(TAG).get().any { !it.state.isFinished }) {
-                throw RestoreAlreadyRunningException()
+        suspend fun startTracked(context: Context, uri: Uri, options: RestoreOptions): UUID =
+            withContext(Dispatchers.IO) {
+                val active = context.workManager.getWorkInfosForUniqueWork(TAG).get().firstOrNull {
+                    !it.state.isFinished
+                }
+                if (active != null) {
+                    if (sourceTag(uri) !in active.tags) throw RestoreAlreadyRunningException()
+                    return@withContext active.id
+                }
+                val id = start(context, uri, options)
+                // Queries share WorkManager's serial task executor with enqueueUniqueWork.
+                context.workManager.getWorkInfoById(id).get()?.id
+                    ?: context.workManager.getWorkInfosForUniqueWork(TAG).get().first { !it.state.isFinished }.id
             }
-            val id = start(context, uri, options, expectedSha256 = expectedSha256)
-            context.workManager.getWorkInfoById(id).get()?.id ?: throw RestoreAlreadyRunningException()
-        }
 
         private fun sourceTag(uri: Uri): String = "restore-source:" +
             MessageDigest.getInstance("SHA-256")
@@ -174,4 +156,3 @@ private const val LOCATION_URI_KEY = "location_uri" // String
 
 private const val SYNC_KEY = "sync" // Boolean
 private const val OPTIONS_KEY = "options" // BooleanArray
-private const val PROTOBUF_SHA256_KEY = "protobuf_sha256"

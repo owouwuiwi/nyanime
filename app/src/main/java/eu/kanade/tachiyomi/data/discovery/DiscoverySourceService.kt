@@ -78,8 +78,6 @@ class DiscoverySourceService(
     }
 
     fun isEnabled(source: AnimeSource): Boolean {
-        if (source.id.toString() in preferences.disabledAnimeSources().get()) return false
-        if (source.lang !in preferences.enabledLanguages().get()) return false
         val extension = extensions.installedExtensionsFlow.value.firstOrNull { extension ->
             extension.sources.any {
                 it.id ==
@@ -87,8 +85,13 @@ class DiscoverySourceService(
             }
         }
         if (extension == null) return false
-        return preferences.showNsfwSource().get() || !extension.isNsfw
+        return isEnabled(source, extension.isNsfw)
     }
+
+    internal fun isEnabled(source: AnimeSource, isNsfw: Boolean): Boolean =
+        source.id.toString() !in preferences.disabledAnimeSources().get() &&
+            source.lang in preferences.enabledLanguages().get() &&
+            (preferences.showNsfwSource().get() || !isNsfw)
 
     suspend fun resolve(anime: CatalogAnime): Anime? = withContext(Dispatchers.IO) {
         available()

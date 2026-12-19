@@ -5,11 +5,11 @@ import eu.kanade.domain.extension.ExtensionPackageMetadata
 import eu.kanade.tachiyomi.animesource.AnimeCatalogueSource
 import eu.kanade.tachiyomi.animesource.AnimeSource
 import eu.kanade.tachiyomi.data.discovery.ExtensionHomeManifest
-import eu.kanade.tachiyomi.data.news.NewsExtensionRegistry
-import eu.kanade.tachiyomi.data.news.NewsLayerBinding
-import eu.kanade.tachiyomi.data.imported.ImportedExtensionLoading
 import eu.kanade.tachiyomi.data.imported.ImportedApkRecord
 import eu.kanade.tachiyomi.data.imported.ImportedApkRepository
+import eu.kanade.tachiyomi.data.imported.ImportedExtensionLoading
+import eu.kanade.tachiyomi.data.news.NewsExtensionRegistry
+import eu.kanade.tachiyomi.data.news.NewsLayerBinding
 import eu.kanade.tachiyomi.data.tv.TvLayerBinding
 import eu.kanade.tachiyomi.data.tv.TvServices
 import eu.kanade.tachiyomi.extension.ExtensionPackageInspector
@@ -25,6 +25,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import nyanime.extension.api.layer.AnimeLayerFactoryV1
@@ -72,49 +73,98 @@ class MangaLayerRegistry(
     val revision = _revision.asStateFlow()
 
     @Volatile
-    private var homes: Map<Any, Home> = emptyMap()
+    private var homeSnapshot: HomeSnapshot? = null
     private val failures = ConcurrentHashMap.newKeySet<Failure>()
     private val attachments = mutableMapOf<AttachmentKey, Any>()
     private val loaders = mutableMapOf<String, ChildFirstPathClassLoader>()
     private val homeAssets = mutableMapOf<String, List<ExtensionHomeManifest>>()
 
     init {
-        val catalogues = combine(extensions.installedExtensionsFlow, animeExtensions.installedExtensionsFlow) { manga, anime ->
-            manga.flatMap { ext ->
-                ext.sources.filterIsInstance<CatalogueSource>().map { source ->
-                    Base("manga", ext.pkgName, source.id, ext.versionCode, ext.metadata, source.name, source.lang, source)
-                }
-            } + anime.flatMap { ext ->
-                ext.sources.filterIsInstance<AnimeCatalogueSource>().map { source ->
-                    Base("anime", ext.pkgName, source.id, ext.versionCode, ext.metadata, source.name, source.lang, source)
-                }
+        val catalogues =
+            combine(extensions.installedExtensionsFlow, animeExtensions.installedExtensionsFlow) { manga, anime ->
+                manga.flatMap { ext ->
+                    ext.sources.filterIsInstance<CatalogueSource>().map { source ->
+                        Base(
+                            "manga",
+                            ext.pkgName,
+                            source.id,
+                            ext.versionCode,
+                            ext.metadata,
+                            source.name,
+                            source.lang,
+                            source,
+                        )
+                    }
+                } +
+                    anime.flatMap { ext ->
+                        ext.sources.filterIsInstance<AnimeCatalogueSource>().map { source ->
+                            Base(
+                                "anime",
+                                ext.pkgName,
+                                source.id,
+                                ext.versionCode,
+                                ext.metadata,
+                                source.name,
+                                source.lang,
+                                source,
+                            )
+                        }
+                    }
             }
-        }
         val bases = combine(catalogues, news.originalState, tv.registry.originals) { sources, newsSources, tvSources ->
-            sources + newsSources.mapNotNull { ext ->
-                ext.source?.let { source ->
-                    Base("news", ext.packageName, 0, ext.versionCode, ext.metadata, source.name, source.language, source)
+            sources +
+                newsSources.mapNotNull { ext ->
+                    ext.source?.let { source ->
+                        Base(
+                            "news",
+                            ext.packageName,
+                            0,
+                            ext.versionCode,
+                            ext.metadata,
+                            source.name,
+                            source.language,
+                            source,
+                        )
+                    }
+                } +
+                tvSources.values.map { ext ->
+                    val source = ext.source
+                    val metadata = ExtensionPackageMetadata(signers = ext.signers, signerHistory = ext.signerHistory)
+                    Base(
+                        "tv",
+                        ext.packageName,
+                        source.id,
+                        ext.versionCode,
+                        metadata,
+                        source.name,
+                        source.language,
+                        source,
+                    )
                 }
-            } + tvSources.values.map { ext ->
-                val source = ext.source
-                val metadata = ExtensionPackageMetadata(signers = ext.signers, signerHistory = ext.signerHistory)
-                Base("tv", ext.packageName, source.id, ext.versionCode, metadata, source.name, source.language, source)
-            }
         }
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            repository.layerInventoryReady.first { it }
             combine(bases, repository.activeMangaLayers, rebuild) { installed, layers, _ ->
                 installed to layers
             }.collect { (installed, layers) -> rebuild(installed, layers) }
         }
     }
 
-    fun homes(source: Any): List<ExtensionHomeManifest> = homes[source]?.manifests.orEmpty()
-    fun homeRevision(source: Any): String = homes[source]?.revision.orEmpty()
+    fun homes(source: Any): List<ExtensionHomeManifest> = homeSnapshot?.homes?.get(source)?.manifests.orEmpty()
+    fun homeRevision(source: Any): String = homeSnapshot?.homes?.get(source)?.revision.orEmpty()
+
+    internal fun animeHomes(sources: Collection<AnimeSource>): HomeSnapshot? = homeSnapshot?.takeIf { snapshot ->
+        sources.filterIsInstance<AnimeCatalogueSource>().all { source ->
+            snapshot.animeSources.any { it === source }
+        }
+    }
 
     fun select(choice: MangaLayerChoice) {
         if (choice !in choices.value || choice.status == MangaLayerStatus.INCOMPATIBLE) return
         if (choice.status == MangaLayerStatus.FAILED) {
-            val record = repository.activeMangaLayers.value.firstOrNull { it.manifest.packageName == choice.packageName }
+            val record = repository.activeMangaLayers.value.firstOrNull {
+                it.manifest.packageName == choice.packageName
+            }
             failures.removeAll { it.attachment.hash == record?.sha256 && it.capability == choice.capability }
         }
         preferences.edit()
@@ -125,7 +175,10 @@ class MangaLayerRegistry(
 
     fun useOriginal(choice: MangaLayerChoice) {
         if (choice !in choices.value) return
-        preferences.edit().putString(key(choice.medium, choice.basePackage, choice.sourceId, choice.capability), ORIGINAL).apply()
+        preferences.edit().putString(
+            key(choice.medium, choice.basePackage, choice.sourceId, choice.capability),
+            ORIGINAL,
+        ).apply()
         rebuild.update { it + 1 }
     }
 
@@ -140,29 +193,46 @@ class MangaLayerRegistry(
         val liveHashes = layers.map { it.sha256 }.toSet()
         val liveSources = bases.map { it.source }
         attachments.keys.removeAll { it.hash !in liveHashes || liveSources.none { source -> source === it.source } }
-        failures.removeAll { it.attachment.hash !in liveHashes || liveSources.none { source -> source === it.attachment.source } }
+        failures.removeAll {
+            it.attachment.hash !in liveHashes ||
+                liveSources.none { source -> source === it.attachment.source }
+        }
         loaders.keys.retainAll(liveHashes)
         homeAssets.keys.retainAll(liveHashes)
         val targets = layers.flatMap { record ->
-            record.manifest.mangaLayer?.targets.orEmpty().map { MangaLayerSelection.Offer(record.manifest.packageName, it) }
+            record.manifest.mangaLayer?.targets.orEmpty().map {
+                MangaLayerSelection.Offer(record.manifest.packageName, it)
+            }
         }.groupBy { Triple(it.target.medium, it.target.packageName, it.target.sourceId) }
 
         for ((identity, offers) in targets) {
             val (medium, packageName, sourceId) = identity
-            val base = bases.singleOrNull { it.medium == medium && it.packageName == packageName && it.sourceId == sourceId }
+            val base = bases.singleOrNull {
+                it.medium == medium &&
+                    it.packageName == packageName &&
+                    it.sourceId == sourceId
+            }
             val source = base?.source
-            val compatible = if (base == null) emptyList() else offers.filter {
-                it.target.matches(base.versionCode, base.metadata.signers, base.metadata.signerHistory)
+            val compatible = if (base == null) {
+                emptyList()
+            } else {
+                offers.filter {
+                    it.target.matches(base.versionCode, base.metadata.signers, base.metadata.signerHistory)
+                }
             }
             val preferred = MangaLayerTarget.capabilitiesFor(medium).mapNotNull { cap ->
                 preferences.getString(key(medium, packageName, sourceId, cap), null)?.let { cap to it }
             }.toMap()
-            val available = if (source == null) emptyList() else compatible.mapNotNull { offer ->
-                val record = records.getValue(offer.packageName)
-                val caps = offer.target.capabilities.filterNot { cap ->
-                    Failure(AttachmentKey(record.sha256, requireNotNull(base).versionCode, source), cap) in failures
-                }.toSet()
-                offer.copy(target = offer.target.copy(capabilities = caps)).takeIf { caps.isNotEmpty() }
+            val available = if (source == null) {
+                emptyList()
+            } else {
+                compatible.mapNotNull { offer ->
+                    val record = records.getValue(offer.packageName)
+                    val caps = offer.target.capabilities.filterNot { cap ->
+                        Failure(AttachmentKey(record.sha256, requireNotNull(base).versionCode, source), cap) in failures
+                    }.toSet()
+                    offer.copy(target = offer.target.copy(capabilities = caps)).takeIf { caps.isNotEmpty() }
+                }
             }
             val selected = MangaLayerSelection.resolve(available, preferred).toMutableMap()
             if (source != null && base != null) {
@@ -184,6 +254,9 @@ class MangaLayerRegistry(
                     } catch (cancelled: CancellationException) {
                         throw cancelled
                     } catch (_: Exception) {
+                        false
+                    } catch (_: LinkageError) {
+                        // Keep other bridges available when one cannot link against this app version.
                         false
                     }
                     if (!availableForSource) {
@@ -229,7 +302,9 @@ class MangaLayerRegistry(
                 val defaults = selected.filterKeys { it !in preferred }
                 if (defaults.isNotEmpty()) {
                     val edit = preferences.edit()
-                    defaults.forEach { (cap, offer) -> edit.putString(key(medium, packageName, sourceId, cap), offer.packageName) }
+                    defaults.forEach { (cap, offer) ->
+                        edit.putString(key(medium, packageName, sourceId, cap), offer.packageName)
+                    }
                     edit.apply()
                 }
             }
@@ -238,16 +313,27 @@ class MangaLayerRegistry(
                 for (capability in offer.target.capabilities.sorted()) {
                     val status = when {
                         offer !in compatible -> MangaLayerStatus.INCOMPATIBLE
-                        base != null && Failure(AttachmentKey(record.sha256, base.versionCode, base.source), capability) in failures -> MangaLayerStatus.FAILED
+                        base != null &&
+                            Failure(
+                                AttachmentKey(record.sha256, base.versionCode, base.source),
+                                capability,
+                            ) in failures -> MangaLayerStatus.FAILED
                         selected[capability]?.packageName == offer.packageName -> MangaLayerStatus.ACTIVE
                         preferred[capability] == offer.packageName ||
-                            available.count { capability in it.target.capabilities } == 1 && capability !in preferred ->
+                            available.count { capability in it.target.capabilities } == 1 &&
+                            capability !in preferred ->
                             MangaLayerStatus.DEPENDENCY_MISSING
                         else -> MangaLayerStatus.NOT_SELECTED
                     }
                     nextChoices += MangaLayerChoice(
-                        offer.packageName, record.manifest.name, packageName, sourceId, capability, status,
-                        medium, base?.name ?: packageName,
+                        offer.packageName,
+                        record.manifest.name,
+                        packageName,
+                        sourceId,
+                        capability,
+                        status,
+                        medium,
+                        base?.name ?: packageName,
                     )
                 }
             }
@@ -256,7 +342,7 @@ class MangaLayerRegistry(
         AnimeLayerDispatch.publish(animeBindings)
         news.publishLayers(newsBindings)
         tv.registry.publishLayers(tvBindings)
-        homes = nextHomes
+        homeSnapshot = HomeSnapshot(liveSources.filterIsInstance<AnimeCatalogueSource>(), nextHomes)
         _choices.value = nextChoices.sortedWith(compareBy({ it.name }, { it.sourceId }, { it.capability }))
         _revision.update { it + 1 }
     }
@@ -273,9 +359,14 @@ class MangaLayerRegistry(
                 val type = Class.forName(entryPoint, false, loader)
                 when (source) {
                     is CatalogueSource -> {
-                        val factory = type.asSubclass(MangaLayerFactoryV1::class.java).getDeclaredConstructor().newInstance()
-                        if (factory is VersionedMangaLayerFactoryV1) factory.attach(source, base.versionCode)
-                        else factory.attach(source)
+                        val factory = type.asSubclass(
+                            MangaLayerFactoryV1::class.java,
+                        ).getDeclaredConstructor().newInstance()
+                        if (factory is VersionedMangaLayerFactoryV1) {
+                            factory.attach(source, base.versionCode)
+                        } else {
+                            factory.attach(source)
+                        }
                     }
                     is AnimeCatalogueSource -> type.asSubclass(AnimeLayerFactoryV1::class.java)
                         .getDeclaredConstructor().newInstance().attach(source)
@@ -305,7 +396,8 @@ class MangaLayerRegistry(
         val language: String,
         val source: Any,
     )
-    private data class Home(val manifests: List<ExtensionHomeManifest>, val revision: String)
+    internal class HomeSnapshot(val animeSources: List<AnimeCatalogueSource>, val homes: Map<Any, Home>)
+    internal data class Home(val manifests: List<ExtensionHomeManifest>, val revision: String)
     private data class AttachmentBinding(val layer: Any, val revision: String, val failed: () -> Unit)
     private data class AttachmentKey(val hash: String, val baseVersion: Long, val source: Any)
     private data class Failure(val attachment: AttachmentKey, val capability: String)

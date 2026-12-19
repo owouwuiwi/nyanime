@@ -18,7 +18,7 @@ import uy.kohesive.injekt.api.get
 
 /** Keep deep links intact until the explanation has actually been acknowledged. */
 @Composable
-fun InitialAddonIntroductionGate(onReady: () -> Unit, content: @Composable () -> Unit) {
+fun InitialAddonIntroductionGate(content: @Composable () -> Unit) {
     val introduction = remember { AddonIntroduction(Injekt.get()) }
     val complete by introduction.complete.collectAsState()
     if (complete) {
@@ -29,7 +29,6 @@ fun InitialAddonIntroductionGate(onReady: () -> Unit, content: @Composable () ->
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     BackHandler { activity?.finish() }
     LaunchedEffect(dark) {
-        onReady()
         val style = if (dark) {
             SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
         } else {

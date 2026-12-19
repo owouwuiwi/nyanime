@@ -162,11 +162,13 @@ class ExtensionHomeGatewayTest {
     @BeforeEach
     fun prepare() {
         every { manager.isInitialized } returns MutableStateFlow(true)
+        every { manager.getAll() } returns listOf(engine)
         every { manager.getOnlineSources() } returns emptyList()
         every { extensions.installedExtensionsFlow } returns installed
         every { extension.pkgName } returns "test.extension"
         every { extension.versionCode } returns 1L
         every { extension.versionName } returns "16.1"
+        every { extension.isNsfw } returns false
         every { extension.sources } returns listOf(engine)
         every { engine.id } returns 42L
         every { engine.lang } returns "it"
@@ -174,7 +176,7 @@ class ExtensionHomeGatewayTest {
         every { reader.read(extension) } returns listOf(ExtensionHomeFiltersTest.manifest())
         every { engine.getFilterList() } answers { ExtensionHomeFiltersTest.filters() }
         every { manager.get(42) } returns engine
-        every { visibility.isEnabled(engine) } returns true
+        every { visibility.isEnabled(engine, false) } returns true
         every { base.downloadedOnly().get() } returns false
         every { incognito.await(any()) } returns false
     }
@@ -229,7 +231,7 @@ class ExtensionHomeGatewayTest {
 
     @Test
     fun hiddenSourceOrDisabledLanguageCannotAppear() {
-        every { visibility.isEnabled(engine) } returns false
+        every { visibility.isEnabled(engine, false) } returns false
         assertNull(gateway.currentAccess().source)
     }
 

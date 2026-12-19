@@ -61,19 +61,27 @@ data class ApkCatalogueEntry(
 object ApkRevisionPolicy {
     fun accepts(entry: ApkCatalogueEntry, installed: ImportedApkRecord): Boolean =
         matchesInstalled(entry, installed) &&
-            (!installed.manifest.isLayer || !entry.requiresAndroid &&
-                entry.manifest.preservesMangaLayerScope(installed.manifest))
+            (
+                !installed.manifest.isLayer ||
+                    !entry.requiresAndroid &&
+                    entry.manifest.preservesMangaLayerScope(installed.manifest)
+                )
 
     fun requiresScopeReview(entry: ApkCatalogueEntry, installed: ImportedApkRecord): Boolean =
         matchesInstalled(entry, installed) &&
             installed.manifest.validMangaLayer() &&
-            !installed.isShared && installed.catalogueConsent == null &&
-            !entry.requiresAndroid && entry.signer in installed.publisherSigners &&
+            !installed.isShared &&
+            installed.catalogueConsent == null &&
+            !entry.requiresAndroid &&
+            entry.signer in installed.publisherSigners &&
             entry.manifest.validMangaLayer() &&
             !entry.manifest.preservesMangaLayerScope(installed.manifest)
 
-    fun matchesScopeApproval(entry: ApkCatalogueEntry, installed: ImportedApkRecord, approved: ApkCatalogueEntry?): Boolean =
-        approved == entry && requiresScopeReview(entry, installed)
+    fun matchesScopeApproval(
+        entry: ApkCatalogueEntry,
+        installed: ImportedApkRecord,
+        approved: ApkCatalogueEntry?,
+    ): Boolean = approved == entry && requiresScopeReview(entry, installed)
 
     private fun matchesInstalled(entry: ApkCatalogueEntry, installed: ImportedApkRecord): Boolean =
         installed.format == "apk" &&
@@ -89,7 +97,10 @@ object ApkRevisionPolicy {
                 )
 
     /** Catalogue presence alone NEVER grants permission to install a new source. */
-    fun updates(entries: List<ApkCatalogueEntry>, installed: List<ImportedApkRecord>): List<ApkCatalogueEntry> = installed.mapNotNull { old ->
+    fun updates(
+        entries: List<ApkCatalogueEntry>,
+        installed: List<ImportedApkRecord>,
+    ): List<ApkCatalogueEntry> = installed.mapNotNull { old ->
         entries.filter { accepts(it, old) }.maxByOrNull { it.manifest.versionCode }
     }
 }
@@ -117,6 +128,8 @@ class ImportedApkRepository private constructor(private val context: Context) {
     val installed = mutableInstalled.asStateFlow()
     private val mutableActiveMangaLayers = MutableStateFlow<List<ImportedApkRecord>>(emptyList())
     val activeMangaLayers = mutableActiveMangaLayers.asStateFlow()
+    private val mutableLayerInventoryReady = MutableStateFlow(false)
+    internal val layerInventoryReady = mutableLayerInventoryReady.asStateFlow()
     private val mutableProgress = MutableStateFlow<Pair<String, Float?>?>(null)
     val progress = mutableProgress.asStateFlow()
     private val network get() = Injekt.get<NetworkHelper>()
@@ -130,10 +143,13 @@ class ImportedApkRepository private constructor(private val context: Context) {
         runCatching {
             val raw = migration.getString("pending", null) ?: return@runCatching
             require(raw.length <= 256 * 1024)
-            val prepared = ExtensionPackageMetadata.json.parseToJsonElement(raw).jsonObject["prepared"]?.jsonArray.orEmpty()
+            val prepared = ExtensionPackageMetadata.json.parseToJsonElement(
+                raw,
+            ).jsonObject["prepared"]?.jsonArray.orEmpty()
             prepared.forEach { encoded ->
                 val record = ExtensionPackageMetadata.json.decodeFromJsonElement<ImportedApkRecord>(encoded)
-                if (record.format == "apk" && !record.manifest.isRetiredExploreFeed &&
+                if (record.format == "apk" &&
+                    !record.manifest.isRetiredExploreFeed &&
                     storage.record(record.manifest.packageName) == null &&
                     !legacyPresent(record.manifest.packageName)
                 ) {
@@ -189,6 +205,7 @@ class ImportedApkRepository private constructor(private val context: Context) {
             val records = eu.kanade.tachiyomi.extension.ExtensionPackageInventory.hosted(context, storage)
             mutableInstalled.value = records.map { it.copy(trusted = ExtensionPackageConsent.trusted(it)) }
             mutableActiveMangaLayers.value = mutableInstalled.value.filter(::verifiedMangaLayer)
+            mutableLayerInventoryReady.value = true
             if (eu.kanade.tachiyomi.extension.ExtensionPackageDiscovery.unavailable.value &&
                 inventoryRetry?.isActive != true
             ) {
@@ -250,7 +267,9 @@ class ImportedApkRepository private constructor(private val context: Context) {
         notifyChanged(record)
     }
 
-    suspend fun trustPackage(packageName: String, reviewed: ImportedApkRecord? = null): Unit = withContext(Dispatchers.IO) {
+    suspend fun trustPackage(packageName: String, reviewed: ImportedApkRecord? = null): Unit = withContext(
+        Dispatchers.IO,
+    ) {
         val selected = installed.value.firstOrNull { it.manifest.packageName == packageName }
         check(reviewed == null || selected == reviewed) { "Extension changed after approval review" }
         if (selected == null) return@withContext
@@ -273,7 +292,9 @@ class ImportedApkRepository private constructor(private val context: Context) {
     }
 
     private fun cachedEntries(): List<ApkCatalogueEntry> = runCatching {
-        ExtensionPackageMetadata.json.decodeFromString<List<ApkCatalogueEntry>>(preferences.getString("catalogue", "[]")!!)
+        ExtensionPackageMetadata.json.decodeFromString<List<ApkCatalogueEntry>>(
+            preferences.getString("catalogue", "[]")!!,
+        )
             .filter { it.format == "apk" && !it.manifest.isRetiredExploreFeed }
     }.getOrDefault(emptyList())
 
@@ -296,10 +317,14 @@ class ImportedApkRepository private constructor(private val context: Context) {
                         }
                         network.catalogueClient.newCall(catalogueRequest(url)).awaitSuccess().use { response ->
                             val bytes = response.body.byteStream().use { boundedRead(it, 4 * 1024 * 1024) }
-                            val root = ExtensionPackageMetadata.json.parseToJsonElement(bytes.decodeToString()).jsonObject
+                            val root = ExtensionPackageMetadata.json.parseToJsonElement(
+                                bytes.decodeToString(),
+                            ).jsonObject
                             ImportedApkLegacyState.cataloguePackages(root).forEach extensions@{ value ->
                                 if (!value.isApkRecord()) return@extensions
-                                val decoded = ExtensionPackageMetadata.json.decodeFromJsonElement<ApkCatalogueEntry>(value)
+                                val decoded = ExtensionPackageMetadata.json.decodeFromJsonElement<ApkCatalogueEntry>(
+                                    value,
+                                )
                                 if (decoded.manifest.isRetiredExploreFeed) return@extensions
                                 val entry = decoded.copy(repository = repository)
                                 val digestPattern = Regex("[a-f0-9]{64}")
@@ -351,7 +376,8 @@ class ImportedApkRepository private constructor(private val context: Context) {
                     }
                 }
                 mutableUnavailableRepositories.value = unavailable.toSet()
-                mutableEntries.value = all.distinctBy { it.repository to Triple(it.manifest.packageName, it.sha256, it.signer) }
+                mutableEntries.value =
+                    all.distinctBy { it.repository to Triple(it.manifest.packageName, it.sha256, it.signer) }
                 val encoded = ExtensionPackageMetadata.json.encodeToString(mutableEntries.value)
                 check(preferences.edit().putString("catalogue", encoded).commit())
                 unavailable.isEmpty()
@@ -460,7 +486,10 @@ class ImportedApkRepository private constructor(private val context: Context) {
                 origin,
             )
             if (migrationPackage != null) {
-                if (migrationPackage != manifest.packageName || previous == null || !migrationMatches(previous, record)) {
+                if (migrationPackage != manifest.packageName ||
+                    previous == null ||
+                    !migrationMatches(previous, record)
+                ) {
                     throw ApkImportException(ApkImportFailure.CHANGED)
                 }
             } else if (!LocalApkImportPolicy.accepts(record, previous)) {
@@ -482,7 +511,8 @@ class ImportedApkRepository private constructor(private val context: Context) {
         eligibleForPublisherMigration(previous) &&
             activeMangaLayers.value.any { layer ->
                 layer.manifest.mangaLayer?.targets.orEmpty().any {
-                    it.medium == "manga" && it.packageName == previous.manifest.packageName &&
+                    it.medium == "manga" &&
+                        it.packageName == previous.manifest.packageName &&
                         it.sourceId in previous.manifest.knownSourceIds &&
                         it.signer !in previous.publisherHistory
                 }
@@ -499,7 +529,8 @@ class ImportedApkRepository private constructor(private val context: Context) {
     private fun migrationMatches(previous: ImportedApkRecord, next: ImportedApkRecord): Boolean =
         eligibleForPublisherMigration(previous) &&
             !legacyPresent(previous.manifest.packageName) &&
-            next.format == "apk" && next.manifest.medium == "manga" &&
+            next.format == "apk" &&
+            next.manifest.medium == "manga" &&
             next.manifest.packageName == previous.manifest.packageName &&
             next.publisherSigners.size == 1 &&
             next.publisherSigners.none { it in previous.publisherHistory } &&
@@ -507,7 +538,8 @@ class ImportedApkRepository private constructor(private val context: Context) {
             activeMangaLayers.value.any { layer ->
                 verifiedMangaLayerFile(layer) != null &&
                     layer.manifest.mangaLayer?.targets.orEmpty().any {
-                        it.medium == "manga" && it.packageName == next.manifest.packageName &&
+                        it.medium == "manga" &&
+                            it.packageName == next.manifest.packageName &&
                             it.sourceId in previous.manifest.knownSourceIds &&
                             it.signer in next.publisherSigners &&
                             it.supports(next.manifest.versionCode)
@@ -525,10 +557,16 @@ class ImportedApkRepository private constructor(private val context: Context) {
             enabled = previous.enabled,
             automaticUpdates = previous.automaticUpdates,
         )
-        val oldSources = ImportedApkLoader.instantiate(context, previous).map { it as eu.kanade.tachiyomi.source.CatalogueSource }
-        val newSources = ImportedApkLoader.instantiate(context, approved).map { it as eu.kanade.tachiyomi.source.CatalogueSource }
+        val oldSources = ImportedApkLoader.instantiate(context, previous).map {
+            it as eu.kanade.tachiyomi.source.CatalogueSource
+        }
+        val newSources = ImportedApkLoader.instantiate(context, approved).map {
+            it as eu.kanade.tachiyomi.source.CatalogueSource
+        }
         eu.kanade.tachiyomi.data.extensionstore.MangaMigrationRoutes.verify(
-            oldSources, newSources, previous.manifest.knownSourceIds,
+            oldSources,
+            newSources,
+            previous.manifest.knownSourceIds,
         )
         val actual = newSources.map { source ->
             ExtensionPackageSource(source.id, source.name, source.lang)
@@ -592,7 +630,14 @@ class ImportedApkRepository private constructor(private val context: Context) {
     ) {
         check(
             trusted(
-                ApkCatalogueEntry(record.manifest, "", record.sha256, record.signer, record.repository, format = record.format),
+                ApkCatalogueEntry(
+                    record.manifest,
+                    "",
+                    record.sha256,
+                    record.signer,
+                    record.repository,
+                    format = record.format,
+                ),
             ),
         )
         val previous = expected ?: storage.record(record.manifest.packageName)
@@ -694,7 +739,9 @@ class ImportedApkRepository private constructor(private val context: Context) {
         // Immutable files and pointer verification remain on IO. A session opening during
         // preflight defers activation; already created sources keep their immutable version.
         run {
-            check(!ExtensionUsageSessions.busy.value && !eu.kanade.tachiyomi.data.addon.ImportedAddonRuntime.busy.value) {
+            check(
+                !ExtensionUsageSessions.busy.value && !eu.kanade.tachiyomi.data.addon.ImportedAddonRuntime.busy.value,
+            ) {
                 "Update deferred during playback or reading"
             }
             check(!requireUnchanged && expected == null || storage.record(record.manifest.packageName) == expected) {

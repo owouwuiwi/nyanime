@@ -8,10 +8,10 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalContext
-import eu.kanade.presentation.navigation.rememberScreenModel
+import eu.kanade.presentation.components.TabbedScreen
 import eu.kanade.presentation.navigation.LocalTabNavigator
 import eu.kanade.presentation.navigation.TabOptions
-import eu.kanade.presentation.components.TabbedScreen
+import eu.kanade.presentation.navigation.rememberScreenModel
 import eu.kanade.presentation.util.Tab
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.ui.category.anime.AnimeCategoryEvent
@@ -20,7 +20,6 @@ import eu.kanade.tachiyomi.ui.category.anime.animeCategoryTab
 import eu.kanade.tachiyomi.ui.category.manga.MangaCategoryEvent
 import eu.kanade.tachiyomi.ui.category.manga.MangaCategoryScreenModel
 import eu.kanade.tachiyomi.ui.category.manga.mangaCategoryTab
-import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.channels.BufferOverflow
@@ -72,10 +71,6 @@ data object CategoriesTab : Tab {
         LaunchedEffect(Unit) {
             switchToMangaCategoryTabChannel.receiveAsFlow()
                 .collectLatest { state.scrollToPage(1) }
-        }
-
-        LaunchedEffect(Unit) {
-            (context as? MainActivity)?.ready = true
         }
 
         LaunchedEffect(Unit) {

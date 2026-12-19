@@ -37,19 +37,10 @@ import kotlinx.coroutines.withTimeoutOrNull
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
-/** A document provider can grant an opaque URI with no filename. Only consume local views. */
-internal fun Intent.isBackupViewIntent(): Boolean {
-    val uri = data ?: return false
-    if (action != Intent.ACTION_VIEW || (uri.scheme != "content" && uri.scheme != "file")) return false
-    return BackupFileFormat.acceptsPath(uri.path) ||
-        (uri.scheme == "content" && type in setOf("image/png", "image/jpeg", "image/webp"))
-}
-
 /** Translates Android intents into actions on the Navigation 3 stack. */
 internal class MainIntentNavigator(
     private val applicationContext: Context,
     private val scope: CoroutineScope,
-    private val onReady: () -> Unit,
 ) {
     fun navigate(intent: Intent, navigator: Navigator) {
         if (intent.action == PlaybackSessionService.OPEN ||
@@ -165,7 +156,7 @@ internal class MainIntentNavigator(
                     navigator.push(SharedContentScreen(intent.data.toString()))
                 }
                 // Handling opening of backup files
-                else if (intent.isBackupViewIntent()) {
+                else if (BackupFileFormat.acceptsPath(intent.data?.path)) {
                     navigator.popUntilRoot()
                     navigator.push(RestoreBackupScreen(intent.data.toString()))
                 } else if (intent.scheme == "nyanime" && intent.data?.host == "extension-catalogue") {
@@ -197,8 +188,6 @@ internal class MainIntentNavigator(
         if (tabToOpen != null) {
             scope.launch { HomeScreen.openTab(tabToOpen) }
         }
-
-        onReady()
     }
 
     private fun Intent.isAddAnimeExtensionStoreIntent(): Boolean {

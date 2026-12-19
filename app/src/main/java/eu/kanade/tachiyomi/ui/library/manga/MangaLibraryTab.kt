@@ -1,7 +1,6 @@
 // Modified for Nyanime.
 package eu.kanade.tachiyomi.ui.library.manga
 
-import eu.kanade.tachiyomi.ui.entries.merge.toGroupScreen
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.graphics.ExperimentalAnimationGraphicsApi
 import androidx.compose.animation.graphics.res.animatedVectorResource
@@ -26,12 +25,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.util.fastAll
-import eu.kanade.presentation.navigation.rememberScreenModel
-import eu.kanade.presentation.navigation.LocalNavigator
-import eu.kanade.presentation.navigation.Navigator
-import eu.kanade.presentation.navigation.currentOrThrow
-import eu.kanade.presentation.navigation.LocalTabNavigator
-import eu.kanade.presentation.navigation.TabOptions
 import eu.kanade.domain.ui.model.NavStyle
 import eu.kanade.presentation.category.components.ChangeCategoryDialog
 import eu.kanade.presentation.entries.components.LibraryBottomActionMenu
@@ -41,6 +34,12 @@ import eu.kanade.presentation.library.components.LibraryToolbar
 import eu.kanade.presentation.library.manga.MangaLibraryContent
 import eu.kanade.presentation.library.manga.MangaLibrarySettingsDialog
 import eu.kanade.presentation.more.onboarding.GETTING_STARTED_URL
+import eu.kanade.presentation.navigation.LocalNavigator
+import eu.kanade.presentation.navigation.LocalTabNavigator
+import eu.kanade.presentation.navigation.Navigator
+import eu.kanade.presentation.navigation.TabOptions
+import eu.kanade.presentation.navigation.currentOrThrow
+import eu.kanade.presentation.navigation.rememberScreenModel
 import eu.kanade.presentation.privacy.privacyRegion
 import eu.kanade.presentation.util.Tab
 import eu.kanade.tachiyomi.R
@@ -48,8 +47,8 @@ import eu.kanade.tachiyomi.data.library.manga.MangaLibraryUpdateJob
 import eu.kanade.tachiyomi.ui.browse.manga.source.globalsearch.GlobalMangaSearchScreen
 import eu.kanade.tachiyomi.ui.category.CategoriesTab
 import eu.kanade.tachiyomi.ui.entries.manga.MangaScreen
+import eu.kanade.tachiyomi.ui.entries.merge.toGroupScreen
 import eu.kanade.tachiyomi.ui.home.HomeScreen
-import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.ui.privacy.PrivacyArea
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import eu.kanade.tachiyomi.ui.updates.MangaUpdatesScreen
@@ -173,7 +172,9 @@ data object MangaLibraryTab : Tab {
                         scope.launch {
                             val randomItem = screenModel.getRandomLibraryItemForCurrentCategory()
                             if (randomItem != null) {
-                                navigator.push(randomItem.linkedGroup?.toGroupScreen() ?: MangaScreen(randomItem.libraryManga.id))
+                                navigator.push(
+                                    randomItem.linkedGroup?.toGroupScreen() ?: MangaScreen(randomItem.libraryManga.id),
+                                )
                             } else {
                                 snackbarHostState.showSnackbar(
                                     context.stringResource(MR.strings.information_no_entries_found),
@@ -246,7 +247,9 @@ data object MangaLibraryTab : Tab {
                         hasActiveFilters = state.hasActiveFilters,
                         showPageTabs = state.showCategoryTabs || !state.searchQuery.isNullOrEmpty(),
                         onChangeCurrentPage = { screenModel.activeCategoryIndex = it },
-                        onMangaClicked = { navigator.push(state.findLinkedGroup(it)?.toGroupScreen() ?: MangaScreen(it)) },
+                        onMangaClicked = {
+                            navigator.push(state.findLinkedGroup(it)?.toGroupScreen() ?: MangaScreen(it))
+                        },
                         onContinueReadingClicked = continueReading.takeIf { state.showMangaContinueButton },
                         onShelfContinueReading = continueReading,
                         onShelfDownload = { item ->
@@ -267,7 +270,10 @@ data object MangaLibraryTab : Tab {
                             scope.launch {
                                 val randomItem = screenModel.getRandomLibraryItemForCurrentCategory()
                                 if (randomItem != null) {
-                                    navigator.push(randomItem.linkedGroup?.toGroupScreen() ?: MangaScreen(randomItem.libraryManga.id))
+                                    navigator.push(
+                                        randomItem.linkedGroup?.toGroupScreen()
+                                            ?: MangaScreen(randomItem.libraryManga.id),
+                                    )
                                 } else {
                                     snackbarHostState.showSnackbar(
                                         context.stringResource(MR.strings.information_no_entries_found),
@@ -350,12 +356,6 @@ data object MangaLibraryTab : Tab {
 
         LaunchedEffect(active, state.selectionMode, state.dialog) {
             if (active) HomeScreen.showBottomNav(!state.selectionMode)
-        }
-
-        LaunchedEffect(state.isLoading) {
-            if (!state.isLoading) {
-                (context as? MainActivity)?.ready = true
-            }
         }
 
         LaunchedEffect(active) {

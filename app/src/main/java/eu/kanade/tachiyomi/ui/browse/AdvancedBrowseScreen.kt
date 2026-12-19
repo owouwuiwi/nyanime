@@ -6,15 +6,13 @@ import androidx.compose.animation.graphics.vector.AnimatedImageVector
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.platform.LocalContext
-import eu.kanade.presentation.navigation.rememberScreenModel
-import eu.kanade.presentation.navigation.Navigator
-import eu.kanade.presentation.navigation.LocalTabNavigator
-import eu.kanade.presentation.navigation.TabOptions
 import eu.kanade.presentation.components.TabbedScreen
+import eu.kanade.presentation.navigation.LocalTabNavigator
+import eu.kanade.presentation.navigation.Navigator
+import eu.kanade.presentation.navigation.TabOptions
+import eu.kanade.presentation.navigation.rememberScreenModel
 import eu.kanade.presentation.util.Tab
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.ui.browse.anime.extension.AnimeExtensionsScreenModel
@@ -26,7 +24,6 @@ import eu.kanade.tachiyomi.ui.browse.manga.extension.MangaExtensionsScreenModel
 import eu.kanade.tachiyomi.ui.browse.manga.extension.mangaExtensionsTab
 import eu.kanade.tachiyomi.ui.browse.manga.migration.sources.migrateMangaSourceTab
 import eu.kanade.tachiyomi.ui.browse.manga.source.mangaSourcesTab
-import eu.kanade.tachiyomi.ui.main.MainActivity
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
@@ -39,8 +36,6 @@ class AdvancedBrowseScreen(private val initialPage: Int = 0) : eu.kanade.present
 
     @Composable
     override fun Content() {
-        val context = LocalContext.current
-
         // Hoisted for extensions tab's search bar
         val mangaExtensionsScreenModel = rememberScreenModel { MangaExtensionsScreenModel() }
         val mangaExtensionsState by mangaExtensionsScreenModel.state.collectAsState()
@@ -75,8 +70,5 @@ class AdvancedBrowseScreen(private val initialPage: Int = 0) : eu.kanade.present
             onChangeAnimeSearchQuery = animeExtensionsScreenModel::search,
             scrollable = true,
         )
-        LaunchedEffect(Unit) {
-            (context as? MainActivity)?.ready = true
-        }
     }
 }

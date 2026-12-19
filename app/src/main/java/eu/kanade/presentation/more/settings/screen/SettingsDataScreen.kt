@@ -46,7 +46,6 @@ import eu.kanade.presentation.more.settings.widget.PrefsHorizontalPadding
 import eu.kanade.presentation.navigation.LocalNavigator
 import eu.kanade.presentation.navigation.currentOrThrow
 import eu.kanade.presentation.util.relativeTimeSpanString
-import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.backup.create.BackupCreateJob
 import eu.kanade.tachiyomi.data.cache.ChapterCache
 import eu.kanade.tachiyomi.data.export.ExportEntry
@@ -80,6 +79,7 @@ import uy.kohesive.injekt.api.get
 
 object SettingsDataScreen : SearchableSettings {
 
+    val restorePreferenceKeyString = MR.strings.label_backup
     const val HELP_URL = "https://github.com/owouwuiwi/nyanime/blob/main/docs/support.md#archiviazione"
 
     @ReadOnlyComposable
@@ -264,7 +264,7 @@ object SettingsDataScreen : SearchableSettings {
             preferenceItems = persistentListOf(
                 // Manual actions
                 Preference.PreferenceItem.CustomPreference(
-                    title = context.getString(R.string.backup_static_search),
+                    title = stringResource(restorePreferenceKeyString),
                 ) {
                     QuickBackupCard(
                         onViewBackups = { navigator.push(BackupBrowserScreen()) },
@@ -274,9 +274,6 @@ object SettingsDataScreen : SearchableSettings {
                 },
 
                 // Automatic backups
-                Preference.PreferenceItem.InfoPreference(
-                    context.getString(R.string.backup_static_automatic_warning),
-                ),
                 Preference.PreferenceItem.ListPreference(
                     preference = backupPreferences.backupInterval(),
                     entries = persistentMapOf(
@@ -294,10 +291,12 @@ object SettingsDataScreen : SearchableSettings {
                     },
                 ),
                 Preference.PreferenceItem.InfoPreference(
-                    listOfNotNull(
-                        stringResource(MR.strings.last_auto_backup_info, relativeTimeSpanString(lastAutoBackup)),
-                        autoBackupError.takeIf { it.isNotBlank() },
-                    ).joinToString("\n"),
+                    stringResource(MR.strings.backup_info) +
+                        "\n\n" +
+                        listOfNotNull(
+                            stringResource(MR.strings.last_auto_backup_info, relativeTimeSpanString(lastAutoBackup)),
+                            autoBackupError.takeIf { it.isNotBlank() },
+                        ).joinToString("\n"),
                 ),
             ),
         )
@@ -426,7 +425,7 @@ object SettingsDataScreen : SearchableSettings {
             preferenceItems = persistentListOf(
                 Preference.PreferenceItem.TextPreference(
                     title = stringResource(MR.strings.backup_complete_title),
-                    subtitle = context.getString(R.string.quick_backup_warning),
+                    subtitle = stringResource(MR.strings.backup_complete_description),
                     onClick = { navigator.push(CreateBackupScreen(completePreset = true)) },
                 ),
                 Preference.PreferenceItem.TextPreference(

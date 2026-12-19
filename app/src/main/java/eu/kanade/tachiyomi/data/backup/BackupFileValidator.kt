@@ -3,9 +3,9 @@ package eu.kanade.tachiyomi.data.backup
 
 import android.content.Context
 import android.net.Uri
-import eu.kanade.tachiyomi.data.backup.models.Backup
 import eu.kanade.tachiyomi.data.track.TrackerManager
 import kotlinx.serialization.json.jsonObject
+import tachiyomi.core.common.preference.Preference
 import tachiyomi.domain.source.anime.service.AnimeSourceManager
 import tachiyomi.domain.source.manga.service.MangaSourceManager
 import uy.kohesive.injekt.Injekt
@@ -24,17 +24,13 @@ class BackupFileValidator(
      * @return List of missing sources or missing trackers.
      */
     fun validate(uri: Uri): Results {
-        val preview =
+        val backup =
             try {
-                BackupDecoder(context).preview(uri)
+                BackupDecoder(context).decode(uri)
             } catch (e: Exception) {
                 throw IllegalStateException(e)
             }
 
-        return validate(preview.backup).copy(protobufSha256 = preview.sha256)
-    }
-
-    internal fun validate(backup: Backup): Results {
         val sources = backup.backupSources.associate { it.sourceId to it.name }
         val animesources = backup.backupAnimeSources.associate { it.sourceId to it.name }
         val missingSources =
@@ -92,10 +88,11 @@ class BackupFileValidator(
             settingCount =
             backup.backupPreferences.size +
                 backup.backupSourcePreferences.sumOf { it.prefs.size },
-            containsPrivateSettings = BackupPreferencePolicy.containsPrivateSettings(
-                backup.backupPreferences,
-                backup.backupSourcePreferences,
-            ),
+            containsPrivateSettings =
+            backup.backupPreferences.any { Preference.isPrivate(it.key) } ||
+                backup.backupSourcePreferences.any { group ->
+                    group.prefs.any { Preference.isPrivate(it.key) }
+                },
             novelCount = novelRecords.count { it.kind == "book" },
             novelPositionCount = novelRecords.count { it.kind == "position" },
             novelAnnotationCount =
@@ -119,6 +116,5 @@ class BackupFileValidator(
         val novelCount: Int = 0,
         val novelPositionCount: Int = 0,
         val novelAnnotationCount: Int = 0,
-        val protobufSha256: String? = null,
     )
 }

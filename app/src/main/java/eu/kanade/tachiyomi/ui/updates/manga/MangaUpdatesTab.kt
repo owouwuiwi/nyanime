@@ -18,18 +18,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import eu.kanade.presentation.navigation.rememberScreenModel
-import eu.kanade.presentation.navigation.Screen
-import eu.kanade.presentation.navigation.LocalNavigator
-import eu.kanade.presentation.navigation.currentOrThrow
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.TabContent
+import eu.kanade.presentation.navigation.LocalNavigator
+import eu.kanade.presentation.navigation.Screen
+import eu.kanade.presentation.navigation.currentOrThrow
+import eu.kanade.presentation.navigation.rememberScreenModel
 import eu.kanade.presentation.updates.UpdatesDeleteConfirmationDialog
 import eu.kanade.presentation.updates.manga.MangaUpdateScreen
 import eu.kanade.tachiyomi.ui.entries.manga.MangaScreen
 import eu.kanade.tachiyomi.ui.home.HomeScreen
-import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import eu.kanade.tachiyomi.ui.updates.dismissLibraryUpdates
 import eu.kanade.tachiyomi.ui.updates.inboxKey
@@ -166,11 +165,6 @@ fun Screen.mangaUpdatesTab(
                 HomeScreen.showBottomNav(!state.selectionMode)
             }
 
-            LaunchedEffect(state.isLoading) {
-                if (!state.isLoading) {
-                    (context as? MainActivity)?.ready = true
-                }
-            }
             DisposableEffect(Unit) {
                 screenModel.resetNewUpdatesCount()
 
