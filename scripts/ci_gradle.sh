@@ -2,8 +2,8 @@
 set -euo pipefail
 
 # Each CI phase uses a single-use JVM. Compile preview sources before assembling
-# in a fresh invocation, so R8 does not retain the compiler/test heap. The public
-# 16 GiB runner leaves room for the OS and APK tools even with R8's 8 GiB limit.
+# in a fresh invocation, so R8 does not retain the compiler/test heap. The release
+# workflow adds swap on hosted runners to leave room for the OS and APK tools.
 phase="${CI_GRADLE_PHASE:-build}"
 heap="${CI_GRADLE_HEAP:-6g}"
 diagnostics="${RUNNER_TEMP:-/tmp}/nyanime-gradle"

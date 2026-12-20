@@ -67,6 +67,10 @@
     <string name="home_reload_cover">Ricarica copertina</string>
     <string name="home_featured_position">%1$s · %2$d di %3$d</string>
     <string name="home_featured_count">%1$d / %2$d</string>
+    <string name="home_previous_featured">Titolo in evidenza precedente</string>
+    <string name="home_next_featured">Titolo in evidenza successivo</string>
+    <string name="home_resume_heading">Continua a guardare</string>
+    <string name="home_history_heading">Cronologia</string>
     <string name="home_show_section">Mostra tutti: %1$s</string>
     <string name="home_open_named_title">Apri %1$s</string>
     <string name="home_title_information">Informazioni su %1$s</string>

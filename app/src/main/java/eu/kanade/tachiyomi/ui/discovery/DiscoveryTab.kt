@@ -51,8 +51,10 @@ import eu.kanade.presentation.discovery.EditorialHomeHeroSkeleton
 import eu.kanade.presentation.discovery.FeaturedCarousel
 import eu.kanade.presentation.discovery.HomeCategories
 import eu.kanade.presentation.discovery.HomeCategoryTransition
+import eu.kanade.presentation.discovery.HomeCinemaTheme
 import eu.kanade.presentation.discovery.HomeContinuityHeader
 import eu.kanade.presentation.discovery.HomeHeroSkeleton
+import eu.kanade.presentation.discovery.HomeHistoryActions
 import eu.kanade.presentation.discovery.HomeLoadingSkeleton
 import eu.kanade.presentation.discovery.HomeLoadingTransition
 import eu.kanade.presentation.discovery.HomePosterRowSkeleton
@@ -68,6 +70,7 @@ import eu.kanade.presentation.discovery.SectionHeader
 import eu.kanade.presentation.discovery.awaitingContent
 import eu.kanade.presentation.discovery.displayTitle
 import eu.kanade.presentation.discovery.homeContinuitySource
+import eu.kanade.presentation.discovery.settledEmpty
 import eu.kanade.presentation.motion.appMotionEnabled
 import eu.kanade.presentation.navigation.LocalNavigator
 import eu.kanade.presentation.navigation.Navigator
@@ -125,9 +128,15 @@ data object DiscoveryTab : Tab {
 
     @Composable
     override fun Content() {
-        val model = rememberScreenModel { DiscoveryHomeScreenModel() }
         val classicHomeLayout = remember { Injekt.get<UiPreferences>().classicHomeLayout() }
         val classicHome by classicHomeLayout.changes().collectAsState(initial = classicHomeLayout.get())
+        val cinema = LocalNyanimeStyle.current && !classicHome
+        HomeCinemaTheme(cinema) { DiscoveryContent(classicHome, cinema) }
+    }
+
+    @Composable
+    private fun DiscoveryContent(classicHome: Boolean, cinema: Boolean) {
+        val model = rememberScreenModel { DiscoveryHomeScreenModel() }
         var selected by
             rememberSaveable(
                 stateSaver =
@@ -201,7 +210,7 @@ data object DiscoveryTab : Tab {
         val glassContinuity = LocalHomeContinuity.current
         Scaffold(
             containerColor =
-            if (continuousHeader) Color.Transparent else MaterialTheme.colorScheme.background,
+            if (continuousHeader && !cinema) Color.Transparent else MaterialTheme.colorScheme.background,
             contentWindowInsets =
             if (continuousHeader) WindowInsets(0) else ScaffoldDefaults.contentWindowInsets,
             topBar = {
@@ -238,6 +247,7 @@ data object DiscoveryTab : Tab {
                     glassContinuity != null -> HomeContinuityHeader(
                         glassContinuity,
                         LocalHomeLogoInset.current,
+                        cinema,
                         controls,
                     )
                     continuousHeader -> NyanimeHeader(
@@ -358,6 +368,8 @@ data object DiscoveryTab : Tab {
         val updateKeys = state.updates.data.orEmpty().mapNotNull { it.updateKey }.toSet()
         val hasNewUpdates = hasNewLibraryUpdateNotice(updateKeys, lastSeenAt)
         val listState = rememberLazyListState()
+        val viewing = rememberHomeViewingSignals(state.resume.data, editorial)
+        KeepDiscoveryStartVisible(listState, viewing.resumeFirst)
         HandleHomeReselect(listState, onCycleCategory, active)
         HandleHomeUpdateRequest(listState, page.key, 2, active)
         AcknowledgeUpdateNoticeWhenVisible(
@@ -402,47 +414,68 @@ data object DiscoveryTab : Tab {
                     ),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    item(key = "hero") {
-                        val featured = state.catalog[CatalogFeed.TRENDING] ?: SectionState()
-                        HomeLoadingTransition(
-                            loading = featured.awaitingContent,
-                            placeholder = {
-                                if (editorial) {
-                                    EditorialHomeHeroSkeleton()
-                                } else {
-                                    HomeHeroSkeleton(withBrowseAction = false)
+                    for (lead in discoveryLeadOrder(viewing.resumeFirst)) {
+                        when (lead) {
+                            DiscoveryLead.FEATURED -> {
+                                item(key = "hero") {
+                                    val featured = state.catalog[CatalogFeed.TRENDING] ?: SectionState()
+                                    val items = featured.data?.items.orEmpty()
+                                    val ordered =
+                                        remember(viewing, items) { viewing.rankFeatured(items, CatalogAnime::genres) }
+                                    HomeLoadingTransition(
+                                        loading = featured.awaitingContent,
+                                        placeholder = {
+                                            if (editorial) {
+                                                EditorialHomeHeroSkeleton()
+                                            } else {
+                                                HomeHeroSkeleton(withBrowseAction = false)
+                                            }
+                                        },
+                                    ) {
+                                        FeaturedCarousel(
+                                            ordered,
+                                            openCatalog,
+                                            eu.kanade.presentation.discovery.featuredCarouselAutoplay(
+                                                listState,
+                                                "hero",
+                                                active,
+                                            ),
+                                            editorial = editorial,
+                                        )
+                                    }
                                 }
-                            },
-                        ) {
-                            FeaturedCarousel(
-                                featured.data?.items.orEmpty(),
-                                openCatalog,
-                                eu.kanade.presentation.discovery.featuredCarouselAutoplay(
-                                    listState,
-                                    "hero",
-                                    active,
-                                ),
-                                editorial = editorial,
-                            )
-                        }
-                    }
-                    item(key = "resume") {
-                        SectionHeader("Continua a guardare") { navigator.push(HistoriesTab) }
-                        ContinueWatchingRow(state.resume, { navigator.push(AnimeScreen(it)) }) { item ->
-                            scope.launch {
-                                context.playDiscoveryEpisode(
-                                    item.episode,
-                                    item.forcedStartPositionMs,
-                                )
                             }
-                        }
-                        if (state.resume.data?.isEmpty() == true) {
-                            TextButton(
-                                onClick = {
-                                    navigator.push(CatalogListScreen(CatalogFeed.TRENDING))
-                                },
-                            ) {
-                                Text("Scopri cosa guardare")
+                            DiscoveryLead.RESUME -> {
+                                item(key = "resume") {
+                                    if (editorial && state.resume.settledEmpty) {
+                                        HomeHistoryActions(onHistory = { navigator.push(HistoriesTab) })
+                                    } else {
+                                        SectionHeader(stringResource(R.string.home_resume_heading)) {
+                                            navigator.push(HistoriesTab)
+                                        }
+                                    }
+                                    ContinueWatchingRow(
+                                        state.resume.copy(data = state.resume.data?.let(viewing::rankResume)),
+                                        { navigator.push(AnimeScreen(it)) },
+                                        compactWhenEmpty = editorial,
+                                    ) { item ->
+                                        scope.launch {
+                                            context.playDiscoveryEpisode(
+                                                item.episode,
+                                                item.forcedStartPositionMs,
+                                            )
+                                        }
+                                    }
+                                    if (!editorial && state.resume.data?.isEmpty() == true) {
+                                        TextButton(
+                                            onClick = {
+                                                navigator.push(CatalogListScreen(CatalogFeed.TRENDING))
+                                            },
+                                        ) {
+                                            Text("Scopri cosa guardare")
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -463,20 +496,24 @@ data object DiscoveryTab : Tab {
                             }
                         }
                     }
-                    item(key = "shortcuts") {
-                        Row(
-                            Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceEvenly,
-                        ) {
-                            TextButton(onClick = { navigator.push(HistoriesTab) }) {
-                                Text("Cronologia")
+                    if (!editorial || state.offline) {
+                        item(key = "shortcuts") {
+                            if (!editorial) {
+                                Row(
+                                    Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceEvenly,
+                                ) {
+                                    TextButton(onClick = { navigator.push(HistoriesTab) }) {
+                                        Text("Cronologia")
+                                    }
+                                }
                             }
-                        }
-                        if (state.offline) {
-                            Text(
-                                "Solo download · catalogo salvato",
-                                Modifier.padding(horizontal = 16.dp),
-                            )
+                            if (state.offline) {
+                                Text(
+                                    "Solo download · catalogo salvato",
+                                    Modifier.padding(horizontal = 16.dp),
+                                )
+                            }
                         }
                     }
                     state.catalogueOutage?.let { message ->

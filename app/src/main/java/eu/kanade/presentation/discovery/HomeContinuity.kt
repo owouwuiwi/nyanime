@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeState
@@ -27,6 +28,21 @@ val LocalHomeContentInset = compositionLocalOf { 0.dp }
 fun Modifier.homeContinuitySource(state: HomeContinuityState): Modifier = nyanimeBackdropSource(state.backdrop)
 
 @Composable
-fun HomeContinuityHeader(state: HomeContinuityState, logoInset: Dp, content: @Composable () -> Unit) {
-    NyanimeGlassHeader(state.backdrop, topInset = logoInset, sharedTransitionOverlay = true, content = content)
+fun HomeContinuityHeader(
+    state: HomeContinuityState,
+    logoInset: Dp,
+    cinema: Boolean,
+    content: @Composable () -> Unit,
+) {
+    if (cinema) {
+        NyanimeGlassHeader(
+            state.backdrop,
+            topInset = logoInset,
+            sharedTransitionOverlay = true,
+            atmosphereColor = Color(0xFF402228),
+            content = content,
+        )
+    } else {
+        NyanimeGlassHeader(state.backdrop, topInset = logoInset, sharedTransitionOverlay = true, content = content)
+    }
 }

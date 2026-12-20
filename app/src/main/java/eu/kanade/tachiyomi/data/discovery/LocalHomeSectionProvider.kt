@@ -29,6 +29,8 @@ data class LocalHomeItem(
     val updateKey: String? = null,
     val finale: Episode? = null,
     val forcedStartPositionMs: Long? = null,
+    val lastWatchedAt: Long? = null,
+    val previousEpisodeCompleted: Boolean = false,
 ) {
     val progress: Float get() = if (episode.totalSeconds > 0) {
         (episode.lastSecondSeen.toFloat() / episode.totalSeconds).coerceIn(0f, 1f)
@@ -37,7 +39,12 @@ data class LocalHomeItem(
     }
 }
 
-private data class LocalEntry(val animeId: Long, val episodeId: Long, val updateKey: String? = null)
+private data class LocalEntry(
+    val animeId: Long,
+    val episodeId: Long,
+    val updateKey: String? = null,
+    val lastWatchedAt: Long? = null,
+)
 
 class LocalHomeSectionProvider(
     private val history: GetAnimeHistory,
@@ -60,7 +67,9 @@ class LocalHomeSectionProvider(
     override fun observe() = combine(
         if (resume) {
             history.subscribe("").combine(endingCues.observeChanges()) { list, _ ->
-                list.distinctBy { it.animeId }.map { LocalEntry(it.animeId, it.episodeId) }
+                list.distinctBy { it.animeId }.map {
+                    LocalEntry(it.animeId, it.episodeId, lastWatchedAt = it.seenAt?.time)
+                }
             }
         } else {
             updates.subscribe(Instant.now().minusSeconds(30 * 86_400))
@@ -82,7 +91,7 @@ class LocalHomeSectionProvider(
     ) { entries, private, _, _, _ ->
         if (private && !resume) return@combine SectionState(data = emptyList(), loading = false)
         var accepted = 0
-        val items = entries.mapNotNull { (animeId, episodeId, updateKey) ->
+        val items = entries.mapNotNull { (animeId, episodeId, updateKey, lastWatchedAt) ->
             if (accepted >= 30) return@mapNotNull null
             if (resume && animeId.toString() in visibility.hidden.get()) return@mapNotNull null
             val anime = getAnime.await(animeId) ?: return@mapNotNull null
@@ -106,7 +115,14 @@ class LocalHomeSectionProvider(
                 !base.downloadedOnly().get() || isDownloaded(anime, episode)
             }?.let {
                 accepted++
-                LocalHomeItem(anime, it.episode, updateKey, it.finale)
+                LocalHomeItem(
+                    anime,
+                    it.episode,
+                    updateKey,
+                    it.finale,
+                    lastWatchedAt = lastWatchedAt,
+                    previousEpisodeCompleted = it.previousEpisodeCompleted,
+                )
             }
         }
         SectionState(data = items, loading = false)

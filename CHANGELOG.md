@@ -9,6 +9,18 @@ Le vecchie revisioni `rNNNN` restano riconosciute dal sistema OTA. Gli hash qui 
 identificano modifiche nel repository, non garantiscono che ogni commit sia stato
 distribuito come APK.
 
+## 20 dicembre 2026 — 0.87.2.0
+
+### Interfaccia
+
+- La Home moderna usa uno sfondo scuro, azioni rosse e una navigazione in vetro sospesa. Le copertine scorrono sotto i comandi e i titoli in evidenza occupano più spazio.
+- Le categorie delle estensioni mantengono le proprie etichette. I filtri del catalogo sono sotto la ripresa della visione e gli aggiornamenti della libreria.
+
+### Novità
+
+- Se hai interrotto un episodio negli ultimi sette giorni dopo averne visto una parte, la Home mostra «Continua a guardare» prima dei titoli in evidenza e propone per primo quell’episodio.
+- Sui titoli in evidenza, Nyanime dà priorità ai generi che emergono dalle visioni recenti, dai preferiti e dagli episodi completati presenti nella ripresa. Il calcolo avviene sul dispositivo e in modalità Incognito viene usato l’ordine originale.
+
 ## 19 dicembre 2026 — 0.87.1.2
 
 ### Correzioni

@@ -47,6 +47,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
@@ -82,12 +83,14 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
+import androidx.core.view.WindowCompat
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.discovery.DiscoveryHeaderHost
+import eu.kanade.presentation.discovery.HomeCinemaTheme
 import eu.kanade.presentation.discovery.HomeContinuityState
 import eu.kanade.presentation.discovery.LocalDiscoveryHeaderHost
 import eu.kanade.presentation.discovery.LocalHomeContentActive
@@ -265,8 +268,45 @@ object HomeScreen : Screen() {
             }
             MangaSectionTheme(legacy = false) {
                 val modern = LocalNyanimeStyle.current
-                val useGlass = LocalLiquidGlass.current
-                val glassContinuity = if (useGlass) remember { HomeContinuityState() } else null
+                val classicHomePreference = remember { uiPreferences.classicHomeLayout() }
+                val classicHome by classicHomePreference.collectAsState()
+                val cinema = modern && !classicHome
+                val cinemaVisible = cinema && discoverySelected
+                val appGlass = LocalLiquidGlass.current
+                val useGlass = appGlass || cinemaVisible
+                val context = LocalContext.current
+                val activity = context.baseActivity()
+                val view = LocalView.current
+                val canRetainTabs = remember(context) { !DeviceUtil.isLowRamDevice(context) }
+                val config = activity?.privacyDisplayController?.configuration
+                val privacy = config?.collectAsState()?.value
+                val sampleBackdrop = canRetainTabs &&
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                    view.isHardwareAccelerated &&
+                    privacy?.let { it.enabled || true in it.temporaryOverrides.values } != true
+                val glassContinuity = if ((appGlass || cinema) &&
+                    sampleBackdrop
+                ) {
+                    remember { HomeContinuityState() }
+                } else {
+                    null
+                }
+                val managesBarContrast = cinemaVisible &&
+                    activeHome &&
+                    !eu.kanade.tachiyomi.ui.main.LocalIntroVisible.current
+                val window = activity?.window
+                DisposableEffect(window, managesBarContrast) {
+                    if (window == null || !managesBarContrast) return@DisposableEffect onDispose {}
+                    val controller = WindowCompat.getInsetsController(window, window.decorView)
+                    val lightStatus = controller.isAppearanceLightStatusBars
+                    val lightNavigation = controller.isAppearanceLightNavigationBars
+                    controller.isAppearanceLightStatusBars = false
+                    controller.isAppearanceLightNavigationBars = false
+                    onDispose {
+                        controller.isAppearanceLightStatusBars = lightStatus
+                        controller.isAppearanceLightNavigationBars = lightNavigation
+                    }
+                }
                 val motion = modernMotionEnabled()
                 // Provide usable navigator to content screen
                 CompositionLocalProvider(
@@ -290,24 +330,16 @@ object HomeScreen : Screen() {
                                 tabNavigator.current !in navStyle.overflowTabs ||
                                     tabNavigator.current == BrowseTab
                                 )
-                    val context = LocalContext.current
-                    val canRetainTabs = remember(context) { !DeviceUtil.isLowRamDevice(context) }
                     val retainTabContent = modern && showNavigation && canRetainTabs && (activeHome || moreSelected)
                     val contentBackdrop = if (useGlass &&
                         retainTabContent &&
-                        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                        LocalView.current.isHardwareAccelerated
+                        sampleBackdrop &&
+                        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
                     ) {
-                        val config = context.baseActivity()?.privacyDisplayController?.configuration
-                        val privacy = config?.collectAsState()?.value
-                        if (privacy?.let { it.enabled || true in it.temporaryOverrides.values } != true) {
-                            val background = MaterialTheme.colorScheme.background
-                            rememberLayerBackdrop {
-                                drawRect(background)
-                                drawContent()
-                            }
-                        } else {
-                            null
+                        val background = if (cinemaVisible) Color(0xFF101012) else MaterialTheme.colorScheme.background
+                        rememberLayerBackdrop {
+                            drawRect(background)
+                            drawContent()
                         }
                     } else {
                         null
@@ -356,20 +388,24 @@ object HomeScreen : Screen() {
                         }
                         val phoneDock = modern && showNavigation && !isTabletUi()
                         val dock: @Composable (Modifier) -> Unit = { dockModifier ->
-                            HomeBottomControls(
-                                showNavigation,
-                                true,
-                                motion,
-                                tabNavigator.current,
-                                navStyle.visibleTabs,
-                                ownsMiniControllers = activeHome,
-                                imeVisible = imeVisible,
-                                backdrop = contentBackdrop,
-                                onAuxiliaryHeightChanged = { height ->
-                                    auxiliaryFooterHeight = with(density) { height.toDp() }
-                                },
-                                modifier = dockModifier,
-                            )
+                            HomeCinemaTheme(cinemaVisible) {
+                                CompositionLocalProvider(LocalLiquidGlass provides useGlass) {
+                                    HomeBottomControls(
+                                        showNavigation,
+                                        true,
+                                        motion,
+                                        tabNavigator.current,
+                                        navStyle.visibleTabs,
+                                        ownsMiniControllers = activeHome,
+                                        imeVisible = imeVisible,
+                                        backdrop = contentBackdrop,
+                                        onAuxiliaryHeightChanged = { height ->
+                                            auxiliaryFooterHeight = with(density) { height.toDp() }
+                                        },
+                                        modifier = dockModifier,
+                                    )
+                                }
+                            }
                         }
                         val body: @Composable (PaddingValues, () -> Dp) -> Unit = { contentPadding, footerInset ->
                             Box(
@@ -392,6 +428,7 @@ object HomeScreen : Screen() {
                                             LocalSearchFooterInset provides if (pinned) footerInset else null,
                                             LocalHomeFixedHeader provides modern,
                                             LocalHomeContinuity provides glassContinuity,
+                                            LocalLiquidGlass provides (appGlass || cinema && tab == DiscoveryTab),
                                             LocalHomeLogoInset provides
                                                 if (modern && tab == DiscoveryTab) {
                                                     headerInset
@@ -472,15 +509,18 @@ object HomeScreen : Screen() {
                                     fadeOut(tween(if (motion) ModernMotion.EXIT_MILLIS else 0)),
                                     modifier = Modifier.align(Alignment.TopCenter),
                                 ) {
-                                    PersistentDiscoveryHeader(
-                                        headerHost,
-                                        unifiedSearch,
-                                        searching,
-                                        motion,
-                                        Modifier.onSizeChanged {
-                                            measuredHeader = with(density) { it.height.toDp() }
-                                        },
-                                    )
+                                    HomeCinemaTheme(cinemaVisible) {
+                                        PersistentDiscoveryHeader(
+                                            headerHost,
+                                            unifiedSearch,
+                                            searching,
+                                            motion,
+                                            Modifier.onSizeChanged {
+                                                measuredHeader = with(density) { it.height.toDp() }
+                                            },
+                                            translucent = cinemaVisible && glassContinuity != null,
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -530,6 +570,7 @@ object HomeScreen : Screen() {
                             visible =
                             activeHome &&
                                 tabNavigator.current == DiscoveryTab &&
+                                !cinemaVisible &&
                                 notificationAccess.blocked,
                             modifier = Modifier.matchParentSize(),
                         )
@@ -639,6 +680,7 @@ object HomeScreen : Screen() {
         searching: Boolean,
         motion: Boolean,
         modifier: Modifier = Modifier,
+        translucent: Boolean = false,
     ) {
         val state by host.state.collectAsState()
         Row(
@@ -647,8 +689,8 @@ object HomeScreen : Screen() {
                 .posterForeground(zIndex = 3f)
                 .background(
                     androidx.compose.ui.graphics.Brush.verticalGradient(
-                        0f to MaterialTheme.colorScheme.background,
-                        0.4f to MaterialTheme.colorScheme.background.copy(alpha = 0.80f),
+                        0f to MaterialTheme.colorScheme.background.copy(alpha = if (translucent) .48f else 1f),
+                        0.4f to MaterialTheme.colorScheme.background.copy(alpha = if (translucent) .26f else .80f),
                         1f to MaterialTheme.colorScheme.background.copy(alpha = 0f),
                     ),
                 )

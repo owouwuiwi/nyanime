@@ -12,11 +12,9 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -24,20 +22,18 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -59,7 +55,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CollectionInfo
@@ -68,11 +63,9 @@ import androidx.compose.ui.semantics.ScrollAxisRange
 import androidx.compose.ui.semantics.collectionInfo
 import androidx.compose.ui.semantics.horizontalScrollAxisRange
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -94,11 +87,10 @@ data class EditorialHomeAction(
 )
 
 private val EditorialHeroShape = RoundedCornerShape(28.dp)
-private val EditorialHeroSurface = Color(0xFF17131A)
-private val EditorialHeroContent = Color(0xFFFFF8F5)
-private val EditorialHeroSecondary = Color(0xFFE0D6DC)
-private val EditorialHeroHighlight = Color(0xFFFFAC7B)
-private val EditorialHeroMinimumHeight = 264.dp
+private val EditorialHeroSurface = Color(0xFF101012)
+private val EditorialHeroContent = Color.White
+private val EditorialHeroSecondary = Color(0xFFE5E2E9)
+private val EditorialHeroMinimumHeight = 358.dp
 private val EditorialHeroMinimumHeightPerFontScale = 64.dp
 private val EditorialHeroActionInset = 10.dp
 private val EditorialHeroActionHeight = 48.dp
@@ -121,16 +113,19 @@ private fun editorialHeroStageHeight(): Dp {
     return remember(density, typography, buttonPadding) {
         with(density) {
             val minimumHeight = EditorialHeroMinimumHeight +
-                EditorialHeroMinimumHeightPerFontScale * (fontScale.coerceAtLeast(1f) - 1f)
-            val titleHeight = typography.headlineMedium.lineHeight.toDp() * HERO_TITLE_LINES
+                EditorialHeroMinimumHeightPerFontScale *
+                (fontScale.coerceAtLeast(1f) - 1f)
+            val titleHeight = typography.headlineLarge.lineHeight.toDp() * HERO_TITLE_LINES
             val subtitleHeight = typography.bodyMedium.lineHeight.toDp() * HERO_SUBTITLE_LINES
+            val headingHeight = typography.labelMedium.lineHeight.toDp() * 2
             val labelHeight = typography.labelLarge.lineHeight.toDp() * HERO_ACTION_LINES
             val actionHeight = maxOf(
                 EditorialHeroActionHeight,
                 maxOf(EditorialHeroArrowSize, labelHeight) +
-                    buttonPadding.calculateTopPadding() + buttonPadding.calculateBottomPadding(),
+                    buttonPadding.calculateTopPadding() +
+                    buttonPadding.calculateBottomPadding(),
             )
-            val copyHeight = titleHeight + subtitleHeight + actionHeight + EditorialHeroCopySpacing * 2
+            val copyHeight = headingHeight + titleHeight + subtitleHeight + actionHeight + EditorialHeroCopySpacing * 3
             // The pager shares one viewport so settling on a longer title never moves the feed below it.
             maxOf(
                 minimumHeight,
@@ -159,10 +154,7 @@ internal fun <T : Any> EditorialHomeHero(
 ) {
     if (items.isEmpty()) return
     val keys = remember(items, itemKey) { items.map(itemKey) }
-    val titles = remember(items, title) { items.map(title) }
-    val repeated = remember(titles) {
-        titles.groupingBy { it }.eachCount().filterValues { it > 1 }.keys
-    }
+    val repeated = remember(items, title) { items.groupingBy(title).eachCount().filterValues { it > 1 }.keys }
     val size = keys.size
     var selectedKey by rememberSaveable { mutableStateOf(keys.first()) }
     key(keys) {
@@ -173,14 +165,18 @@ internal fun <T : Any> EditorialHomeHero(
             )
         }
         val motion = appMotionEnabled()
-        val active = LocalHomeContentActive.current && LocalWindowInfo.current.isWindowFocused &&
+        val active = LocalHomeContentActive.current &&
+            LocalWindowInfo.current.isWindowFocused &&
             !posterNavigationRunning()
         val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
         val touchExploration = featuredCarouselTouchExploration()
         var touching by remember { mutableStateOf(false) }
         val visible by rememberUpdatedState(autoplay)
-        val canRotate = active && lifecycle.isAtLeast(Lifecycle.State.RESUMED) &&
-            motion && !touchExploration && size > 1
+        val canRotate = active &&
+            lifecycle.isAtLeast(Lifecycle.State.RESUMED) &&
+            motion &&
+            !touchExploration &&
+            size > 1
         val selected by remember(pager) {
             derivedStateOf { FeaturedCarouselPages.index(pager.settledPage, size) }
         }
@@ -208,26 +204,20 @@ internal fun <T : Any> EditorialHomeHero(
             }
         }
 
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    heading,
-                    Modifier.weight(1f).semantics { headingSemantics() },
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                )
-                if (size > 1) {
-                    Text(
-                        stringResource(R.string.home_featured_count, selected + 1, size),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.labelMedium,
-                    )
+        fun step(direction: Int) {
+            scope.launch {
+                if (pager.currentPage < size || pager.currentPage >= FeaturedCarouselPages.WINDOW - size) {
+                    pager.scrollToPage(FeaturedCarouselPages.initial(size, selected))
+                }
+                val nextPage = pager.currentPage + direction
+                if (motion) {
+                    pager.animateScrollToPage(nextPage, animationSpec = tween(HERO_SELECTION_MILLIS))
+                } else {
+                    pager.scrollToPage(nextPage)
                 }
             }
+        }
+        Column(Modifier.fillMaxWidth()) {
             HorizontalPager(
                 state = pager,
                 key = { it },
@@ -267,9 +257,12 @@ internal fun <T : Any> EditorialHomeHero(
                 val poster = rememberPosterSource(artworkData(item), EditorialHeroShape)
                 val label = title(item)
                 val details = posterOpen(poster, label) { onOpen(item) }
+                val description = metadata(item)
+                val variant = selectorDetail(item)?.takeIf { label in repeated && it !in description }
                 EditorialHeroSlide(
                     title = label,
-                    subtitle = metadata(item),
+                    subtitle = listOfNotNull(description.takeIf(String::isNotBlank), variant).joinToString(" · "),
+                    heading = heading,
                     modifier = privacyModifier(item),
                     poster = poster,
                     onDetails = details,
@@ -278,76 +271,20 @@ internal fun <T : Any> EditorialHomeHero(
                 ) { imageModifier -> artwork(item, imageModifier, poster) }
             }
             if (size > 1) {
-                val strip = rememberLazyListState(initialFirstVisibleItemIndex = selected)
-                LaunchedEffect(selected) {
-                    if (strip.layoutInfo.visibleItemsInfo.none { it.index == selected }) strip.scrollToItem(selected)
-                }
-                LazyRow(
-                    state = strip,
-                    contentPadding = PaddingValues(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                Row(
+                    Modifier.align(Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    itemsIndexed(items, key = { index, _ -> keys[index] }) { index, item ->
-                        val on = index == selected
-                        Surface(
-                            selected = on,
-                            enabled = active,
-                            onClick = {
-                                scope.launch {
-                                    if (pager.currentPage < size * 2 ||
-                                        pager.currentPage >= FeaturedCarouselPages.WINDOW - size * 2
-                                    ) {
-                                        pager.scrollToPage(FeaturedCarouselPages.initial(size, selected))
-                                    }
-                                    val current = FeaturedCarouselPages.index(pager.currentPage, size)
-                                    val forward = Math.floorMod(index - current, size)
-                                    val distance = if (forward <= size / 2) forward else forward - size
-                                    val page = pager.currentPage + distance
-                                    if (motion) {
-                                        pager.animateScrollToPage(page, animationSpec = tween(HERO_SELECTION_MILLIS))
-                                    } else {
-                                        pager.scrollToPage(page)
-                                    }
-                                }
-                            },
-                            modifier = Modifier.widthIn(max = 196.dp).heightIn(min = 48.dp)
-                                .then(privacyModifier(item)).semantics {
-                                    stateDescription = "${index + 1} / $size"
-                                },
-                            shape = RoundedCornerShape(16.dp),
-                            color = if (on) {
-                                MaterialTheme.colorScheme.primaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.surfaceContainer
-                            },
-                            contentColor = if (on) {
-                                MaterialTheme.colorScheme.onPrimaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.onSurface
-                            },
-                        ) {
-                            Column(
-                                Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                                verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
-                            ) {
-                                Text(
-                                    titles[index],
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                if (titles[index] in repeated) {
-                                    Text(
-                                        selectorDetail(item)?.takeIf(String::isNotBlank)
-                                            ?: stringResource(R.string.home_featured_count, index + 1, size),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                            }
-                        }
+                    IconButton(onClick = { step(-1) }, enabled = active) {
+                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.home_previous_featured))
+                    }
+                    Text(
+                        stringResource(R.string.home_featured_count, selected + 1, size),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelMedium,
+                    )
+                    IconButton(onClick = { step(1) }, enabled = active) {
+                        Icon(Icons.AutoMirrored.Outlined.ArrowForward, stringResource(R.string.home_next_featured))
                     }
                 }
             }
@@ -359,6 +296,7 @@ internal fun <T : Any> EditorialHomeHero(
 private fun EditorialHeroSlide(
     title: String,
     subtitle: String,
+    heading: String,
     modifier: Modifier,
     poster: PosterSource,
     onDetails: () -> Unit,
@@ -366,38 +304,26 @@ private fun EditorialHeroSlide(
     actions: @Composable () -> Unit,
     artwork: @Composable (Modifier) -> Unit,
 ) {
-    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val edgeScrim = remember(rtl) {
-        val opaqueEdge = arrayOf(0f to EditorialHeroSurface, .64f to EditorialHeroSurface.copy(alpha = .14f))
-        val stops = opaqueEdge + (1f to Color.Transparent)
-        Brush.horizontalGradient(
-            *if (rtl) stops.map { (offset, color) -> (1f - offset) to color }.reversed().toTypedArray() else stops,
-        )
-    }
     val bottomScrim = remember {
         Brush.verticalGradient(
             0f to Color.Transparent,
-            .34f to EditorialHeroSurface.copy(alpha = .28f),
+            .34f to EditorialHeroSurface.copy(alpha = .10f),
+            .62f to EditorialHeroSurface.copy(alpha = .76f),
+            .85f to EditorialHeroSurface.copy(alpha = .97f),
             1f to EditorialHeroSurface,
         )
     }
-    BoxWithConstraints(
+    Box(
         Modifier.fillMaxSize().then(modifier).clip(EditorialHeroShape)
             .background(EditorialHeroSurface)
             .border(1.dp, Color.White.copy(alpha = .12f), EditorialHeroShape),
     ) {
-        val wide = maxWidth >= 500.dp
-        Box(Modifier.matchParentSize()) {
-            artwork(
-                Modifier.align(Alignment.TopEnd).fillMaxHeight()
-                    .fillMaxWidth(if (wide) .67f else .85f),
-            )
-            Box(Modifier.matchParentSize().background(edgeScrim).background(bottomScrim))
-        }
+        artwork(Modifier.matchParentSize())
+        Box(Modifier.matchParentSize().background(bottomScrim))
         Box(Modifier.align(Alignment.TopEnd).padding(EditorialHeroActionInset).posterForeground(poster)) { actions() }
         Column(
             Modifier.align(Alignment.BottomStart)
-                .widthIn(max = if (wide) 470.dp else maxWidth)
+                .widthIn(max = 480.dp)
                 .padding(
                     start = EditorialHeroCopyInset,
                     end = EditorialHeroCopyInset,
@@ -407,10 +333,21 @@ private fun EditorialHeroSlide(
                 .posterForeground(poster),
             verticalArrangement = Arrangement.spacedBy(EditorialHeroCopySpacing, Alignment.Bottom),
         ) {
+            if (heading.isNotBlank()) {
+                Text(
+                    heading,
+                    Modifier.semantics { headingSemantics() },
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = EditorialHeroSecondary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
             Text(
                 title,
                 Modifier.clickable(role = Role.Button, onClick = onDetails),
-                style = MaterialTheme.typography.headlineMedium,
+                style = MaterialTheme.typography.headlineLarge,
                 fontWeight = FontWeight.ExtraBold,
                 color = EditorialHeroContent,
                 maxLines = HERO_TITLE_LINES,
@@ -431,8 +368,8 @@ private fun EditorialHeroSlide(
                 enabled = action.enabled,
                 modifier = Modifier.heightIn(min = EditorialHeroActionHeight),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = EditorialHeroHighlight,
-                    contentColor = EditorialHeroSurface,
+                    containerColor = HomeCinemaRed,
+                    contentColor = Color.White,
                     disabledContainerColor = EditorialHeroSecondary,
                     disabledContentColor = EditorialHeroSurface,
                 ),
@@ -459,14 +396,8 @@ private fun EditorialHeroSlide(
 internal fun EditorialHomeHeroSkeleton() {
     val stageHeight = editorialHeroStageHeight()
     HomeSkeleton {
-        Column(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            SkeletonBlock(Modifier.fillMaxWidth(.45f).height(32.dp))
-            Box(Modifier.clip(EditorialHeroShape)) {
-                SkeletonBlock(Modifier.fillMaxWidth().height(stageHeight))
-            }
+        Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(EditorialHeroShape)) {
+            SkeletonBlock(Modifier.fillMaxWidth().height(stageHeight))
         }
     }
 }

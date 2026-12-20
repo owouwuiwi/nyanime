@@ -9,6 +9,7 @@ data class ResumeEpisodeSelection(
     val episode: Episode,
     /** Kept available when the current episode is only being bypassed for the Home suggestion. */
     val finale: Episode? = null,
+    val previousEpisodeCompleted: Boolean = false,
 )
 
 /** One source-independent rule for every "continue watching" entry point. */
@@ -55,6 +56,6 @@ class ResumeEpisodeSelector(
                 it.lastSecondSeen > 0 &&
                 it.totalSeconds - it.lastSecondSeen > 5_000L
         }
-        return ResumeEpisodeSelection(selected, finale)
+        return ResumeEpisodeSelection(selected, finale, previousEpisodeCompleted = advance)
     }
 }

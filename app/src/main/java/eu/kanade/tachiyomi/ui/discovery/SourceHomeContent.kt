@@ -37,6 +37,7 @@ import eu.kanade.presentation.discovery.EditorialHomeAction
 import eu.kanade.presentation.discovery.EditorialHomeSource
 import eu.kanade.presentation.discovery.EditorialHomeSourcePicker
 import eu.kanade.presentation.discovery.FeaturedCoverSkeleton
+import eu.kanade.presentation.discovery.HomeHistoryActions
 import eu.kanade.presentation.discovery.HomeLoadingSkeleton
 import eu.kanade.presentation.discovery.HomeLoadingTransition
 import eu.kanade.presentation.discovery.HomePosterRowSkeleton
@@ -54,6 +55,7 @@ import eu.kanade.presentation.discovery.SourceHomePosterCard
 import eu.kanade.presentation.discovery.SourceHomeRankingCard
 import eu.kanade.presentation.discovery.awaitingContent
 import eu.kanade.presentation.discovery.featuredCarouselAutoplay
+import eu.kanade.presentation.discovery.settledEmpty
 import eu.kanade.presentation.navigation.LocalNavigator
 import eu.kanade.presentation.navigation.currentOrThrow
 import eu.kanade.presentation.privacy.nsfwSourcePrivacy
@@ -174,6 +176,8 @@ private fun DiscoveryTab.SourceHomeReadyContent(
     val sourceIds = remember(source) { source.sourceIds }
     val nyanimeStyle = LocalNyanimeStyle.current
     val editorial = nyanimeStyle && !classicHome
+    val viewing = rememberHomeViewingSignals(state.resume.data, editorial)
+    KeepDiscoveryStartVisible(listState, viewing.resumeFirst)
     val classicFeaturedRow = remember(rows, classicHome, nyanimeStyle) {
         if (classicHome && nyanimeStyle) {
             rows.firstOrNull { row ->
@@ -185,8 +189,12 @@ private fun DiscoveryTab.SourceHomeReadyContent(
     }
     val heroSection = remember(rows, editorial, classicFeaturedRow, nyanimeStyle) {
         when {
-            editorial -> rows.asSequence().flatMap { it.sections.asSequence() }.firstOrNull { section ->
-                section.editorialRole == SourceHomeSectionRole.FEATURED && !section.supportsDate
+            editorial -> {
+                val eligible = rows.flatMap { it.sections }.filterNot { it.supportsDate }
+                eligible.firstOrNull { it.editorialRole == SourceHomeSectionRole.FEATURED }
+                    ?: eligible.firstOrNull {
+                        it.layout == "posters" && it.editorialRole != SourceHomeSectionRole.RANKING
+                    }
             }
             nyanimeStyle -> classicFeaturedRow?.sections?.single() ?: rows.firstOrNull()?.sections?.firstOrNull()
             else -> null
@@ -198,13 +206,23 @@ private fun DiscoveryTab.SourceHomeReadyContent(
     val rankings = stringResource(R.string.source_home_editorial_ranking)
     val browseRows = remember(rows, heroSection, editorial, classicFeaturedRow, rankings) {
         if (editorial) {
-            val remaining = rows.filterNot { heroSection != null && it.sections.singleOrNull()?.id == heroSection.id }
+            val remaining = rows.filterNot {
+                heroSection?.editorialRole == SourceHomeSectionRole.FEATURED &&
+                    it.sections.singleOrNull() == heroSection
+            }
             groupEditorialRankingPeriods(remaining, rankings).sortedBy { it.editorialRole.ordinal }
         } else {
             rows.filterNot { it.id == classicFeaturedRow?.id }
         }
     }
     val showArchive = editorial && !access.offline && source.searchable
+    val compactHistory = editorial && state.resume.settledEmpty
+    val categories = remember(source) { source.categories }
+    val archiveWithHistory = showArchive && compactHistory && categories.isEmpty()
+    val archive = stringResource(R.string.source_home_editorial_archive)
+    val openArchive: () -> Unit = {
+        navigator.push(SourceHomeListScreen(homeKey, SourceHomeRequest.SEARCH, archive, providerKey = providerKey))
+    }
     val providers = remember(state.availableProviders) {
         state.availableProviders.map {
             val label = listOf(it.sourceName, it.language.uppercase()).filter(String::isNotBlank).joinToString(" · ")
@@ -221,7 +239,6 @@ private fun DiscoveryTab.SourceHomeReadyContent(
     val hasNewUpdates = hasNewLibraryUpdateNotice(updateKeys, lastSeenAt)
     val updatesSectionKey = "updates:" + source.id
     val updatesIndex = (if (!access.offline && heroSection != null) 1 else 0) +
-        (if (showArchive) 1 else 0) +
         (if (showSourcePicker) 1 else 0) +
         1
     HandleHomeUpdateRequest(listState, page.key, updatesIndex, active)
@@ -265,78 +282,70 @@ private fun DiscoveryTab.SourceHomeReadyContent(
                         EditorialHomeSourcePicker(providers, providerKey, model::selectProvider)
                     }
                 }
-                if (!access.offline && heroSection != null) {
-                    item(key = "hero:" + source.id, contentType = "source_home_hero") {
-                        LaunchedEffect(access, heroSection.id, active) { if (active) model.load(heroSection.id) }
-                        val featured = sourceHomeSectionState(model, heroSection.id, source, providerKey, sourceIds)
-                        val playEpisode = stringResource(R.string.source_home_editorial_play_episode)
-                        key(homeKey, providerKey, sourceIds, heroSection.id) {
-                            SourceFeaturedSection(
-                                state = featured,
-                                title = heroSection.title,
-                                refreshKey = state.artworkRefreshKey,
-                                autoplay = rotateFeatured,
-                                limit = CLASSIC_FALLBACK_HERO_LIMIT.takeIf { !editorial && classicFeaturedRow == null },
-                                onRetry = { model.load(heroSection.id, true) },
-                                onOpen = { openCard(it, false) },
-                                onSources = { pendingChoice = it to false },
-                                editorial = editorial,
-                                primaryAction = { anime ->
-                                    if (anime.editorialEpisodeTarget() != null) {
-                                        EditorialHomeAction(playEpisode, { openEpisode(anime) })
-                                    } else {
-                                        null
+                for (lead in discoveryLeadOrder(viewing.resumeFirst)) {
+                    when (lead) {
+                        DiscoveryLead.FEATURED -> {
+                            if (!access.offline && heroSection != null) {
+                                item(key = "hero:" + source.id, contentType = "source_home_hero") {
+                                    LaunchedEffect(access, heroSection.id, active) {
+                                        if (active) model.load(heroSection.id)
                                     }
-                                },
-                            )
+                                    val featured =
+                                        sourceHomeSectionState(model, heroSection.id, source, providerKey, sourceIds)
+                                    val items = featured.data?.items.orEmpty()
+                                    val ordered = remember(viewing, items) {
+                                        viewing.rankFeatured(items) { it.genre.orEmpty() }
+                                    }
+                                    val hero = featured.copy(data = featured.data?.copy(items = ordered))
+                                    val playEpisode = stringResource(R.string.source_home_editorial_play_episode)
+                                    key(homeKey, providerKey, sourceIds, heroSection.id) {
+                                        SourceFeaturedSection(
+                                            state = hero,
+                                            title = heroSection.title,
+                                            refreshKey = state.artworkRefreshKey,
+                                            autoplay = rotateFeatured,
+                                            limit = CLASSIC_FALLBACK_HERO_LIMIT.takeIf {
+                                                !editorial &&
+                                                    classicFeaturedRow == null
+                                            },
+                                            onRetry = { model.load(heroSection.id, true) },
+                                            onOpen = { openCard(it, false) },
+                                            onSources = { pendingChoice = it to false },
+                                            editorial = editorial,
+                                            primaryAction = { anime ->
+                                                if (anime.editorialEpisodeTarget() != null) {
+                                                    EditorialHomeAction(playEpisode, { openEpisode(anime) })
+                                                } else {
+                                                    null
+                                                }
+                                            },
+                                        )
+                                    }
+                                }
+                            }
                         }
-                    }
-                }
-                if (showArchive) {
-                    item(key = "archive:" + source.id, contentType = "source_home_archive") {
-                        val archive = stringResource(R.string.source_home_editorial_archive)
-                        val categories = remember(source) { source.categories }
-                        val browse: () -> Unit = {
-                            navigator.push(
-                                SourceHomeListScreen(
-                                    homeKey,
-                                    SourceHomeRequest.SEARCH,
-                                    archive,
-                                    providerKey = providerKey,
-                                ),
-                            )
-                        }
-                        SectionHeader(archive, browse.takeIf { categories.isEmpty() })
-                        if (categories.isNotEmpty()) {
-                            SourceHomeExploreBar(
-                                categories,
-                                onBrowse = browse,
-                                onCategory = { category ->
-                                    navigator.push(
-                                        SourceHomeListScreen(
-                                            homeKey,
-                                            category.id,
-                                            category.title,
-                                            providerKey = providerKey,
-                                        ),
-                                    )
-                                },
-                            )
-                        }
-                    }
-                }
-                // Local playback never depends on a successful remote feed or a featured row.
-                item(key = "resume:" + source.id, contentType = "source_home_resume") {
-                    SectionHeader("Continua a guardare") {
-                        navigator.push(SourceHomeHistoryScreen(homeKey, providerKey))
-                    }
-                    ContinueWatchingRow(
-                        state.resume,
-                        onOpen = { navigator.push(AnimeScreen(it)) },
-                        emptyMessage = "I titoli che guardi in questa Home compariranno qui.",
-                    ) { item ->
-                        scope.launch {
-                            context.playDiscoveryEpisode(item.episode, item.forcedStartPositionMs)
+                        DiscoveryLead.RESUME -> {
+                            // Local playback never depends on a successful remote feed or a featured row.
+                            item(key = "resume:" + source.id, contentType = "source_home_resume") {
+                                val openHistory: () -> Unit = {
+                                    navigator.push(SourceHomeHistoryScreen(homeKey, providerKey))
+                                }
+                                if (compactHistory) {
+                                    HomeHistoryActions(openHistory, openArchive.takeIf { archiveWithHistory })
+                                } else {
+                                    SectionHeader(stringResource(R.string.home_resume_heading), openHistory)
+                                }
+                                ContinueWatchingRow(
+                                    state.resume.copy(data = state.resume.data?.let(viewing::rankResume)),
+                                    onOpen = { navigator.push(AnimeScreen(it)) },
+                                    emptyMessage = stringResource(R.string.home_resume_empty),
+                                    compactWhenEmpty = editorial,
+                                ) { item ->
+                                    scope.launch {
+                                        context.playDiscoveryEpisode(item.episode, item.forcedStartPositionMs)
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -352,6 +361,27 @@ private fun DiscoveryTab.SourceHomeReadyContent(
                         ) { item ->
                             item.updateKey?.let { dismissLibraryUpdate(dismissedUpdates, it) }
                             scope.launch { context.playDiscoveryEpisode(item.episode) }
+                        }
+                    }
+                }
+                if (showArchive && !archiveWithHistory) {
+                    item(key = "archive:" + source.id, contentType = "source_home_archive") {
+                        SectionHeader(archive, openArchive.takeIf { categories.isEmpty() })
+                        if (categories.isNotEmpty()) {
+                            SourceHomeExploreBar(
+                                categories,
+                                onBrowse = openArchive,
+                                onCategory = { category ->
+                                    navigator.push(
+                                        SourceHomeListScreen(
+                                            homeKey,
+                                            category.id,
+                                            category.title,
+                                            providerKey = providerKey,
+                                        ),
+                                    )
+                                },
+                            )
                         }
                     }
                 }
