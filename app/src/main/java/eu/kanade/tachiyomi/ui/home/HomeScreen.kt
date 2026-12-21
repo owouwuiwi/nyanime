@@ -49,7 +49,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
@@ -85,7 +84,6 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
-import androidx.core.view.WindowCompat
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
@@ -101,7 +99,7 @@ import eu.kanade.presentation.discovery.LocalHomeFixedHeader
 import eu.kanade.presentation.discovery.LocalHomeLogoInset
 import eu.kanade.presentation.discovery.LocalRetainedHomeContent
 import eu.kanade.presentation.discovery.SourceHomeWordmark
-import eu.kanade.presentation.discovery.cinemaBackground
+import eu.kanade.presentation.discovery.homeCinemaColors
 import eu.kanade.presentation.motion.ModernMotion
 import eu.kanade.presentation.motion.blockInactiveContent
 import eu.kanade.presentation.motion.modernMotionEnabled
@@ -114,6 +112,7 @@ import eu.kanade.presentation.navigation.currentOrThrow
 import eu.kanade.presentation.navigation.rememberScreenModel
 import eu.kanade.presentation.privacy.baseActivity
 import eu.kanade.presentation.theme.LocalCinemaGlass
+import eu.kanade.presentation.theme.LocalDarkTheme
 import eu.kanade.presentation.theme.LocalLiquidGlass
 import eu.kanade.presentation.theme.LocalNyanimeStyle
 import eu.kanade.presentation.theme.MangaSectionTheme
@@ -132,6 +131,7 @@ import eu.kanade.tachiyomi.ui.history.HistoriesTab
 import eu.kanade.tachiyomi.ui.library.LibrariesTab
 import eu.kanade.tachiyomi.ui.library.anime.AnimeLibraryTab
 import eu.kanade.tachiyomi.ui.library.manga.MangaLibraryTab
+import eu.kanade.tachiyomi.ui.main.SystemBarSurface
 import eu.kanade.tachiyomi.ui.more.MoreTab
 import eu.kanade.tachiyomi.ui.more.ReadyAppUpdateSurface
 import eu.kanade.tachiyomi.ui.releases.ReleasesTab
@@ -295,22 +295,12 @@ object HomeScreen : Screen() {
                 } else {
                     null
                 }
-                val managesBarContrast = cinemaVisible &&
-                    activeHome &&
-                    !eu.kanade.tachiyomi.ui.main.LocalIntroVisible.current
-                val window = activity?.window
-                DisposableEffect(window, managesBarContrast) {
-                    if (window == null || !managesBarContrast) return@DisposableEffect onDispose {}
-                    val controller = WindowCompat.getInsetsController(window, window.decorView)
-                    val lightStatus = controller.isAppearanceLightStatusBars
-                    val lightNavigation = controller.isAppearanceLightNavigationBars
-                    controller.isAppearanceLightStatusBars = false
-                    controller.isAppearanceLightNavigationBars = false
-                    onDispose {
-                        controller.isAppearanceLightStatusBars = lightStatus
-                        controller.isAppearanceLightNavigationBars = lightNavigation
-                    }
+                val pageBackground = if (cinemaVisible) {
+                    homeCinemaColors(LocalDarkTheme.current).background
+                } else {
+                    MaterialTheme.colorScheme.background
                 }
+                if (cinemaVisible && activeHome) SystemBarSurface(pageBackground)
                 val motion = modernMotionEnabled()
                 // Provide usable navigator to content screen
                 CompositionLocalProvider(
@@ -340,9 +330,8 @@ object HomeScreen : Screen() {
                         sampleBackdrop &&
                         Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
                     ) {
-                        val background = if (cinemaVisible) cinemaBackground else MaterialTheme.colorScheme.background
                         rememberLayerBackdrop {
-                            drawRect(background)
+                            drawRect(pageBackground)
                             drawContent()
                         }
                     } else {
@@ -688,15 +677,31 @@ object HomeScreen : Screen() {
     ) {
         val state by host.state.collectAsState()
         val cinema = LocalCinemaGlass.current
+        val lightGlass = cinema && !LocalDarkTheme.current && translucent
+        val background = MaterialTheme.colorScheme.background
+        val top = if (lightGlass) {
+            .84f
+        } else if (translucent) {
+            .48f
+        } else {
+            1f
+        }
+        val middle = if (lightGlass) {
+            .56f
+        } else if (translucent) {
+            .26f
+        } else {
+            .80f
+        }
         Row(
             modifier
                 .fillMaxWidth()
                 .posterForeground(zIndex = 3f)
                 .background(
                     androidx.compose.ui.graphics.Brush.verticalGradient(
-                        0f to MaterialTheme.colorScheme.background.copy(alpha = if (translucent) .48f else 1f),
-                        0.4f to MaterialTheme.colorScheme.background.copy(alpha = if (translucent) .26f else .80f),
-                        1f to MaterialTheme.colorScheme.background.copy(alpha = 0f),
+                        0f to background.copy(alpha = top),
+                        .4f to background.copy(alpha = middle),
+                        1f to background.copy(alpha = 0f),
                     ),
                 )
                 .statusBarsPadding()

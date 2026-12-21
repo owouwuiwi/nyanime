@@ -1,8 +1,8 @@
 # Manga reader renewal
 
-The manga reader renewal is prepared for ordinary Nyanime 0.55.0.0.
-The existing SSIV/PhotoView renderer, manga/page identities, progress handling,
-guided-reading editor, spread viewer, page actions and reading rooms are retained.
+The manga reader uses SSIV and PhotoView. It keeps stable identities for
+titles and pages so you can resume reading, edit guided panels, read spreads,
+use page actions and join reading rooms.
 
 ## Reader controls
 
@@ -16,6 +16,13 @@ Only the chrome animates, using ModernMotion. The renderer does not move or get
 recreated when a panel opens. The controls report their measured size so room
 tools and video overlays reserve enough room, including with large fonts.
 Reader sheets appear at the bottom on phones and at the side from 840 dp.
+
+The clock and system icons follow the selected reading background, including
+automatic mode. From Android 15, [AndroidX system bar protection](https://developer.android.com/develop/ui/views/layout/edge-to-edge#system-bar-protection)
+adds a tint underneath visible system controls. It follows the window insets
+and clears when you return to full-screen reading. The manga pages and
+exported images are unchanged. See [the reader colors](../app/src/main/java/eu/kanade/tachiyomi/ui/reader/ReaderSurface.kt)
+and [the contrast tests](../app/src/test/java/eu/kanade/tachiyomi/ui/reader/ReaderSurfaceTest.kt).
 
 ## Optional image enhancement
 

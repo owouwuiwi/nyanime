@@ -14,7 +14,7 @@ class HomeInterestsTest {
     private val drama = requireNotNull(InterestKey.genre(video, "Drama"))
     private val saved = InterestSignal(video, 1, 21, listOf(" Drama ", "drama"), now - day, now - 1, true)
     private val read = InterestSignal(manga, 1, 21, listOf("Drama", "History"), null, now - 2, false)
-    private val default = InterestPreferences()
+    private val default = InterestPreferences(enabled = true)
 
     @Test
     fun sameMinuteProgressIsCoalescedUnlessItCrossesAResetBoundary() {

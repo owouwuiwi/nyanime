@@ -7,6 +7,7 @@ import eu.kanade.tachiyomi.data.discovery.ContinueWatchingRefresher
 import eu.kanade.tachiyomi.data.discovery.ExtensionHomeServices
 import eu.kanade.tachiyomi.data.discovery.LocalHomeItem
 import eu.kanade.tachiyomi.data.discovery.LocalHomeSections
+import eu.kanade.tachiyomi.data.discovery.SourceHomeFeatured
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
@@ -123,6 +124,13 @@ class SourceHomeScreenModel(
     fun load(sectionId: String, refresh: Boolean = false, date: String? = null) {
         if (refresh && !state.value.access.offline) restartArtwork()
         feeds.load(SourceHomeRequest(sectionId, date = date), refresh)
+    }
+
+    internal fun loadFeatured(featured: SourceHomeFeatured, retry: Boolean = false) {
+        val current = state.value
+        val ids = featured.requests(current.access, current.sections, retry)
+        if (retry && ids.isNotEmpty()) restartArtwork()
+        ids.forEach { feeds.load(SourceHomeRequest(it), refresh = retry) }
     }
 
     fun refresh() {

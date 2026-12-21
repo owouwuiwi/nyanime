@@ -5,11 +5,13 @@ import eu.kanade.domain.source.manga.interactor.GetMangaIncognitoState
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.tachiyomi.data.discovery.ExtensionHomeManifest
+import eu.kanade.tachiyomi.data.discovery.MangaHomeCategories
 import eu.kanade.tachiyomi.data.discovery.MangaHomeFilters
 import eu.kanade.tachiyomi.data.discovery.MangaHomeManifestReader
 import eu.kanade.tachiyomi.data.discovery.MangaHomePresentation
 import eu.kanade.tachiyomi.data.discovery.MangaHomeRegistry
 import eu.kanade.tachiyomi.data.discovery.MangaHomeService
+import eu.kanade.tachiyomi.data.layer.MangaLayerRegistry
 import eu.kanade.tachiyomi.extension.manga.MangaExtensionManager
 import eu.kanade.tachiyomi.extension.manga.model.MangaExtension
 import eu.kanade.tachiyomi.source.CatalogueSource
@@ -73,6 +75,7 @@ class MangaHomeIntegrationTest {
         manager.sources[42L] = engine
         every { preferences.disabledMangaSources().get() } returns emptySet()
         every { preferences.enabledLanguages().get() } returns setOf("it")
+        every { preferences.enabledLanguages().isSet() } returns false
         every { preferences.showNsfwSource().get() } returns true
         every { uiPreferences.showMangaInOtherLanguages().get() } returns false
         every { base.downloadedOnly().get() } returns false
@@ -144,6 +147,37 @@ class MangaHomeIntegrationTest {
         every { base.downloadedOnly().get() } returns true
         assertTrue(runCatching { service.fetch(key, SourceHomeRequest("trending")) }.isFailure)
         coVerify(exactly = 0) { engine.getSearchManga(any(), any(), any()) }
+    }
+
+    @Test
+    fun activeLayerRoutesLocalRowsToItsCategoryUntilTheNativeHomeReturns() {
+        val layers = mockk<MangaLayerRegistry>()
+        val overlay = manifest().copy(id = "sequential", title = "Sequential")
+        every { layers.homes(engine) } returns listOf(overlay)
+        every { layers.homeRevision(engine) } returns "layer"
+        val layered = MangaHomeRegistry(
+            manager,
+            extensions,
+            preferences,
+            base,
+            incognito,
+            reader,
+            uiPreferences,
+            layers,
+        )
+        val listing = layered.current()
+        assertEquals("sequential", listing.homes.single().homeId)
+        assertEquals(setOf("manga"), layered.declaredHomeIds(42))
+        val rows = listOf(42L)
+        val active = MangaHomeCategories.LocalRows(listing, "sequential", layered::declaredHomeIds)
+        val native = MangaHomeCategories.LocalRows(listing, "manga", layered::declaredHomeIds)
+        assertEquals(rows, active.select(rows, null, 20) { it })
+        assertTrue(native.select(rows, null, 30) { it }.isEmpty())
+
+        every { layers.homes(engine) } returns emptyList()
+        every { layers.homeRevision(engine) } returns ""
+        val restored = MangaHomeCategories.LocalRows(layered.current(), "manga", layered::declaredHomeIds)
+        assertEquals(rows, restored.select(rows, null, 30) { it })
     }
 
     @Test

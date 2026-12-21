@@ -311,7 +311,12 @@ private class InterestSources<Extension, Source : Any>(
             owner.pkg !in hiddenExtensions.get() &&
             when (val setting = otherMangaLanguages) {
                 null -> owner.language in languages.get()
-                else -> mangaHomeLanguageVisible(owner.language, languages.get(), setting.get())
+                else -> mangaHomeLanguageVisible(
+                    owner.language,
+                    languages.get(),
+                    setting.get(),
+                    explicitSelection = languages.isSet(),
+                )
             }
     }
 

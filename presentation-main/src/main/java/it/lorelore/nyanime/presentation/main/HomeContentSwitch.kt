@@ -71,6 +71,7 @@ import androidx.compose.ui.unit.dp
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import eu.kanade.presentation.theme.LocalCinemaGlass
+import eu.kanade.presentation.theme.nyanimeGlassColors
 import it.lorelore.nyanime.navigation.FlatCategorySelection
 import it.lorelore.nyanime.navigation.GlassCategorySelection
 import it.lorelore.nyanime.navigation.glassReflectionSource
@@ -91,6 +92,9 @@ fun HomeContentSwitch(
 ) {
     if (choices.isEmpty()) return
     val cinema = LocalCinemaGlass.current
+    val colors = MaterialTheme.colorScheme
+    val lensContent = nyanimeGlassColors.lensContent
+    val cinemaLabel = colors.onSurface.copy(alpha = .9f)
     val textMeasurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val haptics = LocalHapticFeedback.current
@@ -294,7 +298,11 @@ fun HomeContentSwitch(
                                                     if (cinema &&
                                                         !isSelected
                                                     ) {
-                                                        Modifier.categoryOutline(inset)
+                                                        Modifier.categoryOutline(
+                                                            inset,
+                                                            colors.surface,
+                                                            colors.onSurface,
+                                                        )
                                                     } else {
                                                         Modifier
                                                     },
@@ -324,7 +332,7 @@ fun HomeContentSwitch(
                                             contentAlignment = Alignment.Center,
                                         ) {
                                             val color = when {
-                                                cinema -> if (isSelected) Color.White else Color(0xFFE2E2E6)
+                                                cinema -> if (isSelected) lensContent else cinemaLabel
                                                 coveredCategory != category.orderKey ->
                                                     MaterialTheme.colorScheme.onSurfaceVariant
                                                 useGlass -> Color.White
@@ -343,15 +351,15 @@ fun HomeContentSwitch(
     }
 }
 
-private fun Modifier.categoryOutline(inset: Float): Modifier = drawBehind {
+private fun Modifier.categoryOutline(inset: Float, fill: Color, outline: Color): Modifier = drawBehind {
     val rim = 1.dp.toPx()
     val height = size.height - 2 * inset - rim
     if (height <= 0f) return@drawBehind
     val origin = Offset(rim / 2, inset + rim / 2)
     val dimensions = Size((size.width - rim).coerceAtLeast(0f), height)
     val radius = CornerRadius(height / 2)
-    drawRoundRect(Color.Black.copy(alpha = .14f), origin, dimensions, radius)
-    drawRoundRect(Color.White.copy(alpha = .40f), origin, dimensions, radius, style = Stroke(rim))
+    drawRoundRect(fill.copy(alpha = .14f), origin, dimensions, radius)
+    drawRoundRect(outline.copy(alpha = .4f), origin, dimensions, radius, style = Stroke(rim))
 }
 
 @Stable

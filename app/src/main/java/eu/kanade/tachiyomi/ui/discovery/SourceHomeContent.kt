@@ -63,7 +63,9 @@ import eu.kanade.presentation.navigation.currentOrThrow
 import eu.kanade.presentation.privacy.nsfwSourcePrivacy
 import eu.kanade.presentation.theme.LocalNyanimeStyle
 import eu.kanade.tachiyomi.R
+import eu.kanade.tachiyomi.data.discovery.HomeViewingSignals
 import eu.kanade.tachiyomi.data.discovery.LocalHomeItem
+import eu.kanade.tachiyomi.data.discovery.SourceHomeFeatured
 import eu.kanade.tachiyomi.data.discovery.SourceHomeSourceChoice
 import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreen
 import eu.kanade.tachiyomi.ui.interests.VideoSuggestions
@@ -73,7 +75,10 @@ import eu.kanade.tachiyomi.ui.updates.UpdatesTab
 import eu.kanade.tachiyomi.ui.updates.dismissLibraryUpdate
 import eu.kanade.tachiyomi.ui.updates.hasNewLibraryUpdateNotice
 import eu.kanade.tachiyomi.ui.updates.markLibraryUpdateNoticesSeen
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import tachiyomi.domain.discovery.SectionState
@@ -189,41 +194,19 @@ private fun DiscoveryTab.SourceHomeReadyContent(
     val editorial = nyanimeStyle && !classicHome
     val viewing = rememberHomeViewingSignals(state.resume.data, editorial && active)
     KeepDiscoveryStartVisible(listState, viewing.resumeFirst)
-    val classicFeaturedRow = remember(rows, classicHome, nyanimeStyle) {
-        if (classicHome && nyanimeStyle) {
-            rows.firstOrNull { row ->
-                row.sections.singleOrNull()?.let { it.layout == "featured" && !it.supportsDate } == true
-            }
-        } else {
-            null
-        }
+    val featured = remember(access, editorial, nyanimeStyle) {
+        if (nyanimeStyle) SourceHomeFeatured.create(access, editorial) else null
     }
-    val heroSection = remember(rows, editorial, classicFeaturedRow, nyanimeStyle) {
-        when {
-            editorial -> {
-                val eligible = rows.flatMap { it.sections }.filterNot { it.supportsDate }
-                eligible.firstOrNull { it.editorialRole == SourceHomeSectionRole.FEATURED }
-                    ?: eligible.firstOrNull {
-                        it.layout == "posters" && it.editorialRole != SourceHomeSectionRole.RANKING
-                    }
-            }
-            nyanimeStyle -> classicFeaturedRow?.sections?.single() ?: rows.firstOrNull()?.sections?.firstOrNull()
-            else -> null
-        }
-    }
-    val rotateFeatured = heroSection != null &&
+    val rotateFeatured = featured != null &&
         featuredCarouselAutoplay(listState, "hero:" + source.id, active) &&
         pendingChoice == null
     val rankings = stringResource(R.string.source_home_editorial_ranking)
-    val browseRows = remember(rows, heroSection, editorial, classicFeaturedRow, rankings) {
+    val browseRows = remember(rows, featured, editorial, rankings) {
+        val remaining = rows.filterNot { featured?.replaces(it) == true }
         if (editorial) {
-            val remaining = rows.filterNot {
-                heroSection?.editorialRole == SourceHomeSectionRole.FEATURED &&
-                    it.sections.singleOrNull() == heroSection
-            }
             groupEditorialRankingPeriods(remaining, rankings).sortedBy { it.editorialRole.ordinal }
         } else {
-            rows.filterNot { it.id == classicFeaturedRow?.id }
+            remaining
         }
     }
     val showArchive = editorial && !access.offline && source.searchable
@@ -250,7 +233,7 @@ private fun DiscoveryTab.SourceHomeReadyContent(
     val hasNewUpdates = hasNewLibraryUpdateNotice(updateKeys, lastSeenAt)
     val updatesSectionKey = "updates:" + source.id
     val showSuggestions = editorial && !access.offline
-    val updatesIndex = (if (!access.offline && heroSection != null) 1 else 0) +
+    val updatesIndex = (if (featured != null) 1 else 0) +
         (if (showSourcePicker) 1 else 0) +
         (if (showSuggestions) 1 else 0) +
         1
@@ -298,29 +281,20 @@ private fun DiscoveryTab.SourceHomeReadyContent(
                 for (lead in discoveryLeadOrder(viewing.resumeFirst)) {
                     when (lead) {
                         DiscoveryLead.FEATURED -> {
-                            if (!access.offline && heroSection != null) {
+                            if (featured != null) {
                                 item(key = "hero:" + source.id, contentType = "source_home_hero") {
-                                    LaunchedEffect(access, heroSection.id, active) {
-                                        if (active) model.load(heroSection.id)
+                                    LaunchedEffect(model, featured, active) {
+                                        if (active) model.loadFeatured(featured)
                                     }
-                                    val featured =
-                                        sourceHomeSectionState(model, heroSection.id, source, providerKey, sourceIds)
-                                    val items = featured.data?.items.orEmpty()
-                                    val ordered = remember(viewing, items) {
-                                        viewing.rankSourceFeatured(items)
-                                    }
-                                    val hero = featured.copy(data = featured.data?.copy(items = ordered))
-                                    key(homeKey, providerKey, sourceIds, heroSection.id) {
+                                    key(homeKey, access, featured.first.id) {
+                                        val preview = sourceHomeFeaturedState(model, featured, viewing)
                                         SourceFeaturedSection(
-                                            state = hero,
-                                            title = heroSection.title,
+                                            state = preview,
+                                            title = stringResource(R.string.home_featured),
                                             refreshKey = state.artworkRefreshKey,
                                             autoplay = rotateFeatured,
-                                            limit = CLASSIC_FALLBACK_HERO_LIMIT.takeIf {
-                                                !editorial &&
-                                                    classicFeaturedRow == null
-                                            },
-                                            onRetry = { model.load(heroSection.id, true) },
+                                            prepared = true,
+                                            onRetry = { model.loadFeatured(featured, retry = true) },
                                             onOpen = { openCard(it, false) },
                                             onSources = { pendingChoice = it to false },
                                             editorial = editorial,
@@ -600,7 +574,21 @@ private fun SourceHomeSectionRow(
     }
 }
 
-private const val CLASSIC_FALLBACK_HERO_LIMIT = 8
+@Composable
+private fun sourceHomeFeaturedState(
+    model: SourceHomeScreenModel,
+    featured: SourceHomeFeatured,
+    viewing: HomeViewingSignals,
+): SectionState<SourceHomePage> {
+    val feed = remember(model, featured, viewing) {
+        model.state.map { featured.snapshot(it.access, it.sections) }
+            .distinctUntilChanged()
+            .conflate()
+            .map { featured.collect(it, viewing) }
+            .flowOn(Dispatchers.Default)
+    }
+    return feed.collectAsStateWithLifecycle(initialValue = SectionState()).value
+}
 
 @Composable
 private fun sourceHomeSectionState(

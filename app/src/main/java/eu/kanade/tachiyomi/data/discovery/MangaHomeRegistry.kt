@@ -165,6 +165,7 @@ class MangaHomeRegistry(
                 language,
                 preferences.enabledLanguages().get(),
                 uiPreferences.showMangaInOtherLanguages().get(),
+                explicitSelection = preferences.enabledLanguages().isSet(),
             ) &&
             (preferences.showNsfwSource().get() || !extension.isNsfw)
 
@@ -195,5 +196,13 @@ class MangaHomeRegistry(
 }
 
 /** Keep the visible source list and the on-device interest projection on the same language policy. */
-internal fun mangaHomeLanguageVisible(language: String, enabled: Set<String>, showOtherLanguages: Boolean): Boolean =
-    if (language == "it") language in enabled else showOtherLanguages
+internal fun mangaHomeLanguageVisible(
+    language: String,
+    enabled: Set<String>,
+    showOtherLanguages: Boolean,
+    explicitSelection: Boolean,
+): Boolean = when {
+    language == "it" -> language in enabled
+    !showOtherLanguages -> false
+    else -> !explicitSelection || language in enabled
+}

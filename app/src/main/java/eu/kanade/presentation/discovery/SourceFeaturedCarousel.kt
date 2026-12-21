@@ -48,6 +48,7 @@ fun SourceFeaturedCarousel(
     editorial: Boolean = false,
     primaryAction: @Composable (Anime) -> EditorialHomeAction? = { null },
     secondaryAction: @Composable (Anime) -> EditorialHomeAction? = { null },
+    prepared: Boolean = false,
     onClick: (Anime) -> Unit,
 ) {
     if (!LocalNyanimeStyle.current) {
@@ -56,9 +57,10 @@ fun SourceFeaturedCarousel(
     if (items.isEmpty()) return
     // Keep the visible cards during a refresh of this feed; callers key the composition by feed and source scope.
     var preparedCards by remember { mutableStateOf<List<FeaturedSourceCard>?>(null) }
-    LaunchedEffect(items, editorial) {
+    LaunchedEffect(items, editorial, prepared) {
         preparedCards = withContext(Dispatchers.Default) {
-            FeaturedHomeCards.items(items).map { anime ->
+            val works = if (prepared) items else FeaturedHomeCards.items(items)
+            works.map { anime ->
                 val presentation = anime.homePresentation
                 FeaturedSourceCard(
                     anime,

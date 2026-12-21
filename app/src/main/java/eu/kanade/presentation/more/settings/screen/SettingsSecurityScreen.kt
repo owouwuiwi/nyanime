@@ -107,6 +107,13 @@ object SettingsSecurityScreen : SearchableSettings {
                 searchDescription = androidStringResource(R.string.settings_search_secure_screen_terms),
             ),
             Preference.PreferenceItem.InfoPreference(stringResource(MR.strings.secure_screen_summary)),
+            Preference.PreferenceItem.TextPreference(
+                title = androidStringResource(R.string.vt_settings_title),
+                subtitle = androidStringResource(R.string.vt_settings_summary),
+                searchId = "extension-safety",
+                searchDescription = androidStringResource(R.string.vt_search_terms),
+                onClick = { navigator.push(ExtensionSafetyScreen) },
+            ),
             privacyDisplayPreferences(),
         )
     }

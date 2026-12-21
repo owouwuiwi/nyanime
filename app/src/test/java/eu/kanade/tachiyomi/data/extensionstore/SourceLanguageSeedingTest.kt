@@ -5,6 +5,7 @@ import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.tachiyomi.data.backup.BackupPreferencePolicy
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -81,6 +82,19 @@ class SourceLanguageSeedingTest {
         assertTrue(preference.isSet())
         assertEquals(observed.value, start("it").enabledLanguages().get())
         assertEquals(1, automaticWrites)
+    }
+
+    @Test fun selectingAndClearingTheSameDefaultLanguagesRefreshesHomeVisibility() = runTest {
+        val preference = start("en").enabledLanguages()
+        val original = preference.get()
+        val choices = mutableListOf<Pair<Set<String>, Boolean>>()
+        backgroundScope.launch { preference.changes().collect { choices.add(it to preference.isSet()) } }
+        testScheduler.runCurrent()
+        preference.set(original)
+        testScheduler.runCurrent()
+        preference.delete()
+        testScheduler.runCurrent()
+        assertEquals(listOf(original to false, original to true, original to false), choices)
     }
 
     @Test fun anExplicitSelectionIncludingAnEmptyOneNeverSeedsDefaults() {

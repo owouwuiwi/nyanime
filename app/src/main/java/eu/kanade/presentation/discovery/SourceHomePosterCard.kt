@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -107,6 +108,8 @@ private fun HomeRankNumber(rank: Int, indent: Dp, width: Dp) {
         }
     }
     val bounds = remember { Rect() }
+    val outline = MaterialTheme.colorScheme.onSurface.copy(alpha = .88f)
+    val fill = MaterialTheme.colorScheme.background
     Canvas(
         Modifier.width(indent + width * .12f).height(width * 1.5f)
             .semantics { contentDescription = label },
@@ -127,12 +130,12 @@ private fun HomeRankNumber(rank: Int, indent: Dp, width: Dp) {
         val x = left - bounds.left
         val baseline = size.height - bounds.bottom - 3.dp.toPx()
         val canvas = drawContext.canvas.nativeCanvas
-        paint.color = Color(0xFFE0DFE2).toArgb()
+        paint.color = outline.toArgb()
         paint.strokeWidth = 3.5.dp.toPx()
         paint.style = Paint.Style.STROKE
         canvas.drawText(digits, x, baseline, paint)
         paint.style = Paint.Style.FILL
-        paint.color = cinemaBackground.toArgb()
+        paint.color = fill.toArgb()
         canvas.drawText(digits, x, baseline, paint)
     }
 }

@@ -11,8 +11,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -26,6 +26,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import eu.kanade.presentation.browse.store.safety.StoreScanActions
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.extensionstore.StoreAction
 import eu.kanade.tachiyomi.data.extensionstore.StoreBridge
@@ -150,7 +151,8 @@ internal fun StoreDetails(
         val busy = ui.busy
         val canChooseMode = !busy && entry.addonHostCompatible && entry.candidateUrl != null
         val isInstall = !entry.installed && entry.action == StoreAction.INSTALL
-        val needsSource = parentSource != null && !entry.installed && (!parentSource.installed || bridge?.compatible != true)
+        val needsSource =
+            parentSource != null && !entry.installed && (!parentSource.installed || bridge?.compatible != true)
         ui.statusLabel?.let { label ->
             Text(
                 stringResource(label),
@@ -163,36 +165,52 @@ internal fun StoreDetails(
                 CenteredActivityIndicator(Modifier.fillMaxWidth())
             } else {
                 androidx.compose.material3.LinearProgressIndicator(
-                    progress = { progress }, modifier = Modifier.fillMaxWidth(),
+                    progress = { progress },
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
         }
         if (needsSource && !busy) {
             Text(
                 stringResource(
-                    if (parentSource?.installed == true) R.string.source_layers_incompatible
-                    else R.string.store_bridge_install_source_first,
+                    if (parentSource?.installed == true) {
+                        R.string.source_layers_incompatible
+                    } else {
+                        R.string.store_bridge_install_source_first
+                    },
                 ),
                 color = c.muted,
                 style = MaterialTheme.typography.bodySmall,
             )
             if (parentSource?.installed == false && onReturnToSource != null) {
                 StoreButton(
-                    stringResource(R.string.store_bridge_open_source), onReturnToSource,
-                    Modifier.fillMaxWidth(), accent = true,
+                    stringResource(R.string.store_bridge_open_source),
+                    onReturnToSource,
+                    Modifier.fillMaxWidth(),
+                    accent = true,
                 )
             }
         } else {
             if (isInstall && !busy && ui.mode == StoreInstallMode.PRIVATE) {
-                Text(stringResource(R.string.store_in_app_hint), color = c.muted, style = MaterialTheme.typography.bodySmall)
+                Text(
+                    stringResource(R.string.store_in_app_hint),
+                    color = c.muted,
+                    style = MaterialTheme.typography.bodySmall,
+                )
             }
-            if (!entry.privateOnly || busy || entry.action in setOf(StoreAction.TRUST, StoreAction.UPDATE, StoreAction.INSTALL)) {
+            if (!entry.privateOnly ||
+                busy ||
+                entry.action in setOf(StoreAction.TRUST, StoreAction.UPDATE, StoreAction.INSTALL)
+            ) {
                 if (!ui.busy || ui.downloading) {
                     EntryButton(ui, Modifier.fillMaxWidth(), onAction, onCancel)
                 }
             }
         }
-        if (canChooseMode && !ui.needsAndroid && !entry.privateOnly &&
+        if (!busy) StoreScanActions(entry)
+        if (canChooseMode &&
+            !ui.needsAndroid &&
+            !entry.privateOnly &&
             (isInstall || entry.action == StoreAction.UPDATE || entry.candidateVersion == entry.installedVersion)
         ) {
             TextButton(onClick = { showVersions = !showVersions }) {
@@ -201,14 +219,18 @@ internal fun StoreDetails(
             if (showVersions) {
                 if (entry.canImport && (!isInstall || ui.mode != StoreInstallMode.PRIVATE)) {
                     StoreButton(
-                        stringResource(R.string.store_add_to_nyanime), { onInstallMode(StoreInstallMode.PRIVATE) },
-                        Modifier.fillMaxWidth(), outlined = true,
+                        stringResource(R.string.store_add_to_nyanime),
+                        { onInstallMode(StoreInstallMode.PRIVATE) },
+                        Modifier.fillMaxWidth(),
+                        outlined = true,
                     )
                 }
                 if (!isInstall || ui.mode != StoreInstallMode.SYSTEM) {
                     StoreButton(
-                        stringResource(R.string.store_install_on_android), { onInstallMode(StoreInstallMode.SYSTEM) },
-                        Modifier.fillMaxWidth(), outlined = true,
+                        stringResource(R.string.store_install_on_android),
+                        { onInstallMode(StoreInstallMode.SYSTEM) },
+                        Modifier.fillMaxWidth(),
+                        outlined = true,
                     )
                 }
             }
@@ -227,19 +249,29 @@ internal fun StoreDetails(
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             if (!entry.version.isBlank()) {
                 Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.store_version_label), color = c.muted, style = MaterialTheme.typography.labelMedium)
+                    Text(
+                        stringResource(R.string.store_version_label),
+                        color = c.muted,
+                        style = MaterialTheme.typography.labelMedium,
+                    )
                     Text(entry.version, fontWeight = FontWeight.SemiBold)
                 }
             }
             entry.repositoryName?.takeIf(String::isNotBlank)?.let { name ->
                 Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.store_catalogue), color = c.muted, style = MaterialTheme.typography.labelMedium)
+                    Text(
+                        stringResource(R.string.store_catalogue),
+                        color = c.muted,
+                        style = MaterialTheme.typography.labelMedium,
+                    )
                     Text(name, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
         entry.installedMetadata?.signers?.takeIf { it.isNotEmpty() }?.let { signers ->
-            TextButton(onClick = { showSignature = !showSignature }) { Text(stringResource(R.string.package_publisher)) }
+            TextButton(onClick = {
+                showSignature = !showSignature
+            }) { Text(stringResource(R.string.package_publisher)) }
             if (showSignature) {
                 Text(
                     signers.joinToString("\n") { it.chunked(8).joinToString(" ") },
@@ -315,17 +347,26 @@ internal fun StoreDetails(
         }
         onMigratePublisher?.takeUnless { busy || changing }?.let {
             StoreButton(
-                stringResource(R.string.store_manga_migration_select), it, Modifier.fillMaxWidth(), outlined = true,
+                stringResource(R.string.store_manga_migration_select),
+                it,
+                Modifier.fillMaxWidth(),
+                outlined = true,
             )
         }
         onMigrateAndroidPublisher?.takeUnless { busy || changing }?.let {
             StoreButton(
-                stringResource(R.string.store_android_migration_title), it, Modifier.fillMaxWidth(), outlined = true,
+                stringResource(R.string.store_android_migration_title),
+                it,
+                Modifier.fillMaxWidth(),
+                outlined = true,
             )
         }
         onRollbackPublisher?.takeUnless { busy || changing }?.let {
             StoreButton(
-                stringResource(R.string.store_manga_migration_rollback), it, Modifier.fillMaxWidth(), outlined = true,
+                stringResource(R.string.store_manga_migration_rollback),
+                it,
+                Modifier.fillMaxWidth(),
+                outlined = true,
             )
         }
         if (entry.installed) {
@@ -377,9 +418,11 @@ private fun StoreBridgeSection(
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
             )
-            if (onConfigure != null && bridges.any {
-                it.entry.installed && it.entry.enabled && it.entry.action != StoreAction.TRUST && it.compatible
-            }) {
+            if (onConfigure != null &&
+                bridges.any {
+                    it.entry.installed && it.entry.enabled && it.entry.action != StoreAction.TRUST && it.compatible
+                }
+            ) {
                 TextButton(onClick = onConfigure) { Text(stringResource(R.string.store_bridge_configure)) }
             }
         }

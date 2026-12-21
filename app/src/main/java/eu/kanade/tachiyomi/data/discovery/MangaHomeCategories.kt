@@ -36,4 +36,29 @@ object MangaHomeCategories {
 
     fun includesSource(homeId: String, declaredHomeIds: Set<String>): Boolean =
         if (declaredHomeIds.isEmpty()) homeId == DEFAULT_HOME else homeId in declaredHomeIds
+
+    /** Use the same effective declarations as the feed, including active layers. */
+    internal class LocalRows(
+        listing: SourceHomeListing,
+        private val homeId: String,
+        private val declaredHomeIds: (Long) -> Set<String>,
+    ) {
+        private val loading = listing.loading
+        private val homes = listing.homes.groupBy({ it.id }, { it.homeId })
+        val visibleSources = homes.keys + listing.browseSources.map { it.id }
+
+        fun <T> select(rows: List<T>, selectedSource: Long?, limit: Int, sourceId: (T) -> Long): List<T> {
+            if (loading || rows.isEmpty()) return emptyList()
+            // A hidden category must not move to the default Home. Consult the live registry
+            // only for sources without visible declarations, once per source in this batch.
+            val membership = mutableMapOf<Long, Boolean>()
+            return rows.asSequence().filter { row ->
+                val owner = sourceId(row)
+                (selectedSource == null || selectedSource == owner) &&
+                    membership.getOrPut(owner) {
+                        homes[owner]?.contains(homeId) ?: includesSource(homeId, declaredHomeIds(owner))
+                    }
+            }.take(limit).toList()
+        }
+    }
 }

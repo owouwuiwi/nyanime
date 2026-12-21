@@ -1,6 +1,6 @@
 # First installation
 
-In Nyanime 0.89.0.0, setup runs before the main navigator handles launch
+In Nyanime 0.90.0.0, setup runs before the main navigator handles launch
 intents. If you close the app during setup, it reopens at the last saved step.
 Updating an installation that already completed setup keeps it complete.
 On Android 13 or later, a language already selected in Android's per-app
@@ -27,8 +27,9 @@ settings takes precedence when migrating the older in-app language preference.
    **Continue** saves your channel choice.
 5. **Your library** lets you start fresh or restore a local backup. Tap
    **Start Nyanime** to finish. You can also restore a backup later in Settings.
-   The same step explains how Home uses favorites and history locally. Open
-   **More → Interests and recommendations** to review them or turn suggestions off.
+   Local recommendations are off by default. To use them, open
+   **More → Interests and recommendations** and turn on **Personalize Home**.
+   Home uses saved manual choices and activity from that point forward.
 
 ## Storage and restore
 
@@ -46,8 +47,9 @@ while that job runs.
 
 Backups exclude downloaded videos and manga pages. They also exclude the local
 [interest profile](interests.md) and the optional settings search model and
-index. Restored library and history entries can contribute to new local
-recommendations if personalization is enabled.
+index. Restoring a backup keeps the personalization setting on this device.
+Only activity dated after the latest activation or reset can contribute to
+local recommendations.
 
 ## Reopening setup and upgrading
 

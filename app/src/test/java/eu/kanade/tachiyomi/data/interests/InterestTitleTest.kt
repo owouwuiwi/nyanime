@@ -8,10 +8,10 @@ class InterestTitleTest {
     private val video = InterestMedia.VIDEO
     private val title =
         InterestTitle(video, 42, listOf(" Adventure ", "adventure", "unknown", "https://local", "34", "Mystery"))
-    private val enabled = HomeInterestState()
+    private val enabled = HomeInterestState(enabled = true)
 
     @Test
-    fun aNewUserCanStartWithOnlyValidLabelsOrTheCurrentSource() {
+    fun afterOptingInYouCanStartWithOnlyValidLabelsOrTheCurrentSource() {
         val options = title.controls(enabled) { _, _, _ -> true }
         assertEquals(listOf("adventure", "mystery", "42"), options.map { it.key.value })
         assertTrue(options.all { it.choice == InterestChoice.AUTO && it.works == 0 })
@@ -37,7 +37,7 @@ class InterestTitleTest {
     @Test
     fun theCurrentRuleIsShownWithoutConflatingVideoAndManga() {
         val key = InterestKey.source(video, 42)
-        val rule = InterestPreferences().choose(key, InterestChoice.EXCLUDE)
+        val rule = InterestPreferences(enabled = true).choose(key, InterestChoice.EXCLUDE)
         val snapshot = enabled.copy(profile = InterestProfile.build(emptyList(), rule, 42))
         assertEquals(InterestChoice.EXCLUDE, title.controls(snapshot) { _, _, _ -> true }.last().choice)
         val other = title.copy(media = InterestMedia.MANGA)

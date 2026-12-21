@@ -14,6 +14,16 @@ settings, including the choice to use the original source. Bridges without a
 matching source stay visible in the list. The Bridge filter shows every bridge,
 and updates appear at the top. See [source layers](source-layers.md).
 
+## Optional APK checks
+
+VirusTotal is off by default. In **Settings → Security and privacy**, a personal API key
+enables manual checks in the extension details and the local import preview.
+Nyanime verifies the package and asks before looking up its SHA-256 fingerprint.
+Even an indicator lookup can be shared with the VirusTotal community. If the
+file is unknown, sending the APK requires a separate confirmation. A report
+never approves, installs or enables code. See the [user guide](extension-safety.md)
+and [VirusTotal data sharing rules](https://docs.virustotal.com/reference/files-scan).
+
 ## Install or Import
 
 The detail sheet offers two choices for the same publisher-signed APK:

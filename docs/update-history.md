@@ -2,22 +2,46 @@
 
 ## Installare l'aggiornamento consigliato
 
-Apri **Altro → Info → Controlla aggiornamenti**. Per la **0.89.0.0** puoi
+Apri **Altro → Info → Controlla aggiornamenti**. Per la **0.90.0.0** puoi
 lasciare il canale **Consigliato**. Tieni installata la tua copia di Nyanime
 per conservare dati e progressi.
 
 | Versione di partenza | Percorso previsto |
 | --- | --- |
-| 0.87.1.2 o 0.87.2.0 ufficiale | L'app può passare alla 0.89.0.0 con una patch diretta per la stessa architettura. |
+| 0.89.0.0 ufficiale | La patch 0.90.0.0 aggiunge il tema chiaro alla Home Cinema e il controllo facoltativo delle estensioni. Conserva libreria e progressi. |
+| 0.87.1.2 o 0.87.2.0 ufficiale | L'app sceglie le patch per la tua architettura. Se servono più file, li combina prima di chiedere ad Android di installare la versione finale. |
 | 1.0.0.0 | Accetta prima la versione di transizione 1.0.1.0, poi riapri Nyanime e verifica gli aggiornamenti. Il codice Android continua a salire anche quando il nome torna a 0.x. |
-| Altra versione ufficiale meno recente | Segui i passaggi proposti dall'app. Se la tua versione richiede un APK completo, scarica l'[installer consigliato](https://github.com/owouwuiwi/nyanime/releases/latest) e ripeti il controllo dopo l'installazione. |
+| 1.0.1.0 oppure un'altra versione con la firma di produzione | Segui i passaggi proposti dall'app. Se la tua versione richiede un APK completo, scarica l'[installer consigliato](https://github.com/owouwuiwi/nyanime/releases/latest) e ripeti il controllo dopo l'installazione. |
+| Vecchia app con un altro identificatore Android | Conserva la vecchia app e segui le [istruzioni di trasferimento](#se-android-mostra-due-app). |
+
+Alla prima apertura, [Personalizza la Home](interests.md) resta spento se
+il profilo precedente non conteneva una scelta esplicita. Le regole salvate
+si riattivano quando lo accendi. Il [controllo con VirusTotal](extension-safety.md)
+è separato e resta spento finché non lo configuri.
 
 **Perché GitHub mostra due numeri?** Il collegamento all'installer rimane
 sull'ultimo APK completo. Una versione più recente può essere disponibile
 come patch nell'app. I file di differenza richiedono l'APK di partenza
 corretto. Nyanime ricostruisce il nuovo APK e ne verifica l'integrità e la
 firma prima di passarlo ad Android. Lascia spazio per la patch e per l'APK
-ricostruito. Una copia di sviluppo o con firma diversa ha un percorso distinto.
+ricostruito.
+
+## Se Android mostra due app
+
+Dalla 0.42.0.0 tutte le nuove versioni pubbliche usano il pacchetto di produzione
+`it.owouwuiwi.nyanime`. Alcune copie precedenti sono app separate per Android.
+Se hai ancora la vecchia app, crea un backup e conservalo prima di procedere.
+
+1. Installa la versione ufficiale accanto alla vecchia e controlla gli aggiornamenti.
+2. Se viene proposto **Trasferisci i miei dati**, conferma il trasferimento
+   anche nella vecchia app. Puoi riaprire il comando da **Impostazioni → Dati e
+   archiviazione** quando Nyanime rileva una vecchia installazione compatibile.
+3. Se il trasferimento manca, usa **Backup e ripristino** per importare un
+   backup compatibile. Lo stesso vale per una copia di sviluppo con suffisso
+   `.dev`, che mantiene i suoi dati separati dall'app ufficiale.
+4. Verifica libreria, progressi e download prima di rimuovere la vecchia app.
+   Potresti dover accedere di nuovo ai servizi, autorizzare le cartelle o
+   scaricare di nuovo i file privati. Consulta i [limiti del trasferimento](identity-transfer.md).
 
 ## Cosa mostra l'app
 

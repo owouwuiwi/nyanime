@@ -1,6 +1,6 @@
 # Tutte le funzionalità di Nyanime
 
-Questa guida descrive Nyanime 0.89.0.0, comprese le funzioni ereditate dai
+Questa guida descrive Nyanime 0.90.0.0, comprese le funzioni ereditate dai
 progetti di origine. I nomi dei comandi seguono la traduzione italiana.
 Le funzioni disponibili dipendono anche dalle estensioni installate.
 
@@ -14,7 +14,7 @@ Puoi rivedere la guida in **Altro → Impostazioni → Avanzate → Guida di ben
 In **Altro → Impostazioni → Aspetto** puoi cambiare separatamente le tre scelte
 che determinano l'[aspetto di Nyanime](nyanime-ui.md).
 
-- **Tema** permette di seguire il sistema o scegliere Chiaro o Scuro.
+- **Tema** permette di seguire il sistema o scegliere Chiaro o Scuro anche in Home Cinema.
   L'opzione AMOLED si applica al tema scuro.
 - **Liquid Glass** estende i controlli traslucidi della Home Cinema al resto
   dell'app e alla barra di navigazione. Sulle nuove installazioni il comando è
@@ -24,6 +24,11 @@ che determinano l'[aspetto di Nyanime](nyanime-ui.md).
 
 La barra predefinita comprende **Home**, **Libreria**, **Cerca**, **Uscite** e
 **Altro**. In **Altro** trovi anche lo **Store** per gestire le estensioni.
+
+Puoi attivare i [controlli manuali con VirusTotal](extension-safety.md)
+da **Impostazioni → Sicurezza e privacy**. Sono spenti all’inizio. Puoi controllare
+l’impronta di un APK nello Store o nell’anteprima di importazione.
+
 L'animazione di avvio scompare dopo 19 visualizzazioni, salvo scelta esplicita
 di mostrarla sempre. La riduzione del movimento ha la precedenza.
 
@@ -108,6 +113,8 @@ una Home compatibile.
 
 ## Interessi e consigli
 
+I consigli sono disattivati per impostazione predefinita. Per attivarli
+apri **Altro → Interessi e consigli** e scegli **Personalizza la Home**.
 La riga **Per te** propone titoli tra quelli già caricati dalle fonti e
 indica il motivo della scelta. Compare quando ci sono candidati idonei.
 Video e Manga hanno interessi separati. Il calcolo usa preferiti, visioni,
@@ -124,9 +131,9 @@ letture e le scelte esplicite dell'utente.
 
 Da **Altro → Impostazioni → Aspetto → Interessi e consigli** puoi cercare
 un interesse, dimenticarlo o azzerare le scelte di entrambe le raccolte.
-L'azzeramento conserva libreria, cronologia e progressi. **Personalizza la Home**
-è attivo all'inizio. Disattivandolo sospendi il calcolo. Quando lo riattivi,
-contano le tue scelte manuali e le attività successive.
+L'azzeramento conserva libreria, cronologia, progressi e lo stato
+dell’interruttore. Disattivando **Personalizza la Home** sospendi il calcolo.
+Quando la attivi, contano le tue scelte manuali e le attività successive.
 
 In incognito i consigli sono sospesi e il profilo resta nascosto. Un preferito
 che aggiungi esplicitamente resta in libreria e può contribuire in modalità
@@ -138,6 +145,11 @@ La [guida agli interessi](interests.md) descrive i filtri e i loro limiti.
 La ripresa usa la cronologia locale e l'ordine degli episodi o dei capitoli.
 Le righe di ripresa delle Home compatibili possono mostrare i dati locali
 anche mentre il catalogo della fonte si sta caricando.
+Se ripristini un backup con la cronologia, la Home recupera le letture e le
+visioni disponibili appena i progressi vengono salvati. Per i manga, la
+categoria attiva raccoglie sia i capitoli da riprendere sia le novità della
+libreria. Entrambe le righe rispettano le lingue selezionate e le esclusioni
+per fonte.
 
 Puoi nascondere un titolo da “Continua a guardare”, annullare la scelta o ripristinare
 tutti i titoli nascosti. Questo non cancella cronologia, segnalibri o episodi visti.
@@ -489,8 +501,9 @@ l'installazione delle estensioni.
 
 Il backup esclude le immagini di copertina, i video scaricati, le pagine
 scaricate, le regole del profilo degli interessi, il modello di ricerca delle
-impostazioni e il suo indice. Ripristinare preferiti e cronologia su una nuova
-installazione può generare nuovi consigli locali se la personalizzazione è attiva.
+impostazioni e il suo indice. Ripristinare preferiti e cronologia mantiene
+lo stato dell’interruttore. Per i consigli contano solo le attività successive
+all’ultima attivazione o all’ultimo azzeramento.
 
 La modalità incognito limita la registrazione dell'attività e nasconde la ripresa
 personale nelle Home. Sono disponibili blocco biometrico, blocco dopo inattività,

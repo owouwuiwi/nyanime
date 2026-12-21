@@ -22,7 +22,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.luminance
 import androidx.core.net.toUri
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.util.Consumer
@@ -42,6 +41,7 @@ import eu.kanade.tachiyomi.data.cast.CastController
 import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadCache
 import eu.kanade.tachiyomi.data.download.manga.MangaDownloadCache
 import eu.kanade.tachiyomi.ui.base.activity.BaseActivity
+import eu.kanade.tachiyomi.ui.base.activity.prefersDarkSystemIcons
 import eu.kanade.tachiyomi.ui.more.InitialAppSetupGate
 import eu.kanade.tachiyomi.ui.player.ExternalIntents
 import eu.kanade.tachiyomi.ui.player.PlayerActivity
@@ -311,8 +311,8 @@ class MainActivity : BaseActivity() {
         val lightStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.BLACK)
         val darkStyle = SystemBarStyle.dark(Color.TRANSPARENT)
         enableEdgeToEdge(
-            statusBarStyle = if (statusBar.luminance() > 0.5) lightStyle else darkStyle,
-            navigationBarStyle = if (navigationBar.luminance() > 0.5) lightStyle else darkStyle,
+            statusBarStyle = if (statusBar.prefersDarkSystemIcons()) lightStyle else darkStyle,
+            navigationBarStyle = if (navigationBar.prefersDarkSystemIcons()) lightStyle else darkStyle,
         )
     }
 

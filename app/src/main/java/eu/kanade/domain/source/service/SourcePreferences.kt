@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.PreferenceStore
@@ -200,7 +201,10 @@ private class SourceLanguagePreference(
 
     override fun get() = if (selected.isSet()) selected.get() else defaultValue()
 
-    override fun changes() = combine(selected.changes(), defaults) { _, _ -> get() }.distinctUntilChanged()
+    // Saving the current defaults explicitly changes which other languages can appear in the Home.
+    override fun changes() = combine(selected.changes(), defaults) { _, _ -> get() to isSet() }
+        .distinctUntilChanged()
+        .map { it.first }
 
     override fun stateIn(scope: CoroutineScope) = changes().stateIn(scope, SharingStarted.Eagerly, get())
 }

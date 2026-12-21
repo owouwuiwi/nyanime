@@ -6,6 +6,37 @@ source alternatives and pagination. Discovery groups these entries by declared
 identities and keeps a separate local layer for history, updates and suggestions.
 See [source contracts](extension-home-api.md) and [local interests](interests.md).
 
+## System bar contrast
+
+Cinema follows the app’s light or dark mode with its own neutral glass,
+background and text colors. Artwork keeps a dark scrim behind captions,
+while the page indicators and ranking outlines use the page foreground.
+The visible Cinema tab supplies its current surface to the navigation host.
+The host resolves the status and navigation bars separately. A banner covers
+the status bar, while a navigation scrim only affects the lower bar. When
+a tab leaves the foreground, the host resumes using the current theme.
+This keeps a warm launch and a cold launch consistent even when download
+indexing ends after the first frame. For each bar, Nyanime compares the
+[contrast ratios](https://www.w3.org/TR/WCAG22/#dfn-contrast-ratio) for black
+and white icons using the background’s [relative luminance](https://developer.android.com/reference/kotlin/androidx/compose/ui/graphics/Color).
+See [the contrast calculation](../app/src/main/java/eu/kanade/tachiyomi/ui/base/activity/SystemIconContrast.kt),
+[the navigation rules](../app/src/main/java/eu/kanade/tachiyomi/ui/main/MainSystemBars.kt)
+and [their tests](../app/src/test/java/eu/kanade/tachiyomi/ui/main/MainSystemBarsTest.kt).
+
+## Local rows after a restore
+
+The Home observes committed history through SQLDelight. When the driver supplies
+a transaction dispatcher, nested reads and writes return to its writer thread.
+This keeps a batch of restored episodes or chapters together until commit.
+[DatabaseTransactions](../data/src/main/java/tachiyomi/data/handlers/DatabaseTransactions.kt)
+shares this behavior across the two libraries. The [restore tests](../app/src/test/java/eu/kanade/tachiyomi/data/backup/restore/BackupHistoryDatabaseTest.kt)
+subscribe to history before the first entry arrives.
+
+On manga pages, the current list of categories determines where to resume
+reading and show chapter updates. This includes a category supplied by an
+active layer. Hidden categories keep their declared identity. A manual language
+selection takes precedence over automatic defaults, including an empty selection.
+
 ## Continuous header
 
 The header stays in place. The active source may provide its own wordmark.
@@ -52,6 +83,19 @@ there is no artificial delay or additional data request to hide the state change
 
 ## Featured carousel
 
+- Video Home combines the first previews of every undated featured section in
+  the selected category and provider scope. Shared section IDs issue one
+  request. A slow or failed section leaves the others usable. Retry asks only
+  for failed or stale sections. Grouped tabs remain available on their shelves.
+- The selected providers determine how many works appear. Three distinct
+  featured works stay three, even after the rest of the Home loads. Cinema
+  neither fills a quota from other shelves nor caps a larger selection.
+  An empty or failed featured section cannot promote ordinary items.
+  Only when the category declares no featured section at all can its first
+  compatible poster shelf supply the preview.
+- The first occurrence supplies the artwork and episode for its edition.
+  Duplicates retain additional source choices and their own episode targets.
+  A change of category or provider discards the previous projection.
 - A large portrait card adapts to screen size, font scale and rotation. The title,
   metadata and actions overlay the artwork. An indicator tracks the selection.
   On Android 12 and newer with hardware acceleration, a small blurred layer

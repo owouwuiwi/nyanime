@@ -8,6 +8,7 @@ import eu.kanade.tachiyomi.ui.updates.inboxKey
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import tachiyomi.domain.history.manga.model.MangaHistoryWithRelations
 import tachiyomi.domain.source.manga.service.MangaSourceManager
 import tachiyomi.domain.updates.manga.model.MangaUpdatesWithRelations
@@ -19,6 +20,7 @@ internal class MangaHomeLocalContent(
     private val base: BasePreferences,
     private val incognito: GetMangaIncognitoState,
     private val uiPreferences: UiPreferences,
+    private val visibleSources: Flow<Set<Long>>,
 ) {
     // Database rows can arrive before source registration after an upgrade/cold start.
     // Reevaluate them when sources become ready or are replaced, without another DB write.
@@ -28,7 +30,7 @@ internal class MangaHomeLocalContent(
         manager.isInitialized,
     ) { rows, _, initialized -> if (initialized) rows else emptyList() }
 
-    fun history(entries: Flow<List<MangaHistoryWithRelations>>, limit: Int = 20) = combine(
+    private fun <T> visibleRows(entries: Flow<List<T>>, sourceId: (T) -> Long) = combine(
         sourceAware(entries),
         preferences.disabledMangaSources().changes(),
         preferences.enabledLanguages().changes(),
@@ -36,34 +38,41 @@ internal class MangaHomeLocalContent(
         combine(
             preferences.incognitoMangaExtensions().changes(),
             uiPreferences.showMangaInOtherLanguages().changes(),
-        ) { _, showOtherLanguages -> showOtherLanguages },
-    ) { history, disabled, languages, private, showOtherLanguages ->
+            visibleSources,
+        ) { _, showOtherLanguages, visible -> showOtherLanguages to visible },
+    ) { rows, disabled, languages, private, (showOtherLanguages, visible) ->
         if (private) {
             emptyList()
         } else {
-            history.filter {
-                it.coverData.sourceId.toString() !in disabled &&
-                    manager.get(it.coverData.sourceId)?.lang in languages &&
-                    (showOtherLanguages || manager.get(it.coverData.sourceId)?.lang == "it") &&
-                    !incognito.await(it.coverData.sourceId)
-            }.distinctBy { it.mangaId }.take(limit)
+            val explicitSelection = preferences.enabledLanguages().isSet()
+            val allowed = mutableMapOf<Long, Boolean>()
+            rows.filter { row ->
+                val id = sourceId(row)
+                allowed.getOrPut(id) {
+                    val language = manager.get(id)?.lang ?: return@getOrPut false
+                    // Only a listed source may use the wider implicit language selection.
+                    id.toString() !in disabled &&
+                        (id in visible || language in languages) &&
+                        mangaHomeLanguageVisible(language, languages, showOtherLanguages, explicitSelection) &&
+                        !incognito.await(id)
+                }
+            }
         }
-    }.distinctUntilChanged()
+    }
+
+    fun history(entries: Flow<List<MangaHistoryWithRelations>>, limit: Int = 20) =
+        visibleRows(entries) { it.coverData.sourceId }
+            .map { rows -> rows.asSequence().distinctBy { it.mangaId }.take(limit).toList() }
+            .distinctUntilChanged()
 
     fun updates(entries: Flow<List<MangaUpdatesWithRelations>>, limit: Int = 30) = combine(
-        sourceAware(entries),
+        visibleRows(entries) { it.sourceId },
         uiPreferences.dismissedLibraryUpdates().changes(),
-        base.incognitoMode().changes(),
-        uiPreferences.showMangaInOtherLanguages().changes(),
-    ) { updates, dismissed, private, showOtherLanguages ->
-        if (private) {
-            emptyList()
-        } else {
-            updates
-                .distinctBy { it.mangaId }
-                .filter { showOtherLanguages || manager.get(it.sourceId)?.lang == "it" }
-                .filterNot { it.read || it.inboxKey() in dismissed }
-                .take(limit)
-        }
+    ) { updates, dismissed ->
+        updates.asSequence()
+            .distinctBy { it.mangaId }
+            .filterNot { it.read || it.inboxKey() in dismissed }
+            .take(limit)
+            .toList()
     }.distinctUntilChanged()
 }

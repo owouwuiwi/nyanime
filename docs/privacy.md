@@ -29,12 +29,17 @@ i dati già presenti senza questo passaggio.
 
 ## Interessi e ricerca locale
 
-In **Altro → Interessi e consigli** puoi esaminare,
-correggere, disattivare o azzerare la personalizzazione. La funzione è attiva
-all'inizio e usa la libreria e la cronologia già registrate. Le preferenze manuali
-e i limiti temporali per dimenticare un interesse sono in un file privato escluso
-dai backup `.nyabk`. I punteggi vengono ricalcolati sul dispositivo. Un ripristino di
-libreria e cronologia su una nuova installazione può quindi produrre consigli.
+**Personalizza la Home** è disattivata per impostazione predefinita.
+Puoi attivarla in **Altro → Interessi e consigli**. Da quel momento
+il profilo usa le scelte manuali salvate e le nuove attività. Se disattivi
+la funzione, il calcolo si ferma. Alla riattivazione la Home ignora anche
+le attività del periodo di pausa.
+
+Un file privato conserva la scelta, le regole e i limiti temporali
+per dimenticare un interesse. I backup `.nyabk` escludono questo file.
+Ripristinare libreria e cronologia lascia invariata la scelta sul dispositivo.
+Se una versione precedente ha salvato regole senza registrare esplicitamente
+l’attivazione, le regole restano sospese finché attivi la funzione.
 
 Il profilo non viene inviato alle fonti. Le normali richieste di copertine possono
 rendere visibile al servizio di immagini quale risorsa viene caricata.
@@ -85,6 +90,23 @@ La distribuzione pubblica dei voti nel pannello di tracking riusa il consenso al
 informazioni sulle opere: AniList riceve un ID di catalogo verificato, senza
 progresso, note o riferimenti alle fonti. Mancando consenso o dati verificati,
 il voto personale resta disponibile senza statistiche inventate.
+
+## Controlli facoltativi delle estensioni
+
+[VirusTotal](extension-safety.md) è disattivato all’inizio. La chiave personale
+rimane in un file cifrato sul dispositivo, fuori dai backup. Viene trasmessa
+a VirusTotal per autenticare ogni controllo richiesto. Per un APK dello Store
+ancora da installare, il controllo scarica prima una copia dall’origine scelta.
+La copia temporanea viene eliminata alla chiusura del controllo. Dopo un arresto
+imprevisto l’app riprova a rimuovere i file temporanei all’avvio.
+
+Quando premi **Cerca impronta**, VirusTotal riceve l’impronta SHA-256 e vede
+l’indirizzo IP della richiesta. Anche una sola impronta può diventare accessibile
+alla comunità. L’APK completo viene inviato solo dopo una conferma separata.
+La verifica dello stato usa l’identificativo dell’analisi. I rapporti restano
+in memoria. I contatori locali delle richieste servono a rispettare le quote.
+Disattivare i controlli elimina la chiave locale. I dati già condivisi seguono
+l’[informativa del servizio](https://cloud.google.com/terms/secops/privacy-notice).
 
 ## Dati non sincronizzati
 

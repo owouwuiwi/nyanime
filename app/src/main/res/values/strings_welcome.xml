@@ -47,7 +47,7 @@
     <string name="welcome_restore_file">Restore a backup file</string>
     <string name="welcome_restore_file_description">Find a backup on this phone or choose a .nyabk or .tachibk file. Check its contents before restoring.</string>
     <string name="welcome_restore_later">You can restore a backup later in Settings.</string>
-    <string name="welcome_local_recommendations">Home uses favorites and history to suggest titles. Your profile stays on this device. In More → Interests and recommendations you can adjust it, reset it or turn off recommendations.</string>
+    <string name="welcome_local_recommendations">Recommendations are off by default. Turn them on in More → Interests and recommendations. Home will use new favorites, viewing and reading activity on this device from then on.</string>
     <string name="welcome_restore_excludes">Downloaded videos and manga pages are not included in backups. Nothing is overwritten before you confirm.</string>
     <string name="welcome_restore_running">Restoring your backup…</string>
     <string name="welcome_restore_done">Your backup has been restored</string>

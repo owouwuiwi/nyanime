@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.State
@@ -30,6 +31,7 @@ import androidx.compose.ui.layout.onVisibilityChanged
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.theme.LocalCinemaGlass
+import eu.kanade.presentation.theme.LocalDarkTheme
 
 /** One owner per category. A departing carousel cannot clear the incoming artwork. */
 internal class FeaturedBackdrop {
@@ -77,12 +79,14 @@ internal fun HeroBackdrop(
         return
     }
     val painter = host.current?.value
-    val shade = remember {
+    val background = MaterialTheme.colorScheme.background
+    val dark = LocalDarkTheme.current
+    val shade = remember(background, dark) {
         Brush.verticalGradient(
-            0f to cinemaBackground,
-            .17f to cinemaBackground.copy(alpha = .45f),
-            .4f to cinemaBackground.copy(alpha = .63f),
-            .82f to cinemaBackground,
+            0f to background,
+            .17f to background.copy(alpha = if (dark) .45f else .74f),
+            .4f to background.copy(alpha = if (dark) .63f else .80f),
+            .82f to background,
         )
     }
     BoxWithConstraints(modifier.clipToBounds()) {

@@ -1,5 +1,7 @@
 package eu.kanade.tachiyomi.data.interests
 
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import java.util.Locale
 
@@ -37,9 +39,12 @@ internal data class InterestRule(
 )
 
 /** Only deliberate choices and reset boundaries are durable. No titles, URLs or history copies. */
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 internal data class InterestPreferences(
-    val enabled: Boolean = true,
+    // Older v1 files omitted this flag. Neither saved rules nor a reset timestamp imply an opt-in.
+    @EncodeDefault
+    val enabled: Boolean = false,
     val after: Long = 0L,
     val rules: List<InterestRule> = emptyList(),
 ) {

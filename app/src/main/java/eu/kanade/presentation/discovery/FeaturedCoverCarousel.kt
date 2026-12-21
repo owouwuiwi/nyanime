@@ -228,7 +228,14 @@ internal fun <T : Any> FeaturedCoverCarousel(
                     pageSpacing = FeaturedCarouselPages.pageSpacing,
                     flingBehavior = PagerDefaults.flingBehavior(
                         state = pager,
-                        snapAnimationSpec = if (motion) spring(stiffness = Spring.StiffnessLow, visibilityThreshold = 1f) else snap(),
+                        snapAnimationSpec = if (motion) {
+                            spring(
+                                stiffness = Spring.StiffnessLow,
+                                visibilityThreshold = 1f,
+                            )
+                        } else {
+                            snap()
+                        },
                         snapPositionalThreshold = FeaturedCarouselPages.SWIPE_THRESHOLD,
                     ),
                     userScrollEnabled = active && items.size > 1 && !navigating,
@@ -269,6 +276,7 @@ internal fun <T : Any> FeaturedCoverCarousel(
                             alpha = 1f - .42f * distance
                         }.then(if (centered) Modifier else Modifier.clearAndSetSemantics {})
                             .clip(RoundedCornerShape(24.dp))
+                            .cancelFeaturedTapOnDrag()
                             .clickable(enabled = centered && !scrolling, role = Role.Button, onClick = open),
                     ) {
                         artwork(item, Modifier.fillMaxSize(), poster)

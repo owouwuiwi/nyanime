@@ -15,7 +15,7 @@ import app.cash.sqldelight.db.SqlDriver
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.withContext
+import tachiyomi.data.handlers.DatabaseTransactions
 import tachiyomi.mi.data.AnimeDatabase
 
 class AndroidAnimeDatabaseHandler(
@@ -26,6 +26,13 @@ class AndroidAnimeDatabaseHandler(
 ) : AnimeDatabaseHandler {
 
     val suspendingTransactionId = ThreadLocal<Int>()
+    private val transactions = DatabaseTransactions(
+        db,
+        driver,
+        queryDispatcher,
+        transactionDispatcher,
+        suspendingTransactionId,
+    )
 
     override suspend fun <T> await(inTransaction: Boolean, block: suspend AnimeDatabase.() -> T): T {
         return dispatch(inTransaction, block)
@@ -91,19 +98,6 @@ class AndroidAnimeDatabaseHandler(
         )
     }
 
-    private suspend fun <T> dispatch(inTransaction: Boolean, block: suspend AnimeDatabase.() -> T): T {
-        // Create a transaction if needed and run the calling block inside it.
-        if (inTransaction) {
-            return withAnimeTransaction { block(db) }
-        }
-
-        // If we're currently in the transaction thread, there's no need to dispatch our query.
-        if (driver.currentTransaction() != null) {
-            return block(db)
-        }
-
-        // Get the current database context and run the calling block.
-        val context = getCurrentAnimeDatabaseContext()
-        return withContext(context) { block(db) }
-    }
+    private suspend fun <T> dispatch(inTransaction: Boolean, block: suspend AnimeDatabase.() -> T): T =
+        transactions.dispatch(inTransaction) { block(db) }
 }

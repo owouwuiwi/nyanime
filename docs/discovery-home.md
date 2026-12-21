@@ -18,8 +18,13 @@ accessibile da Altro e tenendo premuto Cerca. Aggiornamenti e Cronologia restano
 accessibili dai percorsi già presenti. La scelta della categoria viene riconciliata
 soltanto dopo l’inizializzazione delle estensioni, conservando ordine e selezioni valide.
 
-Nella Home Cinema puoi sfogliare i titoli in evidenza anche a schermo intero.
-Tornando alla Home ritrovi la selezione. I comandi per riprendere, riprodurre
+Nella Home Cinema scorri di lato per cambiare il titolo in evidenza. Tocca
+l’etichetta in alto sulla copertina per sfogliare le opere a schermo intero
+con uno scorrimento verticale o con le frecce. Se c’è un solo titolo,
+puoi aprirne la scheda toccando la copertina. Trascinare il dito lascia
+la scheda chiusa. Tornando alla Home ritrovi la selezione.
+
+I comandi per riprendere, riprodurre
 o aprire la scheda seguono i dati della versione scelta. Le locandine nelle
 raccolte offrono informazioni con una pressione prolungata. La riga **Per te**
 è facoltativa e usa solo i candidati già caricati. Per i controlli, i limiti e

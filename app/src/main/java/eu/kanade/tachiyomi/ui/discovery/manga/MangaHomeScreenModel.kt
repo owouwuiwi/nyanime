@@ -1,13 +1,13 @@
 package eu.kanade.tachiyomi.ui.discovery.manga
 
-import eu.kanade.presentation.navigation.StateScreenModel
-import eu.kanade.presentation.navigation.screenModelScope
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.entries.manga.model.toSManga
 import eu.kanade.domain.items.chapter.interactor.SyncChaptersWithSource
 import eu.kanade.domain.source.manga.interactor.GetMangaIncognitoState
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.domain.ui.UiPreferences
+import eu.kanade.presentation.navigation.StateScreenModel
+import eu.kanade.presentation.navigation.screenModelScope
 import eu.kanade.tachiyomi.data.discovery.MangaHomeCategories
 import eu.kanade.tachiyomi.data.discovery.MangaHomeChapter
 import eu.kanade.tachiyomi.data.discovery.MangaHomeFeatured
@@ -41,6 +41,7 @@ import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -98,9 +99,10 @@ data class MangaHomeState(
         get() = if (mixed) homes else listOfNotNull(selected)
 
     val hasFeaturedFeed: Boolean
-        get() = !offline && activeProviders.any { source ->
-            source.sections.any { it.editorialRole == SourceHomeSectionRole.FEATURED }
-        }
+        get() = !offline &&
+            activeProviders.any { source ->
+                source.sections.any { it.editorialRole == SourceHomeSectionRole.FEATURED }
+            }
 
     val localSourceId: Long?
         get() = if (mixed || offline) null else selected?.id
@@ -217,28 +219,31 @@ class MangaHomeScreenModel(
                         offline = offline,
                         rows = emptyMap(),
                         opening = null,
-                        hasBrowseSources = homeId == MangaHomeCategories.DEFAULT_HOME && listing.browseSources.isNotEmpty(),
+                        hasBrowseSources =
+                        homeId == MangaHomeCategories.DEFAULT_HOME && listing.browseSources.isNotEmpty(),
                     ).restrictPersonalRows()
                 }
                 if (selected != null && !offline) refresh()
             }
         }
-        val localContent = MangaHomeLocalContent(manager, preferences, base, incognito, uiPreferences)
-        val localScope = combine(homeListing, state.map { it.localSourceId }.distinctUntilChanged()) { listing, sourceId ->
-            listing to sourceId
+        val localRows = homeListing.map { MangaHomeCategories.LocalRows(it, homeId, registry::declaredHomeIds) }
+            .flowOn(Dispatchers.IO)
+            .shareIn(screenModelScope, SharingStarted.Eagerly, replay = 1)
+        val localContent = MangaHomeLocalContent(
+            manager,
+            preferences,
+            base,
+            incognito,
+            uiPreferences,
+            localRows.map { it.visibleSources }.distinctUntilChanged(),
+        )
+        val localScope = combine(localRows, state.map { it.localSourceId }.distinctUntilChanged()) { scope, sourceId ->
+            scope to sourceId
         }
         screenModelScope.launch {
             localContent.history(Injekt.get<GetMangaHistory>().subscribe(""), limit = Int.MAX_VALUE)
-                .combine(localScope) { rows, (listing, sourceId) ->
-                    sourceId to if (listing.loading) {
-                        emptyList()
-                    } else {
-                        rows.asSequence().filter {
-                            val owner = it.coverData.sourceId
-                            (sourceId == null || owner == sourceId) &&
-                                MangaHomeCategories.includesSource(homeId, registry.declaredHomeIds(owner))
-                        }.take(20).toList()
-                    }
+                .combine(localScope) { rows, (scope, sourceId) ->
+                    sourceId to scope.select(rows, sourceId, 20) { it.coverData.sourceId }
                 }
                 .flowOn(Dispatchers.IO)
                 .collect { (sourceId, history) ->
@@ -247,15 +252,8 @@ class MangaHomeScreenModel(
         }
         screenModelScope.launch {
             localContent.updates(getUpdates.subscribe(Instant.now().minusSeconds(30L * 86_400)), limit = Int.MAX_VALUE)
-                .combine(localScope) { rows, (listing, sourceId) ->
-                    sourceId to if (listing.loading) {
-                        emptyList()
-                    } else {
-                        rows.asSequence().filter {
-                            (sourceId == null || it.sourceId == sourceId) &&
-                                MangaHomeCategories.includesSource(homeId, registry.declaredHomeIds(it.sourceId))
-                        }.take(30).toList()
-                    }
+                .combine(localScope) { rows, (scope, sourceId) ->
+                    sourceId to scope.select(rows, sourceId, 30) { it.sourceId }
                 }
                 .flowOn(Dispatchers.IO)
                 .collect { (sourceId, updates) ->
@@ -353,7 +351,9 @@ class MangaHomeScreenModel(
         val providers = state.value.homes.filter { home -> home.sections.any { it.id == sectionId } }
             .sortedWith(compareByDescending<SourceHomeSource> { it.primary }.thenBy { it.key })
         if (providers.isEmpty()) return
-        val preserveEvents = providers.any { home -> home.sections.any { it.id == sectionId && it.preservesChapterEvents } }
+        val preserveEvents = providers.any { home ->
+            home.sections.any { it.id == sectionId && it.preservesChapterEvents }
+        }
         val firstLoad = state.value.rows[sectionId]?.page == null
         suspend fun merge(pages: List<MangaHomePage>): MangaHomePage = withContext(Dispatchers.Default) {
             val preferred = uiPreferences.preferredMangaHomeSource().get().takeIf { it != 0L }
@@ -384,8 +384,12 @@ class MangaHomeScreenModel(
                 val (key, result) = completed.receive()
                 results[key] = result
                 val firstPage = result.getOrNull()
-                if (version == generation && firstLoad && !showingFirstSource && results.size < providers.size &&
-                    firstPage != null && firstPage.items.isNotEmpty()
+                if (version == generation &&
+                    firstLoad &&
+                    !showingFirstSource &&
+                    results.size < providers.size &&
+                    firstPage != null &&
+                    firstPage.items.isNotEmpty()
                 ) {
                     val interim = merge(listOf(firstPage))
                     if (version == generation) {

@@ -11,16 +11,18 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.decodeFromJsonElement
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
+import java.nio.charset.CharacterCodingException
 
 /** This store is outside SharedPreferences, exported backups and the account synchronization paths. */
 internal class InterestStore(context: Context) {
     private val file by lazy { AtomicFile(File(context.noBackupFilesDir, "home-interests-v1.json")) }
-    private val json = Json { ignoreUnknownKeys = true }
     private val lock = Mutex()
     private val state = MutableStateFlow<Settings?>(null)
 
@@ -32,11 +34,9 @@ internal class InterestStore(context: Context) {
     private fun load(): Settings {
         state.value?.let { return it }
         val result = try {
-            Settings(json.decodeFromString<InterestPreferences>(file.readFully().decodeToString()))
+            Settings.decode(file.readFully())
         } catch (_: FileNotFoundException) {
-            if (file.baseFile.exists()) Settings.Unavailable else Settings(InterestPreferences())
-        } catch (_: SerializationException) {
-            Settings.Unavailable
+            if (file.baseFile.exists()) Settings.Unavailable else Settings()
         } catch (_: IOException) {
             Settings.Unavailable
         }
@@ -48,8 +48,10 @@ internal class InterestStore(context: Context) {
         lock.withLock {
             val current = load()
             val next = change(current.preferences) ?: return@withLock false
-            if (next == current.preferences && !current.unavailable) return@withLock true
-            val bytes = json.encodeToString(InterestPreferences.serializer(), next).encodeToByteArray()
+            // Only a deliberate reset may replace an unreadable file.
+            if (current.unavailable && next.enabled) return@withLock false
+            if (next == current.preferences) return@withLock !current.unavailable
+            val bytes = Json.encodeToString(InterestPreferences.serializer(), next).encodeToByteArray()
             try {
                 val stream = file.startWrite()
                 try {
@@ -69,9 +71,32 @@ internal class InterestStore(context: Context) {
         }
     }
 
-    data class Settings(val preferences: InterestPreferences, val unavailable: Boolean = false) {
+    data class Settings(
+        val preferences: InterestPreferences = InterestPreferences(),
+        val unavailable: Boolean = false,
+    ) {
         companion object {
-            val Unavailable = Settings(InterestPreferences(enabled = false), unavailable = true)
+            private val json = Json { ignoreUnknownKeys = true }
+            val Unavailable = Settings(unavailable = true)
+
+            fun decode(bytes: ByteArray): Settings {
+                return try {
+                    val text = bytes.decodeToString(throwOnInvalidSequence = true)
+                    val document = json.parseToJsonElement(text) as? JsonObject ?: return Unavailable
+                    // JSON decoding can coerce a quoted boolean. Only a literal true enables the profile.
+                    val flag = document["enabled"]
+                    if (flag != null && flag != JsonPrimitive(true) && flag != JsonPrimitive(false)) {
+                        return Unavailable
+                    }
+                    val preferences = json.decodeFromJsonElement<InterestPreferences>(document)
+                    if (preferences.after < 0 || preferences.rules.any { it.after < 0 }) return Unavailable
+                    Settings(preferences)
+                } catch (_: IllegalArgumentException) {
+                    Unavailable
+                } catch (_: CharacterCodingException) {
+                    Unavailable
+                }
+            }
         }
     }
 }

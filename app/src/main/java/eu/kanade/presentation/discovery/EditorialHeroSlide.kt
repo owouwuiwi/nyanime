@@ -87,6 +87,7 @@ internal fun EditorialHeroSlide(
     val frame = if (expanded) Modifier else Modifier.border(1.dp, heroRim, shape)
     Box(
         Modifier.fillMaxSize().then(modifier).clip(shape).background(heroBase).then(frame)
+            .cancelFeaturedTapOnDrag()
             .clickable(
                 onClickLabel = stringResource(R.string.home_editorial_details),
                 role = Role.Button,

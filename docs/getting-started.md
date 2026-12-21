@@ -47,7 +47,7 @@ Una Home dedicata compare solo con un'estensione compatibile e utilizzabile.
 | Avvio automatico di Smart | **Impostazioni > Lettore interno > Anime4K**. Attivo di default; disattivarlo lascia disponibile l'attivazione manuale SM. |
 | AniSkip | Nelle impostazioni del lettore interno, sezione salto dell'introduzione. Richiede l'associazione del titolo tramite un tracker supportato. |
 | Estensioni da approvare | In **Altro → Store → Le mie estensioni** controlla la provenienza delle estensioni in attesa. Approva solo quelle di cui ti fidi. Le estensioni eseguono codice nell'app. |
-| Interessi e consigli | In **Altro → Interessi e consigli** puoi regolare o azzerare le proposte, separatamente dalla cronologia. [Guida agli interessi](interests.md) |
+| Interessi e consigli | I consigli sono spenti per impostazione predefinita. Per attivarli vai in **Altro → Interessi e consigli → Personalizza la Home**. [Guida agli interessi](interests.md) |
 | Timer di sospensione | Nel menu **Altro** del player. Durata rapida o personalizzata, oppure fine episodio. |
 | Ordine degli episodi | Nei dettagli del titolo, apri i controlli dell'elenco **Episodi** e scegli ordine e filtri. |
 | Solo scaricati e incognito | Dal menu **Altro** dell'app; influiscono anche sui contenuti mostrati nelle Home. |
@@ -125,7 +125,8 @@ e i collegamenti diretti portano subito alla loro destinazione.
 ### Come posso eliminare i consigli senza perdere i progressi?
 
 Apri **Altro → Interessi e consigli** e tocca **Azzera gli interessi**.
-Per interrompere anche i consigli futuri disattiva **Personalizza la Home**.
+L’azzeramento mantiene lo stato dell’interruttore. Se i consigli sono attivi,
+puoi interromperli disattivando **Personalizza la Home**.
 La [guida agli interessi](interests.md) descrive le scelte per singolo
 genere e fonte, la modalità incognito e i dati conservati sul dispositivo.
 

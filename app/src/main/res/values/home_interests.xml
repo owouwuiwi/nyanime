@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="interests_title">Interests and recommendations</string>
-    <string name="interests_subtitle">Review what shapes your recommendations, fine-tune your interests or reset them.</string>
+    <string name="interests_subtitle">Turn on local recommendations, adjust your preferences or reset your interests.</string>
     <string name="interests_toggle">Personalize Home</string>
     <string name="interests_explanation">Recommendations use favorites, watching and reading on this device. Your profile stays here. It is never sent to sources or included in backups.</string>
     <string name="interests_videos">Video</string>
@@ -24,13 +24,13 @@
     <string name="interests_forget_one_note">This title stays available in its source. Changes affect recommendations only.</string>
     <string name="interests_clear">Reset interests</string>
     <string name="interests_clear_title">Reset all interests?</string>
-    <string name="interests_clear_message">Your genre and source preferences will be erased. Recommendations will start over with new activity. Your library, history and progress will stay intact.</string>
+    <string name="interests_clear_message">Your genre and source preferences will be erased. If recommendations are on, they will use only new activity. Your library, history and progress will stay intact.</string>
     <string name="interests_reset">Reset</string>
     <string name="interests_cancel">Cancel</string>
     <string name="interests_close">Close</string>
     <string name="interests_back">Back</string>
     <string name="interests_empty">Touch and hold a poster on Home to choose a genre or source. Your favorites, viewing and reading also help us find titles for you.</string>
-    <string name="interests_off">Personalization is off. When you turn it back on, Home uses new activity and your manual choices.</string>
+    <string name="interests_off">Recommendations are off. If you turn them on, Home will use your saved preferences and only activity from then on. Your profile stays on this device.</string>
     <string name="interests_private">Interests are hidden and recommendations pause in incognito mode. Titles you add to the library stay saved and count when you leave incognito mode.</string>
     <string name="interests_error">Could not read interests. Recommendations are paused.</string>
     <string name="interests_save_error">Change not saved. Try again.</string>

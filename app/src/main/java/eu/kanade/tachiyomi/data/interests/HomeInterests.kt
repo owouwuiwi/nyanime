@@ -19,7 +19,7 @@ import kotlinx.coroutines.flow.transformLatest
 
 internal data class HomeInterestState(
     val loading: Boolean = false,
-    val enabled: Boolean = true,
+    val enabled: Boolean = false,
     val private: Boolean = false,
     val unavailable: Boolean = false,
     val after: Long = 0L,
@@ -32,7 +32,7 @@ internal data class HomeInterestState(
 
     companion object {
         val Loading = HomeInterestState(loading = true)
-        val Inactive = HomeInterestState(enabled = false)
+        val Inactive = HomeInterestState()
     }
 }
 

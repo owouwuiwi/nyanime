@@ -58,6 +58,7 @@ Il progetto segue il modello [bring your own content](responsible-use.md).
 | [Home Cinema](home-discovery.md) | Titoli in primo piano, ripresa, consigli locali e caricamento delle sezioni. |
 | [Fluidità](ui-fluidity.md) | Rendering, immagini, aggiornamenti locali e prove di scorrimento su dispositivo. |
 | [Store](extension-store.md) | Inventario, Installa o Importa, fiducia e aggiornamenti delle estensioni. |
+| [Controllo estensioni con VirusTotal](extension-safety.md) | Attivazione facoltativa, ricerca per impronta, invio di un APK, lettura del rapporto ed eliminazione della chiave. |
 | [Importazione manuale](apk-manual-import.md) | APK firmati, con catalogo opzionale. |
 | [Interoperabilità delle estensioni](extension-interoperability.md) | Contratti, capacità facoltative, SDK, identità e verifiche. |
 | [Estensioni Notizie](news-extensions.md) | Fonti separate, lettore nativo, articoli salvati e avvisi facoltativi. |

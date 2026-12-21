@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -13,7 +14,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import eu.kanade.presentation.navigation.Navigator
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.source.anime.interactor.GetAnimeIncognitoState
 import eu.kanade.domain.source.manga.interactor.GetMangaIncognitoState
@@ -22,6 +22,7 @@ import eu.kanade.presentation.components.IncognitoModeBannerBackgroundColor
 import eu.kanade.presentation.components.IndexingBannerBackgroundColor
 import eu.kanade.presentation.main.MainBannerState
 import eu.kanade.presentation.main.MainScaffold
+import eu.kanade.presentation.navigation.Navigator
 import eu.kanade.presentation.util.DefaultNavigatorScreenTransition
 import eu.kanade.tachiyomi.ui.browse.anime.source.browse.BrowseAnimeSourceScreen
 import eu.kanade.tachiyomi.ui.browse.manga.source.browse.BrowseMangaSourceScreen
@@ -56,15 +57,22 @@ internal fun MainNavigation(
     val indexingAnime by animeIndexing.collectAsState()
     val banners = MainBannerState(downloadedOnly, incognito || incognitoAnime, indexingManga || indexingAnime)
 
-    val navigationBarColor = MaterialTheme.colorScheme.surface
-    val statusBarColor = when {
+    val bars = remember { MainSystemBars() }
+    val showNavigationScrim = remember { needsNavigationScrim() }
+    val banner = when {
         banners.indexing -> IndexingBannerBackgroundColor
         banners.downloadedOnly -> DownloadedOnlyBannerBackgroundColor
         banners.incognito -> IncognitoModeBannerBackgroundColor
-        else -> navigationBarColor
+        else -> null
     }
-    LaunchedEffect(statusBarColor, navigationBarColor) {
-        onSystemBarColors(statusBarColor, navigationBarColor)
+    val colors = bars.colors(
+        themeSurface = MaterialTheme.colorScheme.surface,
+        banner = banner,
+        navigationScrim = if (showNavigationScrim) MaterialTheme.colorScheme.surfaceContainer else null,
+        introVisible = LocalIntroVisible.current,
+    )
+    LaunchedEffect(colors) {
+        onSystemBarColors(colors.status, colors.navigation)
     }
 
     Box(Modifier.fillMaxSize()) {
@@ -83,7 +91,7 @@ internal fun MainNavigation(
 
             MainScaffold(
                 banners = banners,
-                showNavigationScrim = remember { needsNavigationScrim() },
+                showNavigationScrim = showNavigationScrim,
                 bottomBar = {
                     // Home owns the mini controllers alongside its floating navigation.
                     if (navigator.lastItem !is HomeScreen) {
@@ -94,13 +102,15 @@ internal fun MainNavigation(
                     }
                 },
             ) { modifier ->
-                DefaultNavigatorScreenTransition(navigator, modifier)
+                CompositionLocalProvider(LocalMainSystemBars provides bars) {
+                    DefaultNavigatorScreenTransition(navigator, modifier)
+                }
             }
 
             CloseIncognitoDestinations(navigator, preferences)
             navigatorEffects(navigator)
         }
-        overlays()
+        CompositionLocalProvider(LocalMainSystemBars provides bars) { overlays() }
     }
 }
 

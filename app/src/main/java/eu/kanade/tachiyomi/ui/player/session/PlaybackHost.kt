@@ -58,6 +58,7 @@ import eu.kanade.presentation.motion.ModernMotion
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.ui.base.activity.BaseActivity
 import eu.kanade.tachiyomi.ui.main.MainActivity
+import eu.kanade.tachiyomi.ui.main.SystemBarSurface
 import eu.kanade.tachiyomi.ui.player.Dialogs
 import eu.kanade.tachiyomi.ui.player.Panels
 import eu.kanade.tachiyomi.ui.player.PlayerSession
@@ -280,10 +281,17 @@ private fun SessionHost(session: PlayerSession, activity: BaseActivity, reader: 
             }
 
             if (!reader && !inPip) {
+                val background = MaterialTheme.colorScheme.background
+                if (visualPresentation != PlaybackPresentation.Mini) {
+                    SystemBarSurface(
+                        color = if (visualPresentation == PlaybackPresentation.Fullscreen) Color.Black else background,
+                        overlay = true,
+                    )
+                }
                 Box(
                     Modifier.fillMaxSize().graphicsLayer {
                         alpha = motion.current.expanded
-                    }.background(MaterialTheme.colorScheme.background),
+                    }.background(background),
                 )
                 run {
                     if (live != null) {

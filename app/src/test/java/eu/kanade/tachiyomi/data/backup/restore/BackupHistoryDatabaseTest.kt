@@ -1,5 +1,8 @@
 package eu.kanade.tachiyomi.data.backup.restore
 
+import app.cash.sqldelight.Query
+import app.cash.sqldelight.SuspendingTransacter
+import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import data.History
 import data.Mangas
@@ -22,7 +25,11 @@ import eu.kanade.tachiyomi.data.backup.models.BackupManga
 import eu.kanade.tachiyomi.data.backup.restore.restorers.AnimeRestorer
 import eu.kanade.tachiyomi.data.backup.restore.restorers.MangaRestorer
 import eu.kanade.tachiyomi.data.discovery.SqlEpisodeEndingCueStore
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.protobuf.ProtoBuf
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -60,8 +67,70 @@ import tachiyomi.domain.track.anime.interactor.InsertAnimeTrack
 import tachiyomi.domain.track.manga.interactor.GetMangaTracks
 import tachiyomi.domain.track.manga.interactor.InsertMangaTrack
 import tachiyomi.mi.data.AnimeDatabase
+import java.util.concurrent.Executors
+import kotlin.coroutines.AbstractCoroutineContextElement
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.coroutineContext
 
 class BackupHistoryDatabaseTest {
+    @Test
+    fun `reading history notifies an active subscriber only after the driver commits the restore`() = runBlocking {
+        verifyRestoreNotification(video = false)
+    }
+
+    @Test
+    fun `viewing history notifies an active subscriber only after the driver commits the restore`() = runBlocking {
+        verifyRestoreNotification(video = true)
+    }
+
+    private suspend fun verifyRestoreNotification(video: Boolean) = withTimeout(15_000) {
+        Executors.newSingleThreadExecutor().asCoroutineDispatcher().use { writer ->
+            JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY).use { videoDriver ->
+                JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY).use { bookDriver ->
+                    AnimeDatabase.Schema.create(videoDriver).await()
+                    Database.Schema.create(bookDriver).await()
+                    val driver = DispatchingDriver(if (video) videoDriver else bookDriver, writer)
+                    val fixture = if (video) Fixture(driver, bookDriver) else Fixture(videoDriver, driver)
+                    val events = mutableListOf<Boolean>()
+                    val listener = Query.Listener { events.add(driver.currentTransaction() == null) }
+                    val table = if (video) "animehistory" else "history"
+                    driver.addListener(table, listener = listener)
+                    try {
+                        val backup = sample()
+                        val selection = if (video) {
+                            backup.copy(backupManga = emptyList())
+                        } else {
+                            backup.copy(backupAnime = emptyList())
+                        }
+                        fixture.restore(selection)
+                        assertEquals(listOf(true), events)
+                    } finally {
+                        driver.removeListener(table, listener = listener)
+                    }
+                }
+            }
+        }
+    }
+
+    /** Like the Android driver, dispatch the outer transaction and inherit its connection in nested calls. */
+    private class DispatchingDriver(
+        delegate: SqlDriver,
+        private val writer: CoroutineDispatcher,
+    ) : SqlDriver by delegate, SuspendingTransacter.TransactionDispatcher {
+        private class Owner(val thread: Thread) : AbstractCoroutineContextElement(Key) {
+            companion object Key : CoroutineContext.Key<Owner>
+        }
+
+        override suspend fun <R> dispatch(transaction: suspend () -> R): R {
+            val owner = coroutineContext[Owner]
+            if (owner == null) {
+                return withContext(writer) { withContext(Owner(Thread.currentThread())) { transaction() } }
+            }
+            check(owner.thread === Thread.currentThread()) { "Nested write left the driver's transaction thread" }
+            return transaction()
+        }
+    }
+
     @Test
     fun `manual history-only export keeps just the referenced parts and never replaces local state`() = runBlocking {
         val historyOnly = BackupOptions.fromBooleanArray(BackupOptions(chapters = false).asBooleanArray())
@@ -207,7 +276,7 @@ class BackupHistoryDatabaseTest {
         }
     }
 
-    private class Fixture(videoDriver: JdbcSqliteDriver, bookDriver: JdbcSqliteDriver) {
+    private class Fixture(videoDriver: SqlDriver, bookDriver: SqlDriver) {
         private val videos = AndroidAnimeDatabaseHandler(
             AnimeDatabase(
                 videoDriver,

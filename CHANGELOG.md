@@ -9,6 +9,28 @@ Le vecchie revisioni `rNNNN` restano riconosciute dal sistema OTA. Gli hash qui 
 identificano modifiche nel repository, non garantiscono che ogni commit sia stato
 distribuito come APK.
 
+## 21 dicembre 2026 — 0.90.0.0
+
+### Novità
+
+- Puoi attivare VirusTotal in «Impostazioni → Sicurezza e privacy» con la tua chiave. Il controllo è facoltativo e parte spento. Nello Store o prima di importare un APK puoi cercarne l’impronta. Il rapporto distingue i motori senza esito. Se manca il rapporto, l’invio del file richiede una conferma separata.
+- «Personalizza la Home» parte disattivato. Puoi attivarlo toccando il nome o l’interruttore in «Altro → Interessi e consigli». I consigli usano le scelte manuali e le attività successive. Se manca una scelta esplicita nella versione precedente, le regole restano sospese fino all’attivazione.
+
+### Interfaccia
+
+- La Home Cinema segue il tema chiaro e scuro. In modalità chiara lo sfondo è luminoso, il vetro è grigio chiaro e i testi sono scuri. Sulle copertine il testo resta bianco con una sfumatura per leggerlo meglio.
+- «In evidenza» riunisce le vetrine della categoria e delle fonti selezionate, senza duplicati. Se le fonti propongono tre opere, restano tre. Le altre file mantengono i propri titoli.
+
+### Correzioni
+
+- Se «In evidenza» ha una sola opera, scorrere sulla copertina o sull’anteprima a schermo intero non apre più i dettagli per errore. Un tocco continua ad aprirli.
+- L’ora e le icone di Android restano leggibili quando riapri la Home Cinema. Se cambi scheda, espandi il mini player o chiudi un avviso, le barre di sistema seguono lo sfondo visibile.
+- In tema scuro, le icone della barra di stato risaltano meglio sul rosso dell’avviso della modalità Incognito.
+- Nel lettore manga l’ora e le icone seguono lo sfondo di lettura. Su Android 15 e successivi restano leggibili anche quando la tavola si estende sotto le barre di sistema.
+- Dopo il ripristino di un backup, «Continua a guardare» e «Continua a leggere» si aggiornano in Home appena i progressi sono salvati. Prima poteva servire una riapertura dell’app.
+- Se scegli manualmente le lingue delle fonti, la Home manga e «Per te» rispettano la selezione anche quando attivi «Mostra manga in altre lingue». I nuovi capitoli in Home rispettano anche le fonti disattivate o in Incognito.
+- Se la categoria proposta da un’estensione cambia, le letture da riprendere e i nuovi capitoli seguono la categoria attiva.
+
 ## 21 dicembre 2026 — 0.89.0.0
 
 ### Novità

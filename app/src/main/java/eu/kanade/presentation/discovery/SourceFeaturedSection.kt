@@ -26,6 +26,7 @@ fun SourceFeaturedSection(
     primaryAction: @Composable (Anime) -> EditorialHomeAction? = { null },
     secondaryAction: @Composable (Anime) -> EditorialHomeAction? = { null },
     editorial: Boolean = false,
+    prepared: Boolean = false,
 ) {
     val items = state.data?.items.orEmpty().let { if (limit == null) it else it.take(limit) }
     Column {
@@ -47,6 +48,7 @@ fun SourceFeaturedSection(
                     onSources,
                     autoplay && !state.loading,
                     editorial = editorial,
+                    prepared = prepared,
                     primaryAction = primaryAction,
                     secondaryAction = secondaryAction,
                     onClick = onOpen,

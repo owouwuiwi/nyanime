@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import tachiyomi.domain.discovery.SourceHomeBrowseSource
 import tachiyomi.domain.discovery.SourceHomeListing
 import tachiyomi.domain.discovery.SourceHomeSource
 
@@ -79,6 +80,45 @@ class MangaHomeCategoriesTest {
         assertEquals(listOf(2L), MangaHomeCategories.sources(listing, "sequential").map { it.id })
         assertFalse(MangaHomeCategories.includesSource(listing, MangaHomeCategories.DEFAULT_HOME, 2))
         assertTrue(MangaHomeCategories.includesSource(listing, "sequential", 2))
+    }
+
+    @Test
+    fun effectiveCategoriesApplyBeforeSourceSelectionAndLimits() {
+        val listing = SourceHomeListing(
+            loading = false,
+            homes = listOf(
+                source(1, "other", "Other"),
+                source(2, "other", "Other"),
+                source(2, "layer", "Layer"),
+                source(3, "layer", "Layer"),
+            ),
+        )
+        val scope = MangaHomeCategories.LocalRows(listing, "layer") { error("Visible category must take precedence") }
+        val rows = listOf(1L, 2L, 3L, 2L)
+        assertEquals(listOf(2L, 3L), scope.select(rows, null, 2) { it })
+        assertEquals(listOf(3L), scope.select(rows, 3L, 1) { it })
+        assertTrue(scope.select(rows, 1L, 1) { it }.isEmpty())
+    }
+
+    @Test
+    fun hiddenDeclarationsDoNotFallBackToTheDefaultCategoryOrLeakAcrossSnapshots() {
+        val listing = SourceHomeListing(
+            loading = false,
+            browseSources = listOf(SourceHomeBrowseSource(2, "Browse", "fr")),
+        )
+        val calls = mutableListOf<Long>()
+        var hidden = setOf("private-category")
+        val scope = MangaHomeCategories.LocalRows(listing, MangaHomeCategories.DEFAULT_HOME) {
+            calls += it
+            if (it == 1L) hidden else emptySet()
+        }
+        assertEquals(setOf(2L), scope.visibleSources)
+        assertEquals(listOf(2L), scope.select(listOf(1L, 1L, 2L), null, 20) { it })
+        assertEquals(listOf(1L, 2L), calls)
+        hidden = emptySet()
+        assertEquals(listOf(1L), scope.select(listOf(1L), null, 20) { it })
+        val loading = MangaHomeCategories.LocalRows(SourceHomeListing(), "manga") { error("Not ready") }
+        assertTrue(loading.select(listOf(1L), null, 20) { it }.isEmpty())
     }
 
     @Test

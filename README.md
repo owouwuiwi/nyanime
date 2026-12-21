@@ -15,10 +15,13 @@
 2. **Add your content.** Open local files or add compatible extensions. Nyanime follows a bring-your-own-content model. Use media you are allowed to access. [Getting started](docs/getting-started.md)
 3. **Check for updates.** Open **More → About → Check for updates**. Updates delivered as patches can be newer than the full installer on GitHub. [Update guide](docs/update-history.md)
 
+**Moving from an older app?** If Android installs the official app alongside your old copy, keep both installed. Choose **Bring my data** if offered, or restore a compatible backup. Check your library and playback or reading progress before removing the old copy. [Local transfer and backup limits](docs/identity-transfer.md)
+
 ## What you can do
 
-- **Home.** Swipe sideways through featured titles or open the full-screen preview and swipe vertically. Save a title or resume an episode from its card. [Home guide](docs/nyanime-ui.md)
-- **Recommendations.** Tap a reason under **For you** to see how a suggestion was chosen. In **More → Interests and recommendations** you can adjust, pause or reset your local profile. [How recommendations work](docs/interests.md)
+- **Home.** Cinema follows the light or dark theme. Swipe sideways through featured titles or open the full-screen preview and swipe vertically. Save a title or resume an episode from its card. [Home guide](docs/nyanime-ui.md)
+- **Extension checks.** Optional and off by default. In **Settings → Security and privacy**, add your own VirusTotal key to look up an APK fingerprint on request. Sharing a file requires separate confirmation. Even fingerprint lookups can become public. [How to check extensions](docs/extension-safety.md)
+- **Recommendations.** Personalization is off by default. Turn on **Personalize Home** in **More → Interests and recommendations**. Home uses your saved choices and activity from then on. Tap a reason under **For you** to see why a title was suggested. [How recommendations work](docs/interests.md)
 - **Settings search.** Find a setting by keyword or download the optional EmbeddingGemma 2 model for on-device semantic search on 64-bit devices. Recommendations work without the download. [Privacy](docs/privacy.md)
 - **Library.** Organize anime, manga, and novels, resume where you left off, and follow new episodes and chapters. [Library guide](docs/library-and-details.md)
 - **Interface.** Switch between light and dark themes, with glass navigation or the classic layout. [Appearance guide](docs/nyanime-ui.md)

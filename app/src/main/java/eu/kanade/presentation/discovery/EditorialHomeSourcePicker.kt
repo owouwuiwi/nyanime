@@ -39,7 +39,6 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.onPlaced
@@ -59,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import eu.kanade.presentation.motion.appMotionEnabled
 import eu.kanade.presentation.theme.LocalLiquidGlass
+import eu.kanade.presentation.theme.nyanimeGlassColors
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.util.system.DeviceUtil
 import it.lorelore.nyanime.navigation.FlatCategorySelection
@@ -132,8 +132,10 @@ internal fun EditorialHomeSourcePicker(
     }
     val refractionEnabled = useGlass && active && supportsRefraction && LocalView.current.isHardwareAccelerated
     val backdrop = if (refractionEnabled && motion) rememberLayerBackdrop() else null
-    val highlighted = if (useGlass) covered?.let { bounds ->
-        sourceBounds.entries.minByOrNull { abs(it.value.center.x - bounds.center.x) }?.key
+    val highlighted = if (useGlass) {
+        covered?.let { bounds ->
+            sourceBounds.entries.minByOrNull { abs(it.value.center.x - bounds.center.x) }?.key
+        }
     } else {
         null
     }
@@ -157,19 +159,21 @@ internal fun EditorialHomeSourcePicker(
                 horizontalOffset = scrollOffset,
             )
         } else {
-            Box(viewport.drawBehind {
-                val offset = scrollOffset().toFloat()
-                for (tab in sourceBounds.values) {
-                    val bounds = tab.translate(offset, 0f)
-                    if (bounds.right <= 0f || bounds.left >= size.width) continue
-                    drawRoundRect(
-                        colors.surfaceContainerHigh,
-                        topLeft = bounds.topLeft,
-                        size = bounds.size,
-                        cornerRadius = CornerRadius(bounds.height / 2f),
-                    )
-                }
-            })
+            Box(
+                viewport.drawBehind {
+                    val offset = scrollOffset().toFloat()
+                    for (tab in sourceBounds.values) {
+                        val bounds = tab.translate(offset, 0f)
+                        if (bounds.right <= 0f || bounds.left >= size.width) continue
+                        drawRoundRect(
+                            colors.surfaceContainerHigh,
+                            topLeft = bounds.topLeft,
+                            size = bounds.size,
+                            cornerRadius = CornerRadius(bounds.height / 2f),
+                        )
+                    }
+                },
+            )
             FlatCategorySelection(
                 selectedBounds,
                 dragBounds = { dragTarget.value },
@@ -182,11 +186,17 @@ internal fun EditorialHomeSourcePicker(
         }
         Box(Modifier.fillMaxWidth().then(viewportClip).padding(vertical = railInset).glassReflectionSource(backdrop)) {
             Box(
-                modifier = Modifier.fillMaxWidth().horizontalScroll(scroll, enabled = active).padding(horizontal = contentPadding),
+                modifier = Modifier.fillMaxWidth().horizontalScroll(
+                    scroll,
+                    enabled = active,
+                ).padding(horizontal = contentPadding),
                 propagateMinConstraints = true,
             ) {
                 Row(
-                    modifier = Modifier.selectableGroup().semantics { collectionInfo = CollectionInfo(1, choices.size + 1) },
+                    modifier = Modifier.selectableGroup().semantics {
+                        collectionInfo =
+                            CollectionInfo(1, choices.size + 1)
+                    },
                     horizontalArrangement = Arrangement.spacedBy(if (useGlass) railInset else 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -216,7 +226,7 @@ internal fun EditorialHomeSourcePicker(
                                         if (destination != null && destination != currentSelection) {
                                             currentSelect(choices.getOrNull(destination - 1)?.id)
                                         }
-                                    }
+                                    },
                                 )
                             } else {
                                 Modifier
@@ -229,7 +239,10 @@ internal fun EditorialHomeSourcePicker(
                                         val left = position.x + horizontalInset
                                         val top = position.y + verticalInset
                                         sourceBounds[index] = Rect(
-                                            left, top, left + coordinates.size.width, top + coordinates.size.height,
+                                            left,
+                                            top,
+                                            left + coordinates.size.width,
+                                            top + coordinates.size.height,
                                         )
                                     }
                                     .then(reveal)
@@ -252,13 +265,17 @@ internal fun EditorialHomeSourcePicker(
                                     compactFallback = branding?.sourceIcon(),
                                     label = source?.label ?: allLabel,
                                     color = when {
-                                        useGlass && (highlighted == index || !motion && selected) -> Color.White
+                                        useGlass && (highlighted == index || !motion && selected) ->
+                                            nyanimeGlassColors.lensContent
                                         !useGlass && selected -> colors.onPrimaryContainer
                                         else -> colors.onSurface
                                     },
                                     style = labelStyle,
                                     imageHeight = sourceBrandHeight,
-                                    modifier = Modifier.padding(horizontal = sourceLabelHorizontalPadding, vertical = 13.dp)
+                                    modifier = Modifier.padding(
+                                        horizontal = sourceLabelHorizontalPadding,
+                                        vertical = 13.dp,
+                                    )
                                         .then(if (wordmark != null) Modifier.width(sourceWordmarkWidth) else Modifier),
                                 )
                             }

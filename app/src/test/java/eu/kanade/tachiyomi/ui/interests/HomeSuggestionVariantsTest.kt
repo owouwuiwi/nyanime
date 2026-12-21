@@ -39,7 +39,7 @@ class HomeSuggestionVariantsTest {
         excludedSource: Long? = null,
         known: Set<InterestEntry> = emptySet(),
     ): HomeRecommender {
-        val controls = InterestPreferences()
+        val controls = InterestPreferences(enabled = true)
             .choose(requireNotNull(InterestKey.genre(media, "Drama")), InterestChoice.MORE)
             .choose(requireNotNull(InterestKey.genre(media, "Mystery")), InterestChoice.EXCLUDE)
         val settings = if (excludedSource == null) {

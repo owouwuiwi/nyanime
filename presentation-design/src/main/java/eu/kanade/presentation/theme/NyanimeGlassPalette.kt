@@ -52,7 +52,7 @@ private val darkGlass = NyanimeGlassColors(
 /** Scope neutral controls to the cinema surfaces without changing the selected theme elsewhere. */
 val LocalCinemaGlass = staticCompositionLocalOf { false }
 
-private val cinemaGlass = darkGlass.copy(
+private val cinemaDarkGlass = darkGlass.copy(
     lensTop = Color(0xFF686870),
     lensBottom = Color(0xFF38383E),
     panelTint = Color(0xFF17171A),
@@ -65,6 +65,16 @@ private val cinemaGlass = darkGlass.copy(
     shortcutSurface = Color(0xFF19191D),
     shortcutGlow = Color(0xFF32323A),
     shortcutFade = Color(0xFF121215),
+)
+
+private val cinemaLightGlass = cinemaDarkGlass.copy(
+    lensTop = Color(0xFFE1E1E7),
+    lensBottom = Color(0xFFBDBDC7),
+    lensContent = Color(0xFF111116),
+    panelTint = Color(0xFFFAFAFC),
+    shortcutSurface = Color(0xFFF9F9FC),
+    shortcutGlow = Color(0xFFE6E6EB),
+    shortcutFade = Color(0xFFF3F3F6),
 )
 
 private val lightGlass = NyanimeGlassColors(
@@ -83,10 +93,14 @@ private val lightGlass = NyanimeGlassColors(
     shortcutFade = Color(0xFFFFD6A4),
 )
 
-internal fun nyanimeGlassPalette(dark: Boolean): NyanimeGlassColors = if (dark) darkGlass else lightGlass
+internal fun nyanimeGlassPalette(dark: Boolean, cinema: Boolean = false): NyanimeGlassColors = when {
+    cinema -> if (dark) cinemaDarkGlass else cinemaLightGlass
+    dark -> darkGlass
+    else -> lightGlass
+}
 
 val nyanimeGlassColors: NyanimeGlassColors
-    @Composable get() = if (LocalCinemaGlass.current) cinemaGlass else nyanimeGlassPalette(LocalDarkTheme.current)
+    @Composable get() = nyanimeGlassPalette(LocalDarkTheme.current, LocalCinemaGlass.current)
 
 data class NyanimeSatinColors(val top: Color, val middle: Color, val bottom: Color, val edge: Color)
 

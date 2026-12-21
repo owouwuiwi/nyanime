@@ -53,6 +53,7 @@ class LocalInterestSignalsTest {
     private val privateSources = MutableStateFlow(emptySet<String>())
     private val otherMangaLanguages = MutableStateFlow(false)
     private val languages = MutableStateFlow(setOf("it"))
+    private var explicitLanguages = false
     private val engine = mockk<AnimeSource> {
         every { id } returns 7L
         every { lang } returns "it"
@@ -92,6 +93,8 @@ class LocalInterestSignalsTest {
             every { pkgName } returns "test.reader"
             every { isNsfw } returns false
         }
+        val sourceLanguages = preference(languages)
+        every { sourceLanguages.isSet() } answers { explicitLanguages }
         signals = LocalInterestSignals(
             AndroidAnimeDatabaseHandler(anime, video),
             AndroidMangaDatabaseHandler(books, manga),
@@ -113,7 +116,7 @@ class LocalInterestSignalsTest {
                 every { installedExtensionsFlow } returns MutableStateFlow(listOf(mangaExtension))
             },
             mockk<SourcePreferences> {
-                every { enabledLanguages() } returns preference(languages)
+                every { enabledLanguages() } returns sourceLanguages
                 every { disabledAnimeSources() } returns preference(disabled)
                 every { disabledMangaSources() } returns preference(MutableStateFlow(emptySet()))
                 every { incognitoAnimeExtensions() } returns preference(privateSources)
@@ -160,7 +163,7 @@ class LocalInterestSignalsTest {
         assertEquals(listOf("Drama"), merged.genres)
         assertEquals(setOf(3L), merged.otherIds)
         assertEquals(3, rows.size)
-        val profile = InterestProfile.build(rows, InterestPreferences(), 500)
+        val profile = InterestProfile.build(rows, InterestPreferences(enabled = true), 500)
         val engine = HomeRecommender(profile) { _, _, _ -> true }
         listOf(
             InterestEntry(InterestMedia.VIDEO, 7, 3),
@@ -307,6 +310,22 @@ class LocalInterestSignalsTest {
             val work = withTimeout(10_000) { signals.observe(after).first() }.single()
             assertFalse(work.completed)
             assertEquals(390L, work.engagedAt)
+        }
+    }
+
+    @Test
+    fun otherLanguagesCannotOverrideAnExplicitSourceSelection() = runBlocking {
+        every { reader.lang } returns "en"
+        explicitLanguages = true
+        otherMangaLanguages.value = true
+        insertManga()
+        withTimeout(10_000) {
+            for (selection in listOf(emptySet(), setOf("it"))) {
+                languages.value = selection
+                assertTrue(signals.observe().first().isEmpty())
+            }
+            languages.value = setOf("en")
+            assertEquals(8L, signals.observe().first().single().sourceId)
         }
     }
 

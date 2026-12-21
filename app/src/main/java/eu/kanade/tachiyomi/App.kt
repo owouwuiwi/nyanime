@@ -202,6 +202,9 @@ internal class App :
             }.onFailure { logcat(LogPriority.WARN, it) { "Unable to clean retired preview data" } }
             removeRetiredTranslationData()
             eu.kanade.tachiyomi.data.imported.RetiredDocumentData.cleanFiles(this@App)
+            if (mainProcess) {
+                eu.kanade.tachiyomi.data.extensionstore.ExtensionScanPreparer(this@App).prune()
+            }
         }
         scope.launch(Dispatchers.IO) {
             eu.kanade.tachiyomi.data.cleanup.RetiredProfileCleanup.run(this@App, Injekt.get())

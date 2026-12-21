@@ -145,6 +145,16 @@ LiteRT-LM di 164 626 432 byte e verifica il digest SHA-256
 L'APK e le patch OTA non contengono i pesi. I consigli della Home usano
 [regole locali](interests.md) indipendenti dal modello.
 
+## Controllo delle estensioni
+
+VirusTotal è un servizio esterno facoltativo. L’integrazione usa richieste
+HTTPS tramite il client già incluso nell’app. L’APK non distribuisce chiavi,
+motori antivirus o SDK di VirusTotal. Le condizioni del servizio si applicano
+alle richieste fatte con la propria chiave. L’[API pubblica](https://docs.virustotal.com/reference/public-vs-premium-api)
+esclude prodotti o servizi commerciali e limita anche l’uso nei flussi aziendali.
+Chi ridistribuisce l’app deve verificare che l’uso previsto sia consentito.
+La [guida ai controlli](extension-safety.md) spiega quali dati vengono condivisi.
+
 ## Marchio, immagini e contenuti
 
 Nyanime non promuove né incoraggia la pirateria in alcuna forma. Adotta il modello

@@ -1,6 +1,6 @@
 # Interfaccia Nyanime
 
-Nella versione 0.89.0.0 puoi scegliere separatamente l'aspetto dell'app, lo
+Nella versione 0.90.0.0 puoi scegliere separatamente l'aspetto dell'app, lo
 stile dei controlli e la disposizione della Home. La barra di navigazione
 predefinita raccoglie **Home**, **Libreria**, **Cerca**, **Uscite** e **Altro**.
 
@@ -12,6 +12,24 @@ Se aggiorni un'installazione in cui manca ancora questa scelta, una finestra
 ti permette di confermare **Usa Flat** o **Usa Liquid Glass**.
 
 Puoi cambiare le tre scelte da **Altro → Impostazioni → Aspetto**.
+
+La Home Cinema usa una palette dedicata per ciascun tema. In modalità chiara
+lo sfondo diventa luminoso, il vetro è grigio chiaro e i testi sono scuri.
+In modalità scura trovi il vetro antracite e i testi chiari. L’indicatore
+del titolo selezionato rimane rosso. Sulle copertine una sfumatura scurisce
+la parte inferiore per rendere leggibili il titolo e le azioni.
+
+L’ora e le icone di Android seguono la schermata aperta. Se appare un avviso in alto,
+la barra di stato segue il colore dell’avviso fino alla sua chiusura.
+In tema scuro, per esempio, le icone diventano scure sul rosso dell’avviso
+della modalità Incognito e tornano chiare quando lo chiudi.
+
+Quando espandi il mini player, le icone seguono lo sfondo del player.
+Se lo riduci di nuovo, tornano ad adattarsi alla schermata sottostante.
+
+Nel [lettore manga](reader-renewal.md) il colore delle icone segue lo sfondo
+di lettura. Quando nascondi le barre per leggere a schermo intero, la pagina
+occupa di nuovo tutto lo spazio disponibile.
 
 | Controllo | Effetto |
 | --- | --- |

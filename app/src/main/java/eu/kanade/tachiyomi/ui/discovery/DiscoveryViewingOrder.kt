@@ -10,6 +10,7 @@ import androidx.compose.runtime.remember
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.tachiyomi.data.discovery.HomeViewingSignals
 import eu.kanade.tachiyomi.data.discovery.LocalHomeItem
+import eu.kanade.tachiyomi.data.interests.HomeInterestState
 import eu.kanade.tachiyomi.data.interests.HomeInterests
 import eu.kanade.tachiyomi.data.interests.InterestChoice
 import eu.kanade.tachiyomi.data.interests.InterestKey
@@ -37,8 +38,9 @@ internal fun rememberHomeViewingSignals(items: List<LocalHomeItem>?, editorial: 
     val interests = homeInterestState(editorial && !private)
     val manager = remember { Injekt.get<HomeInterests>() }
     return remember(items, interests, private, editorial) {
-        val recommender = manager.recommender(interests)
-        val videoGenres = interests.profile.topics.values.filter {
+        val snapshot = interests.takeIf { editorial && !private && it.personalized } ?: HomeInterestState.Inactive
+        val recommender = manager.recommender(snapshot)
+        val videoGenres = snapshot.profile.topics.values.filter {
             it.key.media == InterestMedia.VIDEO && it.key.kind == InterestKind.GENRE
         }
         val genreWeights = videoGenres.filter { it.choice == InterestChoice.AUTO || it.choice == InterestChoice.MORE }
@@ -48,8 +50,8 @@ internal fun rememberHomeViewingSignals(items: List<LocalHomeItem>?, editorial: 
         HomeViewingSignals.fromHistory(
             items = items.orEmpty(),
             now = System.currentTimeMillis(),
-            personalized = interests.personalized && !private,
-            personalizedAfter = interests.after,
+            personalized = snapshot.personalized,
+            personalizedAfter = snapshot.after,
             canResume = { anime ->
                 editorial && !private && manager.canShowProgress(anime.source, anime.genre.orEmpty())
             },

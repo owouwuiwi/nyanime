@@ -1,10 +1,10 @@
 package eu.kanade.presentation.discovery
 
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeState
@@ -39,7 +39,7 @@ fun HomeContinuityHeader(
             state.backdrop,
             topInset = logoInset,
             sharedTransitionOverlay = true,
-            atmosphereColor = Color(0xFF1E1D25),
+            atmosphereColor = MaterialTheme.colorScheme.surfaceContainer,
             content = content,
         )
     } else {

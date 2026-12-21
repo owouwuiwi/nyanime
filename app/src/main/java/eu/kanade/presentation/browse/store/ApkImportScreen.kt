@@ -29,19 +29,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import eu.kanade.presentation.browse.store.safety.LocalScanAction
+import eu.kanade.presentation.components.AppBar
+import eu.kanade.presentation.navigation.LocalNavigator
 import eu.kanade.presentation.navigation.StateScreenModel
+import eu.kanade.presentation.navigation.currentOrThrow
 import eu.kanade.presentation.navigation.rememberScreenModel
 import eu.kanade.presentation.navigation.screenModelScope
-import eu.kanade.presentation.navigation.LocalNavigator
-import eu.kanade.presentation.navigation.currentOrThrow
-import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.util.Screen
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.extensionstore.ExtensionStoreRepository
 import eu.kanade.tachiyomi.data.imported.ApkImportException
 import eu.kanade.tachiyomi.data.imported.ApkImportFailure
-import eu.kanade.tachiyomi.data.imported.LocalApkImport
 import eu.kanade.tachiyomi.data.imported.ExtensionUsageSessions
+import eu.kanade.tachiyomi.data.imported.LocalApkImport
 import eu.kanade.tachiyomi.extension.ExtensionPackageConsent
 import it.lorelore.nyanime.presentation.design.components.ActivityIndicator
 import kotlinx.coroutines.CancellationException
@@ -102,7 +103,10 @@ private class ApkImportModel(
             val record = preview.candidate.record
             val installed = repository.imported.storage.record(record.manifest.packageName)
             mutableState.value =
-                if (installed != null && installed.sha256 == record.sha256 && ExtensionPackageConsent.trusted(installed)) {
+                if (installed != null &&
+                    installed.sha256 == record.sha256 &&
+                    ExtensionPackageConsent.trusted(installed)
+                ) {
                     State.Done(record.manifest.name)
                 } else {
                     State.Failed(ApkImportFailure.CHANGED)
@@ -120,7 +124,11 @@ class ApkImportScreen(private val uri: String, private val migrationPackage: Str
         val state by model.state.collectAsState()
         var showSignature by rememberSaveable { mutableStateOf(false) }
         Scaffold(topBar = { behavior ->
-            AppBar(title = stringResource(R.string.apk_import_load), navigateUp = navigator::pop, scrollBehavior = behavior)
+            AppBar(
+                title = stringResource(R.string.apk_import_load),
+                navigateUp = navigator::pop,
+                scrollBehavior = behavior,
+            )
         }) { padding ->
             Column(
                 Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(24.dp),
@@ -156,7 +164,11 @@ class ApkImportScreen(private val uri: String, private val migrationPackage: Str
                                 TextButton(onClick = { showSignature = !showSignature }) {
                                     Text(
                                         stringResource(
-                                            if (showSignature) R.string.store_hide_signatures else R.string.store_show_signatures,
+                                            if (showSignature) {
+                                                R.string.store_hide_signatures
+                                            } else {
+                                                R.string.store_show_signatures
+                                            },
                                         ),
                                     )
                                 }
@@ -183,6 +195,7 @@ class ApkImportScreen(private val uri: String, private val migrationPackage: Str
                             style = MaterialTheme.typography.bodyMedium,
                         )
                         Text(stringResource(R.string.store_approve_code_notice))
+                        if (!current.installing) LocalScanAction(current.candidate)
                         Button(
                             onClick = model::install,
                             enabled = !current.installing,

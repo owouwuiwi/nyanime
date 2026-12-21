@@ -10,10 +10,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -106,9 +108,9 @@ internal class HomeInterestsScreen(private val initialMedia: InterestMedia = Int
             topics.filter { interestLabel(it).contains(filter, ignoreCase = true) }
         }
         val status = when {
-            state.private -> R.string.interests_private
             state.unavailable -> R.string.interests_error
             !state.enabled -> R.string.interests_off
+            state.private -> R.string.interests_private
             else -> R.string.interests_explanation
         }
         Scaffold(
@@ -130,7 +132,19 @@ internal class HomeInterestsScreen(private val initialMedia: InterestMedia = Int
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 item("state") {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    val available = !state.loading && !state.unavailable
+                    Row(
+                        modifier = Modifier.fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .toggleable(
+                                value = state.enabled,
+                                enabled = available,
+                                role = Role.Switch,
+                                onValueChange = { write { interests.setEnabled(it) } },
+                            ),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         Text(
                             stringResource(R.string.interests_toggle),
                             modifier = Modifier.weight(1f),
@@ -139,15 +153,17 @@ internal class HomeInterestsScreen(private val initialMedia: InterestMedia = Int
                         )
                         Switch(
                             checked = state.enabled,
-                            onCheckedChange = { write { interests.setEnabled(it) } },
-                            enabled = !state.loading && !state.unavailable,
+                            onCheckedChange = null,
+                            enabled = available,
                         )
                     }
-                    Text(
-                        stringResource(status),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    if (!state.loading) {
+                        Text(
+                            stringResource(status),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
                 if (state.loading) {
                     item("loading") { CircularProgressIndicator(Modifier.padding(12.dp).size(24.dp)) }
