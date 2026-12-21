@@ -33,6 +33,22 @@
     "Nyanime-Native-0.84.0.0-sqlite.tar.gz": {
       "sha256": "607a91192ac1c8644c973bab7cc42e08489b920d1439e556f3cc40a26ceba450",
       "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.84.0.0/Nyanime-Native-0.84.0.0-sqlite.tar.gz"
+    },
+    "Nyanime-Native-0.89.0.0-litert-lm.tar.gz": {
+      "sha256": "544bfb52262004010568106005882c2b0d64d3477099503a9f5d4808ccaf61c8",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.89.0.0/Nyanime-Native-0.89.0.0-litert-lm.tar.gz"
+    },
+    "Nyanime-Native-0.89.0.0-page16-libraries.tar.gz": {
+      "sha256": "6f312edfb0f7360e346333dadf39958601872fe9a049889570bf5b966688d1fc",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.89.0.0/Nyanime-Native-0.89.0.0-page16-libraries.tar.gz"
+    },
+    "Nyanime-Native-0.89.0.0-torrserver-16k.tar.gz": {
+      "sha256": "1f8e62e6e7d2d2da55852dbed4feffde04316ef4748f18fd1f1a4ecd688d9eaf",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.89.0.0/Nyanime-Native-0.89.0.0-torrserver-16k.tar.gz"
+    },
+    "Nyanime-Native-0.89.0.0-conscrypt.tar.gz": {
+      "sha256": "ac244d53cbe52df201370a797168305424ba4baaf70d6a122605551831b3b12c",
+      "url": "https://github.com/owouwuiwi/nyanime/releases/download/v0.89.0.0/Nyanime-Native-0.89.0.0-conscrypt.tar.gz"
     }
   },
   "components": {
@@ -150,79 +166,86 @@
       "sourceCoverage": "Unmodified published artifact identity and license notices; release-tag wrapper source where available. No claim of a recovered internal compiler/dependency revision for permissive prebuilt artifacts."
     },
     "libarchive": {
-      "license": "BSD-2-Clause and compatible dependency licenses",
-      "sourceIdentity": "me.zhanghai.android.libarchive:library:1.1.4; source 2cd677774d88438d866b51252533b5432b18607c",
-      "buildRecipe": "libarchive-android/library/build.gradle and pinned submodules",
+      "license": "Apache-2.0 wrapper, BSD libarchive and compatible archive codec licenses",
+      "sourceIdentity": "me.zhanghai.android.libarchive:library:1.1.7, source 7e26bae26b038eb074f64778feed40269cdc6c48",
+      "buildRecipe": "Combine the 0.82.0.0 supplement using native16/restore.py. Follow native16/README.md for libarchive-android/library/build.gradle.kts and native16/provenance/gitlinks.json. See core/libarchive/README.md for the SDK 37.0 binding build and verified JNI extraction.",
       "sourcePackages": [
-        "Nyanime-Native-0.82.0.0-supplemental.tar.gz"
+        "Nyanime-Native-0.82.0.0-supplemental.tar.gz",
+        "Nyanime-Native-0.89.0.0-page16-libraries.tar.gz"
       ],
       "libraries": {
-        "lib/arm64-v8a/libarchive-jni.so": "c7fb053fa75c6b051d9bfd642ca84fe536327eb988fcf6e11c48749e5e8fbdf0",
-        "lib/armeabi-v7a/libarchive-jni.so": "96401066fd1fa258e55661273c4d4dff29f425ac33fa023178e1848f661958e4",
-        "lib/x86/libarchive-jni.so": "6a313973cfff8f9ec27ebfb180b4c6ca4b0f12bf5034c4cd010f45e1dc171e49",
-        "lib/x86_64/libarchive-jni.so": "4b2dfa513857937bb9335b7bf43932419973480cd1a1abfb034ae50032ec5556"
-      }
+        "lib/arm64-v8a/libarchive-jni.so": "435a83d238e251be55bc50f597dba0ce0f88dd7459c4e87bb992930498931985",
+        "lib/armeabi-v7a/libarchive-jni.so": "3e20bc3779df48c7bfa149211e7427726f5172082a757cac588a855ea5c6f72c",
+        "lib/x86/libarchive-jni.so": "a2a302c9c0f93df7dba419f20fdf6de6328954d7aa932265863d472f5673a123",
+        "lib/x86_64/libarchive-jni.so": "53e77efdb2ee0d60773eb50492716802bddaee6a5337b40191bf9ac6b358b79d"
+      },
+      "sourceCoverage": "Published AAR SHA-256 060587bbec1b6b79f8b1fd02eebfbe638174d7889a6c3cfd6ce3f34b5da4d46b. The addendum and base together restore the source tree and licenses. No claim of a byte-identical local build."
     },
     "conscrypt": {
-      "license": "Apache-2.0 and BoringSSL compatible licenses",
-      "sourceIdentity": "org.conscrypt:conscrypt-android:2.5.3; wrapper fd209de6167201e4f3bca5b99c6db9f08d1843c6",
-      "buildRecipe": "conscrypt/BUILDING.md; published Maven artifact unchanged",
+      "license": "Apache-2.0 and third-party notices for Conscrypt and BoringSSL",
+      "sourceIdentity": "org.conscrypt:conscrypt-android:2.10.0, Google Conscrypt 1f4f0db6f26c176a83e0671865e800f063abd282, Google BoringSSL 3dc4b63808921e914a3fb1fa61869abc3938781b",
+      "buildRecipe": "conscrypt-2.10.0/README.md and conscrypt/android/build.gradle. The published Google AAR is unchanged.",
       "sourcePackages": [
-        "Nyanime-Native-0.82.0.0-supplemental.tar.gz"
+        "Nyanime-Native-0.89.0.0-conscrypt.tar.gz"
       ],
       "libraries": {
-        "lib/arm64-v8a/libconscrypt_jni.so": "fd5a080ced130e2c2e7982cb9c82b5601fc84df61f41129dd0d3ecdbf2c96155",
-        "lib/armeabi-v7a/libconscrypt_jni.so": "009ee440620105adefff81c5af4fafd23aebefff5b8d03d7180212c02983b532",
-        "lib/x86/libconscrypt_jni.so": "a005cac24028f662269e969b13bca38fa7f759e1479eecbd4e48dba9cfdc889b",
-        "lib/x86_64/libconscrypt_jni.so": "9ee2eccb596cbbf5316572c11efa5ce4c2612ceba540c215b360e2750a665d87"
+        "lib/arm64-v8a/libconscrypt_jni.so": "319cf6cbcd7268ac9a1d3b2fcb16cc2b1aa66b525012cee90e835ac9a6dacfa3",
+        "lib/armeabi-v7a/libconscrypt_jni.so": "b814941d5f6e2758636c0462d678045cc716463ef45c23b04bf96ad11b89bf54",
+        "lib/x86/libconscrypt_jni.so": "fc5e9d5c11c58541d58b36bb6d19fe33a96984eed862fe90e59808be06c6d7db",
+        "lib/x86_64/libconscrypt_jni.so": "8c3e761085fedaae28bd27a166ff7b0f2b2cbec7ca6e3d7888a6e7b50fc42bb9"
       },
-      "sourceCoverage": "Unmodified published artifact identity and license notices; release-tag wrapper source where available. No claim of a recovered internal compiler/dependency revision for permissive prebuilt artifacts."
+      "sourceCoverage": "Published AAR SHA-256 ac0f6c1b6ae6625603b8f68bb1dd5b9120115d97f2428e98679bf97c3e520551. Android production source subset with the BoringSSL revision identified in the AAR, notices and receipts for both complete upstream source archives. Development test data is omitted."
     },
     "image-decoder": {
-      "license": "MPL-2.0; LGPL-3.0-or-later static codecs; compatible codec licenses",
-      "sourceIdentity": "com.github.tachiyomiorg:image-decoder:41c059e540; source 41c059e5405c1d982c937767707270ee96c32614",
-      "buildRecipe": "image-decoder/decoder/library/build.gradle; tools/native/image-decoder.sources.json",
+      "license": "MPL-2.0, LGPL-3.0-or-later static codecs and compatible codec licenses",
+      "sourceIdentity": "com.github.mihonapp:image-decoder:e03b81e18a, source e03b81e18a6b5f27e094ca48f548afa173baa9d0",
+      "buildRecipe": "Combine the 0.82.0.0 supplement using native16/restore.py. Follow native16/README.md for image-decoder/decoder/library/build.gradle.kts and native16/prepare_decoder.py for relinking.",
       "sourcePackages": [
-        "Nyanime-Native-0.82.0.0-supplemental.tar.gz"
+        "Nyanime-Native-0.82.0.0-supplemental.tar.gz",
+        "Nyanime-Native-0.89.0.0-page16-libraries.tar.gz"
       ],
       "libraries": {
-        "lib/arm64-v8a/libimagedecoder.so": "7adecfe1b881254b59c209917460c96e751ede194f50e7fa6a60fa350f86adbf",
-        "lib/armeabi-v7a/libimagedecoder.so": "218a55a14d8d8e15a4f99d9c41237d405577272b2804ca0495f336a012a3d862",
-        "lib/x86/libimagedecoder.so": "e224f9ad08ee6805a4636dc9a34999bb597414e23a6a76612c90488cb8b9ed39",
-        "lib/x86_64/libimagedecoder.so": "a453113179159fa7d56032ad63aa607731a867ebc62bc8943353c5355a615752"
-      }
+        "lib/arm64-v8a/libimagedecoder.so": "379f979c3df11717c12e28746cce7bfaa97e99e140b1e8c56134608c11b3bed3",
+        "lib/armeabi-v7a/libimagedecoder.so": "efbf4ab9a9453b9fdf24ee050c6fe4340c1bf8096bc107e40a9c00e911360ffe",
+        "lib/x86/libimagedecoder.so": "1578026f745b7ed0cedcb6db2aa15da6d4a7fbc38e3894be9b5ff8578b6192c7",
+        "lib/x86_64/libimagedecoder.so": "38f3e4b21ad3654995339a9d1e9830d5640c9ca7345c87d509dccc0ac3cd57f2"
+      },
+      "sourceCoverage": "Published AAR SHA-256 6d5bd12dc2a190193560596e046af925952608cd667f9b40a9c1ed5fea0010ea. The addendum and base together restore the source tree and licenses. No claim of a byte-identical local build."
     },
     "torrserver": {
       "license": "GPL-3.0-only and compatible vendored dependency licenses",
-      "sourceIdentity": "io.github.secozzi:torrserver:0.1.1; source 0b03be8e9cbd6330a5f75397d8856efc1bd35376",
-      "buildRecipe": "torrserver/build-all.sh; Go 1.26.4; server/vendor; shipped-go-buildinfo.txt",
+      "sourceIdentity": "Secozzi TorrServer 0.1.1, commit 0b03be8e9cbd6330a5f75397d8856efc1bd35376. Repackaged as it.owouwuiwi.native:nyanime-torrserver:0.1.1-16k.1 (SHA-256 ff4975cb24112fea24062b224fa7124474585c0fce63ca1558dadd9c8b2f031d)",
+      "buildRecipe": "torrserver-16k/build.py, verify.py and test_layout.py with torrserver/server/vendor, Go 1.26.4, NDK r27c, API 26 and io.github.secozzi:torrserver:0.1.1 SHA-256 b59452445baf3a130444bf74ebd3bf4dc8279bfd772309493b29fe5eda5ca713. Rebuilt 64-bit Go libraries only.",
       "sourcePackages": [
-        "Nyanime-Native-0.82.0.0-supplemental.tar.gz"
+        "Nyanime-Native-0.82.0.0-supplemental.tar.gz",
+        "Nyanime-Native-0.89.0.0-torrserver-16k.tar.gz"
       ],
       "libraries": {
         "lib/arm64-v8a/liblibrary.so": "1d8d378181e49301f506a91a1d7794800de3416dcc7865788a7169957498e6c7",
-        "lib/arm64-v8a/libtorrserver.so": "5aeb25583d20171ac32025313018b59e04035c040a43841b3fd5a289e1a137f7",
+        "lib/arm64-v8a/libtorrserver.so": "eafe2911b95d524d6e10dcccc5ff806280b9c07858d341f8722b92853d2b8d94",
         "lib/armeabi-v7a/liblibrary.so": "324f59a32e13b6a96565178ac27e54afac44a9ed60599bb6ea62c44ad4e49b36",
         "lib/armeabi-v7a/libtorrserver.so": "8de6ada0cad54ade36a3174642b18cab78dbfdd1f74751581d85f044200332f4",
         "lib/x86/liblibrary.so": "203bb326806c2f2f022b9eb5d7ddc1167ae30ef45459662aeeedca50843190a5",
         "lib/x86/libtorrserver.so": "6c84ec7f7f941c94fc848940ac9c91fe87fafbb149c3111b8c62ce2045a726b5",
         "lib/x86_64/liblibrary.so": "49949860f0bb75a419c56c6b277cbebfb35bb8333fd05c1c678885faa993739f",
-        "lib/x86_64/libtorrserver.so": "383c294ed75ec77a4d22fba26db6e03ebea0472cdbfc5a4d00870de12cc396f5"
+        "lib/x86_64/libtorrserver.so": "739277b98e05d787189fb33485eb14002103fc25a72ab0566d7ce7db6c3fd1c0"
       }
     },
     "quickjs": {
-      "license": "Apache-2.0; MIT",
-      "sourceIdentity": "app.cash.quickjs:quickjs-android:0.9.2; source 6b3f1a1deaddc41ce6c62834a97c83976b2f1ee2",
-      "buildRecipe": "quickjs-java/zipline native Gradle recipe",
+      "license": "Apache-2.0 wrapper and MIT QuickJS engine",
+      "sourceIdentity": "com.github.zhanghai.quickjs-java:quickjs-android:547f5b1597, source 547f5b1597e7f18984b1bdbee1ca5984b2175fa4",
+      "buildRecipe": "Combine the 0.82.0.0 supplement using native16/restore.py. Follow native16/README.md for quickjs-java/quickjs/android/build.gradle and vendored QuickJS 2021-03-27 sources.",
       "sourcePackages": [
-        "Nyanime-Native-0.82.0.0-supplemental.tar.gz"
+        "Nyanime-Native-0.82.0.0-supplemental.tar.gz",
+        "Nyanime-Native-0.89.0.0-page16-libraries.tar.gz"
       ],
       "libraries": {
-        "lib/arm64-v8a/libquickjs.so": "b1cbb6a134d9def33e234bfc019c4c83df853435017ab5d0f066a65cb0ab8713",
-        "lib/armeabi-v7a/libquickjs.so": "3c5634ea884ab182533a91f5f7edabcdbe810c0b9385e9621b7a71e393fd2091",
-        "lib/x86/libquickjs.so": "fe79c8882c5cf7ce363ea55fc5b83f3ec705c30fdf3be3552775c55c0a42e47c",
-        "lib/x86_64/libquickjs.so": "91916976f38cf1b83d62a2dde3f41a0355284bf72c568c6a61e34e0a9388258f"
-      }
+        "lib/arm64-v8a/libquickjs.so": "286c96e2dda9d062f1437b1d519421cb606a21eb9079d9ecbb84b88f9984f028",
+        "lib/armeabi-v7a/libquickjs.so": "5782df6a4e8ba113dc8a5dc034a81752fbeaac15534b9cfadd24684a036a6d60",
+        "lib/x86/libquickjs.so": "51722957cc48c79f18d89242f53c62b28f2a7b5d17a9642cd8fdeb4b74089d9a",
+        "lib/x86_64/libquickjs.so": "e60d645a0898d84e0de8d377544e5ead5c6b35c6bbb5b12dd46cf4ff14a9f9cd"
+      },
+      "sourceCoverage": "Published AAR SHA-256 b8a6934d83f34abdf21097019c8f6fd234b9c57103e0e1a31edc2532c7186473. The addendum and base together restore the source tree and licenses. No claim of a byte-identical local build."
     },
     "secp256k1": {
       "license": "MIT",
@@ -363,6 +386,23 @@
         "it.lorelore.nyanime.reader.quality.NcnnNative"
       ],
       "sourceCoverage": "Complete pinned NCNN archive, original JNI source, CMake and Python verification/build recipes, toolchain and third-party notices, four ABI source and binary hashes. Optional model weights are excluded from the APK and source package; their pinned descriptors and terms remain in the complete Android source and APK notices."
+    },
+    "litert-lm": {
+      "license": "Apache-2.0 and compatible bundled licenses",
+      "sourceIdentity": "com.google.ai.edge.litertlm:litertlm-android:0.19.1, AAR SHA-256 341f66349ac962e0b6733b8da419b045a4834fca2f7db0bd13e049ce1cfcca72, release tag v0.19.1 at 7a03724cece417f1724c923b3d527b4319730841",
+      "buildRecipe": "Unmodified LiteRT-LM Maven binary. See tools/native/prepare_litert_lm.py for offline source and notice packaging.",
+      "sourcePackages": [
+        "Nyanime-Native-0.89.0.0-litert-lm.tar.gz"
+      ],
+      "libraries": {
+        "lib/arm64-v8a/liblitertlm_jni.so": "1b2a020e948136e5560703ab85600d0b6bc39e34223f6c0fa6fb30d454316bd5",
+        "lib/x86_64/liblitertlm_jni.so": "b601eb08ed1843da1813460ed4e7db9caff5ba5606b5d26fed9c8ba14183f1e5"
+      },
+      "requiredJavaClasses": [
+        "com.google.ai.edge.litertlm.EmbeddingEngine",
+        "com.google.ai.edge.litertlm.LiteRtLmJni"
+      ],
+      "sourceCoverage": "Official Android archive licenses, release-tag source files, Kotlin, JNI and build definitions. No inference weights, test data or third-party prebuilt executables. This records the upstream artifact and does not attest to a bit-identical rebuild."
     }
   }
 }

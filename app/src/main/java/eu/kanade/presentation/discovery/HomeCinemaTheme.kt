@@ -6,10 +6,11 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
+import eu.kanade.presentation.theme.LocalCinemaGlass
 import eu.kanade.presentation.theme.LocalDarkTheme
 
 internal val HomeCinemaRed = Color(0xFFE50914)
-private val cinemaBackground = Color(0xFF101012)
+internal val cinemaBackground = Color(0xFF08080A)
 private val cinemaMuted = Color(0xFFBEBCC3)
 private val cinemaColors = darkColorScheme(
     primary = HomeCinemaRed,
@@ -29,6 +30,9 @@ private val cinemaColors = darkColorScheme(
     surfaceVariant = Color(0xFF25242A),
     onSurfaceVariant = cinemaMuted,
     surfaceTint = Color.Transparent,
+    inverseSurface = Color(0xFFF2F2F4),
+    inverseOnSurface = cinemaBackground,
+    inversePrimary = Color(0xFFAE0812),
     surfaceContainerLowest = Color(0xFF0C0C0E),
     surfaceContainerLow = Color(0xFF1A191E),
     surfaceContainer = Color(0xFF202025),
@@ -43,7 +47,11 @@ internal fun HomeCinemaTheme(enabled: Boolean, content: @Composable () -> Unit) 
     val colors = if (enabled) cinemaColors else MaterialTheme.colorScheme
     val dark = enabled || LocalDarkTheme.current
     val foreground = if (enabled) colors.onSurface else LocalContentColor.current
-    CompositionLocalProvider(LocalDarkTheme provides dark, LocalContentColor provides foreground) {
+    CompositionLocalProvider(
+        LocalDarkTheme provides dark,
+        LocalContentColor provides foreground,
+        LocalCinemaGlass provides enabled,
+    ) {
         MaterialTheme(colorScheme = colors, content = content)
     }
 }

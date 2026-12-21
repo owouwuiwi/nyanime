@@ -125,6 +125,7 @@ class ExtensionHomeGatewayTest {
         fun remote(episode: String) = SAnime.create().apply {
             title = "Source title"
             url = "/series"
+            genre = "Action, Comedy"
             memo =
                 SourceHomePresentation(
                     id = episode,
@@ -141,7 +142,10 @@ class ExtensionHomeGatewayTest {
         val page = gateway.fetch(gateway.currentAccess(), SourceHomeRequest("popular"))
         assertEquals(listOf("ep-9", "ep-8"), page.items.map { it.homePresentation?.id })
         assertTrue(page.items.all { it.id == 123L && it.favorite && it.episodeFlags == 81L && it.title == "Custom" })
+        assertTrue(page.items.all { it.genre == listOf("Action", "Comedy") })
+        assertNull(local.genre)
         assertEquals("Recent episodes", page.title)
+        coVerify(exactly = 1) { toLocal.await(any()) }
     }
 
     private val manager = mockk<AnimeSourceManager>()
@@ -168,6 +172,7 @@ class ExtensionHomeGatewayTest {
         every { extension.pkgName } returns "test.extension"
         every { extension.versionCode } returns 1L
         every { extension.versionName } returns "16.1"
+        every { extension.contentRevision } returns null
         every { extension.isNsfw } returns false
         every { extension.sources } returns listOf(engine)
         every { engine.id } returns 42L

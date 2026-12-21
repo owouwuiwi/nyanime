@@ -47,6 +47,7 @@ fun AnimeLibraryCompactGrid(
                 contentLabels = anime.genre,
                 isSelected = selection.fastAny { it.id == libraryItem.libraryAnime.id },
                 title = anime.title.takeIf { showTitle },
+                coverOnlyTitle = anime.title,
                 coverData = AnimeCover(
                     animeId = anime.id,
                     sourceId = anime.source,

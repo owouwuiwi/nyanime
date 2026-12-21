@@ -65,13 +65,23 @@ class SmartTitleSearch(context: Context) : TitleSearch {
         exact: Boolean,
         sourceId: Long?,
         catalogBudget: SearchRequestBudget?,
+    ): SearchSession = scopedSession(
+        query,
+        exact,
+        catalogBudget,
+        SearchCandidateScope(medium, sources = null, privateSession = isPrivate(medium, sourceId)),
+    )
+
+    internal fun scopedSession(
+        query: String,
+        exact: Boolean,
+        catalogBudget: SearchRequestBudget?,
+        scope: SearchCandidateScope,
     ): SearchSession {
-        val private =
-            when (medium) {
-                SearchMedium.VIDEO -> animePrivacy.await(sourceId)
-                SearchMedium.MANGA -> mangaPrivacy.await(sourceId)
-                SearchMedium.NOVEL -> base.incognitoMode().get()
-            }
+        val medium = scope.medium
+        if (scope.privateSession || base.incognitoMode().get()) {
+            return privateSearchSession(query, medium, exact, allowNetwork = !base.downloadedOnly().get())
+        }
         val provider =
             object : SearchCandidateProvider {
                 private val budget = catalogBudget ?: SearchRequestBudget(3)
@@ -82,6 +92,7 @@ class SmartTitleSearch(context: Context) : TitleSearch {
                     online: Boolean,
                 ): List<SearchTitle> =
                     withContext(Dispatchers.IO) {
+                        if (base.incognitoMode().get()) return@withContext emptyList()
                         val local = lock.withLock {
                             load()
                             if (medium == SearchMedium.NOVEL) {
@@ -89,8 +100,15 @@ class SmartTitleSearch(context: Context) : TitleSearch {
                             } else {
                                 refreshLibrary()
                             }
-                            index.candidates(query, medium)
+                            val permitted = mutableMapOf<Long?, Boolean>()
+                            index.candidates(query, medium).filter { candidate ->
+                                scope.allows(candidate) &&
+                                    permitted.getOrPut(candidate.sourceId) {
+                                        !isPrivate(candidate)
+                                    }
+                            }
                         }
+                        if (base.incognitoMode().get()) return@withContext emptyList()
                         if (
                             !online ||
                             medium == SearchMedium.NOVEL ||
@@ -110,12 +128,13 @@ class SmartTitleSearch(context: Context) : TitleSearch {
                             } catch (error: Exception) {
                                 throw SearchCandidateFailure(local, error)
                             }
-                        if (!private) remember(remote)
+                        if (base.incognitoMode().get()) return@withContext emptyList()
+                        remember(remote)
                         local + remote
                     }
 
                 override suspend fun remember(items: List<SearchTitle>) {
-                    if (private) return
+                    if (base.incognitoMode().get()) return
                     withContext(Dispatchers.IO) {
                         lock.withLock {
                             load()
@@ -123,6 +142,7 @@ class SmartTitleSearch(context: Context) : TitleSearch {
                                 items.mapNotNull(codec::sanitize).map(::withKnownAliases).filter { item ->
                                     item.title.isNotBlank() &&
                                         item.title.length <= 256 &&
+                                        scope.allows(item) &&
                                         !isPrivate(item)
                                 }
                             safe.forEach {
@@ -143,8 +163,7 @@ class SmartTitleSearch(context: Context) : TitleSearch {
             provider,
             matcher,
             enabled = preferences.tolerantSearch().get(),
-            online =
-            medium != SearchMedium.NOVEL &&
+            online = medium != SearchMedium.NOVEL &&
                 preferences.onlineSearchAssistance().get() &&
                 !base.downloadedOnly().get() &&
                 connectivity?.activeNetwork != null,
@@ -166,10 +185,14 @@ class SmartTitleSearch(context: Context) : TitleSearch {
             }
         }
 
-    suspend fun prepareLibrary() = withContext(Dispatchers.IO) { lock.withLock { load() } }
+    suspend fun prepareLibrary() {
+        if (base.incognitoMode().get()) return
+        withContext(Dispatchers.IO) { lock.withLock { load() } }
+    }
 
     override suspend fun withKnownAliases(titles: List<SearchTitle>): List<SearchTitle> =
         withContext(Dispatchers.IO) {
+            if (base.incognitoMode().get() || titles.all(::isPrivate)) return@withContext titles
             lock.withLock {
                 load()
                 titles.map { if (isPrivate(it)) it else withKnownAliases(it) }
@@ -177,7 +200,7 @@ class SmartTitleSearch(context: Context) : TitleSearch {
         }
 
     fun aliases(sourceId: Long, title: String): List<String> =
-        libraryAliases[sourceId to title].orEmpty()
+        if (base.incognitoMode().get()) emptyList() else libraryAliases[sourceId to title].orEmpty()
 
     private fun withKnownAliases(item: SearchTitle): SearchTitle =
         item.copy(
@@ -200,10 +223,12 @@ class SmartTitleSearch(context: Context) : TitleSearch {
         }
     }
 
-    private fun isPrivate(item: SearchTitle) =
-        when (item.medium) {
-            SearchMedium.VIDEO -> animePrivacy.await(item.sourceId)
-            SearchMedium.MANGA -> mangaPrivacy.await(item.sourceId)
+    private fun isPrivate(item: SearchTitle) = isPrivate(item.medium, item.sourceId)
+
+    private fun isPrivate(medium: SearchMedium, sourceId: Long?) =
+        when (medium) {
+            SearchMedium.VIDEO -> animePrivacy.await(sourceId)
+            SearchMedium.MANGA -> mangaPrivacy.await(sourceId)
             SearchMedium.NOVEL -> base.incognitoMode().get()
         }
 

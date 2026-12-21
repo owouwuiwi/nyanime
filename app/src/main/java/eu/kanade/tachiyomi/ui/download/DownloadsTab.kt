@@ -34,15 +34,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.res.stringResource as androidStringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.AppBarActions
 import eu.kanade.presentation.components.DropdownMenu
 import eu.kanade.presentation.components.MediaSelector
-import it.lorelore.nyanime.presentation.design.components.CenteredActivityIndicator
-import it.lorelore.nyanime.presentation.main.MediaSelectorPalette
 import eu.kanade.presentation.components.NestedMenuItem
 import eu.kanade.presentation.more.settings.widget.UltraQueueContent
 import eu.kanade.presentation.motion.appMotionEnabled
@@ -60,6 +57,8 @@ import eu.kanade.tachiyomi.data.download.manga.MangaDownloadManager
 import eu.kanade.tachiyomi.ui.storage.StorageTab
 import it.lorelore.nyanime.navigation.FloatingNavigationItem
 import it.lorelore.nyanime.novel.ui.NovelDownloadsQueueContent
+import it.lorelore.nyanime.presentation.design.components.CenteredActivityIndicator
+import it.lorelore.nyanime.presentation.main.MediaSelectorPalette
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.launch
 import tachiyomi.i18n.MR
@@ -68,6 +67,7 @@ import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
+import androidx.compose.ui.res.stringResource as androidStringResource
 
 data object DownloadsTab : Tab {
     override val options: TabOptions
@@ -130,15 +130,23 @@ private fun DownloadsHub(initialPage: Int) {
                             animeQueue,
                             stringResource(AYMR.strings.action_order_by_episode_number),
                             storage,
-                            onSort = { sorted -> animeManager.reorderQueue(sorted.map(DownloadQueueEntry.Video::download)) },
-                            onClear = animeManager::clearQueue,
+                            onSort = { sorted ->
+                                animeManager.reorderQueue(sorted.map(DownloadQueueEntry.Video::download))
+                            },
+                            onCancel = { selected ->
+                                animeManager.cancelQueuedDownloads(selected.map(DownloadQueueEntry.Video::download))
+                            },
                         )
                         1 -> DownloadQueueActions(
                             mangaQueue,
                             stringResource(MR.strings.action_order_by_chapter_number),
                             storage,
-                            onSort = { sorted -> mangaManager.reorderQueue(sorted.map(DownloadQueueEntry.Chapter::download)) },
-                            onClear = mangaManager::clearQueue,
+                            onSort = { sorted ->
+                                mangaManager.reorderQueue(sorted.map(DownloadQueueEntry.Chapter::download))
+                            },
+                            onCancel = { selected ->
+                                mangaManager.cancelQueuedDownloads(selected.map(DownloadQueueEntry.Chapter::download))
+                            },
                         )
                         else -> AppBarActions(persistentListOf(storage))
                     }
@@ -178,7 +186,9 @@ private fun DownloadsHub(initialPage: Int) {
                             running && !paused,
                             onStart = { animeManager.startDownloads() },
                             onPause = animeManager::pauseDownloads,
-                            onReorder = { ordered -> animeManager.reorderQueue(ordered.map(DownloadQueueEntry.Video::download)) },
+                            onReorder = { ordered ->
+                                animeManager.reorderQueue(ordered.map(DownloadQueueEntry.Video::download))
+                            },
                             onCancel = { cancelled ->
                                 animeManager.cancelQueuedDownloads(cancelled.map(DownloadQueueEntry.Video::download))
                             },
@@ -198,7 +208,9 @@ private fun DownloadsHub(initialPage: Int) {
                             running && !paused,
                             onStart = { mangaManager.startDownloads() },
                             onPause = mangaManager::pauseDownloads,
-                            onReorder = { ordered -> mangaManager.reorderQueue(ordered.map(DownloadQueueEntry.Chapter::download)) },
+                            onReorder = { ordered ->
+                                mangaManager.reorderQueue(ordered.map(DownloadQueueEntry.Chapter::download))
+                            },
                             onCancel = { cancelled ->
                                 mangaManager.cancelQueuedDownloads(cancelled.map(DownloadQueueEntry.Chapter::download))
                             },
@@ -249,7 +261,13 @@ private fun DownloadMediaTabs(
         if (count > 0) androidStringResource(R.string.download_hub_media_count, name, count) else name
     }
     if (modern) {
-        val tints = listOf(MediaSelectorPalette.anime, MediaSelectorPalette.manga, MediaSelectorPalette.all, MediaSelectorPalette.novel)
+        val tints =
+            listOf(
+                MediaSelectorPalette.anime,
+                MediaSelectorPalette.manga,
+                MediaSelectorPalette.all,
+                MediaSelectorPalette.novel,
+            )
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             MediaSelector(
                 items = labels.mapIndexed { index, label ->
@@ -279,10 +297,10 @@ private fun <T : DownloadQueueEntry> DownloadQueueActions(
     numberLabel: String,
     storage: AppBar.Action,
     onSort: (List<T>) -> Unit,
-    onClear: () -> Unit,
+    onCancel: (List<T>) -> Unit,
 ) {
     var sorting by remember { mutableStateOf(false) }
-    var confirming by remember { mutableStateOf(false) }
+    var pending by remember { mutableStateOf<DownloadCancellation?>(null) }
     if (queue.size > 1) {
         val sort = stringResource(MR.strings.action_sort)
         Box {
@@ -293,11 +311,17 @@ private fun <T : DownloadQueueEntry> DownloadQueueActions(
                     children = { close ->
                         DropdownMenuItem(
                             text = { Text(stringResource(MR.strings.action_newest)) },
-                            onClick = { onSort(queue.sortedByDescending(DownloadQueueEntry::date)); close() },
+                            onClick = {
+                                onSort(queue.sortedByDescending(DownloadQueueEntry::date))
+                                close()
+                            },
                         )
                         DropdownMenuItem(
                             text = { Text(stringResource(MR.strings.action_oldest)) },
-                            onClick = { onSort(queue.sortedBy(DownloadQueueEntry::date)); close() },
+                            onClick = {
+                                onSort(queue.sortedBy(DownloadQueueEntry::date))
+                                close()
+                            },
                         )
                     },
                 )
@@ -306,11 +330,17 @@ private fun <T : DownloadQueueEntry> DownloadQueueActions(
                     children = { close ->
                         DropdownMenuItem(
                             text = { Text(stringResource(MR.strings.action_asc)) },
-                            onClick = { onSort(queue.sortedBy(DownloadQueueEntry::number)); close() },
+                            onClick = {
+                                onSort(queue.sortedBy(DownloadQueueEntry::number))
+                                close()
+                            },
                         )
                         DropdownMenuItem(
                             text = { Text(stringResource(MR.strings.action_desc)) },
-                            onClick = { onSort(queue.sortedByDescending(DownloadQueueEntry::number)); close() },
+                            onClick = {
+                                onSort(queue.sortedByDescending(DownloadQueueEntry::number))
+                                close()
+                            },
                         )
                     },
                 )
@@ -322,10 +352,11 @@ private fun <T : DownloadQueueEntry> DownloadQueueActions(
         if (queue.isEmpty()) {
             persistentListOf(storage)
         } else {
-            persistentListOf(storage, AppBar.OverflowAction(title = cancelLabel, onClick = { confirming = true }))
+            persistentListOf(
+                storage,
+                AppBar.OverflowAction(title = cancelLabel, onClick = { pending = DownloadCancellation.all(queue) }),
+            )
         },
     )
-    if (confirming) {
-        DownloadQueueCancelDialog(queue.size, cancelLabel, onDismiss = { confirming = false }, onConfirm = onClear)
-    }
+    DownloadQueueCancelDialog(pending, queue, onDismiss = { pending = null }, onCancel = onCancel)
 }

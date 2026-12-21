@@ -13,6 +13,7 @@ import androidx.compose.material.icons.outlined.PeopleOutline
 import androidx.compose.material.icons.outlined.QueryStats
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Storage
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.VideoSettings
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.Composable
@@ -23,7 +24,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.vectorResource
 import eu.kanade.domain.ui.model.NavStyle
 import eu.kanade.presentation.more.settings.widget.SwitchPreferenceWidget
-import eu.kanade.presentation.more.settings.widget.TextPreferenceWidget
+import eu.kanade.presentation.theme.LocalNyanimeStyle
 import eu.kanade.presentation.util.Tab
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.core.common.Constants
@@ -44,6 +45,7 @@ internal class MoreActions(
     val openDownloads: () -> Unit,
     val openCategories: () -> Unit,
     val openStats: () -> Unit,
+    val openInterests: () -> Unit,
     val openDataAndStorage: () -> Unit,
     val openPlayerSettings: () -> Unit,
     val openSettings: () -> Unit,
@@ -64,143 +66,134 @@ internal fun MoreScreen(
     val uriHandler = LocalUriHandler.current
     val context = LocalContext.current
     val shortcuts = (listOf(BrowseTab) + navStyle.overflowTabs).distinct()
+    val modern = LocalNyanimeStyle.current
 
     Scaffold { contentPadding ->
         ScrollbarLazyColumn(
             modifier = Modifier.padding(contentPadding),
             contentPadding = PaddingValues(bottom = eu.kanade.tachiyomi.ui.home.LocalFloatingNavigationInset.current),
         ) {
-            item {
-                LogoHeader()
+            item(key = "more-header") { MoreHeader(actions.openSettings) }
+            item(key = "ready-app-update") { ReadyAppUpdateSurface(allowDismiss = false) }
+            item(key = "more-shortcuts") {
+                val links = shortcuts.map { tab ->
+                    MoreLink(tab.options.title, navStyle.overflowIcon(tab), { actions.openTab(tab) })
+                }
+                MoreShortcuts(links)
             }
-            item(key = "ready-app-update") {
-                ReadyAppUpdateSurface(allowDismiss = false)
-            }
-            item {
-                TextPreferenceWidget(
-                    title = text(R.string.room_more_title),
-                    subtitle = text(R.string.room_more_hint),
-                    icon = Icons.Outlined.PeopleOutline,
-                    onPreferenceClick = {
-                        context.startActivity(
-                            android.content.Intent(
-                                context,
-                                eu.kanade.tachiyomi.ui.watch.WatchTogetherActivity::class.java,
-                            ),
-                        )
-                    },
+            item(key = "more-personal") {
+                MoreLinks(
+                    listOf(
+                        MoreLink(
+                            androidStringResource(R.string.interests_title),
+                            Icons.Outlined.Tune,
+                            actions.openInterests,
+                            androidStringResource(R.string.interests_subtitle),
+                        ),
+                        MoreLink(
+                            text(R.string.room_more_title),
+                            Icons.Outlined.PeopleOutline,
+                            {
+                                context.startActivity(
+                                    android.content.Intent(
+                                        context,
+                                        eu.kanade.tachiyomi.ui.watch.WatchTogetherActivity::class.java,
+                                    ),
+                                )
+                            },
+                            text(R.string.room_more_hint),
+                        ),
+                    ),
                 )
             }
-
             item(key = "addon-actions") { eu.kanade.tachiyomi.ui.addon.AddonMoreActions() }
-
-            item { HorizontalDivider() }
-
-            item {
-                SwitchPreferenceWidget(
-                    title = stringResource(MR.strings.label_downloaded_only),
-                    subtitle = stringResource(MR.strings.downloaded_only_summary),
-                    icon = Icons.Outlined.CloudOff,
-                    checked = downloadedOnly,
-                    onCheckedChanged = onDownloadedOnlyChange,
-                )
-            }
-            item {
-                SwitchPreferenceWidget(
-                    title = stringResource(MR.strings.pref_incognito_mode),
-                    subtitle = stringResource(AYMR.strings.pref_incognito_mode_summary),
-                    icon = ImageVector.vectorResource(R.drawable.ic_glasses_24dp),
-                    checked = incognitoMode,
-                    onCheckedChanged = onIncognitoModeChange,
-                )
-            }
-
-            shortcuts.forEach { tab ->
-                item(key = "more-tab-${tab.key}") {
-                    TextPreferenceWidget(
-                        title = tab.options.title,
-                        icon = navStyle.overflowIcon(tab),
-                        onPreferenceClick = { actions.openTab(tab) },
+            item(key = "more-modes") {
+                if (!modern) HorizontalDivider()
+                MoreGroup {
+                    SwitchPreferenceWidget(
+                        title = stringResource(MR.strings.label_downloaded_only),
+                        subtitle = stringResource(MR.strings.downloaded_only_summary),
+                        icon = Icons.Outlined.CloudOff,
+                        checked = downloadedOnly,
+                        onCheckedChanged = onDownloadedOnlyChange,
+                    )
+                    SwitchPreferenceWidget(
+                        title = stringResource(MR.strings.pref_incognito_mode),
+                        subtitle = stringResource(AYMR.strings.pref_incognito_mode_summary),
+                        icon = ImageVector.vectorResource(R.drawable.ic_glasses_24dp),
+                        checked = incognitoMode,
+                        onCheckedChanged = onIncognitoModeChange,
                     )
                 }
             }
-
-            item {
-                val downloadQueueState = downloadQueue()
-                val phase = when (downloadQueueState.phase) {
-                    DownloadQueueState.Phase.Idle, DownloadQueueState.Phase.Queued -> null
-                    DownloadQueueState.Phase.Paused -> stringResource(MR.strings.paused)
-                    DownloadQueueState.Phase.Waiting -> androidStringResource(R.string.download_hub_waiting)
-                    DownloadQueueState.Phase.Downloading -> androidStringResource(R.string.download_hub_in_progress)
-                }
-                TextPreferenceWidget(
-                    title = androidStringResource(R.string.download_hub_title),
-                    subtitle = if (downloadQueueState.pending > 0) {
-                        val queued = androidPluralStringResource(
-                            R.plurals.download_hub_count,
-                            downloadQueueState.pending,
-                            downloadQueueState.pending,
-                        )
-                        if (phase == null) queued else androidStringResource(R.string.download_hub_status_count, phase, queued)
-                    } else {
-                        null
-                    },
-                    icon = Icons.Outlined.GetApp,
-                    onPreferenceClick = actions.openDownloads,
+            item(key = "media-settings") {
+                MoreLinks(
+                    title = androidStringResource(R.string.settings_group_collection),
+                    items = listOf(
+                        MoreLink(
+                            androidStringResource(R.string.download_hub_title),
+                            Icons.Outlined.GetApp,
+                            actions.openDownloads,
+                            downloadSubtitle(downloadQueue()),
+                        ),
+                        MoreLink(
+                            stringResource(AYMR.strings.general_categories),
+                            Icons.AutoMirrored.Outlined.Label,
+                            actions.openCategories,
+                        ),
+                        MoreLink(stringResource(MR.strings.label_stats), Icons.Outlined.QueryStats, actions.openStats),
+                        MoreLink(
+                            stringResource(MR.strings.label_data_storage),
+                            Icons.Outlined.Storage,
+                            actions.openDataAndStorage,
+                        ),
+                    ),
                 )
             }
-            item {
-                TextPreferenceWidget(
-                    title = stringResource(AYMR.strings.general_categories),
-                    icon = Icons.AutoMirrored.Outlined.Label,
-                    onPreferenceClick = actions.openCategories,
-                )
-            }
-            item {
-                TextPreferenceWidget(
-                    title = stringResource(MR.strings.label_stats),
-                    icon = Icons.Outlined.QueryStats,
-                    onPreferenceClick = actions.openStats,
-                )
-            }
-            item {
-                TextPreferenceWidget(
-                    title = stringResource(MR.strings.label_data_storage),
-                    icon = Icons.Outlined.Storage,
-                    onPreferenceClick = actions.openDataAndStorage,
-                )
-            }
-
-            item { HorizontalDivider() }
-
-            item {
-                TextPreferenceWidget(
-                    title = stringResource(MR.strings.label_settings),
-                    icon = Icons.Outlined.Settings,
-                    onPreferenceClick = actions.openSettings,
-                )
-            }
-            item {
-                TextPreferenceWidget(
-                    title = stringResource(AYMR.strings.label_player_settings),
-                    icon = Icons.Outlined.VideoSettings,
-                    onPreferenceClick = actions.openPlayerSettings,
-                )
-            }
-            item {
-                TextPreferenceWidget(
-                    title = stringResource(MR.strings.pref_category_about),
-                    icon = Icons.Outlined.Info,
-                    onPreferenceClick = actions.openAbout,
-                )
-            }
-            item {
-                TextPreferenceWidget(
-                    title = stringResource(MR.strings.label_help),
-                    icon = Icons.AutoMirrored.Outlined.HelpOutline,
-                    onPreferenceClick = { uriHandler.openUri(Constants.URL_HELP) },
+            item(key = "system-settings") {
+                MoreLinks(
+                    title = androidStringResource(R.string.settings_group_system),
+                    items = listOfNotNull(
+                        if (!modern) {
+                            MoreLink(
+                                stringResource(MR.strings.label_settings),
+                                Icons.Outlined.Settings,
+                                actions.openSettings,
+                            )
+                        } else {
+                            null
+                        },
+                        MoreLink(
+                            stringResource(AYMR.strings.label_player_settings),
+                            Icons.Outlined.VideoSettings,
+                            actions.openPlayerSettings,
+                        ),
+                        MoreLink(
+                            stringResource(MR.strings.pref_category_about),
+                            Icons.Outlined.Info,
+                            actions.openAbout,
+                        ),
+                        MoreLink(
+                            stringResource(MR.strings.label_help),
+                            Icons.AutoMirrored.Outlined.HelpOutline,
+                            { uriHandler.openUri(Constants.URL_HELP) },
+                        ),
+                    ),
                 )
             }
         }
     }
+}
+
+@Composable
+private fun downloadSubtitle(queue: DownloadQueueState): String? {
+    if (queue.pending <= 0) return null
+    val phase = when (queue.phase) {
+        DownloadQueueState.Phase.Idle, DownloadQueueState.Phase.Queued -> null
+        DownloadQueueState.Phase.Paused -> stringResource(MR.strings.paused)
+        DownloadQueueState.Phase.Waiting -> androidStringResource(R.string.download_hub_waiting)
+        DownloadQueueState.Phase.Downloading -> androidStringResource(R.string.download_hub_in_progress)
+    }
+    val queued = androidPluralStringResource(R.plurals.download_hub_count, queue.pending, queue.pending)
+    return if (phase == null) queued else androidStringResource(R.string.download_hub_status_count, phase, queued)
 }

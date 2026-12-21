@@ -43,15 +43,17 @@ il modello [bring your own content](docs/responsible-use.md).
 
 ## Preparare l'ambiente
 
-Usa Git, **JDK 21**, Android Studio o gli strumenti Android da riga di comando,
-e il wrapper Gradle incluso. Le versioni correnti sono definite in
-[AndroidConfig.kt](buildSrc/src/main/kotlin/mihon/buildlogic/AndroidConfig.kt):
+Usa Git, **JDK 21**, Python 3 e Android Studio o gli strumenti Android da riga
+di comando. Il [wrapper](gradle/wrapper/gradle-wrapper.properties) usa Gradle 9.6.1.
+La tabella segue la configurazione dell'app in
+[AndroidConfig.kt](buildSrc/src/main/kotlin/mihon/buildlogic/AndroidConfig.kt).
 
 | Componente | Configurazione |
 | --- | --- |
 | Android minimo | API 26, Android 8.0 |
-| Compile/target SDK | API 36 |
-| Build Tools | 35.0.1 |
+| SDK di compilazione | API 37 |
+| SDK di destinazione | API 36 |
+| Build Tools | 36.0.0 |
 | NDK dell'app | 27.1.12297006 |
 | Java/Kotlin JVM | 17 |
 
@@ -63,6 +65,9 @@ Il repository include un [mirror vincolato](vendor/README.md) e la manutenzione
 [nativa FFmpeg](tools/native/README.md). La ricompilazione del demuxer ha prerequisiti
 propri, distinti dal normale assemblaggio Android. Prima della build ripristina
 i motori nativi verificati del lettore con `python3 -m scripts.restore_reader_quality_native`.
+Il modulo [core/libarchive](core/libarchive/build.gradle.kts) verifica i sorgenti
+Java e le librerie JNI della versione 1.1.7 per l'uso con la piattaforma 37.0.
+Conserva i byte originali dei file indicati in [.gitattributes](.gitattributes).
 
 ## Compilare
 
@@ -100,13 +105,27 @@ genera una chiave con `keytool` e imposta `NYANIME_SIGNING_STORE_FILE`,
 nei file versionati. Una firma diversa non può aggiornare un APK di produzione.
 Per lo sviluppo usa `assembleDebug`, che non richiede la chiave di produzione.
 
-Il codice usa la [licenza Apache 2.0](LICENSE); conserva copyright e
+Le parti originali di Nyanime usano la [licenza Apache 2.0](LICENSE).
+L'APK combinato è distribuito sotto GPL-3.0-only. Conserva copyright e
 attribuzioni esistenti nelle modifiche. Consulta [licenze e sorgenti](docs/licensing.md)
 prima di aggiornare o aggiungere componenti, soprattutto quelli nativi.
 La [configurazione delle attribuzioni](app/config/README.md) documenta gli
 avvisi offline e gli identificatori delle licenze Maven. Non correggere soltanto
 il JSON generato: la build deve rigenerare testi completi e la verifica deve
 controllare anche quelli effettivamente inclusi negli APK.
+
+Al primo cambio delle dipendenze esegui una build online per popolare la cache
+dei POM. Dopo `:app:assembleDebug` puoi confrontare le attribuzioni con i file
+inclusi negli APK e controllare l'allineamento delle librerie native a 64 bit.
+
+```sh
+python3 -m scripts.verify_license_catalog app/build/generated/aboutLibraries/debug/res/raw/aboutlibraries.json --apk "app/build/outputs/apk/debug/*.apk"
+python3 -m scripts.verify_native_pages "app/build/outputs/apk/debug/*.apk"
+```
+
+Il controllo del formato ELF integra la verifica dei file ZIP con
+`zipalign -c -P 16 4`. La [guida nativa](tools/native/README.md) descrive
+gli ulteriori controlli su sorgenti, patch e ricette di compilazione.
 
 Prima di pubblicare un nuovo APK, incrementa la versione in `release.properties`
 con `python3 scripts/release_version.py --bump fix` (oppure `improvement`/`feature`)

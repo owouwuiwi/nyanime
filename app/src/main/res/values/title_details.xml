@@ -107,4 +107,19 @@
     <string name="detail_filters">Filters</string>
     <string name="detail_go_resume">Back to your place</string>
     <string name="detail_close_search">Close search</string>
+    <string name="detail_open_season">Open season</string>
+    <string name="detail_play">Play</string>
+    <string name="detail_watch_again">Watch again</string>
+    <string name="detail_read_now">Read</string>
+    <string name="detail_read_again">Read again</string>
+    <string name="detail_clear_search">Clear search</string>
+    <string name="detail_resume_point">Up next</string>
+    <string name="detail_current_progress">In progress</string>
+    <string name="detail_progress_seasons">%1$d of %2$d seasons watched</string>
+    <string name="detail_empty_filtered">No results with these filters</string>
+    <string name="detail_retry_catalogue">Refresh list</string>
+    <string name="detail_go_resume_short">Find in list</string>
+    <string name="detail_select_range">Select a range</string>
+    <string name="detail_expand_title">Show full title</string>
+    <string name="detail_collapse_title">Collapse title</string>
 </resources>

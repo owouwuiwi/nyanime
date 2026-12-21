@@ -162,9 +162,7 @@ data object MangaLibraryTab : Tab {
                     },
                     onClickFilter = screenModel::showSettingsDialog,
                     onClickRefresh = {
-                        onClickRefresh(
-                            state.categories[screenModel.activeCategoryIndex],
-                        )
+                        state.categories.getOrNull(screenModel.activeCategoryIndex)?.let(onClickRefresh)
                     },
                     onClickGlobalUpdate = { onClickRefresh(null) },
                     onClickUpdates = { navigator.push(MangaUpdatesScreen) },
@@ -239,6 +237,8 @@ data object MangaLibraryTab : Tab {
                         categories = state.categories,
                         searchQuery = state.searchQuery,
                         selection = state.selection,
+                        quickFilter = state.quickFilter,
+                        onQuickFilter = screenModel::setQuickFilter,
                         contentPadding = contentPadding +
                             PaddingValues(
                                 bottom = eu.kanade.tachiyomi.ui.home.LocalFloatingNavigationInset.current,
@@ -264,6 +264,7 @@ data object MangaLibraryTab : Tab {
                         onShelfChangeCategory = screenModel::openChangeCategoryDialog,
                         onShelfRemove = screenModel::openDeleteMangaDialog,
                         onOpenSearch = { screenModel.search("") },
+                        onClearSearch = { screenModel.search("") },
                         onOpenFilter = screenModel::showSettingsDialog,
                         onOpenUpdates = { navigator.push(MangaUpdatesScreen) },
                         onOpenRandomEntry = {

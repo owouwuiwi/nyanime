@@ -32,7 +32,8 @@ class CachedSourceHomeRepository(
     private data class Entry(val page: SourceHomePage, val at: Long)
     private val entries = LinkedHashMap<Key, Entry>()
     private val cacheLock = Mutex()
-    private val requests = List(16) { Mutex() }
+    private class RequestLock(val mutex: Mutex = Mutex(), var users: Int = 0)
+    private val requests = mutableMapOf<Key, RequestLock>()
 
     override fun observe(access: SourceHomeAccess, request: SourceHomeRequest, refresh: Boolean) = flow {
         val source = access.source
@@ -42,15 +43,19 @@ class CachedSourceHomeRepository(
             return@flow
         }
         val key = Key(source.key, source.revision, request.copy(query = request.query.trim()))
+        // A surprise action consumes the first card it receives, including any stale preview.
+        val cacheable = !access.isPrivate &&
+            request.sectionId != SourceHomeRequest.RANDOM &&
+            request.sectionId != SourceHomeRequest.RANDOM_EPISODE
         val diskKey = SourceHomeCacheKey(source.key, source.id, source.revision, request.cacheSection, request.page)
             .takeIf {
-                !access.isPrivate &&
+                cacheable &&
                     request.query.isBlank() &&
                     request.filters.isEmpty() &&
                     !request.browse &&
                     request.sectionId != SourceHomeRequest.SEARCH
             }
-        var cached = readMemory(key).takeUnless { access.isPrivate }
+        var cached = if (cacheable) readMemory(key) else null
         if (cached == null && diskKey != null) {
             val restored = cacheOperation { persistent?.read(diskKey) }
             if (restored != null && clock.millis() - restored.fetchedAt in 0 until MAX_STALE) {
@@ -68,16 +73,16 @@ class CachedSourceHomeRepository(
         emit(SectionState(savedPresentation, loading = refresh || !fresh, stale = snapshot != null && !fresh))
         if (fresh && !refresh) return@flow
         try {
-            val page = requests[(key.hashCode() and Int.MAX_VALUE) % requests.size].withLock {
+            val page = withRequestLock(key) {
                 check(access == gateway.currentAccess()) { "La fonte è stata disabilitata o aggiornata" }
-                val updated = readMemory(key).takeUnless { access.isPrivate }
+                val updated = if (cacheable) readMemory(key) else null
                 // Concurrent collectors share a refresh completed after their initial cache read.
                 if (updated != null && updated !== snapshot && clock.millis() - updated.at in 0 until TTL) {
                     updated.page
                 } else {
                     gateway.fetch(access, key.request).also { result ->
                         check(access == gateway.currentAccess()) { "La fonte non è più disponibile" }
-                        if (!access.isPrivate) {
+                        if (cacheable) {
                             val at = clock.millis()
                             cacheLock.withLock {
                                 entries.remove(key)
@@ -112,6 +117,21 @@ class CachedSourceHomeRepository(
     companion object {
         const val TTL = 30 * 60_000L
         private const val MAX_STALE = 24 * 60 * 60_000L
+    }
+
+    // Only identical requests should wait on one another. Release cancelled waiters as well
+    // as collectors, so scrolling through arbitrary queries cannot accumulate mutexes.
+    private suspend fun <T> withRequestLock(key: Key, block: suspend () -> T): T {
+        val request = synchronized(requests) {
+            requests.getOrPut(key) { RequestLock() }.also { it.users++ }
+        }
+        return try {
+            request.mutex.withLock { block() }
+        } finally {
+            synchronized(requests) {
+                if (--request.users == 0) requests.remove(key)
+            }
+        }
     }
 
     private suspend fun readMemory(key: Key): Entry? = cacheLock.withLock {

@@ -2,6 +2,7 @@
 <!-- Modified for Nyanime. -->
 <resources>
     <string name="app_name" translatable="false">Nyanime</string>
+    <string name="settings_meaning_title">Settings search</string>
 
     <!-- Generic strings -->
     <string name="on">On</string>

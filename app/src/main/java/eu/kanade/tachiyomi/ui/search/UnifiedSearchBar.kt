@@ -57,6 +57,7 @@ fun UnifiedSearchBar(model: UnifiedSearchScreenModel, compact: Boolean, onClose:
         onClose,
         onBrowse,
         stringResource(R.string.unified_search_hint),
+        takeInitialFocus = model::takeInitialFocus,
     )
 }
 
@@ -70,13 +71,21 @@ fun UnifiedSearchQueryBar(
     onBrowse: () -> Unit,
     hint: String,
     onFocused: () -> Unit = {},
+    takeInitialFocus: () -> Boolean = { true },
 ) {
     val focus = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
-    val fieldStyle = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Medium)
+    val fieldStyle = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium)
     LaunchedEffect(Unit) {
-        if (Injekt.get<SourcePreferences>().unifiedSearchKeyboardOnOpen().get()) focus.requestFocus()
+        if (takeInitialFocus() && Injekt.get<SourcePreferences>().unifiedSearchKeyboardOnOpen().get()) {
+            focus.requestFocus()
+        }
+    }
+    val search = {
+        onSubmit()
+        keyboard?.hide()
+        focusManager.clearFocus()
     }
     Row(
         Modifier.fillMaxWidth().heightIn(min = FloatingNavigationLayout.itemMinHeight(compact)),
@@ -100,10 +109,7 @@ fun UnifiedSearchQueryBar(
             cursorBrush = SolidColor(androidx.compose.material3.LocalContentColor.current),
             singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = {
-                onSubmit()
-                keyboard?.hide()
-            }),
+            keyboardActions = KeyboardActions(onSearch = { search() }),
             decorationBox = { input ->
                 Box(Modifier.heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
                     if (value.isEmpty()) {
@@ -120,7 +126,11 @@ fun UnifiedSearchQueryBar(
             },
         )
         if (value.isNotEmpty()) {
-            IconButton(onClick = { onEdit("") }) {
+            IconButton(onClick = {
+                onEdit("")
+                focus.requestFocus()
+                keyboard?.show()
+            }) {
                 Icon(Icons.Outlined.Close, stringResource(R.string.unified_search_clear))
             }
         }
@@ -133,10 +143,7 @@ fun UnifiedSearchQueryBar(
                     focusManager.clearFocus()
                     onBrowse()
                 },
-                onClick = {
-                    onSubmit()
-                    keyboard?.hide()
-                },
+                onClick = search,
             ),
             contentAlignment = Alignment.Center,
         ) {

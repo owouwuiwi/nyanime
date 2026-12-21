@@ -10,6 +10,7 @@ import androidx.compose.material.icons.outlined.GetApp
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.Sync
@@ -24,6 +25,7 @@ import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.ui.setting.PlayerSettingsScreen
 import it.lorelore.nyanime.settings.SettingsDestination
 import it.lorelore.nyanime.settings.SettingsDirectory
+import it.lorelore.nyanime.settings.meaning.SettingsMeaningSearchScreen
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.i18n.stringResource
@@ -38,18 +40,24 @@ object SettingsMainScreen : Screen() {
     fun Content(twoPane: Boolean) {
         SettingsDirectory(
             title = stringResource(MR.strings.label_settings),
-            items = remember { destinations() },
+            items = remember { destinations },
             twoPane = twoPane,
             search = { SettingsSearchScreen() },
         )
     }
 
-    private fun destinations() = listOfNotNull(
+    internal val destinations = listOfNotNull(
         SettingsDestination(
             group = R.string.settings_group_experience,
             titleRes = MR.strings.pref_category_appearance,
             icon = Icons.Outlined.Palette,
             screen = SettingsAppearanceScreen,
+        ),
+        SettingsDestination(
+            group = R.string.settings_group_experience,
+            titleRes = MR.strings.settings_meaning_title,
+            icon = Icons.Outlined.Search,
+            screen = SettingsMeaningSearchScreen,
         ),
         if (BuildConfig.UPDATER_ENABLED) {
             SettingsDestination(

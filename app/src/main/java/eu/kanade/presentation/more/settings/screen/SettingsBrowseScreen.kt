@@ -4,18 +4,16 @@ package eu.kanade.presentation.more.settings.screen
 import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
 import androidx.fragment.app.FragmentActivity
-import eu.kanade.presentation.navigation.LocalNavigator
-import eu.kanade.presentation.navigation.currentOrThrow
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.presentation.more.settings.Preference
 import eu.kanade.presentation.more.settings.screen.browse.AnimeExtensionStoresScreen
 import eu.kanade.presentation.more.settings.screen.browse.MangaExtensionReposScreen
+import eu.kanade.presentation.navigation.LocalNavigator
+import eu.kanade.presentation.navigation.currentOrThrow
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.search.SmartTitleSearch
 import eu.kanade.tachiyomi.util.system.AuthenticatorUtil.authenticate
@@ -44,11 +42,8 @@ object SettingsBrowseScreen : SearchableSettings {
         val navigator = LocalNavigator.currentOrThrow
 
         val sourcePreferences = remember { Injekt.get<SourcePreferences>() }
-        val getMangaExtensionRepoCount = remember { Injekt.get<GetMangaExtensionRepoCount>() }
-        val getExtensionStoreCountAsFlow = remember { Injekt.get<GetAnimeExtensionStoreCountAsFlow>() }
-
-        val mangaReposCount by getMangaExtensionRepoCount.subscribe().collectAsState(0)
-        val animeReposCount by getExtensionStoreCountAsFlow().collectAsState(0)
+        val mangaReposCount = settingsDisplayValue(0) { Injekt.get<GetMangaExtensionRepoCount>().subscribe() }
+        val animeReposCount = settingsDisplayValue(0L) { Injekt.get<GetAnimeExtensionStoreCountAsFlow>().invoke() }
 
         return listOf(
             Preference.PreferenceGroup(

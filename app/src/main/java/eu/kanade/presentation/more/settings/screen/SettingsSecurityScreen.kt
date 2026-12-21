@@ -7,20 +7,27 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.fragment.app.FragmentActivity
+import eu.kanade.domain.base.BasePreferences
 import eu.kanade.presentation.more.settings.Preference
+import eu.kanade.presentation.navigation.LocalNavigator
+import eu.kanade.presentation.navigation.currentOrThrow
 import eu.kanade.presentation.privacy.privacyDisplayPreferences
+import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.core.security.SecurityPreferences
+import eu.kanade.tachiyomi.ui.history.HistoriesTab
 import eu.kanade.tachiyomi.util.system.AuthenticatorUtil.authenticate
 import eu.kanade.tachiyomi.util.system.AuthenticatorUtil.isAuthenticationSupported
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableMap
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.i18n.pluralStringResource
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.collectAsState
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
+import androidx.compose.ui.res.stringResource as androidStringResource
 
 object SettingsSecurityScreen : SearchableSettings {
 
@@ -31,6 +38,8 @@ object SettingsSecurityScreen : SearchableSettings {
     @Composable
     override fun getPreferences(): List<Preference> {
         val context = LocalContext.current
+        val navigator = LocalNavigator.currentOrThrow
+        val basePreferences = remember { Injekt.get<BasePreferences>() }
         val securityPreferences = remember { Injekt.get<SecurityPreferences>() }
         val authSupported = remember { context.isAuthenticationSupported() }
 
@@ -39,8 +48,21 @@ object SettingsSecurityScreen : SearchableSettings {
 
         return listOf(
             Preference.PreferenceItem.SwitchPreference(
+                preference = basePreferences.incognitoMode(),
+                title = stringResource(MR.strings.pref_incognito_mode),
+                subtitle = stringResource(AYMR.strings.pref_incognito_mode_summary),
+                searchDescription = androidStringResource(R.string.settings_search_incognito_terms),
+            ),
+            Preference.PreferenceItem.TextPreference(
+                title = stringResource(MR.strings.history),
+                searchId = "watch-and-read-history",
+                searchDescription = androidStringResource(R.string.settings_search_viewing_history_terms),
+                onClick = { navigator.push(HistoriesTab) },
+            ),
+            Preference.PreferenceItem.SwitchPreference(
                 preference = useAuthPref,
                 title = stringResource(MR.strings.lock_with_biometrics),
+                searchDescription = androidStringResource(R.string.settings_search_lock_terms),
                 enabled = authSupported,
                 onValueChanged = {
                     (context as FragmentActivity).authenticate(
@@ -74,6 +96,7 @@ object SettingsSecurityScreen : SearchableSettings {
             Preference.PreferenceItem.SwitchPreference(
                 preference = securityPreferences.hideNotificationContent(),
                 title = stringResource(MR.strings.hide_notification_content),
+                searchDescription = androidStringResource(R.string.settings_search_private_notification_terms),
             ),
             Preference.PreferenceItem.ListPreference(
                 preference = securityPreferences.secureScreen(),
@@ -81,6 +104,7 @@ object SettingsSecurityScreen : SearchableSettings {
                     .associateWith { stringResource(it.titleRes) }
                     .toImmutableMap(),
                 title = stringResource(MR.strings.secure_screen),
+                searchDescription = androidStringResource(R.string.settings_search_secure_screen_terms),
             ),
             Preference.PreferenceItem.InfoPreference(stringResource(MR.strings.secure_screen_summary)),
             privacyDisplayPreferences(),

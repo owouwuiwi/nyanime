@@ -9,6 +9,7 @@ import androidx.compose.runtime.remember
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.presentation.more.settings.Preference
 import eu.kanade.presentation.more.settings.screen.SearchableSettings
+import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.ui.player.JUST_PLAYER
 import eu.kanade.tachiyomi.ui.player.MPV_KT
 import eu.kanade.tachiyomi.ui.player.MPV_KT_PREVIEW
@@ -34,6 +35,7 @@ import tachiyomi.presentation.core.util.collectAsState
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.text.NumberFormat
+import androidx.compose.ui.res.stringResource as androidStringResource
 
 object PlayerSettingsPlayerScreen : SearchableSettings {
 
@@ -64,6 +66,7 @@ object PlayerSettingsPlayerScreen : SearchableSettings {
             ),
             Preference.PreferenceItem.SwitchPreference(
                 preference = playerPreferences.preserveWatchingPosition(),
+                searchDescription = androidStringResource(R.string.settings_search_resume_terms),
                 title = stringResource(AYMR.strings.pref_preserve_watching_position),
             ),
             Preference.PreferenceItem.ListPreference(
@@ -85,6 +88,7 @@ object PlayerSettingsPlayerScreen : SearchableSettings {
             ),
             Preference.PreferenceItem.SwitchPreference(
                 preference = playerPreferences.backgroundAudio(),
+                searchDescription = androidStringResource(R.string.settings_search_background_audio_terms),
                 title = androidx.compose.ui.res.stringResource(eu.kanade.tachiyomi.R.string.playback_background_audio),
                 subtitle = androidx.compose.ui.res.stringResource(
                     eu.kanade.tachiyomi.R.string.playback_background_summary,
@@ -176,6 +180,7 @@ object PlayerSettingsPlayerScreen : SearchableSettings {
             preferenceItems = persistentListOf(
                 Preference.PreferenceItem.ListPreference(
                     preference = playerPreferences.startPresentation(),
+                    searchDescription = androidStringResource(R.string.settings_search_player_start_terms),
                     title = androidx.compose.ui.res.stringResource(eu.kanade.tachiyomi.R.string.playback_start_mode),
                     entries = persistentMapOf(
                         eu.kanade.tachiyomi.ui.player.session.PlaybackStartMode.Page to
@@ -245,6 +250,7 @@ object PlayerSettingsPlayerScreen : SearchableSettings {
             preferenceItems = persistentListOf(
                 Preference.PreferenceItem.SwitchPreference(
                     preference = enableSkipIntro,
+                    searchDescription = androidStringResource(R.string.settings_search_intro_terms),
                     title = stringResource(AYMR.strings.pref_enable_intro_skip),
                 ),
                 Preference.PreferenceItem.SwitchPreference(
@@ -302,6 +308,7 @@ object PlayerSettingsPlayerScreen : SearchableSettings {
             preferenceItems = persistentListOf(
                 Preference.PreferenceItem.SwitchPreference(
                     preference = enablePip,
+                    searchDescription = androidStringResource(R.string.settings_search_pip_terms),
                     title = stringResource(AYMR.strings.pref_enable_pip),
                 ),
                 Preference.PreferenceItem.SwitchPreference(
@@ -348,6 +355,7 @@ object PlayerSettingsPlayerScreen : SearchableSettings {
             preferenceItems = persistentListOf(
                 Preference.PreferenceItem.SwitchPreference(
                     preference = alwaysUseExternalPlayer,
+                    searchDescription = androidStringResource(R.string.settings_search_external_player_terms),
                     title = stringResource(AYMR.strings.pref_always_use_external_player),
                 ),
                 Preference.PreferenceItem.ListPreference(

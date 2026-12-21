@@ -66,11 +66,11 @@ object LocaleHelper {
         return locale!!.getDisplayName(locale).replaceFirstChar { it.uppercase(locale) }
     }
 
-    /**
-     * Return the default languages enabled for the sources.
-     */
+    internal val baseSourceLanguages = setOf("all", "en")
+
     fun getDefaultEnabledLanguages(): Set<String> {
-        return setOf("all", "en", Locale.getDefault().language)
+        val language = Locale.getDefault().language
+        return if (language.isBlank()) baseSourceLanguages else baseSourceLanguages + language
     }
 
     /**

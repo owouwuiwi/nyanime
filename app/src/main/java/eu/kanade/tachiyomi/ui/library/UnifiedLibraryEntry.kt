@@ -64,7 +64,7 @@ internal suspend fun prepareAllLibraryEntries(
             }
     }
     if (quickFilter == LibraryQuickFilter.ALL) return entries
-    return entries.filter {
+    val filtered = entries.filter {
         context.ensureActive()
         if (it is UnifiedLibraryEntry.Novel) {
             when (quickFilter) {
@@ -80,6 +80,12 @@ internal suspend fun prepareAllLibraryEntries(
                 it.status.newReleaseCount,
             )
         }
+    }
+    // Continue is a cross-media resume queue. Ties keep the catalogue's stable title order.
+    return if (quickFilter == LibraryQuickFilter.CONTINUE) {
+        filtered.sortedByDescending(UnifiedLibraryEntry::lastAccess)
+    } else {
+        filtered
     }
 }
 
@@ -102,7 +108,7 @@ internal sealed interface UnifiedLibraryEntry {
     val contentLabels: List<String>?
     val cover: tachiyomi.domain.entries.EntryCover
     val canContinue: Boolean
-        get() = unviewedCount > 0
+        get() = unviewedCount > 0 && linkedGroup == null
 
     val progressFraction: Float?
         get() = totalCount.takeIf { it > 0 }?.let { completedCount.toFloat() / it }

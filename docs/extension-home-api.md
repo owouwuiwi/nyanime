@@ -54,17 +54,22 @@ al catalogo che potrebbe essere sostituito.
 
 Ogni sezione può dichiarare `"layout": "featured"` per mostrare un carosello con `background_url`,
 `thumbnail_url`, titolo e descrizione dei normali `SAnime` restituiti dall'estensione. Il valore
-predefinito e gli stili sconosciuti usano le normali copertine. L'ordine delle sezioni e dei titoli
-rimane quello dei produttori; banner e suggerimenti non vengono sostituiti con quelli del catalogo.
-Il clic apre direttamente la serie della fonte. «Continua a guardare» è sempre la prima
-sezione sotto la toolbar, prima della vetrina e delle altre righe dell'estensione.
-Resta visibile anche durante caricamenti/errori remoti, in Solo download e senza
-elementi da riprendere (con un messaggio esplicativo). Il titolo offre l'accesso alla
-cronologia filtrata per tutte le fonti disponibili della Home, con ricerca e azioni
-sui singoli titoli; «Tutta la cronologia» apre la schermata generale. Non si offre
-la cancellazione globale dentro la vista filtrata. I dati sono locali; le estensioni non
-controllano né possono nascondere questa sezione. Gli aggiornamenti della libreria
-seguono i contenuti dell'estensione.
+predefinito e gli stili sconosciuti usano le normali copertine.
+
+Nella Home Cinema la vetrina può dare priorità ai titoli pertinenti per il
+profilo locale. Le classifiche conservano le posizioni dichiarate. Le azioni
+per riprodurre un episodio o riprendere una visione usano l'identità della
+versione selezionata. I dati dell'estensione vengono mostrati anche nella
+vista a schermo intero.
+
+La ripresa e gli aggiornamenti della libreria appartengono all'app. Rimangono
+indipendenti dagli errori delle sezioni remote. Una visione recente interrotta
+può precedere la vetrina. A cronologia vuota, la Home Cinema mostra un accesso
+compatto alla cronologia filtrata. In Solo download la vetrina online e la
+riga dei consigli restano nascoste. La riga **Per te** può usare le schede già
+caricate e non aggiunge richieste al contratto dell'estensione. Le preferenze
+e i punteggi non vengono esposti all'estensione.
+Vedi [Interessi e consigli](interests.md).
 
 Le proprietà sono facoltative e compatibili con le dichiarazioni v1 precedenti. Il selettore in
 toolbar occupa la larghezza del contenuto, fino allo spazio disponibile; scorre solo quando serve.
@@ -149,8 +154,8 @@ L'API pubblica `SAnime.memo` può contenere la chiave facoltativa `aniyomi.home.
 
 `id` distingue una scheda/evento all'interno della serie, senza cambiare `SAnime.url`.
 La stessa serie può comparire per episodi diversi mantenendo un solo ID in libreria.
-Il carosello `featured` mostra anche tutti i badge e dettagli di presentazione, con
-testo a capo e altezza adattabile, oltre a immagine, titolo e sinossi.
+La vista compatta può limitare i badge e i dettagli visibili. Una pressione
+prolungata sulle locandine delle raccolte apre le informazioni estese.
 Badge ed etichette sono testo semplice fornito dall'estensione: l'app non interpreta
 episodi, orari, voti o lingue di un sito. Il titolo dinamico viene usato quando i produttori
 concordano; le righe con varianti mantengono il proprio titolo di gruppo.

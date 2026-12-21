@@ -9,19 +9,19 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import eu.kanade.presentation.navigation.ScreenModel
-import eu.kanade.presentation.navigation.rememberScreenModel
-import eu.kanade.presentation.navigation.screenModelScope
-import eu.kanade.presentation.navigation.LocalNavigator
-import eu.kanade.presentation.navigation.Navigator
-import eu.kanade.presentation.navigation.currentOrThrow
-import eu.kanade.presentation.navigation.LocalTabNavigator
-import eu.kanade.presentation.navigation.TabOptions
 import eu.kanade.core.preference.asState
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.presentation.discovery.LocalHomeContentActive
 import eu.kanade.presentation.more.MoreActions
 import eu.kanade.presentation.more.MoreScreen
+import eu.kanade.presentation.navigation.LocalNavigator
+import eu.kanade.presentation.navigation.LocalTabNavigator
+import eu.kanade.presentation.navigation.Navigator
+import eu.kanade.presentation.navigation.ScreenModel
+import eu.kanade.presentation.navigation.TabOptions
+import eu.kanade.presentation.navigation.currentOrThrow
+import eu.kanade.presentation.navigation.rememberScreenModel
+import eu.kanade.presentation.navigation.screenModelScope
 import eu.kanade.presentation.util.Tab
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadManager
@@ -29,6 +29,7 @@ import eu.kanade.tachiyomi.data.download.manga.MangaDownloadManager
 import eu.kanade.tachiyomi.ui.category.CategoriesTab
 import eu.kanade.tachiyomi.ui.download.DownloadsTab
 import eu.kanade.tachiyomi.ui.home.HomeScreen
+import eu.kanade.tachiyomi.ui.interests.HomeInterestsScreen
 import eu.kanade.tachiyomi.ui.setting.PlayerSettingsScreen
 import eu.kanade.tachiyomi.ui.setting.SettingsScreen
 import eu.kanade.tachiyomi.ui.stats.StatsTab
@@ -74,6 +75,7 @@ data object MoreTab : Tab {
                 openDownloads = { navigator.push(DownloadsTab) },
                 openCategories = { navigator.push(CategoriesTab) },
                 openStats = { navigator.push(StatsTab) },
+                openInterests = { navigator.push(HomeInterestsScreen()) },
                 openDataAndStorage = { navigator.push(SettingsScreen(SettingsScreen.Destination.DataAndStorage)) },
                 openPlayerSettings = { navigator.push(PlayerSettingsScreen(mainSettings = false)) },
                 openSettings = { navigator.push(SettingsScreen()) },
@@ -82,7 +84,8 @@ data object MoreTab : Tab {
         }
         MoreScreen(
             downloadQueue = {
-                if (visible) screenModel.downloadQueueState.collectAsState().value else screenModel.downloadQueueState.value
+                val queue = screenModel.downloadQueueState
+                if (visible) queue.collectAsState().value else queue.value
             },
             downloadedOnly = screenModel.downloadedOnly,
             onDownloadedOnlyChange = { screenModel.downloadedOnly = it },

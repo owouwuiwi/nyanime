@@ -26,6 +26,15 @@ No production key or personal data is required to build your own version.
   MPL/LGPL components), archive libraries, the original player Java API,
   TorrServer and its full Go vendor closure, QuickJS, secp256k1 and Zstandard.
   The 0.82.0.0 archive preserves those trees and their upstream notices.
+- **16 KiB libraries (0.89)** add the libarchive, QuickJS and image decoder changes.
+  The source index in the page-size addendum selects the matching files from both
+  archives. It also brings in the changed archive submodules, build files and notices.
+- **Conscrypt 2.10.0** uses Google's published Android AAR for Android 8 and 9.
+  The Conscrypt supplement includes the Android production sources, the precise
+  BoringSSL revision recorded in the AAR, build metadata and third-party notices.
+  It includes URLs and hashes for the complete upstream archives, with test data
+  omitted from the distributed subset. Both 64-bit libraries pass the static
+  16 KiB ELF and RELRO layout checks.
 - **Camera/inference (0.49):** unmodified CameraX and MediaPipe native Maven bytes,
   original AAR/POMs, published AndroidX sources, CameraX embedded notices and the
   associated complete MediaPipe public release sources. Source-JAR availability
@@ -130,79 +139,71 @@ TorrServer includes `build-all.sh`, Go 1.26.4 build metadata, `go.mod`,
 Use `-mod=vendor` when rebuilding its Android Go libraries. The original Android
 JNI wrapper and upstream build scripts are included.
 
+### Rebuild the TorrServer 64-bit bridge
+
+Use the verified 0.82.0.0 supplemental archive together with
+`Nyanime-Native-0.89.0.0-torrserver-16k.tar.gz`. The latter contains
+`torrserver-16k/README.md`, the build and verification scripts, licenses,
+input identities and the reference hashes. Use its Windows x64 recipe with
+Go 1.26.4, Android NDK r27c and API 26. The original source is unchanged.
+The new build requests 16 KiB alignment for both 64-bit Go shared libraries.
+The Java classes, JNI wrapper and 32-bit libraries retain their upstream bytes.
+
+The resulting AAR is in the [local Maven repository](../../vendor/maven/it/owouwuiwi/native/nyanime-torrserver/0.1.1-16k.1).
+Replace the AAR there when testing a custom build. The matching POM preserves
+the dependency on the Kotlin standard library. The source manifest records the
+official and repackaged hashes. Rebuild the application and compare its packaged
+libraries against your modified build before installing.
+
+## Android libraries for 16 KiB pages
+
+Use the application's source ZIP and the two native materials listed in
+[distribution.json](distribution.json) for libarchive, the image decoder and QuickJS.
+The signed APK uses the original JNI objects. The local
+[libarchive module](../../core/libarchive/README.md) compiles the original 1.1.7
+Java bindings against Android SDK 37.0. It verifies the upstream artifact before
+extracting the native libraries. The supplement and addendum preserve the
+native sources. Both 64-bit variants use 16 KiB ELF alignment.
+
+Place both archives in a working directory on a case-sensitive Linux filesystem.
+Verify their SHA-256 against the manifest and use Python 3.11 or later.
+
+~~~sh
+tar -xzf Nyanime-Native-0.89.0.0-page16-libraries.tar.gz
+python3 native16/restore.py Nyanime-Native-0.82.0.0-supplemental.tar.gz sources
+~~~
+
+Read native16/README.md for the pinned SDK and NDK versions, build commands,
+artifact URLs and verification steps. The restored sources include six libarchive
+dependencies and the nested Mbed TLS framework. QuickJS ships its MIT engine
+with the Apache-2.0 wrapper. The decoder uses the unchanged codec revisions
+listed in [image-decoder.sources.json](image-decoder.sources.json).
+
 ### Rebuild and replace the image decoder
 
-The image decoder links libheif and libde265 statically. The release's native
-manifest identifies the supplemental archive containing the complete decoder
-source, its original Gradle/CMake recipe and the pinned codec trees listed in
-[`image-decoder.sources.json`](image-decoder.sources.json). To rebuild it with
-a modified LGPL codec, use the archive and application source ZIP from the same
-release. The following uses Linux with JDK 17 for the decoder, Android SDK
-Platform 33, NDK `26.2.11394342`, CMake 3.22.1, Git, Patch, Python 3, Meson,
-Ninja and NASM on the host.
+The MPL-2.0 decoder statically links LGPL-3.0-or-later libheif and libde265.
+Use JDK 17 for the wrapper, SDK Platform 37, NDK 28.2.13676358, CMake 3.22.1,
+Meson, Ninja, Git and NASM. Configure a fresh copy before editing any codec.
 
-From the extracted supplemental archive, prepare the two inputs that the
-upstream CMake recipe normally patches during its fetch. Make any desired
-codec changes under `image-decoder/deps/libheif` or `image-decoder/deps/libde265`.
+~~~sh
+unset JITPACK
+python3 native16/prepare_decoder.py sources
+~~~
 
-```sh
-cd image-decoder
-patch -d deps/lcms2 -p0 < decoder/library/src/main/cpp/lcms/lcms2.12.patch
-: > deps/libheif/gdk-pixbuf/CMakeLists.txt
-```
+Make the desired changes to sources/image-decoder/deps/libheif or
+sources/image-decoder/deps/libde265, then build and stage the replacement.
 
-In `decoder/library/build.gradle`, add this inside the existing
-`defaultConfig.externalNativeBuild.cmake` block. It uses the unpacked source
-trees for the native build, including any local codec changes.
+~~~sh
+(cd sources/image-decoder/decoder && sh gradlew :library:assembleRelease)
+APP=/path/to/unpacked/Nyanime
+python3 native16/local_decoder.py sources/image-decoder/decoder/library/build/outputs/aar/library-release.aar "$APP/.local/decoder-repo"
+~~~
 
-```groovy
-def codecs = rootProject.projectDir.toPath().resolve("../deps").normalize()
-arguments "-DFETCHCONTENT_SOURCE_DIR_LCMS2=${codecs.resolve('lcms2')}",
-    "-DFETCHCONTENT_SOURCE_DIR_LIBJPEG-TURBO=${codecs.resolve('libjpeg-turbo')}",
-    "-DFETCHCONTENT_SOURCE_DIR_LIBPNG=${codecs.resolve('libpng')}",
-    "-DFETCHCONTENT_SOURCE_DIR_LIBWEBP=${codecs.resolve('libwebp')}",
-    "-DFETCHCONTENT_SOURCE_DIR_LIBHEIF=${codecs.resolve('libheif')}",
-    "-DFETCHCONTENT_SOURCE_DIR_LIBDE265=${codecs.resolve('libde265')}",
-    "-DFETCHCONTENT_SOURCE_DIR_DAV1D=${codecs.resolve('dav1d')}",
-    "-DFETCHCONTENT_SOURCE_DIR_LIBJXL=${codecs.resolve('libjxl')}"
-```
-
-The archived CMake recipe uses relative build directories. With unpacked
-dependency sources, resolve the directories against each dependency's build
-directory so CMake can find generated headers. Create the dav1d directory
-before Meson runs. From `image-decoder`, run the following.
-
-```sh
-python3 - <<'PYTHON'
-from pathlib import Path
-import re
-
-root = Path("decoder/library/src/main/cpp")
-for recipe in (*root.rglob('CMakeLists.txt'), *root.rglob('*.cmake')):
-    source = recipe.read_bytes()
-    patched = re.sub(rb'^([ \t]*BINARY_DIR[ \t]+)([\w-]+)$',
-                     rb'\1"${CMAKE_CURRENT_BINARY_DIR}/\2"', source, flags=re.M)
-    if source != patched:
-        recipe.write_bytes(patched)
-recipe = root / 'libheif/dav1d.cmake'
-source = recipe.read_bytes()
-anchor = b'FetchContent_MakeAvailable(dav1d)\n'
-if b'file(MAKE_DIRECTORY "${dav1d_BINARY_DIR}")' not in source:
-    assert source.count(anchor) == 1
-    recipe.write_bytes(source.replace(anchor, anchor + b'file(MAKE_DIRECTORY "${dav1d_BINARY_DIR}")\n'))
-PYTHON
-```
-
-Run `sh gradlew :library:assembleRelease` from `decoder`. Copy the resulting
-`library/build/outputs/aar/library-release.aar` to `app/libs/image-decoder-local.aar`
-inside the extracted Nyanime application source. Replace
-`implementation(libs.image.decoder)` in `app/build.gradle.kts` with
-`implementation(files("libs/image-decoder-local.aar"))`. Keep the existing
-`exclude(module = "image-decoder")` on the image-view dependency so it cannot
-reintroduce the prebuilt decoder. Then follow the
-[app build instructions](../../CONTRIBUTING.md#compilare) with JDK 21.
-`./gradlew :app:assembleDebug` builds a separately installable APK under
-`it.owouwuiwi.nyanime.dev` with your local decoder and the development key.
+The local Maven repository instructions in native16/README.md switch both
+the app and core/common to the rebuilt decoder. Keep the existing exclusion
+for the image-view dependency. Then use the [JDK 21 application instructions](../../CONTRIBUTING.md#compilare)
+and run ./gradlew :app:assembleDebug to produce a separately installable APK
+under it.owouwuiwi.nyanime.dev.
 
 ## Publication checks
 
@@ -224,9 +225,42 @@ options, see the [identity transfer guide](../../docs/identity-transfer.md).
 
 ## Private build bootstrap
 
-The first-publication job restores the two new source archives from a private,
-hash-verified mirror before producing the public bundle. The mirror is not the
-recipient's source location: the exact archives are included in the public release
-and linked by public URL in distribution.json. Later builds can reuse those public
-materials. `scripts.restore_release_materials` checks hashes before exposing a
-cached file; failed or partial downloads are not accepted.
+For 0.89.0.0, the build copies four source archives from
+[`vendor/native`](../../vendor/native) into its release cache. They cover
+Conscrypt, LiteRT-LM, the 16 KiB library updates and the TorrServer rebuild.
+The same cache also holds the reader quality sources introduced in 0.55.0.0.
+This lets the build prepare new materials before their public URLs exist.
+
+Only the 0.49.0.0 camera and inference archive currently has a
+`privateMirrorRelease` entry in [`distribution.json`](distribution.json).
+[`restore_release_materials.py`](../../scripts/restore_release_materials.py)
+checks that mirror's SHA-256 before accepting the archive. During packaging,
+[`public_distribution.py`](../../scripts/public_distribution.py) fetches
+missing archives from their public release URLs and verifies every archive
+against the manifest. The release includes the source archives and manifest
+even when the app update is delivered as patches.
+
+## LiteRT-LM for settings search
+
+The runtime comes from the unmodified
+[Google Maven Android AAR](https://dl.google.com/dl/android/maven2/com/google/ai/edge/litertlm/litertlm-android/0.19.1/litertlm-android-0.19.1.aar).
+The source reference is the [v0.19.1 release](https://github.com/google-ai-edge/LiteRT-LM/releases/tag/v0.19.1)
+at `7a03724cece417f1724c923b3d527b4319730841`. The shipped archive contains
+source files, JNI and Kotlin bindings, build definitions and the original
+notices from that AAR. It excludes upstream test weights, documentation media
+and unrelated prebuilt executables. The Maven artifact is identified by its
+exact hash. The archive is a public source reference for that permissive binary
+and does not establish a byte-identical internal Google build.
+
+To reproduce the archive, save the [pinned upstream snapshot](https://codeload.github.com/google-ai-edge/LiteRT-LM/tar.gz/7a03724cece417f1724c923b3d527b4319730841)
+and the Maven AAR locally. From the project root, run the following command
+with Python 3.11 or later. The script checks the hashes of both inputs before
+writing the tarball and offline notices.
+
+```sh
+python3 tools/native/prepare_litert_lm.py upstream.tar.gz litertlm-android-0.19.1.aar
+```
+
+[distribution.json](distribution.json) lists the output SHA-256 and the APK
+inventory for arm64-v8a and x86_64. The optional [settings model](../../docs/licensing.md#ricerca-nelle-impostazioni)
+is downloaded separately by choice.

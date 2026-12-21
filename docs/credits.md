@@ -43,7 +43,7 @@ Lo [storico AniYomi](history/aniyomi-changelog.md) rimane archiviato separatamen
 | CameraX e MediaPipe | Analisi locale facoltativa dell’attenzione; SDK e modello Apache-2.0, avvisi nativi originali, trasformazione locale delle statistiche documentata in [core/attention](../core/attention/README.md). |
 | mpv e integrazione Android | Player interno; bridge Android originario conservato nel rebuild `it.owouwuiwi.native:nyanime-mpv`. [AAR, sorgenti e verifiche](../tools/native/README.md). |
 | FFmpeg / FFmpegKit | Demuxing e media nel rebuild nativo GPL; wrapper Android e licenze originali conservati. [Sorgenti, patch, configurazione e licenze](../tools/native/README.md). |
-| TorrServer | Componente nativo GPL-3.0 e relativo wrapper; sorgenti Go, dipendenze vendor e ricetta nell'archivio supplementare descritto nella stessa guida nativa. |
+| TorrServer | Componente nativo GPL-3.0 e relativo wrapper. I sorgenti Go e le dipendenze sono nel supplemento 0.82.0.0. Per la versione a 64 bit serve anche la [procedura di compilazione e verifica della 0.89.0.0](../tools/native/README.md#rebuild-the-torrserver-64-bit-bridge). |
 | Anime4K | Shader ufficiali inclusi: [descrizione degli asset](../app/src/main/assets/anime4k/README.txt) e [licenza](../app/src/main/assets/anime4k/LICENSE). |
 | Nostr | Protocollo di trasporto delle stanze; [implementazione e riferimenti](watch-together.md). |
 | ACINQ secp256k1-kmp | Firme delle identità effimere delle stanze; riferimenti nella stessa guida. |
@@ -69,11 +69,24 @@ I registri e i testi offline vengono verificati anche negli APK ottimizzati;
 la [guida alle licenze](licensing.md#inventario-e-testi-consultabili-offline)
 descrive copertura e limiti del controllo.
 
+## Scoperta e suggerimenti
+
+Il [sistema di raccomandazione di Flow Android Client](https://github.com/Flow-Tube/Flow/tree/7455ca07c88b5dd568d2dc89f8c6bb49eb818d72/app/src/main/java/io/github/aedev/flow/data/recommendation)
+è stato consultato come riferimento per la varietà delle proposte, la spiegazione
+delle scelte e i controlli manuali. Il [calcolo degli interessi](interests.md)
+di Nyanime è un'implementazione indipendente per video e manga. L'integrazione
+grafica del player mantiene le sue [attribuzioni GPL](player-presentation.md).
+
+La ricerca facoltativa nelle impostazioni usa [LiteRT-LM ed EmbeddingGemma 2](licensing.md#ricerca-nelle-impostazioni)
+di Google. I testi di licenza sono consultabili offline nell'app.
+
 ## Identità visiva e immagini
 
-Il riferimento visivo è
+Tra i riferimenti visivi del progetto c'è
 [flutter_netflix](https://github.com/angjelkom/flutter_netflix), di Jack, con licenza MIT.
-La presentazione Nyanime è implementata in Kotlin e Compose; marchio e icona
+Per la Home Cinema abbiamo consultato la
+[presentazione ufficiale dell'esperienza mobile di Netflix](https://about.netflix.com/en/news/introducing-exciting-new-ways-to-find-and-enjoy-your-next-favorite-on-mobile).
+La presentazione Nyanime è implementata in Kotlin e Compose. Marchio e icona
 sono descritti nella [guida UI](nyanime-ui.md).
 
 Le copertine mostrate durante l'uso provengono dai cataloghi o dalle estensioni.

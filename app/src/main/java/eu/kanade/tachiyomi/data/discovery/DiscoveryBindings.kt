@@ -9,6 +9,9 @@ import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.SingleIn
 import eu.kanade.domain.entries.anime.model.toSAnime
 import eu.kanade.tachiyomi.animesource.model.FetchType
+import eu.kanade.tachiyomi.data.interests.HomeInterests
+import eu.kanade.tachiyomi.data.interests.InterestStore
+import eu.kanade.tachiyomi.data.interests.LocalInterestSignals
 import eu.kanade.tachiyomi.data.library.anime.AnimeRefreshSchedule
 import eu.kanade.tachiyomi.data.track.AnimeMangaContinuity
 import eu.kanade.tachiyomi.data.track.ContinuityIdentityCache
@@ -44,6 +47,12 @@ internal interface DiscoveryBindings {
     @IntoMap
     @ClassKey(tachiyomi.domain.search.TitleSearch::class)
     fun provideTitleSearch(): Any = resolve<eu.kanade.tachiyomi.data.search.SmartTitleSearch>()
+
+    @Provides
+    @SingleIn(AppScope::class)
+    @IntoMap
+    @ClassKey(HomeInterests::class)
+    fun provideHomeInterests(): Any = HomeInterests(InterestStore(app), resolve(), LocalInterestSignals())
 
     @Provides
     @SingleIn(AppScope::class)
@@ -188,7 +197,18 @@ internal interface DiscoveryBindings {
     @IntoMap
     @ClassKey(DiscoverySourceService::class)
     fun provideDiscoverySourceService(): Any =
-        DiscoverySourceService(resolve(), resolve(), resolve(), resolve(), resolve(), resolve(), resolve(), resolve(), resolve(), resolve())
+        DiscoverySourceService(
+            resolve(),
+            resolve(),
+            resolve(),
+            resolve(),
+            resolve(),
+            resolve(),
+            resolve(),
+            resolve(),
+            resolve(),
+            resolve(),
+        )
 
     @Provides
     @SingleIn(AppScope::class)
@@ -245,7 +265,17 @@ internal interface DiscoveryBindings {
     @IntoMap
     @ClassKey(ContinueWatchingRefresher::class)
     fun provideContinueWatchingRefresher(): Any =
-        ContinueWatchingRefresher(resolve(), resolve(), resolve(), resolve(), resolve(), resolve(), resolve(), resolve(), resolve())
+        ContinueWatchingRefresher(
+            resolve(),
+            resolve(),
+            resolve(),
+            resolve(),
+            resolve(),
+            resolve(),
+            resolve(),
+            resolve(),
+            resolve(),
+        )
 
     @Provides
     @SingleIn(AppScope::class)
@@ -254,8 +284,22 @@ internal interface DiscoveryBindings {
     fun provideLocalHomeSections(): Any {
         return LocalHomeSections { resume, sourceId ->
             LocalHomeSectionProvider(
-                resolve(), resolve(), resolve(), resolve(), resolve(), resolve(), resolve(), resolve(), resolve(), resolve(), resolve(), resolve(), resolve(),
-                resume, sourceId, resolve(),
+                resolve(),
+                resolve(),
+                resolve(),
+                resolve(),
+                resolve(),
+                resolve(),
+                resolve(),
+                resolve(),
+                resolve(),
+                resolve(),
+                resolve(),
+                resolve(),
+                resolve(),
+                resume,
+                sourceId,
+                resolve(),
             )
         }
     }

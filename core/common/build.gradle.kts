@@ -34,7 +34,7 @@ dependencies {
     implementation(libs.image.decoder)
 
     implementation(libs.unifile)
-    implementation(libs.libarchive)
+    implementation(projects.core.libarchive)
 
     api(kotlinx.coroutines.core)
     api(kotlinx.serialization.json)

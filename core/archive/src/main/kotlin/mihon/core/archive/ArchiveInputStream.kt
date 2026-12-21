@@ -1,64 +1,50 @@
 // Modified for Nyanime.
 package mihon.core.archive
 
-import me.zhanghai.android.libarchive.Archive
-import me.zhanghai.android.libarchive.ArchiveEntry
-import me.zhanghai.android.libarchive.ArchiveException
+import java.io.IOException
 import java.io.InputStream
 import java.nio.ByteBuffer
-import kotlin.concurrent.Volatile
 
-internal class ArchiveInputStream(buffer: Long, size: Long) : InputStream() {
+internal class ArchiveInputStream(
+    private val cursor: ArchiveCursor,
+    private val onClosed: (ArchiveInputStream) -> Unit = {},
+) : InputStream() {
     private val lock = Any()
+    private var closed = false
+    private val oneByteBuffer by lazy(LazyThreadSafetyMode.NONE) { ByteBuffer.allocateDirect(1) }
 
-    @Volatile
-    private var isClosed = false
-
-    private val archive = Archive.readNew()
-
-    init {
-        try {
-            Archive.setCharset(archive, Charsets.UTF_8.name().toByteArray())
-            Archive.readSupportFilterAll(archive)
-            Archive.readSupportFormatAll(archive)
-            Archive.readOpenMemoryUnsafe(archive, buffer, size)
-        } catch (e: ArchiveException) {
-            close()
-            throw e
-        }
-    }
-
-    private val oneByteBuffer = ByteBuffer.allocateDirect(1)
-
-    override fun read(): Int {
-        read(oneByteBuffer)
-        return if (oneByteBuffer.hasRemaining()) oneByteBuffer.get().toUByte().toInt() else -1
-    }
-
-    override fun read(b: ByteArray, off: Int, len: Int): Int {
-        val buffer = ByteBuffer.wrap(b, off, len)
-        read(buffer)
-        return if (buffer.hasRemaining()) buffer.remaining() else -1
-    }
-
-    private fun read(buffer: ByteBuffer) {
+    override fun read(): Int = whileOpen {
+        val buffer = oneByteBuffer
         buffer.clear()
-        Archive.readData(archive, buffer)
-        buffer.flip()
+        cursor.readData(buffer)
+        if (buffer.position() == 0) -1 else buffer.get(0).toInt() and 0xff
+    }
+
+    override fun read(b: ByteArray, off: Int, len: Int): Int = whileOpen {
+        // JNI honours position and limit and advances position by the number of bytes read.
+        val buffer = ByteBuffer.wrap(b, off, len)
+        if (len == 0) return@whileOpen 0
+        cursor.readData(buffer)
+        val count = buffer.position() - off
+        if (count == 0) -1 else count
+    }
+
+    fun getNextEntry(): ArchiveEntry? = whileOpen { cursor.nextEntry() }
+
+    private inline fun <T> whileOpen(block: () -> T): T = synchronized(lock) {
+        if (closed) throw IOException("Archive stream is closed")
+        block()
     }
 
     override fun close() {
         synchronized(lock) {
-            if (isClosed) return
-            isClosed = true
+            if (closed) return
+            closed = true
+            try {
+                cursor.close()
+            } finally {
+                onClosed(this)
+            }
         }
-
-        Archive.readFree(archive)
-    }
-
-    fun getNextEntry() = Archive.readNextHeader(archive).takeUnless { it == 0L }?.let { entry ->
-        val name = ArchiveEntry.pathnameUtf8(entry) ?: ArchiveEntry.pathname(entry)?.decodeToString() ?: return null
-        val isFile = ArchiveEntry.filetype(entry) == ArchiveEntry.AE_IFREG
-        ArchiveEntry(name, isFile)
     }
 }

@@ -13,14 +13,12 @@ import tachiyomi.data.MemoColumnAdapter
 import tachiyomi.data.handlers.anime.AnimeDatabaseHandler
 import tachiyomi.domain.category.anime.interactor.GetAnimeCategories
 import tachiyomi.domain.entries.anime.model.Anime
-import tachiyomi.domain.history.anime.interactor.GetAnimeHistory
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
 class AnimeBackupCreator(
     private val handler: AnimeDatabaseHandler = Injekt.get(),
     private val getCategories: GetAnimeCategories = Injekt.get(),
-    private val getHistory: GetAnimeHistory = Injekt.get(),
     private val endingCues: EpisodeEndingCueStore = Injekt.get(),
 ) {
 
@@ -70,14 +68,20 @@ class AnimeBackupCreator(
         }
 
         if (options.history) {
-            val historyByAnimeId = getHistory.await(anime.id)
-            if (historyByAnimeId.isNotEmpty()) {
-                val history = historyByAnimeId.map { history ->
-                    val episode = handler.awaitOne { episodesQueries.getEpisodeById(history.episodeId) }
-                    BackupAnimeHistory(episode.url, history.seenAt?.time ?: 0L)
-                }
-                if (history.isNotEmpty()) {
-                    animeObject.history = history
+            val rows = handler.awaitList { animehistoryQueries.getHistoryForBackup(anime.id) }
+            val events = if (options.chapters) rows else rows.filter { (it.last_seen?.time ?: 0L) > 0L }
+            animeObject.history = events.map {
+                BackupAnimeHistory(it.url, it.last_seen?.time ?: 0L)
+            }
+            if (!options.chapters) {
+                // The history format links by URL. Include only enough metadata to recreate that link.
+                animeObject.episodes = events.distinctBy { it.url }.map {
+                    BackupEpisode(
+                        url = it.url,
+                        name = it.name,
+                        episodeNumber = it.episode_number.toFloat(),
+                        sourceOrder = it.source_order,
+                    )
                 }
             }
         }

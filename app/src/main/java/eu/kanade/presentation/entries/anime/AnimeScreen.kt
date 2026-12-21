@@ -58,12 +58,10 @@ import androidx.compose.ui.util.fastAny
 import androidx.compose.ui.util.fastMap
 import aniyomi.domain.anime.SeasonAnime
 import aniyomi.domain.anime.SeasonDisplayMode
-import eu.kanade.presentation.navigation.LocalNavigator
-import eu.kanade.presentation.navigation.currentOrThrow
 import eu.kanade.domain.entries.anime.model.episodesFiltered
 import eu.kanade.domain.entries.anime.model.seasonsFiltered
-import eu.kanade.presentation.components.relativeDateTimeText
 import eu.kanade.presentation.components.AppBar
+import eu.kanade.presentation.components.relativeDateTimeText
 import eu.kanade.presentation.entries.DownloadAction
 import eu.kanade.presentation.entries.EntryScreenItem
 import eu.kanade.presentation.entries.anime.components.AnimeActionRow
@@ -76,12 +74,14 @@ import eu.kanade.presentation.entries.anime.components.AnimetailEpisodeGroups
 import eu.kanade.presentation.entries.anime.components.EpisodeDownloadAction
 import eu.kanade.presentation.entries.anime.components.rememberAnimetailEpisodeGroups
 import eu.kanade.presentation.entries.components.EntryBottomActionMenu
+import eu.kanade.presentation.entries.components.EntryDownloadsSummary
 import eu.kanade.presentation.entries.components.EntryInformationDialog
 import eu.kanade.presentation.entries.components.EntryToolbar
-import eu.kanade.presentation.entries.components.EntryDownloadsSummary
 import eu.kanade.presentation.entries.components.ItemHeader
 import eu.kanade.presentation.entries.components.MissingItemCountListItem
 import eu.kanade.presentation.entries.components.rememberRepeatMenuAction
+import eu.kanade.presentation.navigation.LocalNavigator
+import eu.kanade.presentation.navigation.currentOrThrow
 import eu.kanade.presentation.privacy.contentPrivacyRegion
 import eu.kanade.presentation.privacy.nsfwPrivacy
 import eu.kanade.presentation.share.ContentShareDialog
@@ -238,7 +238,6 @@ fun AnimeScreen(
             onTrackingClicked = onTrackingClicked,
             onFilterButtonClicked = onFilterButtonClicked,
             onRefresh = onRefresh,
-            onContinueWatching = { onContinueWatching(null) },
             onSearch = onSearch,
             onCoverClicked = onCoverClicked,
             onShareClicked = onShareClicked,
@@ -259,7 +258,6 @@ fun AnimeScreen(
             onMultiDeleteClicked = onMultiDeleteClicked,
             onEpisodeSwipe = onEpisodeSwipe,
             onSeasonClicked = onSeasonClicked,
-            onContinueWatchingClicked = onContinueWatchingClicked,
         )
         return
     }
@@ -681,7 +679,11 @@ private fun AnimeScreenSmallImpl(
                                 modifier = Modifier.ignorePadding(offsetGridPaddingPx),
                             )
                             if (!isAnySelected && onDownloadEpisode != null) {
-                                EntryDownloadsSummary(state.downloadCounts, manga = false, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+                                EntryDownloadsSummary(
+                                    state.downloadCounts,
+                                    manga = false,
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                                )
                             }
                             episodeGroups?.let { groups ->
                                 AnimetailEpisodeGroupFilter(
@@ -1017,7 +1019,11 @@ private fun AnimeScreenLargeImpl(
                                         modifier = Modifier.ignorePadding(offsetGridPaddingPx),
                                     )
                                     if (!isAnySelected && onDownloadEpisode != null) {
-                                        EntryDownloadsSummary(state.downloadCounts, manga = false, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+                                        EntryDownloadsSummary(
+                                            state.downloadCounts,
+                                            manga = false,
+                                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                                        )
                                     }
                                     episodeGroups?.let { groups ->
                                         AnimetailEpisodeGroupFilter(

@@ -1,5 +1,8 @@
 -dontobfuscate
 
+# These Android bindings and callbacks are referenced by name from liblitertlm_jni.
+-keep class com.google.ai.edge.litertlm.** { *; }
+
 # Optional presentation setter invoked by source APKs compiled against the stable manga API.
 -keepclassmembers class eu.kanade.tachiyomi.source.model.SMangaImpl {
     public void setHomePresentation(java.lang.String);

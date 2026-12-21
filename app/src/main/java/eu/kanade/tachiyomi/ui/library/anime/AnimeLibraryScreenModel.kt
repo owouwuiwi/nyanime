@@ -1,13 +1,5 @@
 package eu.kanade.tachiyomi.ui.library.anime
 
-import tachiyomi.domain.entries.merge.interactor.ObserveMergedEntry
-import tachiyomi.domain.entries.merge.model.EntryMerge
-import tachiyomi.domain.entries.merge.interactor.MergedEntry
-import tachiyomi.domain.entries.merge.model.MergeEntryRef
-import tachiyomi.domain.entries.merge.model.MergeMedia
-import tachiyomi.domain.entries.merge.repository.EntryMergeRepository
-import tachiyomi.domain.entries.merge.service.observeLibraryLinks
-import tachiyomi.domain.entries.merge.service.projectLinkedLibrary
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -15,8 +7,6 @@ import androidx.compose.ui.util.fastAny
 import androidx.compose.ui.util.fastFilter
 import androidx.compose.ui.util.fastMap
 import androidx.compose.ui.util.fastMapNotNull
-import eu.kanade.presentation.navigation.StateScreenModel
-import eu.kanade.presentation.navigation.screenModelScope
 import eu.kanade.core.preference.PreferenceMutableState
 import eu.kanade.core.preference.asState
 import eu.kanade.core.util.fastFilterNot
@@ -29,6 +19,8 @@ import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.components.SEARCH_DEBOUNCE_MILLIS
 import eu.kanade.presentation.entries.DownloadAction
 import eu.kanade.presentation.library.components.LibraryToolbarTitle
+import eu.kanade.presentation.navigation.StateScreenModel
+import eu.kanade.presentation.navigation.screenModelScope
 import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import eu.kanade.tachiyomi.data.cache.AnimeBackgroundCache
@@ -44,6 +36,7 @@ import eu.kanade.tachiyomi.ui.library.LibraryShelfStatus
 import eu.kanade.tachiyomi.ui.library.animeShelfStatuses
 import eu.kanade.tachiyomi.util.removeBackgrounds
 import eu.kanade.tachiyomi.util.removeCovers
+import it.lorelore.nyanime.presentation.library.LibraryQuickFilter
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.mutate
@@ -75,6 +68,14 @@ import tachiyomi.domain.entries.anime.interactor.GetLibraryAnime
 import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.entries.anime.model.AnimeUpdate
 import tachiyomi.domain.entries.applyFilter
+import tachiyomi.domain.entries.merge.interactor.MergedEntry
+import tachiyomi.domain.entries.merge.interactor.ObserveMergedEntry
+import tachiyomi.domain.entries.merge.model.EntryMerge
+import tachiyomi.domain.entries.merge.model.MergeEntryRef
+import tachiyomi.domain.entries.merge.model.MergeMedia
+import tachiyomi.domain.entries.merge.repository.EntryMergeRepository
+import tachiyomi.domain.entries.merge.service.observeLibraryLinks
+import tachiyomi.domain.entries.merge.service.projectLinkedLibrary
 import tachiyomi.domain.history.anime.interactor.GetNextEpisodes
 import tachiyomi.domain.items.episode.interactor.GetEpisodesByAnimeId
 import tachiyomi.domain.items.episode.model.Episode
@@ -169,7 +170,10 @@ class AnimeLibraryScreenModel(
                     .applySort(tracks, trackingFilter.keys, randomSeed)
             }
             val shelves = sortedLibrary.combine(
-                Injekt.get<EntryMergeRepository>().observeLibraryLinks(MergeMedia.Anime, Injekt.get<ObserveMergedEntry>()::anime),
+                Injekt.get<EntryMergeRepository>().observeLibraryLinks(
+                    MergeMedia.Anime,
+                    Injekt.get<ObserveMergedEntry>()::anime,
+                ),
             ) { library, links -> Triple(library, linkLibrary(library, links), links) }
             combine(
                 state.map { it.searchQuery }.distinctUntilChanged().debounce(SEARCH_DEBOUNCE_MILLIS),
@@ -677,13 +681,13 @@ class AnimeLibraryScreenModel(
     }
 
     suspend fun getRandomAnimelibItemForCurrentCategory(): AnimeLibraryItem? {
-        if (state.value.categories.isEmpty()) return null
+        val current = state.value
+        val page = activeCategoryIndex
+        return withIOContext { current.getAnimelibItemsByPage(page).randomOrNull() }
+    }
 
-        return withIOContext {
-            state.value
-                .getAnimelibItemsByCategoryId(state.value.categories[activeCategoryIndex].id)
-                ?.randomOrNull()
-        }
+    fun setQuickFilter(filter: LibraryQuickFilter) {
+        mutableState.update { it.copy(quickFilter = filter) }
     }
 
     fun showSettingsDialog() {
@@ -764,7 +768,7 @@ class AnimeLibraryScreenModel(
     fun invertSelection(index: Int) {
         mutableState.update { state ->
             val newSelection = state.selection.mutate { list ->
-                val categoryId = state.categories[index].id
+                val categoryId = state.categories.getOrNull(index)?.id ?: return@mutate
                 val items = state.getAnimelibItemsByCategoryId(categoryId)?.fastMap { it.libraryAnime }.orEmpty()
                 val selectedIds = list.fastMap { it.id }
                 val (toRemove, toAdd) = items.fastPartition { it.id in selectedIds }
@@ -863,14 +867,35 @@ class AnimeLibraryScreenModel(
         val showAnimeCount: Boolean = false,
         val showAnimeContinueButton: Boolean = false,
         val dialog: Dialog? = null,
+        val quickFilter: LibraryQuickFilter = LibraryQuickFilter.ALL,
     ) {
         val displayedLibrary get() = if (selectionMode) library else linkedLibrary
+
+        // Commands, counters and the pager must address the same rows. The unfiltered
+        // collection remains available for recovering from an empty quick filter.
+        private val visibleLibrary by lazy {
+            if (quickFilter == LibraryQuickFilter.ALL) {
+                displayedLibrary
+            } else {
+                displayedLibrary.mapValues { (_, rows) ->
+                    rows.filter { row ->
+                        val entry = row.libraryAnime
+                        quickFilter.includes(
+                            entry.unseenCount,
+                            entry.seenCount,
+                            entry.lastSeen,
+                            row.shelfStatus.newReleaseCount,
+                        )
+                    }
+                }
+            }
+        }
 
         fun findLinkedGroup(id: Long): EntryMerge? = displayedLibrary.values.asSequence().flatten()
             .firstOrNull { it.libraryAnime.id == id }?.linkedGroup
 
         private val libraryCount by lazy {
-            displayedLibrary.values.asSequence().flatten().map { it.libraryAnime.id }.toSet().size
+            visibleLibrary.values.asSequence().flatten().map { it.libraryAnime.id }.toSet().size
         }
 
         val isLibraryEmpty by lazy { displayedLibrary.values.all { it.isEmpty() } }
@@ -880,15 +905,15 @@ class AnimeLibraryScreenModel(
         val categories = library.keys.toList()
 
         fun getAnimelibItemsByCategoryId(categoryId: Long): List<AnimeLibraryItem>? {
-            return library.firstNotNullOfOrNull { (k, v) -> v.takeIf { k.id == categoryId } }
+            return visibleLibrary.firstNotNullOfOrNull { (k, v) -> v.takeIf { k.id == categoryId } }
         }
 
         fun getAnimelibItemsByPage(page: Int): List<AnimeLibraryItem> {
-            return categories.getOrNull(page)?.let { displayedLibrary[it] }.orEmpty()
+            return categories.getOrNull(page)?.let { visibleLibrary[it] }.orEmpty()
         }
 
         fun getAnimeCountForCategory(category: Category): Int? {
-            return if (showAnimeCount || !searchQuery.isNullOrEmpty()) displayedLibrary[category]?.size else null
+            return if (showAnimeCount || !searchQuery.isNullOrEmpty()) visibleLibrary[category]?.size else null
         }
 
         fun getToolbarTitle(

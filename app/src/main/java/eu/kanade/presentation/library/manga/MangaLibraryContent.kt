@@ -16,7 +16,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -42,6 +41,8 @@ fun MangaLibraryContent(
     categories: List<Category>,
     searchQuery: String?,
     selection: List<LibraryManga>,
+    quickFilter: LibraryQuickFilter,
+    onQuickFilter: (LibraryQuickFilter) -> Unit,
     contentPadding: PaddingValues,
     currentPage: () -> Int,
     hasActiveFilters: Boolean,
@@ -55,6 +56,7 @@ fun MangaLibraryContent(
     onShelfChangeCategory: (LibraryManga) -> Unit,
     onShelfRemove: (LibraryManga) -> Unit,
     onOpenSearch: () -> Unit,
+    onClearSearch: () -> Unit,
     onOpenFilter: () -> Unit,
     onOpenUpdates: () -> Unit,
     onOpenRandomEntry: () -> Unit,
@@ -67,8 +69,10 @@ fun MangaLibraryContent(
     getColumnsForOrientation: (Boolean) -> PreferenceMutableState<Int>,
     getLibraryForPage: (Int) -> List<MangaLibraryItem>,
 ) {
-    var quickFilter by rememberSaveable { mutableStateOf(LibraryQuickFilter.ALL) }
     val modern = LocalNyanimeStyle.current
+    LaunchedEffect(modern) {
+        if (!modern && quickFilter != LibraryQuickFilter.ALL) onQuickFilter(LibraryQuickFilter.ALL)
+    }
     val colors = MaterialTheme.colorScheme
     Column(
         modifier = Modifier
@@ -86,7 +90,7 @@ fun MangaLibraryContent(
                 },
             ),
     ) {
-        val coercedCurrentPage = remember { currentPage().coerceAtMost(categories.lastIndex) }
+        val coercedCurrentPage = remember { currentPage().coerceIn(0, categories.lastIndex.coerceAtLeast(0)) }
         val pagerState = rememberPagerState(coercedCurrentPage) { categories.size }
 
         val scope = rememberCoroutineScope()
@@ -95,7 +99,7 @@ fun MangaLibraryContent(
         val showModernControls = modern && selection.isEmpty() && searchQuery == null
         if (showModernControls || (!modern && showPageTabs && categories.size > 1)) {
             LaunchedEffect(categories) {
-                if (categories.size <= pagerState.currentPage) {
+                if (categories.isNotEmpty() && categories.size <= pagerState.currentPage) {
                     pagerState.scrollToPage(categories.size - 1)
                 }
             }
@@ -107,15 +111,15 @@ fun MangaLibraryContent(
                 onSearch = onOpenSearch,
                 onFilter = onOpenFilter,
                 onUpdates = onOpenUpdates,
-                onRefreshCategory = { onRefresh(categories[pagerState.currentPage]) },
+                onRefreshCategory = { categories.getOrNull(pagerState.currentPage)?.let(onRefresh) },
                 onRefreshLibrary = { onRefresh(null) },
                 onOpenRandomEntry = onOpenRandomEntry,
             ) { scope.launch { pagerState.animateScrollToPage(it) } }
         }
 
         val showQuickFilters = modern && selection.isEmpty()
-        if (showQuickFilters) LibraryQuickFilters(quickFilter) { quickFilter = it }
-        val filtering = showQuickFilters && quickFilter != LibraryQuickFilter.ALL
+        if (showQuickFilters) LibraryQuickFilters(quickFilter, onQuickFilter)
+        val filtering = quickFilter != LibraryQuickFilter.ALL
 
         val notSelectionMode = selection.isEmpty()
         val onClickManga = { manga: LibraryManga ->
@@ -129,7 +133,8 @@ fun MangaLibraryContent(
         PullRefresh(
             refreshing = isRefreshing,
             onRefresh = {
-                val started = onRefresh(categories[currentPage()])
+                val category = categories.getOrNull(pagerState.currentPage) ?: return@PullRefresh
+                val started = onRefresh(category)
                 if (!started) return@PullRefresh
                 scope.launch {
                     // Fake refresh status but hide it after a second as it's a long running task
@@ -147,31 +152,18 @@ fun MangaLibraryContent(
                 selectedManga = selection,
                 searchQuery = searchQuery,
                 onGlobalSearchClicked = onGlobalSearchClicked,
+                onClearSearch = onClearSearch,
+                onOpenFilter = onOpenFilter,
                 getDisplayMode = getDisplayMode,
                 getColumnsForOrientation = getColumnsForOrientation,
-                getLibraryForPage = { page ->
-                    val rows = getLibraryForPage(page)
-                    if (!filtering) {
-                        rows
-                    } else {
-                        rows.filter { row ->
-                            val entry = row.libraryManga
-                            quickFilter.includes(
-                                entry.unreadCount,
-                                entry.readCount,
-                                entry.lastRead,
-                                row.shelfStatus.newReleaseCount,
-                            )
-                        }
-                    }
-                },
+                getLibraryForPage = getLibraryForPage,
                 onClickManga = onClickManga,
                 onLongClickManga = onToggleRangeSelection,
                 onClickContinueReading = onContinueReadingClicked,
                 onShelfContinueReading = onShelfContinueReading,
                 onShelfDownload = onShelfDownload,
                 onShelfMarkRead = onShelfMarkRead,
-                onShelfUpdate = { onRefresh(categories[pagerState.currentPage]) },
+                onShelfUpdate = { categories.getOrNull(pagerState.currentPage)?.let(onRefresh) },
                 onShelfChangeCategory = onShelfChangeCategory,
                 onShelfSelect = onToggleSelection,
                 onShelfRemove = onShelfRemove,
@@ -180,7 +172,7 @@ fun MangaLibraryContent(
                         LibraryFilterEmpty(
                             quickFilter = quickFilter,
                             recovery = LibraryRecovery.QUICK_FILTER,
-                            onReset = { quickFilter = LibraryQuickFilter.ALL },
+                            onReset = { onQuickFilter(LibraryQuickFilter.ALL) },
                         )
                     }
                 } else {

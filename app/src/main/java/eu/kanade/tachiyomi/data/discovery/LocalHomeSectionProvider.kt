@@ -67,16 +67,21 @@ class LocalHomeSectionProvider(
     override fun observe() = combine(
         if (resume) {
             history.subscribe("").combine(endingCues.observeChanges()) { list, _ ->
-                list.distinctBy { it.animeId }.map {
-                    LocalEntry(it.animeId, it.episodeId, lastWatchedAt = it.seenAt?.time)
-                }
+                list.asSequence()
+                    .filter { sourceIds == null || it.coverData.sourceId in sourceIds }
+                    .distinctBy { it.animeId }
+                    .map { LocalEntry(it.animeId, it.episodeId, lastWatchedAt = it.seenAt?.time) }
+                    .toList()
             }
         } else {
             updates.subscribe(Instant.now().minusSeconds(30 * 86_400))
                 .combine(uiPreferences.dismissedLibraryUpdates().changes()) { list, dismissed ->
-                    list.distinctBy { it.animeId }
+                    list.asSequence()
+                        .filter { sourceIds == null || it.sourceId in sourceIds }
+                        .distinctBy { it.animeId }
                         .filterNot { it.seen || it.inboxKey() in dismissed }
                         .map { LocalEntry(it.animeId, it.episodeId, it.inboxKey()) }
+                        .toList()
                 }
         },
         base.incognitoMode().changes(),
@@ -90,19 +95,20 @@ class LocalHomeSectionProvider(
         combine(sources.sources, visibility.hidden.changes()) { _, _ -> Unit },
     ) { entries, private, _, _, _ ->
         if (private && !resume) return@combine SectionState(data = emptyList(), loading = false)
-        var accepted = 0
-        val items = entries.mapNotNull { (animeId, episodeId, updateKey, lastWatchedAt) ->
-            if (accepted >= 30) return@mapNotNull null
-            if (resume && animeId.toString() in visibility.hidden.get()) return@mapNotNull null
-            val anime = getAnime.await(animeId) ?: return@mapNotNull null
-            if (sourceIds != null && anime.source !in sourceIds) return@mapNotNull null
-            if (anime.source.toString() in preferences.disabledAnimeSources().get()) return@mapNotNull null
+        val items = mutableListOf<LocalHomeItem>()
+        for ((animeId, episodeId, updateKey, lastWatchedAt) in entries) {
+            if (items.size >= 30) break
+            if (resume && animeId.toString() in visibility.hidden.get()) continue
+            val anime = getAnime.await(animeId) ?: continue
+            // Validate again after resolving the live record, in case the title was migrated.
+            if (sourceIds != null && anime.source !in sourceIds) continue
+            if (anime.source.toString() in preferences.disabledAnimeSources().get()) continue
             if (!anime.isLocal() &&
                 sources.get(anime.source)?.let(sourceService::isEnabled) != true
             ) {
-                return@mapNotNull null
+                continue
             }
-            if (incognito.await(anime.source)) return@mapNotNull null
+            if (incognito.await(anime.source)) continue
             val selection = if (resume) {
                 resumeSelector.select(animeId, episodeId) {
                     !base.downloadedOnly().get() || isDownloaded(anime, it)
@@ -114,8 +120,7 @@ class LocalHomeSectionProvider(
                 val episode = it.episode
                 !base.downloadedOnly().get() || isDownloaded(anime, episode)
             }?.let {
-                accepted++
-                LocalHomeItem(
+                items += LocalHomeItem(
                     anime,
                     it.episode,
                     updateKey,
@@ -125,7 +130,7 @@ class LocalHomeSectionProvider(
                 )
             }
         }
-        SectionState(data = items, loading = false)
+        SectionState<List<LocalHomeItem>>(data = items, loading = false)
     }.catch { emit(SectionState(loading = false, error = "Impossibile caricare la libreria")) }.flowOn(Dispatchers.IO)
 
     private fun isDownloaded(anime: Anime, episode: Episode) = downloads.isEpisodeDownloaded(

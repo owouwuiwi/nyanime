@@ -17,25 +17,34 @@ internal class SettingsSearchIndex<T>(
     entries: List<T>,
     title: (T) -> String,
     details: (T) -> String,
+    rowId: (T) -> String?,
 ) {
-    private class Entry<T>(val item: T, val title: String, val details: String)
+    constructor(entries: List<T>, title: (T) -> String, details: (T) -> String) :
+        this(entries, title, details, { null })
 
-    private val rows = entries.map { Entry(it, normalizeSearch(title(it)), normalizeSearch(details(it))) }
+    private class Entry<T>(val item: T, val title: String, val details: String, val rowId: String?)
+
+    private val rows = entries.map {
+        Entry(it, normalizeSearch(title(it)), normalizeSearch(details(it)), rowId(it))
+    }
 
     fun search(query: String): List<T> {
         val needle = normalizeSearch(query)
         if (needle.isEmpty()) return emptyList()
-        val terms = needle.split(' ').distinct()
+        val terms = needle.split(' ').toSet()
+        val targets = settingsIntentTargets(terms)
         val exact = mutableListOf<T>()
         val titles = mutableListOf<T>()
+        val actions = mutableListOf<Entry<T>>()
         val related = mutableListOf<T>()
         for (row in rows) {
             when {
                 row.title == needle -> exact.add(row.item)
                 terms.all { it in row.title } -> titles.add(row.item)
+                row.rowId != null && row.rowId in targets -> actions.add(row)
                 terms.all { it in row.title || it in row.details } -> related.add(row.item)
             }
         }
-        return exact + titles + related
+        return exact + titles + actions.sortedBy { targets.indexOf(it.rowId.orEmpty()) }.map { it.item } + related
     }
 }

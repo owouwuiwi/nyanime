@@ -1,9 +1,12 @@
 // Modified for Nyanime.
 package tachiyomi.data.entries.manga
 
+import app.cash.sqldelight.async.coroutines.awaitAsOne
+import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import kotlinx.coroutines.flow.Flow
 import logcat.LogPriority
 import tachiyomi.core.common.util.system.logcat
+import tachiyomi.data.Database
 import tachiyomi.data.handlers.manga.MangaDatabaseHandler
 import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.domain.entries.manga.model.MangaUpdate
@@ -24,24 +27,24 @@ class MangaRepositoryImpl(
         return handler.subscribeToOne { mangasQueries.getMangaById(id, MangaMapper::mapManga) }
     }
 
+    private fun Database.bySourceUrl(url: String, sourceId: Long) =
+        mangasQueries.getMangaByUrlAndSource(url, sourceId, MangaMapper::mapManga)
+
     override suspend fun getMangaByUrlAndSourceId(url: String, sourceId: Long): Manga? {
-        return handler.awaitOneOrNull {
-            mangasQueries.getMangaByUrlAndSource(
-                url,
-                sourceId,
-                MangaMapper::mapManga,
-            )
+        return handler.awaitOneOrNull { bySourceUrl(url, sourceId) }
+    }
+
+    override suspend fun getOrInsertManga(manga: Manga): Manga {
+        getMangaByUrlAndSourceId(manga.url, manga.source)?.let { return it }
+        // Keep cache hits read-only. Another feed may have inserted the work before this write.
+        return handler.await(inTransaction = true) {
+            bySourceUrl(manga.url, manga.source).awaitAsOneOrNull()
+                ?: manga.copy(id = insertRow(manga))
         }
     }
 
     override fun getMangaByUrlAndSourceIdAsFlow(url: String, sourceId: Long): Flow<Manga?> {
-        return handler.subscribeToOneOrNull {
-            mangasQueries.getMangaByUrlAndSource(
-                url,
-                sourceId,
-                MangaMapper::mapManga,
-            )
-        }
+        return handler.subscribeToOneOrNull { bySourceUrl(url, sourceId) }
     }
 
     override suspend fun getMangaFavorites(): List<Manga> {
@@ -97,31 +100,33 @@ class MangaRepositoryImpl(
     }
 
     override suspend fun insertManga(manga: Manga): Long? {
-        return handler.awaitOneOrNullExecutable(inTransaction = true) {
-            mangasQueries.insert(
-                source = manga.source,
-                url = manga.url,
-                artist = manga.artist,
-                author = manga.author,
-                description = manga.description,
-                genre = manga.genre,
-                title = manga.title,
-                status = manga.status,
-                thumbnailUrl = manga.thumbnailUrl,
-                favorite = manga.favorite,
-                lastUpdate = manga.lastUpdate,
-                nextUpdate = manga.nextUpdate,
-                calculateInterval = manga.fetchInterval.toLong(),
-                initialized = manga.initialized,
-                viewerFlags = manga.viewerFlags,
-                chapterFlags = manga.chapterFlags,
-                coverLastModified = manga.coverLastModified,
-                dateAdded = manga.dateAdded,
-                updateStrategy = manga.updateStrategy,
-                version = manga.version,
-            )
-            mangasQueries.selectLastInsertedRowId()
-        }
+        return handler.await(inTransaction = true) { insertRow(manga) }
+    }
+
+    private suspend fun Database.insertRow(manga: Manga): Long {
+        mangasQueries.insert(
+            source = manga.source,
+            url = manga.url,
+            artist = manga.artist,
+            author = manga.author,
+            description = manga.description,
+            genre = manga.genre,
+            title = manga.title,
+            status = manga.status,
+            thumbnailUrl = manga.thumbnailUrl,
+            favorite = manga.favorite,
+            lastUpdate = manga.lastUpdate,
+            nextUpdate = manga.nextUpdate,
+            calculateInterval = manga.fetchInterval.toLong(),
+            initialized = manga.initialized,
+            viewerFlags = manga.viewerFlags,
+            chapterFlags = manga.chapterFlags,
+            coverLastModified = manga.coverLastModified,
+            dateAdded = manga.dateAdded,
+            updateStrategy = manga.updateStrategy,
+            version = manga.version,
+        )
+        return mangasQueries.selectLastInsertedRowId().awaitAsOne()
     }
 
     override suspend fun updateManga(update: MangaUpdate): Boolean {

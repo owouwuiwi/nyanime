@@ -78,11 +78,26 @@ SELECT *
 FROM animes
 WHERE _id = :id;
 
--- TODO: this should ideally never really have more than 1 result
+-- Historical duplicates may own different progress. Only inspect parts when the key is ambiguous.
 getAnimeByUrlAndSource:
 SELECT *
 FROM animes
 WHERE url = :url AND source = :source
+ORDER BY favorite DESC,
+    CASE WHEN EXISTS (
+        SELECT 1 FROM animes other
+        WHERE other.url = animes.url AND other.source = animes.source AND other._id != animes._id
+    ) THEN COALESCE((
+        SELECT MAX(CASE
+            WHEN H.last_seen > 0 THEN H.last_seen
+            WHEN P.seen = 1 OR P.last_second_seen > 0 THEN MAX(1, P.last_modified_at * 1000)
+            ELSE 0
+        END)
+        FROM episodes P
+        LEFT JOIN animehistory H ON H.episode_id = P._id
+        WHERE P.anime_id = animes._id
+    ), 0) ELSE 0 END DESC,
+    _id ASC
 LIMIT 1;
 
 getFavorites:

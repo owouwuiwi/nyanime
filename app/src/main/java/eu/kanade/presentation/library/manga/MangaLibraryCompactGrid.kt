@@ -47,6 +47,7 @@ internal fun MangaLibraryCompactGrid(
                 contentLabels = manga.genre,
                 isSelected = selection.fastAny { it.id == libraryItem.libraryManga.id },
                 title = manga.title.takeIf { showTitle },
+                coverOnlyTitle = manga.title,
                 coverData = MangaCover(
                     mangaId = manga.id,
                     sourceId = manga.source,

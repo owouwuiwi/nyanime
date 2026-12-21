@@ -9,10 +9,8 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
-import android.os.Build
 import android.os.Bundle
 import android.view.KeyEvent
-import android.view.View
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.ActivityResult
@@ -25,16 +23,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.luminance
-import androidx.core.animation.doOnEnd
 import androidx.core.net.toUri
-import androidx.core.splashscreen.SplashScreen
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.util.Consumer
-import androidx.interpolator.view.animation.FastOutSlowInInterpolator
-import androidx.interpolator.view.animation.LinearOutSlowInInterpolator
 import androidx.lifecycle.lifecycleScope
 import eu.kanade.domain.source.anime.interactor.GetAnimeIncognitoState
 import eu.kanade.domain.source.manga.interactor.GetMangaIncognitoState
+import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.navigation.Navigator
 import eu.kanade.presentation.privacy.baseActivity
@@ -52,7 +47,6 @@ import eu.kanade.tachiyomi.ui.player.ExternalIntents
 import eu.kanade.tachiyomi.ui.player.PlayerActivity
 import eu.kanade.tachiyomi.ui.player.session.PlaybackHost
 import eu.kanade.tachiyomi.ui.player.settings.PlayerPreferences
-import eu.kanade.tachiyomi.util.system.dpToPx
 import eu.kanade.tachiyomi.util.system.isNavigationBarNeedsScrim
 import eu.kanade.tachiyomi.util.system.toast
 import eu.kanade.tachiyomi.util.view.setComposeContent
@@ -95,7 +89,6 @@ class MainActivity : BaseActivity() {
     private val getMangaIncognitoState: GetMangaIncognitoState by injectLazy()
 
     private var showIntro by mutableStateOf(false)
-    private var splashRemoved by mutableStateOf(false)
 
     private var navigator: Navigator? = null
     private var launchIntentHandled = false
@@ -135,10 +128,12 @@ class MainActivity : BaseActivity() {
             savedInstanceState?.getParcelable<Intent>("nyanime_pending_launch_intent")?.let(::setIntent)
         }
 
-        // Prevent splash screen showing up on configuration changes
-        val splashScreen = if (isLaunch) installSplashScreen() else null
+        // The platform owns removal on first draw. Transferring its splash to an exit listener
+        // can strand a SplashScreenView over the new activity if configuration changes at startup.
+        if (isLaunch) installSplashScreen()
 
         super.onCreate(savedInstanceState)
+        Injekt.get<SourcePreferences>().onAppLanguageChanged(resources.configuration.locales[0]?.language)
 
         // Migration also runs on a clean install. Completing the welcome must not turn
         // that first launch into an update notice, including after restoring a backup.
@@ -174,7 +169,7 @@ class MainActivity : BaseActivity() {
             LaunchedEffect(Unit) {
                 migrationResult = Migrator.awaitAndRelease()
             }
-            StartupIntroHost(showIntro, splashRemoved, onFinished = { showIntro = false }) {
+            StartupIntroHost(showIntro, onFinished = { showIntro = false }) {
                 val didMigration = migrationResult
                 if (didMigration == null) {
                     LoadingScreen()
@@ -203,18 +198,6 @@ class MainActivity : BaseActivity() {
                         MainStartupNotices(this, lifecycleScope, wasConfigured, didMigration)
                     }
                 }
-            }
-        }
-
-        splashScreen?.let { splash ->
-            if (showIntro) {
-                // The curtain covers loading. Start its clock after the system icon is gone.
-                splash.setOnExitAnimationListener { provider ->
-                    provider.remove()
-                    splashRemoved = true
-                }
-            } else {
-                setSplashScreenExitAnimation(splash)
             }
         }
 
@@ -333,50 +316,6 @@ class MainActivity : BaseActivity() {
         )
     }
 
-    /**
-     * Sets custom splash screen exit animation on devices prior to Android 12.
-     *
-     * When custom animation is used, status and navigation bar color will be set to transparent and will be restored
-     * after the animation is finished.
-     */
-    @Suppress("Deprecation")
-    private fun setSplashScreenExitAnimation(splashScreen: SplashScreen?) {
-        val root = findViewById<View>(android.R.id.content)
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S && splashScreen != null) {
-            window.statusBarColor = Color.TRANSPARENT
-            window.navigationBarColor = Color.TRANSPARENT
-
-            splashScreen.setOnExitAnimationListener { splashProvider ->
-                // For some reason the SplashScreen applies (incorrect) Y translation to the iconView
-                splashProvider.iconView.translationY = 0F
-
-                val activityAnim = ValueAnimator.ofFloat(1F, 0F).apply {
-                    interpolator = LinearOutSlowInInterpolator()
-                    duration = SPLASH_EXIT_ANIM_DURATION
-                    addUpdateListener { va ->
-                        val value = va.animatedValue as Float
-                        root.translationY = value * 16.dpToPx
-                    }
-                }
-
-                val splashAnim = ValueAnimator.ofFloat(1F, 0F).apply {
-                    interpolator = FastOutSlowInInterpolator()
-                    duration = SPLASH_EXIT_ANIM_DURATION
-                    addUpdateListener { va ->
-                        val value = va.animatedValue as Float
-                        splashProvider.view.alpha = value
-                    }
-                    doOnEnd {
-                        splashProvider.remove()
-                    }
-                }
-
-                activityAnim.start()
-                splashAnim.start()
-            }
-        }
-    }
-
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putInt(NavigationRestorePolicy.KEY, NavigationRestorePolicy.SCHEMA)
         outState.putBoolean("nyanime_launch_intent_handled", launchIntentHandled)
@@ -447,6 +386,3 @@ class MainActivity : BaseActivity() {
         }
     }
 }
-
-// Splash screen
-private const val SPLASH_EXIT_ANIM_DURATION = 400L // ms

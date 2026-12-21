@@ -16,6 +16,7 @@ internal data class DetailPart(
     val summary: String? = null,
     val group: tachiyomi.domain.items.episode.model.EpisodeGroup? = null,
     val sequence: Double? = null,
+    val started: Boolean = progress > 0f,
 )
 
 internal enum class DetailFilter { CONTINUE, NEW, INDEX, OFFLINE, BOOKMARKS }
@@ -72,6 +73,14 @@ internal object DetailParts {
     /** Only explicitly visible IDs are added; changing a page never selects invisible items. */
     fun selectVisible(selected: Set<Long>, visible: List<DetailPart>): Set<Long> =
         selected + visible.map { it.id }
+
+    /** "All" spans index pages, but must never reach beyond the current filter or search. */
+    fun selectionCandidates(
+        parts: List<DetailPart>,
+        visible: List<DetailPart>,
+        filter: DetailFilter,
+        query: String,
+    ): List<DetailPart> = if (filter == DetailFilter.INDEX && query.isBlank()) parts else visible
 
     fun range(parts: List<DetailPart>, anchor: Long?, end: Long): Set<Long> {
         val first = parts.indexOfFirst { it.id == anchor }

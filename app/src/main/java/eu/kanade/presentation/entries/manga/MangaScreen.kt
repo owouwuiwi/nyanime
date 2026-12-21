@@ -54,16 +54,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastAll
 import androidx.compose.ui.util.fastAny
 import androidx.compose.ui.util.fastMap
-import eu.kanade.presentation.navigation.LocalNavigator
-import eu.kanade.presentation.navigation.currentOrThrow
-import eu.kanade.presentation.components.relativeDateTimeText
 import eu.kanade.presentation.components.AppBar
+import eu.kanade.presentation.components.relativeDateTimeText
 import eu.kanade.presentation.entries.DownloadAction
 import eu.kanade.presentation.entries.EntryScreenItem
 import eu.kanade.presentation.entries.components.EntryBottomActionMenu
+import eu.kanade.presentation.entries.components.EntryDownloadsSummary
 import eu.kanade.presentation.entries.components.EntryInformationDialog
 import eu.kanade.presentation.entries.components.EntryToolbar
-import eu.kanade.presentation.entries.components.EntryDownloadsSummary
 import eu.kanade.presentation.entries.components.ItemHeader
 import eu.kanade.presentation.entries.components.MissingItemCountListItem
 import eu.kanade.presentation.entries.components.rememberRepeatMenuAction
@@ -71,6 +69,8 @@ import eu.kanade.presentation.entries.manga.components.ChapterDownloadAction
 import eu.kanade.presentation.entries.manga.components.MangaActionRow
 import eu.kanade.presentation.entries.manga.components.MangaChapterListItem
 import eu.kanade.presentation.entries.manga.components.MangaInfoBox
+import eu.kanade.presentation.navigation.LocalNavigator
+import eu.kanade.presentation.navigation.currentOrThrow
 import eu.kanade.presentation.privacy.contentPrivacyRegion
 import eu.kanade.presentation.privacy.nsfwPrivacy
 import eu.kanade.presentation.share.ContentShareDialog
@@ -89,8 +89,8 @@ import eu.kanade.tachiyomi.ui.privacy.PrivacyArea
 import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.domain.items.chapter.model.Chapter
-import tachiyomi.domain.items.chapter.service.missingChaptersCount
 import tachiyomi.domain.items.chapter.service.getChapterSort
+import tachiyomi.domain.items.chapter.service.missingChaptersCount
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.source.manga.model.StubMangaSource
 import tachiyomi.i18n.MR
@@ -205,7 +205,6 @@ fun MangaScreen(
             onFilterButtonClicked = onFilterButtonClicked,
             chapterGroupControl = chapterGroupControl,
             onRefresh = onRefresh,
-            onContinueReading = onContinueReading,
             onSearch = onSearch,
             onCoverClicked = onCoverClicked,
             onShareClicked = onShareClicked,
@@ -516,7 +515,12 @@ private fun MangaScreenSmallImpl(
                         contentType = EntryScreenItem.ITEM_HEADER,
                     ) {
                         MangaChapterHeader(
-                            chapters, state, isAnySelected, onFilterClicked, onRefresh, chapterGroupControl,
+                            chapters,
+                            state,
+                            isAnySelected,
+                            onFilterClicked,
+                            onRefresh,
+                            chapterGroupControl,
                             downloadsAvailable = onDownloadChapter != null,
                         )
                     }
@@ -740,7 +744,12 @@ private fun MangaScreenLargeImpl(
                                 contentType = EntryScreenItem.ITEM_HEADER,
                             ) {
                                 MangaChapterHeader(
-                                    chapters, state, isAnySelected, onFilterButtonClicked, onRefresh, chapterGroupControl,
+                                    chapters,
+                                    state,
+                                    isAnySelected,
+                                    onFilterButtonClicked,
+                                    onRefresh,
+                                    chapterGroupControl,
                                     downloadsAvailable = onDownloadChapter != null,
                                 )
                             }
@@ -823,7 +832,11 @@ private fun MangaChapterHeader(
             isManga = true,
         )
         if (!hasSelection && downloadsAvailable) {
-            EntryDownloadsSummary(state.downloadCounts, manga = true, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+            EntryDownloadsSummary(
+                state.downloadCounts,
+                manga = true,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            )
         }
         chapterGroupControl?.let { control ->
             Box(Modifier.padding(horizontal = 16.dp)) { control() }

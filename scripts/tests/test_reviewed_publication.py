@@ -6,6 +6,7 @@ import json
 import tempfile
 import unittest
 import zipfile
+from contextlib import chdir
 from pathlib import Path
 from unittest.mock import patch
 from scripts.release_notes import release_notes
@@ -203,12 +204,15 @@ class ReviewedPublicationTest(unittest.TestCase):
             else:
                 asset = next(item for item in assets if item['name'] == name)
                 asset['uploader']['login'] = 'github-actions[bot]'
-        with tempfile.TemporaryDirectory() as temporary, \
+        with tempfile.TemporaryDirectory() as temporary, chdir(temporary), \
                 patch.dict(publisher.os.environ, {'GITHUB_TOKEN': 'fixture-token', 'RUNNER_TEMP': temporary}), \
                 patch.object(publisher, 'reviewed_release_inputs', return_value=(metadata, expected, {})), \
                 patch.object(publisher, 'request', side_effect=api), \
                 patch.object(publisher, 'validate_bundle', side_effect=ValueError('Invalid native inventory') if validation_error else None) as validate, \
                 patch.object(publisher.subprocess, 'run', side_effect=upload) as uploads:
+            # Emulate the public checkout that supplies the current installer's version code.
+            Path('releases').mkdir()
+            Path('releases/1.2.3.3.json').write_text(json.dumps({'versionCode': metadata['versionCode'] - 1}))
             if bad_bytes or validation_error:
                 with self.assertRaises(ValueError):
                     publisher.reviewed_release({'version': '1.2.3.4', 'phase': phase})

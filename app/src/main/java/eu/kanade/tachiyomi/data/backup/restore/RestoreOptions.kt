@@ -2,6 +2,7 @@
 package eu.kanade.tachiyomi.data.backup.restore
 
 import dev.icerock.moko.resources.StringResource
+import eu.kanade.tachiyomi.data.backup.models.Backup
 import kotlinx.collections.immutable.persistentListOf
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
@@ -33,6 +34,14 @@ data class RestoreOptions(
         customButtons ||
         sourceSettings ||
         extensions
+
+    /** Categories for both media are restored together and report one completed step. */
+    internal fun workUnits(backup: Backup): Int {
+        var units = listOf(categories, appSettings, sourceSettings, customButtons, extensions).count { it }
+        if (libraryEntries) units += backup.backupAnime.size + backup.backupManga.size
+        if (extensionStores) units += backup.backupAnimeExtensionStores.size + backup.backupMangaExtensionRepo.size
+        return units
+    }
 
     companion object {
         val options = persistentListOf(

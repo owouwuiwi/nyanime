@@ -3,6 +3,12 @@ package eu.kanade.domain.source.service
 
 import eu.kanade.domain.source.interactor.SetMigrateSorting
 import eu.kanade.tachiyomi.util.system.LocaleHelper
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.stateIn
 import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.PreferenceStore
 import tachiyomi.core.common.preference.getEnum
@@ -40,20 +46,30 @@ class SourcePreferences(
         LibraryDisplayMode.Serializer::deserialize,
     )
 
-    fun enabledLanguages() = preferenceStore.getStringSet(
-        "source_languages",
-        LocaleHelper.getDefaultEnabledLanguages(),
-    )
+    private val sourceLanguages by lazy {
+        SourceLanguagePreference(
+            preferenceStore.getStringSet("source_languages", LocaleHelper.getDefaultEnabledLanguages()),
+            preferenceStore.getStringSet(
+                Preference.appStateKey("source_language_defaults"),
+                LocaleHelper.baseSourceLanguages,
+            ),
+        )
+    }
+
+    fun enabledLanguages(): Preference<Set<String>> = sourceLanguages
+
+    internal fun onAppLanguageChanged(language: String?) {
+        if (!language.isNullOrBlank()) sourceLanguages.include(setOf(language))
+    }
 
     /** Seed regional defaults only while the user is still using the default language selection. */
     internal fun seedSourceSublanguages(
         available: Sequence<String>,
         deviceLanguage: String = Locale.getDefault().language,
     ) {
-        val preference = enabledLanguages()
-        if (preference.isSet()) return
+        if (deviceLanguage.isBlank() || sourceLanguages.isSet()) return
         val regional = available.filter { it != deviceLanguage && it.startsWith(deviceLanguage) }.toSet()
-        if (regional.isNotEmpty()) preference.set(preference.defaultValue() + regional)
+        if (regional.isNotEmpty()) sourceLanguages.include(regional)
     }
 
     fun showNsfwSource() = preferenceStore.getBoolean("show_nsfw_source", true)
@@ -87,8 +103,8 @@ class SourcePreferences(
     fun disabledAnimeSources() = preferenceStore.getStringSet("hidden_anime_catalogues", emptySet())
     fun disabledMangaSources() = preferenceStore.getStringSet("hidden_catalogues", emptySet())
 
-    fun incognitoAnimeExtensions() = preferenceStore.getStringSet("incognito_anime_extensions", emptySet())
-    fun incognitoMangaExtensions() = preferenceStore.getStringSet("incognito_manga_extensions", emptySet())
+    fun incognitoAnimeExtensions() = preferenceStore.getStringSet(INCOGNITO_ANIME_EXTENSIONS, emptySet())
+    fun incognitoMangaExtensions() = preferenceStore.getStringSet(INCOGNITO_MANGA_EXTENSIONS, emptySet())
 
     fun pinnedAnimeSources() = preferenceStore.getStringSet("pinned_anime_catalogues", emptySet())
     fun pinnedMangaSources() = preferenceStore.getStringSet("pinned_catalogues", emptySet())
@@ -153,4 +169,38 @@ class SourcePreferences(
         RESMUSH_IT,
     }
     // SY <--
+
+    companion object {
+        internal const val INCOGNITO_ANIME_EXTENSIONS = "incognito_anime_extensions"
+        internal const val INCOGNITO_MANGA_EXTENSIONS = "incognito_manga_extensions"
+    }
+}
+
+/** A locale change must not remove an implicit content language or override an explicit selection. */
+private class SourceLanguagePreference(
+    private val selected: Preference<Set<String>>,
+    private val remembered: Preference<Set<String>>,
+) : Preference<Set<String>> by selected {
+    private val defaults = MutableStateFlow(remembered.get())
+
+    init {
+        // A service can read the preference before AppCompat attaches the activity's locale.
+        include(selected.defaultValue())
+    }
+
+    @Synchronized
+    fun include(languages: Set<String>) {
+        if (selected.isSet() || defaults.value.containsAll(languages)) return
+        val updated = defaults.value + languages
+        remembered.set(updated)
+        defaults.value = updated
+    }
+
+    override fun defaultValue() = defaults.value
+
+    override fun get() = if (selected.isSet()) selected.get() else defaultValue()
+
+    override fun changes() = combine(selected.changes(), defaults) { _, _ -> get() }.distinctUntilChanged()
+
+    override fun stateIn(scope: CoroutineScope) = changes().stateIn(scope, SharingStarted.Eagerly, get())
 }

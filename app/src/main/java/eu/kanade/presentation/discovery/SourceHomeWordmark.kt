@@ -84,35 +84,38 @@ fun SourceHomeWordmark(
 ) {
     val motion = modernMotionEnabled()
     val context = LocalContext.current
-    val activeLogo = logo.takeIf { enabled }
+    val activeLogo = logo?.takeIf { enabled && it.url.isNotBlank() }
+    if (activeLogo == null) {
+        Box(modifier.height(48.dp), contentAlignment = Alignment.CenterStart) { NyanimeHomeWordmark() }
+        return
+    }
     var attempt by remember(activeLogo, refreshKey) { mutableIntStateOf(0) }
-    val cover = activeLogo?.let { AnimeCover(-1, it.sourceId, false, it.url, 0) }
+    val cover = activeLogo.let { AnimeCover(-1, it.sourceId, false, it.url, 0) }
     val request = remember(activeLogo, motion, context, attempt) {
         ImageRequest.Builder(context)
             .data(cover)
             .apply { extras[AnimeImageFetcher.USE_CUSTOM_COVER_KEY] = false }
-            .memoryCacheKey(activeLogo?.let { "home-logo:${it.sourceId}:${it.url}:$motion:$attempt" })
+            .memoryCacheKey(activeLogo.let { "home-logo:${it.sourceId}:${it.url}:$motion:$attempt" })
             .size(720, 144)
             // The complete wordmark (including its surface) shares a single transition below.
             .crossfade(false)
             .artworkTimeout(ArtworkRequestPolicy.HOME_TIMEOUT_MILLIS)
             .diskCachePolicy(if (attempt == 0) CachePolicy.ENABLED else CachePolicy.WRITE_ONLY)
             .apply {
-                if (!motion && activeLogo?.url?.substringBefore('?')?.endsWith(".gif", ignoreCase = true) == true) {
+                if (!motion && activeLogo.url.substringBefore('?').endsWith(".gif", ignoreCase = true)) {
                     decoderFactory(BitmapFactoryDecoder.Factory())
                 }
             }
             .build()
     }
     Box(modifier.height(48.dp), contentAlignment = Alignment.CenterStart) {
-        // Keep one composition, including the unbranded state, so a cached image cannot bypass the fade.
         // One header image: subcomposition also avoids the empty first frame on a memory-cache hit.
         SubcomposeAsyncImage(request, contentDescription = null, modifier = Modifier.fillMaxSize()) {
             val state by painter.state.collectAsState()
-            var previous by remember(activeLogo?.sourceId) { mutableStateOf<SourceHomeLoadedLogo?>(null) }
+            var previous by remember(activeLogo.sourceId) { mutableStateOf<SourceHomeLoadedLogo?>(null) }
             val loaded = (state as? AsyncImagePainter.State.Success)
-                ?.takeIf { activeLogo != null && it.result.request.data == cover }
-                ?.let { SourceHomeLoadedLogo(requireNotNull(activeLogo), it.painter) }
+                ?.takeIf { it.result.request.data == cover }
+                ?.let { SourceHomeLoadedLogo(activeLogo, it.painter) }
             LaunchedEffect(loaded) { if (loaded != null) previous = loaded }
             val error = (state as? AsyncImagePainter.State.Error)?.result
                 ?.takeIf { it.request.data == cover }?.throwable
@@ -124,13 +127,13 @@ fun SourceHomeWordmark(
                             attempt == 0 &&
                             error is IllegalStateException
                         )
-                if (activeLogo != null && retry) {
+                if (retry) {
                     delay(ArtworkRequestPolicy.RETRY_DELAY_MILLIS)
                     attempt++
                 }
             }
             LaunchedEffect(refreshKey) {
-                if (refreshKey > 0 && activeLogo != null && state is AsyncImagePainter.State.Error) painter.restart()
+                if (refreshKey > 0 && state is AsyncImagePainter.State.Error) painter.restart()
             }
             SourceHomeWordmarkTransition(loaded ?: previous, motion)
         }

@@ -44,12 +44,12 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import eu.kanade.presentation.components.TabbedDialogPaddings
+import eu.kanade.presentation.motion.animateModernContentSize
+import eu.kanade.presentation.navigation.Screen
 import eu.kanade.presentation.navigation.ScreenModel
 import eu.kanade.presentation.navigation.rememberScreenModel
 import eu.kanade.presentation.navigation.screenModelScope
-import eu.kanade.presentation.navigation.Screen
-import eu.kanade.presentation.components.TabbedDialogPaddings
-import eu.kanade.presentation.motion.animateModernContentSize
 import eu.kanade.tachiyomi.animesource.AnimeSource
 import eu.kanade.tachiyomi.animesource.model.Hoster
 import eu.kanade.tachiyomi.animesource.model.Video
@@ -63,8 +63,6 @@ import eu.kanade.tachiyomi.ui.player.controls.components.sheets.getChangedAt
 import eu.kanade.tachiyomi.ui.player.loader.EpisodeLoader
 import eu.kanade.tachiyomi.ui.player.loader.HosterLoader
 import eu.kanade.tachiyomi.util.system.toast
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -87,7 +85,6 @@ import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.screens.LoadingScreen
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
-import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.cancellation.CancellationException
 
 class EpisodeOptionsDialogScreen(
@@ -169,8 +166,6 @@ class EpisodeOptionsDialogScreenModel(
     val showAllQualities = _showAllQualities.asStateFlow()
 
     init {
-        val hasFoundPreferredVideo = AtomicBoolean(false)
-
         screenModelScope.launchIO {
             val entry = loadEpisodeOptionsEntry(
                 episodeId = episodeId,
@@ -211,122 +206,30 @@ class EpisodeOptionsDialogScreenModel(
                 List(hosterList.size) { true }
             }
 
-            val initialHosterState = hosterList.map { hoster ->
-                if (hoster.videoList == null) {
-                    HosterState.Loading(hoster.hosterName)
-                } else {
-                    val videoList = hoster.videoList!!
-                    HosterState.Ready(
-                        hoster.hosterName,
-                        videoList,
-                        List(videoList.size) { Video.State.LOAD_VIDEO },
-                    )
-                }
+            val choice = HosterLoader.prepare(source, hosterList)
+            if (choice == null) {
+                _hosterState.value = Result.failure(NoSuchElementException("No available videos"))
+                return@launchIO
             }
-
-            _hosterState.update { _ -> Result.success(initialHosterState) }
-
-            try {
-                hosterList.mapIndexed { hosterIdx, hoster ->
-                    async {
-                        val hosterState = EpisodeLoader.loadHosterVideos(source, hoster)
-
-                        _hosterState.updateAt(hosterIdx, hosterState)
-
-                        if (hosterState is HosterState.Ready) {
-                            val prefIndex = hosterState.videoList.indexOfFirst { it.preferred }
-                            if (prefIndex != -1) {
-                                if (hasFoundPreferredVideo.compareAndSet(false, true)) {
-                                    val success =
-                                        loadVideo(source, hosterState.videoList[prefIndex], hosterIdx, prefIndex)
-                                    if (!success) {
-                                        hasFoundPreferredVideo.set(false)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }.awaitAll()
-
-                if (hasFoundPreferredVideo.compareAndSet(false, true)) {
-                    if (selectedHosterVideoIndex.value == Pair(-1, -1)) {
-                        val hosterStateList = hosterState.value!!.getOrThrow()
-                        val (hosterIdx, videoIdx) = HosterLoader.selectBestVideo(hosterStateList)
-                        if (hosterIdx == -1) {
-                            _hosterState.update { _ ->
-                                Result.failure(NoSuchElementException("No available videos"))
-                            }
-                            return@launchIO
-                        }
-
-                        val video = (hosterStateList[hosterIdx] as HosterState.Ready).videoList[videoIdx]
-
-                        loadVideo(source, video, hosterIdx, videoIdx)
-                    }
-                }
-            } catch (e: CancellationException) {
-                _hosterState.update { _ ->
-                    Result.success(hosterList.map { HosterState.Idle(it.hosterName) })
-                }
-
-                throw e
-            }
+            _hosterState.value = Result.success(choice.states)
+            _selectedHosterVideoIndex.value = choice.selected
+            _currentVideo.value = choice.video
         }
     }
 
     private suspend fun loadVideo(source: AnimeSource, video: Video, hosterIndex: Int, videoIndex: Int): Boolean {
-        val selectedHosterState = (_hosterState.value!!.getOrThrow()[hosterIndex] as? HosterState.Ready) ?: return false
-
-        val oldSelectedIndex = _selectedHosterVideoIndex.value
-        _selectedHosterVideoIndex.update { _ -> Pair(hosterIndex, videoIndex) }
-
-        _hosterState.updateAt(
-            hosterIndex,
-            selectedHosterState.getChangedAt(videoIndex, video, Video.State.LOAD_VIDEO),
-        )
-
-        val resolvedVideo = if (selectedHosterState.videoState[videoIndex] != Video.State.READY) {
-            HosterLoader.getResolvedVideo(source, video)
-        } else {
-            video
+        val selected = _hosterState.value?.getOrNull()?.getOrNull(hosterIndex) as? HosterState.Ready ?: return false
+        val status = selected.videoState.getOrNull(videoIndex) ?: return false
+        if (status == Video.State.LOAD_VIDEO || status == Video.State.ERROR) return false
+        _hosterState.updateAt(hosterIndex, selected.getChangedAt(videoIndex, video, Video.State.LOAD_VIDEO))
+        val resolved = if (status == Video.State.READY) video else HosterLoader.getResolvedVideo(source, video)
+        if (resolved == null) {
+            _hosterState.updateAt(hosterIndex, selected.getChangedAt(videoIndex, video, Video.State.ERROR))
+            return false
         }
-
-        if (resolvedVideo == null || resolvedVideo.videoUrl.isEmpty()) {
-            if (currentVideo.value == null) {
-                _hosterState.updateAt(
-                    hosterIndex,
-                    selectedHosterState.getChangedAt(videoIndex, video, Video.State.ERROR),
-                )
-
-                val hosterStateList = hosterState.value?.getOrNull() ?: return false
-
-                val (newHosterIdx, newVideoIdx) = HosterLoader.selectBestVideo(hosterStateList)
-                if (newHosterIdx == -1) {
-                    _hosterState.update { _ ->
-                        Result.failure(NoSuchElementException("No available videos"))
-                    }
-                    return false
-                }
-
-                val newVideo = (hosterStateList[newHosterIdx] as HosterState.Ready).videoList[newVideoIdx]
-
-                return loadVideo(source, newVideo, newHosterIdx, newVideoIdx)
-            } else {
-                _selectedHosterVideoIndex.update { _ -> oldSelectedIndex }
-                _hosterState.updateAt(
-                    hosterIndex,
-                    selectedHosterState.getChangedAt(videoIndex, video, Video.State.ERROR),
-                )
-                return false
-            }
-        }
-
-        _hosterState.updateAt(
-            hosterIndex,
-            selectedHosterState.getChangedAt(videoIndex, resolvedVideo, Video.State.READY),
-        )
-        _currentVideo.update { _ -> resolvedVideo }
-
+        _hosterState.updateAt(hosterIndex, selected.getChangedAt(videoIndex, resolved, Video.State.READY))
+        _selectedHosterVideoIndex.value = hosterIndex to videoIndex
+        _currentVideo.value = resolved
         return true
     }
 
@@ -358,14 +261,12 @@ class EpisodeOptionsDialogScreenModel(
                 }
             }
             is HosterState.Error, is HosterState.Idle -> {
-                val hosterName = hosterState.name
-                _hosterState.updateAt(hosterIndex, HosterState.Loading(hosterName))
+                val source = _source.value ?: return
+                val hoster = _hosterList.value.getOrNull(hosterIndex) ?: return
+                _hosterState.updateAt(hosterIndex, HosterState.Loading(hosterState.name))
 
                 screenModelScope.launchIO {
-                    val newHosterState = EpisodeLoader.loadHosterVideos(
-                        _source.value!!,
-                        _hosterList.value[hosterIndex],
-                    )
+                    val newHosterState = EpisodeLoader.loadHosterVideos(source, hoster, force = true)
                     _hosterState.updateAt(hosterIndex, newHosterState)
                 }
             }
@@ -379,8 +280,9 @@ class EpisodeOptionsDialogScreenModel(
             ?.getOrNull(videoIndex)
             ?: return
 
+        val source = _source.value ?: return
         screenModelScope.launchIO {
-            val success = loadVideo(_source.value!!, video, hosterIndex, videoIndex)
+            val success = loadVideo(source, video, hosterIndex, videoIndex)
             if (success) {
                 _showAllQualities.update { _ -> false }
             }

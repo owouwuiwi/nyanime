@@ -1,5 +1,26 @@
 # Aggiornamenti e storico
 
+## Installare l'aggiornamento consigliato
+
+Apri **Altro → Info → Controlla aggiornamenti**. Per la **0.89.0.0** puoi
+lasciare il canale **Consigliato**. Tieni installata la tua copia di Nyanime
+per conservare dati e progressi.
+
+| Versione di partenza | Percorso previsto |
+| --- | --- |
+| 0.87.1.2 o 0.87.2.0 ufficiale | L'app può passare alla 0.89.0.0 con una patch diretta per la stessa architettura. |
+| 1.0.0.0 | Accetta prima la versione di transizione 1.0.1.0, poi riapri Nyanime e verifica gli aggiornamenti. Il codice Android continua a salire anche quando il nome torna a 0.x. |
+| Altra versione ufficiale meno recente | Segui i passaggi proposti dall'app. Se la tua versione richiede un APK completo, scarica l'[installer consigliato](https://github.com/owouwuiwi/nyanime/releases/latest) e ripeti il controllo dopo l'installazione. |
+
+**Perché GitHub mostra due numeri?** Il collegamento all'installer rimane
+sull'ultimo APK completo. Una versione più recente può essere disponibile
+come patch nell'app. I file di differenza richiedono l'APK di partenza
+corretto. Nyanime ricostruisce il nuovo APK e ne verifica l'integrità e la
+firma prima di passarlo ad Android. Lascia spazio per la patch e per l'APK
+ricostruito. Una copia di sviluppo o con firma diversa ha un percorso distinto.
+
+## Cosa mostra l'app
+
 La schermata dell'aggiornamento mostra la versione installata, quella disponibile,
 il riepilogo delle modifiche e una cronologia espandibile. Download, verifica e
 installazione usano la procedura esistente e continuano se si esce dalla pagina.

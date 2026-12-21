@@ -72,7 +72,7 @@ riferirsi a questa versione: i risultati storici su NyanimeB non li sostituiscon
 Le integrazioni che richiedono account personali, più dispositivi o una persona
 davanti alla fotocamera conservano i limiti di validazione indicati nelle guide.
 
-## Limite ereditato dei binari nativi
+## Limite storico dei binari nativi al momento della migrazione
 
 Le 16 nuove librerie (quattro per ABI) sono verificate per segmenti ELF da 16 KiB.
 Nell’inventario precedente rimangono 28 file con segmenti da 4 KiB, conservati
@@ -81,3 +81,13 @@ oltre ad alcuni runtime nelle ABI a 32 bit. L’allineamento ZIP dell’APK non 
 al supporto ELF completo da 16 KiB. Non viene quindi dichiarata una compatibilità
 universale con dispositivi Android a pagine da 16 KiB; il telefono USB di questa
 prova usa pagine da 4096 byte. Questo limite è precedente alla migrazione.
+
+## Verifica delle release attuali
+
+Dalla 0.89.0.0, libarchive, il decodificatore di immagini, QuickJS e Conscrypt
+usano versioni aggiornate. Le due librerie Go di TorrServer a 64 bit vengono
+ricompilate con allineamento a 16 KiB. La pipeline controlla tutti i segmenti
+caricabili a 64 bit e le regioni RELRO nel pacchetto, oltre agli offset ZIP.
+I [materiali di build](../tools/native/README.md) descrivono i controlli
+ripetibili. La verifica statica va affiancata alla prova su Android con
+pagine da 16 KiB.

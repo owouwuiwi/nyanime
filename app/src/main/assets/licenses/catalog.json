@@ -272,5 +272,12 @@
     "website": "https://github.com/readium/kotlin-toolkit/tree/3.4.0",
     "licenseName": "OFL-1.1",
     "asset": "novel/licenses/LICENSE-AccessibleDfa"
+  },
+  {
+    "name": "EmbeddingGemma 2 Text 270M · Google (optional download)",
+    "website": "https://huggingface.co/litert-community/embeddinggemma-2-text-270m-litert-lm/tree/9be6e8b90982095dc05c2bd162e4b954ee4dbac7",
+    "licenseName": "Apache-2.0",
+    "asset": "licenses/Material-Symbols-LICENSE.txt",
+    "assetSha256": "58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd"
   }
 ]

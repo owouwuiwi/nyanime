@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import eu.kanade.presentation.theme.LocalNyanimeStyle
 import tachiyomi.presentation.core.components.FastScrollLazyVerticalGrid
 import tachiyomi.presentation.core.util.plus
 
@@ -22,13 +23,16 @@ internal fun LazyLibraryGrid(
     content: LazyGridScope.() -> Unit,
 ) {
     val titleScale = if (showTitle) LocalDensity.current.fontScale.coerceIn(1f, 1.5f) else 1f
-    val automaticCellSize = 128.dp * titleScale
+    val modern = LocalNyanimeStyle.current
+    val automaticCellSize = (if (modern) 104.dp else 128.dp) * titleScale
     FastScrollLazyVerticalGrid(
         columns = if (columns == 0) GridCells.Adaptive(automaticCellSize) else GridCells.Fixed(columns),
         modifier = modifier,
-        contentPadding = contentPadding + PaddingValues(8.dp),
-        verticalArrangement = Arrangement.spacedBy(CommonEntryItemDefaults.GridVerticalSpacer),
-        horizontalArrangement = Arrangement.spacedBy(CommonEntryItemDefaults.GridHorizontalSpacer),
+        contentPadding = contentPadding + PaddingValues(if (modern) 12.dp else 8.dp),
+        verticalArrangement = Arrangement.spacedBy(if (modern) 10.dp else CommonEntryItemDefaults.GridVerticalSpacer),
+        horizontalArrangement = Arrangement.spacedBy(
+            if (modern) 8.dp else CommonEntryItemDefaults.GridHorizontalSpacer,
+        ),
         content = content,
     )
 }

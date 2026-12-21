@@ -7,7 +7,7 @@ alle directory locali ignorate `.local/` o `private/`.
 
 La Home mostra le categorie effettivamente dichiarate dalle estensioni disponibili.
 Senza estensioni non crea categorie Anime/Manga vuote né avvia richieste ai cataloghi:
-mostra un invito ad aprire lo Store. Le fonti abilitate senza una Home dedicata
+mostra i comandi per aprire lo Store e i download. Le fonti abilitate senza una Home dedicata
 mantengono il percorso nativo, con catalogo pubblico, cronologia e feed esistenti.
 La libreria personale resta accessibile anche quando manca un’estensione.
 
@@ -17,6 +17,13 @@ La navigazione iniziale è Home / Libreria / Cerca / Uscite / Altro. Lo Store è
 accessibile da Altro e tenendo premuto Cerca. Aggiornamenti e Cronologia restano
 accessibili dai percorsi già presenti. La scelta della categoria viene riconciliata
 soltanto dopo l’inizializzazione delle estensioni, conservando ordine e selezioni valide.
+
+Nella Home Cinema puoi sfogliare i titoli in evidenza anche a schermo intero.
+Tornando alla Home ritrovi la selezione. I comandi per riprendere, riprodurre
+o aprire la scheda seguono i dati della versione scelta. Le locandine nelle
+raccolte offrono informazioni con una pressione prolungata. La riga **Per te**
+è facoltativa e usa solo i candidati già caricati. Per i controlli, i limiti e
+l'azzeramento vedi [Interessi e consigli](interests.md).
 
 Una copertina AniList apre la scheda; **Apri episodi**, **Riprendi** e **Aggiungi alla libreria**
 risolvono automaticamente una versione nelle estensioni installate e abilitate.
@@ -95,6 +102,9 @@ Nomi, sezioni, categorie e filtri appartengono all'estensione; l'app non contien
 un elenco di siti o configurazioni per fonti specifiche.
 
 Le pagine mantengono ricerca, paginazione, selezione e scorrimento indipendenti.
+Se non hai selezionato manualmente le lingue delle fonti, la Home ricorda
+quelle attivate automaticamente sul dispositivo anche quando cambi la lingua
+dell'app. Le selezioni manuali, anche vuote, hanno sempre la precedenza.
 Le copertine aprono le identità locali esistenti, conservando stagioni, episodi,
 libreria e progressi. La ripresa usa la cronologia delle fonti disponibili.
 Una fonte assente o disabilitata non espone pagine o inviti all'installazione.

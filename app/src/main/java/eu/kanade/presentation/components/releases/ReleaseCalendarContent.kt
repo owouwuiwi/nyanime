@@ -144,7 +144,7 @@ fun ReleaseCalendarContent(
             // Compose the saved scroll state only after the first local snapshot. Its initial
             // index is today, so a long history never flashes before jumping to the anchor.
             // Live data updates retain keyed rows and do not recreate this scroll state.
-            if (!loading) {
+            if (!loading || !agenda.isEmpty) {
                 key(medium, calendarVisible, selectedDate) {
                     val listState = rememberLazyListState(
                         initialFirstVisibleItemIndex = if (calendarVisible) 0 else timeline.indexOf(focusDate),
@@ -194,7 +194,13 @@ fun ReleaseCalendarContent(
                             }
                         }
                         val terminal = if (calendarVisible) null else timeline.terminalEmptyDay(focusDate)
-                        val regularRows = if (terminal == null) visibleRows else visibleRows.subList(0, visibleRows.size - 2)
+                        val regularRows = if (terminal ==
+                            null
+                        ) {
+                            visibleRows
+                        } else {
+                            visibleRows.subList(0, visibleRows.size - 2)
+                        }
                         items(regularRows, key = { it.key }, contentType = {
                             when (it) {
                                 is ReleaseAgendaTimeline.Row.Day -> "day"
@@ -224,7 +230,7 @@ fun ReleaseCalendarContent(
                                     verticalArrangement = Arrangement.spacedBy(12.dp),
                                 ) {
                                     ReleaseDayHeading(terminal)
-                                    EmptyReleaseDay(agenda.isEmpty)
+                                    if (!agenda.isEmpty || warning == null) EmptyReleaseDay(agenda.isEmpty)
                                     if (warning != null) AiringStatusNotice(warning, onStatus)
                                     Spacer(Modifier.weight(1f))
                                     ReleaseTimelineEnd()

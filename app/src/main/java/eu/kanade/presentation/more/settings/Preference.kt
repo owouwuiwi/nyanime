@@ -42,6 +42,8 @@ sealed class Preference {
             override val icon: ImageVector? = null,
             override val enabled: Boolean = true,
             val onClick: (() -> Unit)? = null,
+            val searchId: String? = null,
+            val searchDescription: String? = null,
         ) : PreferenceItem<String>() {
             override val onValueChanged: suspend (value: String) -> Boolean = { true }
         }
@@ -55,6 +57,7 @@ sealed class Preference {
             override val subtitle: String? = null,
             override val enabled: Boolean = true,
             override val onValueChanged: suspend (value: Boolean) -> Boolean = { true },
+            val searchDescription: String? = null,
         ) : PreferenceItem<Boolean>() {
             override val icon: ImageVector? = null
         }
@@ -70,6 +73,7 @@ sealed class Preference {
             override val subtitle: String? = null,
             override val enabled: Boolean = true,
             override val onValueChanged: suspend (value: Int) -> Boolean = { true },
+            val searchId: String? = null,
         ) : PreferenceItem<Int>() {
             override val icon: ImageVector? = null
         }
@@ -88,6 +92,7 @@ sealed class Preference {
             override val icon: ImageVector? = null,
             override val enabled: Boolean = true,
             override val onValueChanged: suspend (value: T) -> Boolean = { true },
+            val searchDescription: String? = null,
         ) : PreferenceItem<T>() {
             internal fun internalSet(value: Any) = preference.set(value as T)
             internal suspend fun internalOnValueChanged(value: Any) = onValueChanged(value as T)
@@ -110,6 +115,7 @@ sealed class Preference {
             override val icon: ImageVector? = null,
             override val enabled: Boolean = true,
             override val onValueChanged: suspend (value: String) -> Boolean = { true },
+            val searchId: String? = null,
         ) : PreferenceItem<String>()
 
         /**
@@ -244,6 +250,8 @@ sealed class Preference {
 
         data class CustomPreference(
             override val title: String,
+            val searchId: String? = null,
+            val searchDescription: String? = null,
             val content: @Composable () -> Unit,
         ) : PreferenceItem<Unit>() {
             override val enabled: Boolean = true

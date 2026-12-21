@@ -8,7 +8,6 @@
     <string name="app_update_choice_description">Choose recommended releases or try upcoming features too.</string>
     <string name="app_update_version_chip">Clearer versions · %1$s</string>
     <string name="app_update_recommended">Recommended</string>
-    <string name="app_update_recommended_badge">Recommended choice</string>
     <string name="app_update_recommended_description">Features and fixes after review. For everyday use of Nyanime.</string>
     <string name="app_update_previews">Include previews</string>
     <string name="app_update_preview_description">All recommended releases and features in testing. More frequent updates, with possible issues.</string>

@@ -1,8 +1,6 @@
 // Modified for Nyanime.
 package eu.kanade.tachiyomi.ui.entries.anime
 
-import eu.kanade.tachiyomi.ui.entries.merge.CombinedEntriesScreen
-import tachiyomi.domain.entries.merge.model.MergeMedia
 import android.content.Context
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -25,10 +23,6 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import eu.kanade.presentation.navigation.rememberScreenModel
-import eu.kanade.presentation.navigation.LocalNavigator
-import eu.kanade.presentation.navigation.Navigator
-import eu.kanade.presentation.navigation.currentOrThrow
 import eu.kanade.core.util.ifAnimeSourcesLoaded
 import eu.kanade.domain.entries.anime.model.hasCustomBackground
 import eu.kanade.domain.entries.anime.model.hasCustomCover
@@ -37,21 +31,25 @@ import eu.kanade.presentation.category.components.ChangeCategoryDialog
 import eu.kanade.presentation.components.NavigatorAdaptiveSheet
 import eu.kanade.presentation.entries.EditCoverAction
 import eu.kanade.presentation.entries.anime.AnimeScreen
-import eu.kanade.presentation.entries.components.useAnimetailEntryLayout
 import eu.kanade.presentation.entries.anime.DuplicateAnimeDialog
 import eu.kanade.presentation.entries.anime.EpisodeOptionsDialogScreen
 import eu.kanade.presentation.entries.anime.EpisodeSettingsDialog
 import eu.kanade.presentation.entries.anime.SeasonSettingsDialog
-import eu.kanade.presentation.entries.anime.components.ShowAudioLanguageDialog
 import eu.kanade.presentation.entries.anime.components.AnimeImagesDialog
 import eu.kanade.presentation.entries.anime.components.EpisodeTitleEditor
 import eu.kanade.presentation.entries.anime.components.ImportEpisodesDialog
+import eu.kanade.presentation.entries.anime.components.ShowAudioLanguageDialog
 import eu.kanade.presentation.entries.components.AnimetailEntryLoading
 import eu.kanade.presentation.entries.components.DeleteItemsDialog
 import eu.kanade.presentation.entries.components.SetIntervalDialog
+import eu.kanade.presentation.entries.components.useAnimetailEntryLayout
 import eu.kanade.presentation.more.settings.screen.player.PlayerSettingsGesturesScreen.SkipIntroLengthDialog
 import eu.kanade.presentation.motion.PosterAnimeLoadingScreen
 import eu.kanade.presentation.motion.PosterDetailsScreen
+import eu.kanade.presentation.navigation.LocalNavigator
+import eu.kanade.presentation.navigation.Navigator
+import eu.kanade.presentation.navigation.currentOrThrow
+import eu.kanade.presentation.navigation.rememberScreenModel
 import eu.kanade.presentation.share.ContentShareDialog
 import eu.kanade.presentation.util.AssistContentScreen
 import eu.kanade.presentation.util.Screen
@@ -74,8 +72,10 @@ import eu.kanade.tachiyomi.ui.browse.anime.source.browse.BrowseAnimeSourceScreen
 import eu.kanade.tachiyomi.ui.browse.anime.source.globalsearch.GlobalAnimeSearchScreen
 import eu.kanade.tachiyomi.ui.browse.manga.source.globalsearch.GlobalMangaSearchScreen
 import eu.kanade.tachiyomi.ui.category.CategoriesTab
+import eu.kanade.tachiyomi.ui.entries.AddToLibraryRequest
 import eu.kanade.tachiyomi.ui.entries.anime.track.AnimeTrackInfoDialogHomeScreen
 import eu.kanade.tachiyomi.ui.entries.manga.MangaScreen
+import eu.kanade.tachiyomi.ui.entries.merge.CombinedEntriesScreen
 import eu.kanade.tachiyomi.ui.home.HomeScreen
 import eu.kanade.tachiyomi.ui.library.anime.AnimeLibraryTab
 import eu.kanade.tachiyomi.ui.main.MainActivity
@@ -92,7 +92,9 @@ import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.core.common.util.lang.withIOContext
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.entries.anime.model.Anime
+import tachiyomi.domain.entries.merge.model.MergeMedia
 import tachiyomi.domain.items.episode.model.Episode
+import tachiyomi.domain.library.service.LibraryPreferences.EpisodeSwipeAction
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.i18n.stringResource
@@ -104,12 +106,14 @@ class AnimeScreen(
     internal val animeId: Long,
     val fromSource: Boolean = false,
     private val episodeTarget: String? = null,
+    addToLibraryOnOpen: Boolean = false,
 ) : Screen(), AssistContentScreen, PosterDetailsScreen {
 
     override val posterDestinationShape
         get() = androidx.compose.foundation.shape.RoundedCornerShape(20.dp)
 
     private var assistUrl: String? = null
+    internal val libraryRequest = AddToLibraryRequest(addToLibraryOnOpen)
 
     override fun onProvideAssistUrl() = assistUrl
 
@@ -122,7 +126,8 @@ class AnimeScreen(
             when {
                 animetailLayout -> AnimetailEntryLoading(isTabletUi(), navigator::pop)
                 nyanimeDetails -> eu.kanade.presentation.entries.details.TitleDetailsLoadingScreen(
-                    manga = false, onBack = navigator::pop,
+                    manga = false,
+                    onBack = navigator::pop,
                 )
                 else -> LoadingScreen()
             }
@@ -142,7 +147,8 @@ class AnimeScreen(
             when {
                 animetailLayout -> AnimetailEntryLoading(isTabletUi(), navigator::pop)
                 nyanimeDetails -> eu.kanade.presentation.entries.details.TitleDetailsLoadingScreen(
-                    manga = false, onBack = navigator::pop,
+                    manga = false,
+                    onBack = navigator::pop,
                 )
                 else -> PosterAnimeLoadingScreen(isTabletUi(), navigator::pop)
             }
@@ -150,6 +156,9 @@ class AnimeScreen(
         }
 
         val successState = state as AnimeScreenModel.State.Success
+        LaunchedEffect(screenModel) {
+            if (libraryRequest.consume(successState.anime.favorite)) screenModel.addToLibrary()
+        }
         var chooseAudioLanguage by rememberSaveable { mutableStateOf(false) }
         if (chooseAudioLanguage) {
             ShowAudioLanguageDialog(successState.anime, onDismiss = { chooseAudioLanguage = false })
@@ -172,7 +181,12 @@ class AnimeScreen(
                 }
             }
         }
-        val isAnimeHttpSource = remember { successState.source is AnimeHttpSource }
+        val isAnimeHttpSource = successState.source is AnimeHttpSource
+        val canDownload = isAnimeHttpSource &&
+            !successState.source.isLocalOrStub() &&
+            successState.anime.fetchType == FetchType.Episodes
+        fun supportedSwipe(action: EpisodeSwipeAction): EpisodeSwipeAction =
+            if (!canDownload && action == EpisodeSwipeAction.Download) EpisodeSwipeAction.Disabled else action
 
         val trackedAniListId = successState.trackItems.firstOrNull {
             it.tracker.id == TrackerManager.ANILIST
@@ -226,8 +240,8 @@ class AnimeScreen(
             snackbarHostState = screenModel.snackbarHostState,
             nextUpdate = successState.anime.expectedNextUpdate,
             isTabletUi = isTabletUi(),
-            episodeSwipeStartAction = screenModel.episodeSwipeStartAction,
-            episodeSwipeEndAction = screenModel.episodeSwipeEndAction,
+            episodeSwipeStartAction = supportedSwipe(screenModel.episodeSwipeStartAction),
+            episodeSwipeEndAction = supportedSwipe(screenModel.episodeSwipeEndAction),
             showNextEpisodeAirTime = screenModel.showNextEpisodeAirTime,
             alwaysUseExternalPlayer = screenModel.alwaysUseExternalPlayer,
             navigateUp = navigator::pop,
@@ -240,11 +254,9 @@ class AnimeScreen(
                     openEpisode(context, episode, extPlayer)
                 }
             },
-            onDownloadEpisode = screenModel::runEpisodeDownloadActions.takeIf {
-                !successState.source.isLocalOrStub() && successState.anime.fetchType == FetchType.Episodes
-            },
+            onDownloadEpisode = screenModel::runEpisodeDownloadActions.takeIf { canDownload },
             onAddToLibraryClicked = {
-                screenModel.toggleFavorite()
+                if (successState.anime.favorite) screenModel.removeFromLibrary() else screenModel.addToLibrary()
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
             },
             onWebViewClicked = {
@@ -282,9 +294,7 @@ class AnimeScreen(
                     screenModel.source,
                 )
             }.takeIf { isAnimeHttpSource },
-            onDownloadActionClicked = screenModel::runDownloadAction.takeIf {
-                !successState.source.isLocalOrStub() && successState.anime.fetchType == FetchType.Episodes
-            },
+            onDownloadActionClicked = screenModel::runDownloadAction.takeIf { canDownload },
             onChangeAudioLanguage = { chooseAudioLanguage = true },
             onImportEpisodes = {
                 importEpisodes.launch(arrayOf("video/mp4", "video/x-matroska", "video/mkv"))
@@ -297,7 +307,9 @@ class AnimeScreen(
             },
             onEditCategoryClicked = screenModel::showChangeCategoryDialog.takeIf { successState.anime.favorite },
             onEntryMerge = {
-                navigator.push(CombinedEntriesScreen(MergeMedia.Anime, successState.anime.source, successState.anime.url))
+                navigator.push(
+                    CombinedEntriesScreen(MergeMedia.Anime, successState.anime.source, successState.anime.url),
+                )
             }.takeIf { successState.anime.url.isNotBlank() && successState.anime.fetchType == FetchType.Episodes },
             onEditFetchIntervalClicked = screenModel::showSetAnimeFetchIntervalDialog.takeIf {
                 successState.anime.favorite
@@ -336,13 +348,7 @@ class AnimeScreen(
             relatedAnimeDisplayMode = screenModel.relatedAnimeDisplayMode,
         )
 
-        val onDismissRequest = {
-            screenModel.dismissDialog()
-            if (screenModel.autoOpenTrack && screenModel.isFromChangeCategory) {
-                screenModel.isFromChangeCategory = false
-                screenModel.showTrackDialog()
-            }
-        }
+        val onDismissRequest = screenModel::dismissDialog
         editingEpisodeId?.let { episodeId ->
             successState.displayEpisodes.firstOrNull { it.id == episodeId }?.episode?.let { episode ->
                 EpisodeTitleEditor(episode) { editingEpisodeId = null }
@@ -379,7 +385,7 @@ class AnimeScreen(
             is AnimeScreenModel.Dialog.DuplicateAnime -> {
                 DuplicateAnimeDialog(
                     onDismissRequest = onDismissRequest,
-                    onConfirm = { screenModel.toggleFavorite(onRemoved = {}, checkDuplicate = false) },
+                    onConfirm = { screenModel.addToLibrary(checkDuplicate = false) },
                     onOpenAnime = { navigator.push(AnimeScreen(dialog.duplicate.id)) },
                     onMigrate = {
                         screenModel.showMigrateDialog(dialog.duplicate)

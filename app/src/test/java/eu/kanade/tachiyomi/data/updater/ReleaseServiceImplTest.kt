@@ -102,6 +102,41 @@ class ReleaseServiceImplTest {
     }
 
     @Test
+    fun `a temporary checkpoint outage can use a newer complete package from the feed`() = runTest {
+        val service = service {
+            if (it.url.encodedPath.endsWith("/latest")) {
+                503 to "Temporary fixture failure"
+            } else {
+                200 to json.encodeToString(
+                    listOf(release("0.89.0.0").copy(prerelease = true), release("0.87.1.0")),
+                )
+            }
+        }
+        assertEquals("0.87.1.0", service.latest(arguments(complete = true))!!.version)
+        assertEquals(2, calls.size)
+    }
+
+    @Test
+    fun `unavailable checkpoint with a stale feed remains retryable without a cooldown`() {
+        val service = service {
+            if (it.url.encodedPath.endsWith("/latest")) {
+                502 to "Temporary fixture failure"
+            } else {
+                200 to json.encodeToString(listOf(release("1.0.0.0")))
+            }
+        }
+        assertThrows(Exception::class.java) { runTest { service.latest(arguments()) } }
+        assertEquals(2, calls.size)
+    }
+
+    @Test
+    fun `rate limiting the checkpoint does not cause a second request`() {
+        val service = service { 429 to "Too many requests" }
+        assertThrows(Exception::class.java) { runTest { service.latest(arguments()) } }
+        assertEquals(1, calls.size)
+    }
+
+    @Test
     fun `a newer complete latest remains usable when its release feed fails`() = runTest {
         val service = service {
             if (it.url.encodedPath.endsWith("/latest")) {

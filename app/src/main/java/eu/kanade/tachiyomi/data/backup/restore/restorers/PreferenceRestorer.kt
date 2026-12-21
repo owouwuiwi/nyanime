@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.data.backup.restore.restorers
 
 import android.content.Context
 import android.util.Log
+import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.tachiyomi.data.backup.BackupPreferencePolicy
 import eu.kanade.tachiyomi.data.backup.create.BackupCreateJob
 import eu.kanade.tachiyomi.data.backup.models.BackupCategory
@@ -80,6 +81,17 @@ class PreferenceRestorer(
         toRestore.forEach { (key, value) ->
             if (!BackupPreferencePolicy.isPortable(key)) return@forEach
             try {
+                // An older device's settings may add private sources, never revoke local protections.
+                // Extension-specific stores own their keys and retain normal replacement semantics.
+                if (preferenceStore === this.preferenceStore && key in incognitoKeys) {
+                    if (value is StringSetPreferenceValue) {
+                        val local = preferenceStore.getStringSet(key)
+                        local.set(local.get() + value.value)
+                    } else {
+                        failures += key
+                    }
+                    return@forEach
+                }
                 when (value) {
                     is IntPreferenceValue -> {
                         val newValue = if (key == LibraryPreferences.DEFAULT_MANGA_CATEGORY_PREF_KEY) {
@@ -158,5 +170,12 @@ class PreferenceRestorer(
         val ids = value.mapNotNull { backupById[it]?.name?.let { name -> restoredByName[name]?.id?.toString() } }
         preferenceStore.getStringSet(key).set(ids.toSet())
         return true
+    }
+
+    private companion object {
+        val incognitoKeys = setOf(
+            SourcePreferences.INCOGNITO_ANIME_EXTENSIONS,
+            SourcePreferences.INCOGNITO_MANGA_EXTENSIONS,
+        )
     }
 }

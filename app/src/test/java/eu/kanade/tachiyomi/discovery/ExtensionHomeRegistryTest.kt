@@ -13,6 +13,7 @@ import eu.kanade.tachiyomi.extension.anime.AnimeExtensionManager
 import eu.kanade.tachiyomi.extension.anime.model.AnimeExtension
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
@@ -34,6 +35,7 @@ class ExtensionHomeRegistryTest {
     private val readWhileReplacing = Channel<Unit>(Channel.CONFLATED)
     private val revision = MutableStateFlow(0L)
     private var bridgeSnapshot: MangaLayerRegistry.HomeSnapshot? = null
+    private var enabled = true
 
     private val registry = ExtensionHomeRegistry(
         manager = mockk<AnimeSourceManager> {
@@ -47,7 +49,7 @@ class ExtensionHomeRegistryTest {
             }
         },
         extensions = mockk<AnimeExtensionManager> { every { installedExtensionsFlow } returns installed },
-        visibility = mockk<DiscoverySourceService> { every { isEnabled(any(), false) } returns true },
+        visibility = mockk<DiscoverySourceService> { every { isEnabled(any(), false) } answers { enabled } },
         preferences = mockk<SourcePreferences> {
             every { disabledAnimeSources() } returns preference(emptySet())
             every { enabledLanguages() } returns preference(setOf("it"))
@@ -58,13 +60,37 @@ class ExtensionHomeRegistryTest {
             every { downloadedOnly() } returns preference(false)
             every { incognitoMode() } returns preference(false)
         },
-        incognito = mockk(),
+        incognito = mockk(relaxed = true),
         manifests = { emptyList() },
         layers = mockk<MangaLayerRegistry> {
             every { revision } returns this@ExtensionHomeRegistryTest.revision
             every { animeHomes(any()) } answers { bridgeSnapshot }
         },
     )
+
+    @Test
+    fun repeatedAccessChecksReuseDeclarationsAndStillRespectVisibilityAndReplacements() {
+        fun snapshot(title: String) = MangaLayerRegistry.HomeSnapshot(
+            listOf(source),
+            mapOf(source to MangaLayerRegistry.Home(listOf(home("live", title)), "v1")),
+        )
+        bridgeSnapshot = snapshot("Concerti")
+        val original = registry.current().homes.single()
+        repeat(10) {
+            assertEquals(original, registry.access(original.key).source)
+            assertEquals(original, registry.groupAccess("live").group!!.providers.single())
+        }
+        verify(exactly = 1) { source.getFilterList() }
+        bridgeSnapshot = snapshot("Dirette")
+        val changed = registry.access(original.key).source!!
+        assertEquals("Dirette", changed.title)
+        installed.value = listOf(extension(source).copy(contentRevision = "new-package"))
+        assertTrue(changed.revision != registry.access(original.key).source!!.revision)
+        enabled = false
+        assertTrue(registry.current().homes.isEmpty())
+        enabled = true
+        assertEquals("Dirette", registry.access(original.key).source!!.title)
+    }
 
     @Test
     fun `Home waits for bridges, shows their categories and then removes uninstalled categories`() = runBlocking {
@@ -127,5 +153,8 @@ class ExtensionHomeRegistryTest {
         isShared = false,
     )
 
-    private fun <T> preference(value: T) = mockk<Preference<T>> { every { changes() } returns flowOf(value) }
+    private fun <T> preference(value: T) = mockk<Preference<T>> {
+        every { changes() } returns flowOf(value)
+        every { get() } returns value
+    }
 }

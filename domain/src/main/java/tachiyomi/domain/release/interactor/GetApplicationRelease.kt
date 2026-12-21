@@ -25,13 +25,10 @@ class GetApplicationRelease(
             0,
         )
 
-        // Limit checks to once every 3 days at most
-        if (!arguments.forceCheck &&
-            now.isBefore(
-                Instant.ofEpochMilli(lastChecked.get()).plus(3, ChronoUnit.DAYS),
-            )
-        ) {
-            return Result.NoNewUpdate
+        // A clock correction must not leave the updater disabled until a future timestamp.
+        if (!arguments.forceCheck) {
+            val checkedAt = Instant.ofEpochMilli(lastChecked.get())
+            if (checkedAt <= now && now < checkedAt.plus(3, ChronoUnit.DAYS)) return Result.NoNewUpdate
         }
 
         val release = service.latest(arguments) ?: return Result.NoNewUpdate

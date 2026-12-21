@@ -5,7 +5,6 @@ import android.content.Context
 import android.net.Uri
 import com.hippo.unifile.UniFile
 import eu.kanade.tachiyomi.BuildConfig
-import eu.kanade.tachiyomi.animesource.model.FetchType
 import eu.kanade.tachiyomi.data.backup.BackupFileValidator
 import eu.kanade.tachiyomi.data.backup.EntryMergeBackup
 import eu.kanade.tachiyomi.data.backup.create.creators.AnimeBackupCreator
@@ -19,7 +18,6 @@ import eu.kanade.tachiyomi.data.backup.create.creators.MangaCategoriesBackupCrea
 import eu.kanade.tachiyomi.data.backup.create.creators.MangaExtensionRepoBackupCreator
 import eu.kanade.tachiyomi.data.backup.create.creators.MangaSourcesBackupCreator
 import eu.kanade.tachiyomi.data.backup.create.creators.PreferenceBackupCreator
-import eu.kanade.tachiyomi.data.backup.includeLinkedBackupEntries
 import eu.kanade.tachiyomi.data.backup.models.Backup
 import eu.kanade.tachiyomi.data.backup.models.BackupAnime
 import eu.kanade.tachiyomi.data.backup.models.BackupAnimeSource
@@ -55,7 +53,6 @@ import tachiyomi.domain.entries.manga.interactor.GetMangaFavorites
 import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.domain.entries.manga.repository.MangaRepository
 import tachiyomi.domain.entries.merge.model.MergeEntryRef
-import tachiyomi.domain.entries.merge.model.MergeMedia
 import tachiyomi.i18n.MR
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
@@ -70,10 +67,10 @@ class BackupCreator(
     private val isAutoBackup: Boolean,
     private val emergency: Boolean = false,
     private val parser: ProtoBuf = Injekt.get(),
-    private val getAnimeFavorites: GetAnimeFavorites = Injekt.get(),
-    private val getMangaFavorites: GetMangaFavorites = Injekt.get(),
+    getAnimeFavorites: GetAnimeFavorites = Injekt.get(),
+    getMangaFavorites: GetMangaFavorites = Injekt.get(),
     private val backupPreferences: BackupPreferences = Injekt.get(),
-    private val mangaRepository: MangaRepository = Injekt.get(),
+    mangaRepository: MangaRepository = Injekt.get(),
     private val animeRepository: AnimeRepository = Injekt.get(),
     private val preferenceStore: PreferenceStore = Injekt.get(),
     private val animeCategoriesBackupCreator: AnimeCategoriesBackupCreator =
@@ -112,6 +109,7 @@ class BackupCreator(
             ExtensionsBackupCreator(context)
         },
 ) {
+    private val library = BackupLibrarySelection(animeRepository, mangaRepository, getAnimeFavorites, getMangaFavorites)
 
     suspend fun backup(
         uri: Uri,
@@ -137,56 +135,15 @@ class BackupCreator(
             }
             val fileUri = file?.uri ?: uri
 
-            val nonFavoriteAnime =
-                if (options.readEntries) {
-                    animeRepository.getWatchedAnimeNotInLibrary()
-                } else {
-                    emptyList()
-                }
             val hiddenResume = backupHiddenResume(options)
-            val hiddenAnime =
-                hiddenResume?.entries.orEmpty().mapNotNull { entry ->
-                    animeRepository.getAnimeByUrlAndSourceId(entry.url, entry.source)
-                }
-            val releaseStore = eu.kanade.tachiyomi.data.releases.ReleaseStore()
-            val subscriptions = if (options.appSettings) releaseStore.backup() else emptyList()
-            val followedAnime =
-                subscriptions
-                    .filter { it.medium == "ANIME" }
-                    .mapNotNull {
-                        animeRepository.getAnimeByUrlAndSourceId(it.url, it.source)
-                    }
-            val followedManga =
-                subscriptions
-                    .filter { it.medium == "MANGA" }
-                    .mapNotNull {
-                        mangaRepository.getMangaByUrlAndSourceId(it.url, it.source)
-                    }
+            val subscriptions = if (options.appSettings) {
+                eu.kanade.tachiyomi.data.releases.ReleaseStore().backup()
+            } else {
+                emptyList()
+            }
             val entryGroups = if (options.libraryEntries) EntryMergeBackup().snapshot() else emptyList()
-            val animeEntries = includeLinkedBackupEntries(
-                getAnimeFavorites.await() + nonFavoriteAnime + hiddenAnime + followedAnime,
-                entryGroups.filter { it.media == MergeMedia.Anime },
-                { anime -> anime.url.takeIf(String::isNotBlank)?.let { MergeEntryRef(anime.source, it) } },
-            ) { member -> animeRepository.getAnimeByUrlAndSourceId(member.url, member.sourceId) }
-            val seasons =
-                animeEntries
-                    .filter { it.fetchType == FetchType.Seasons }
-                    .flatMap {
-                        animeRepository.getAnimeSeasonsById(it.id).map { season -> season.anime }
-                    }
-            val backupAnime = backupAnimes((animeEntries + seasons).distinctBy { it.id }, options)
-            val nonFavoriteManga =
-                if (options.readEntries) {
-                    mangaRepository.getReadMangaNotInLibrary()
-                } else {
-                    emptyList()
-                }
-            val mangaEntries = includeLinkedBackupEntries(
-                getMangaFavorites.await() + nonFavoriteManga + followedManga,
-                entryGroups.filter { it.media == MergeMedia.Manga },
-                { manga -> manga.url.takeIf(String::isNotBlank)?.let { MergeEntryRef(manga.source, it) } },
-            ) { member -> mangaRepository.getMangaByUrlAndSourceId(member.url, member.sourceId) }
-            val backupManga = backupMangas(mangaEntries.distinctBy { it.id }, options)
+            val backupAnime = backupAnimes(library.anime(options, hiddenResume, subscriptions, entryGroups), options)
+            val backupManga = backupMangas(library.manga(options, subscriptions, entryGroups), options)
 
             val guidedTitles = backupManga.mapTo(hashSetOf()) { it.source to it.url }
             val backup =
@@ -199,7 +156,7 @@ class BackupCreator(
                     },
                     novelMetadata = it.lorelore.nyanime.novel.NovelBackup.create(context, options),
                     readerSpreads =
-                    if (options.appSettings) {
+                    if (options.appSettings && guidedTitles.isNotEmpty()) {
                         eu.kanade.tachiyomi.ui.reader.spread.SpreadStore.get(context)
                             .snapshot()
                             .filter {
@@ -209,18 +166,22 @@ class BackupCreator(
                         emptyList()
                     },
                     guidedReading =
-                    nyanime.panels.GuidedReadingStore.get(context)
-                        .snapshot()
-                        .filter { record ->
-                            (record.ref.source to record.ref.title) in guidedTitles
-                        }
-                        .map { record ->
-                            record.copy(
-                                corrections = record.corrections.takeIf { options.appSettings },
-                                location = record.location.takeIf { options.chapters },
-                            )
-                        }
-                        .filter { it.corrections != null || it.location != null },
+                    if (guidedTitles.isEmpty() || (!options.appSettings && !options.chapters)) {
+                        emptyList()
+                    } else {
+                        nyanime.panels.GuidedReadingStore.get(context)
+                            .snapshot()
+                            .filter { record ->
+                                (record.ref.source to record.ref.title) in guidedTitles
+                            }
+                            .map { record ->
+                                record.copy(
+                                    corrections = record.corrections.takeIf { options.appSettings },
+                                    location = record.location.takeIf { options.chapters },
+                                )
+                            }
+                            .filter { it.corrections != null || it.location != null }
+                    },
                     backupCategories = backupMangaCategories(options),
                     backupSources = backupMangaSources(backupManga),
                     backupPreferences = backupAppPreferences(options),
@@ -351,7 +312,9 @@ class BackupCreator(
             return fileUri.toString()
         } catch (e: Exception) {
             logcat(LogPriority.ERROR, e)
-            file?.delete()
+            // Manual destinations belong to the caller. A failure during preparation must
+            // never delete an existing document selected by the user.
+            if (isAutoBackup) runCatching { file?.delete() }
             throw e
         }
     }

@@ -1,16 +1,17 @@
-# Home HomeContent
+# Cinema Home on Android
 
-HomeContent is the Android Home presentation shared by video and manga. It changes
-presentation only: extension manifests, routes, filters, sections, date selection,
-ranking, chapter shortcuts, source alternatives and pagination remain authoritative.
-The app contains no provider-specific routing or catalogue assumptions.
+Video and manga share a Compose presentation. Extension manifests determine
+category labels, available feeds, filters, dates, rankings, chapter shortcuts,
+source alternatives and pagination. Discovery groups these entries by declared
+identities and keeps a separate local layer for history, updates and suggestions.
+See [source contracts](extension-home-api.md) and [local interests](interests.md).
 
 ## Continuous header
 
-The logo and category layout stay fixed. Home lists reserve their initial top space
-as content padding rather than as a clipped outer viewport, so covers can scroll
-behind the header. The header measures its controls before the scrolling content:
-category wrapping and font size do not rely on a fixed header-height estimate.
+The header stays in place. The active source may provide its own wordmark.
+Categories share a horizontally scrollable row with an indicator for the active
+choice. List content starts below the measured header and can scroll behind it.
+The measured inset follows the current font size and available controls.
 
 A single bounded Haze 1.6.10 backdrop area (Apache 2.0) affects the scrolling content;
 labels, artwork branding and actions are drawn separately and remain sharp. The
@@ -23,7 +24,7 @@ animation preferences. Android 13+ uses progressive radius; Android 12 uses unif
 GPU blur with the same soft edge. Versions without supported GPU blur retain a readable tint behind the
 controls, without opting into experimental CPU/RenderScript blur.
 
-Only the header band is filtered, using 0.8 input scale; the original covers keep
+The header filter uses a 0.8 input scale. The original covers keep
 their full resolution. Shared poster navigation lifts the glass separately from
 the category labels. The glass is already present on Home's first returning frame;
 only the sharp controls fade in. On departure it fades out with the page. The
@@ -51,21 +52,24 @@ there is no artificial delay or additional data request to hide the state change
 
 ## Featured carousel
 
-- Covers start directly below the Home categories, without a duplicate featured
-  heading or browse button. Loading placeholders reserve the same compact layout.
-- A lazily composed portrait pager presents one large cover and smaller side previews.
-- Swiping works in both directions across the collection boundary. Pager positions
-  are virtual; content keys and selected-title recovery use extension identities.
-- Refreshes retaining the same identities keep the pager and existing artwork. If
-  identities change, the selected work is located in the updated collection.
-- Rotation follows six idle seconds. Pointer interaction, parent scrolling, hidden
-  sections, source dialogs, navigation and background lifecycle suspend rotation.
-- Reduced motion and touch exploration disable automatic rotation. Manual navigation
-  remains available. Accessibility reports the real collection size.
-- Scale, opacity and perspective are draw-layer changes. The caption reserves two
-  title lines and a metadata line; it fades with the gesture without resizing the list.
-- Position is announced to accessibility without visible dots below the title.
-  Source actions fade out before the centered cover changes.
+- A large portrait card adapts to screen size, font scale and rotation. The title,
+  metadata and actions overlay the artwork. An indicator tracks the selection.
+  On Android 12 and newer with hardware acceleration, a small blurred layer
+  behind the entire page uses the same resolved cover. It clears when the
+  carousel leaves the viewport, keeping earlier shelves and playback controls
+  unobscured. This effect generates no separate image request.
+- Horizontal swipes cross both collection boundaries. A full-screen vertical
+  browser shares the same selection and keeps the selected title on return.
+  Preview uses the actual covers and metadata received from the feed.
+- The primary action opens the work or resumes the matching episode. Resetting
+  interests or excluding a genre leaves this exact resume point intact.
+  A direct play action requires an episode target for the selected edition. The list
+  action uses the ordinary library and category rules.
+- Cycling pauses during gestures, page changes, source dialogs, full-screen
+  browsing, navigation, loss of focus and background lifecycle. Reduced motion
+  and touch exploration disable it. Manual navigation remains available.
+- Content keys and selection recovery use stable identities. A source change
+  never transfers a playback position to another edition.
 - Navigation and category activity use tracked composition locals: only consumers
   of the changing state are invalidated, not every descendant of the screen.
 - Images retain their previous painter during refresh/failure, with existing retry
@@ -77,15 +81,17 @@ there is no artificial delay or additional data request to hide the state change
 
 ## Personal sections
 
-Continue watching presents compact horizontal bookmarks, normally 116 dp tall. A small
-portrait cover carries the play affordance; title, episode and elapsed/total time sit
-beside it, with a thin progress line. The whole surface resumes playback. The separate
-48 dp menu target retains details, hiding with Undo and the optional unfinished-ending
-action. Space is reserved beside the metadata for that target, including with large text.
-The next bookmark peeks in on phones; tablet widths are bounded. All entries remain
-reachable, with stable identity keys. Card height follows measured text, including
-Android's non-linear font scaling; skeletons reserve exactly the same geometry.
-Unknown duration never fabricates an advancement.
+The Home can place a recent interruption before the featured work. A separate
+**For you** row ranks eligible titles in the loaded feed. Its reason button
+and long-press action open the same local interest controls. Other shelves
+keep their declared order and support a long press for full metadata.
+
+Continue watching uses a compact bookmark for a single show. In Cinema Home
+two or more interruptions use wider landscape cards. Each card resumes the
+corresponding episode. The menu opens details, hides the entry with Undo or
+offers the optional unfinished-ending action. A known duration enables progress
+and remaining time. Time filters keep the card width stable even if a single
+result matches. Classic Home keeps the compact layout for all counts.
 
 Continue reading retains its compact columns of up to three cards. Manga cards resume
 the stored chapter; progress not present in the history contract is not invented.

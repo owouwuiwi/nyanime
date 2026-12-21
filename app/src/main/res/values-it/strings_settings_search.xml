@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_search_suggestions">Impostazioni correlate</string>
+    <string name="settings_search_suggesting">Ricerca di impostazioni correlate…</string>
+    <string name="settings_search_indexing">Preparazione della ricerca offline sul dispositivo · %1$d%%</string>
+    <string name="settings_search_meaning_unavailable">Ricerca per significato non disponibile. Prova con una parola chiave.</string>
+    <string name="settings_search_updates_terms">Aggiornamento aggiornamenti canale anteprima consigliato controllo versione download</string>
+    <string name="settings_search_about_terms">Informazioni versione novità note di rilascio crediti licenze</string>
+    <string name="settings_search_model_terms">IA ricerca semantica significato modello EmbeddingGemma</string>
+    <string name="settings_search_wifi_download_terms">Scarica solo tramite Wi-Fi. Risparmia dati mobili.</string>
+    <string name="settings_search_theme_terms">Scegli un aspetto chiaro di giorno, il tema scuro o quello del sistema.</string>
+    <string name="settings_search_cbz_terms">Salva le immagini di ogni capitolo manga scaricato in un unico file compresso ZIP o CBZ.</string>
+    <string name="settings_search_concurrent_downloads_terms">Limita il numero di file che possono essere scaricati contemporaneamente.</string>
+    <string name="settings_search_delete_downloads_terms">Libera spazio rimuovendo capitoli ed episodi scaricati dopo averli letti o guardati.</string>
+    <string name="settings_search_backup_interval_terms">Scegli ogni quanto salvare automaticamente una copia della libreria e dei progressi.</string>
+    <string name="settings_meaning_privacy">Trova un’impostazione descrivendo quello che vuoi fare. Le ricerche vengono elaborate su questo dispositivo.</string>
+    <string name="settings_meaning_text">Solo testo</string>
+    <string name="settings_meaning_unavailable">Non disponibile su questo dispositivo</string>
+    <string name="settings_meaning_ready">Pronto per la ricerca offline</string>
+    <string name="settings_meaning_download">Scarica modello</string>
+    <string name="settings_meaning_download_size">Scarica (%1$s)</string>
+    <string name="settings_meaning_download_summary">Scarica EmbeddingGemma 2 (%1$s, licenza Apache 2.0) da Hugging Face e attiva la ricerca per significato nelle impostazioni. Il download può consumare dati mobili.</string>
+    <string name="settings_meaning_queued">In attesa di connessione…</string>
+    <string name="settings_meaning_progress">Download %1$d%%</string>
+    <string name="settings_meaning_verifying">Verifica del file scaricato…</string>
+    <string name="settings_meaning_download_error">Impossibile scaricare il modello. Riprova.</string>
+    <string name="settings_meaning_space_error">Libera spazio sul dispositivo e riprova.</string>
+    <string name="settings_meaning_integrity_error">Il download è incompleto o danneggiato. Riprova.</string>
+    <string name="settings_meaning_remove">Rimuovi modello</string>
+    <string name="settings_meaning_remove_summary">Libera lo spazio occupato da EmbeddingGemma. Puoi riscaricarlo da questa schermata.</string>
+    <string name="settings_meaning_remove_error">Impossibile rimuovere il modello. Riprova.</string>
+</resources>

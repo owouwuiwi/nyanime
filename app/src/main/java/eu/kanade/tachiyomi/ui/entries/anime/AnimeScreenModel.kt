@@ -11,8 +11,6 @@ import aniyomi.core.common.torrent.TorrentPreferences
 import aniyomi.core.common.torrent.TorrentServerUtils
 import aniyomi.domain.anime.SeasonAnime
 import aniyomi.domain.anime.SeasonDisplayMode
-import eu.kanade.presentation.navigation.LifecycleScreenModel
-import eu.kanade.presentation.navigation.screenModelScope
 import eu.kanade.core.util.addOrRemove
 import eu.kanade.core.util.insertSeparators
 import eu.kanade.domain.base.BasePreferences
@@ -31,6 +29,8 @@ import eu.kanade.domain.track.model.AutoTrackState
 import eu.kanade.domain.track.service.TrackPreferences
 import eu.kanade.presentation.entries.DownloadAction
 import eu.kanade.presentation.entries.anime.components.EpisodeDownloadAction
+import eu.kanade.presentation.navigation.LifecycleScreenModel
+import eu.kanade.presentation.navigation.screenModelScope
 import eu.kanade.presentation.util.formattedMessage
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.animesource.AnimeSource
@@ -48,8 +48,6 @@ import eu.kanade.tachiyomi.data.download.anime.model.AnimeDownload
 import eu.kanade.tachiyomi.data.download.transfer.EntryDownloadCounts
 import eu.kanade.tachiyomi.data.episodeguide.EpisodeClassification
 import eu.kanade.tachiyomi.data.episodeguide.GuideSnapshot
-import eu.kanade.tachiyomi.data.workinfo.SourceWorkIdentity
-import eu.kanade.tachiyomi.data.workinfo.WorkKind
 import eu.kanade.tachiyomi.data.library.anime.AnimeForegroundRefreshGate
 import eu.kanade.tachiyomi.data.releases.ReleaseMedium
 import eu.kanade.tachiyomi.data.releases.ReleasePolicy
@@ -58,8 +56,12 @@ import eu.kanade.tachiyomi.data.torrent.service.TorrentServerService
 import eu.kanade.tachiyomi.data.track.AnimeMangaContinuity
 import eu.kanade.tachiyomi.data.track.EnhancedAnimeTracker
 import eu.kanade.tachiyomi.data.track.TrackerManager
+import eu.kanade.tachiyomi.data.workinfo.SourceWorkIdentity
+import eu.kanade.tachiyomi.data.workinfo.WorkKind
 import eu.kanade.tachiyomi.source.anime.isSourceForTorrents
+import eu.kanade.tachiyomi.ui.entries.LibraryAddResult
 import eu.kanade.tachiyomi.ui.entries.anime.track.AnimeTrackItem
+import eu.kanade.tachiyomi.ui.entries.animeLibraryAdd
 import eu.kanade.tachiyomi.ui.player.settings.GesturePreferences
 import eu.kanade.tachiyomi.ui.player.settings.PlayerPreferences
 import eu.kanade.tachiyomi.util.AniChartApi
@@ -89,8 +91,8 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonObject
 import logcat.LogPriority
 import mihon.domain.items.episode.interactor.FilterEpisodesForDownload
@@ -414,10 +416,20 @@ class AnimeScreenModel(
     private val selectedPositions: Array<Int> = arrayOf(-1, -1) // first and last selected index in list
     private val selectedEpisodeIds: HashSet<Long> = HashSet()
 
-    internal var isFromChangeCategory: Boolean = false
-
-    internal val autoOpenTrack: Boolean
-        get() = successState?.hasLoggedInTrackers == true && trackPreferences.trackOnAddingToLibrary().get()
+    private val libraryAdd by lazy {
+        animeLibraryAdd(
+            repository = animeRepository,
+            duplicates = getDuplicateLibraryAnime,
+            categories = getCategories,
+            preferences = libraryPreferences,
+            trackerPreferences = trackPreferences,
+            trackers = trackerManager,
+            sources = sourceManager,
+            update = updateAnime,
+            setCategories = setAnimeCategories,
+            tracks = addTracks,
+        )
+    }
 
     /**
      * Helper function to update the UI state only if it's currently in success state
@@ -520,7 +532,10 @@ class AnimeScreenModel(
         }
     }
 
-    private suspend fun loadEntryContent(force: Boolean = false, manualFetch: Boolean = false) = detailRefreshLock.withLock {
+    private suspend fun loadEntryContent(
+        force: Boolean = false,
+        manualFetch: Boolean = false,
+    ) = detailRefreshLock.withLock {
         // Opening a cached entry leaves it visible. An empty list already has its own loading indicator.
         if (manualFetch) {
             updateSuccessState { it.copy(isRefreshingData = it.hasContent, contentStatus = EntryContentStatus.Loading) }
@@ -548,7 +563,9 @@ class AnimeScreenModel(
                     sourceManager.isInitialized.first { it }
                     sourceManager.get(state.anime.source)
                 } ?: return EntryContentStatus.Failed
-                val revision = LoadedSourceRevisions.registry.capture("anime", source.id, source) ?: return EntryContentStatus.Failed
+                val revision =
+                    LoadedSourceRevisions.registry.capture("anime", source.id, source)
+                        ?: return EntryContentStatus.Failed
                 updateSuccessState { it.copy(source = source) }
                 return DetailRefreshes.get(context).refresh(
                     key = DetailRefreshes.key("anime", animeId, source.id, state.anime.url),
@@ -559,8 +576,10 @@ class AnimeScreenModel(
                     current = { LoadedSourceRevisions.registry.current("anime", revision) },
                     hasLocalContent = {
                         when (state.anime.fetchType) {
-                            FetchType.Episodes -> state.episodes.isNotEmpty() || getAnimeAndEpisodesAndSeasons.awaitEpisodes(animeId).isNotEmpty()
-                            FetchType.Seasons -> state.seasons.isNotEmpty() || getAnimeAndEpisodesAndSeasons.awaitSeasons(animeId).isNotEmpty()
+                            FetchType.Episodes -> state.episodes.isNotEmpty() ||
+                                getAnimeAndEpisodesAndSeasons.awaitEpisodes(animeId).isNotEmpty()
+                            FetchType.Seasons -> state.seasons.isNotEmpty() ||
+                                getAnimeAndEpisodesAndSeasons.awaitSeasons(animeId).isNotEmpty()
                         }
                     },
                 ) {
@@ -633,7 +652,9 @@ class AnimeScreenModel(
             if (e is NoEpisodesException || e is NoSeasonsException) return EntryContentStatus.Empty
             logcat(LogPriority.WARN, e) { "Could not refresh the episode list" }
             if (showErrors) {
-                screenModelScope.launch { snackbarHostState.showSnackbar(message = with(context) { e.formattedMessage }) }
+                screenModelScope.launch {
+                    snackbarHostState.showSnackbar(message = with(context) { e.formattedMessage })
+                }
             }
             return EntryContentStatus.Failed
         }
@@ -643,89 +664,47 @@ class AnimeScreenModel(
 
     // Anime info - start
 
-    fun toggleFavorite() {
-        toggleFavorite(
-            onRemoved = {
-                screenModelScope.launch {
-                    if (!hasDownloads()) return@launch
-                    val result = snackbarHostState.showSnackbar(
-                        message = context.stringResource(AYMR.strings.delete_downloads_for_anime),
-                        actionLabel = context.stringResource(MR.strings.action_delete),
-                        withDismissAction = true,
-                    )
-                    if (result == SnackbarResult.ActionPerformed) {
-                        deleteDownloads()
-                    }
-                }
-            },
-        )
+    fun removeFromLibrary() {
+        val anime = successState?.anime?.takeIf { it.favorite } ?: return
+        screenModelScope.launchIO {
+            if (!updateAnime.awaitUpdateFavorite(anime.id, false)) return@launchIO
+            if (anime.removeCovers() != anime) updateAnime.awaitUpdateCoverLastModified(anime.id)
+            if (!hasDownloads()) return@launchIO
+            val result = withUIContext {
+                snackbarHostState.showSnackbar(
+                    message = context.stringResource(AYMR.strings.delete_downloads_for_anime),
+                    actionLabel = context.stringResource(MR.strings.action_delete),
+                    withDismissAction = true,
+                )
+            }
+            if (result == SnackbarResult.ActionPerformed) deleteDownloads()
+        }
     }
 
-    /**
-     * Update favorite status of anime, (removes / adds) anime (to / from) library.
-     */
-    fun toggleFavorite(
-        onRemoved: () -> Unit,
-        checkDuplicate: Boolean = true,
-    ) {
-        val state = successState ?: return
+    /** An explicit add, including a duplicate confirmation, must never remove an existing favorite. */
+    fun addToLibrary(checkDuplicate: Boolean = true, selectedCategories: List<Long>? = null) {
+        val anime = successState?.anime?.takeUnless { it.favorite } ?: return
         screenModelScope.launchIO {
-            val anime = state.anime
-
-            if (isFavorited) {
-                // Remove from library
-                if (updateAnime.awaitUpdateFavorite(anime.id, false)) {
-                    // Remove covers and update last modified in db
-                    if (anime.removeCovers() != anime) {
-                        updateAnime.awaitUpdateCoverLastModified(anime.id)
-                    }
-                    withUIContext { onRemoved() }
+            val result = try {
+                libraryAdd.add(
+                    anime.id,
+                    interactive = true,
+                    checkDuplicate = checkDuplicate,
+                    selectedCategories = selectedCategories,
+                )
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                LibraryAddResult.Failed
+            }
+            when (result) {
+                is LibraryAddResult.Duplicate -> updateSuccessState {
+                    if (it.anime.favorite) it else it.copy(dialog = Dialog.DuplicateAnime(anime, result.entry))
                 }
-            } else {
-                // Add to library
-                // First, check if duplicate exists if callback is provided
-                if (checkDuplicate) {
-                    val duplicate = getDuplicateLibraryAnime.await(anime).getOrNull(0)
-                    if (duplicate != null) {
-                        updateSuccessState {
-                            it.copy(
-                                dialog = Dialog.DuplicateAnime(anime, duplicate),
-                            )
-                        }
-                        return@launchIO
-                    }
-                }
-
-                // Now check if user previously set categories, when available
-                val categories = getCategories()
-                val defaultCategoryId = libraryPreferences.defaultAnimeCategory().get().toLong()
-                val defaultCategory = categories.find { it.id == defaultCategoryId }
-                when {
-                    // Default category set
-                    defaultCategory != null -> {
-                        val result = updateAnime.awaitUpdateFavorite(anime.id, true)
-                        if (!result) return@launchIO
-                        moveAnimeToCategory(defaultCategory)
-                    }
-
-                    // Automatic 'Default' or no categories
-                    defaultCategoryId == 0L || categories.isEmpty() -> {
-                        val result = updateAnime.awaitUpdateFavorite(anime.id, true)
-                        if (!result) return@launchIO
-                        moveAnimeToCategory(null)
-                    }
-
-                    // Choose a category
-                    else -> {
-                        isFromChangeCategory = true
-                        showChangeCategoryDialog()
-                    }
-                }
-
-                // Finally match with enhanced tracking when available
-                addTracks.bindEnhancedTrackers(anime, state.source)
-                if (autoOpenTrack) {
-                    showTrackDialog()
+                is LibraryAddResult.ChooseCategories -> chooseCategories(anime, result.categories)
+                is LibraryAddResult.Saved -> if (result.openTracker && successState?.dialog == null) showTrackDialog()
+                LibraryAddResult.Failed, LibraryAddResult.NeedsTrackingDialog -> withUIContext {
+                    snackbarHostState.showSnackbar(context.stringResource(MR.strings.unknown_error))
                 }
             }
         }
@@ -733,18 +712,16 @@ class AnimeScreenModel(
 
     fun showChangeCategoryDialog() {
         val anime = successState?.anime ?: return
-        screenModelScope.launch {
-            val categories = getCategories()
-            val selection = getAnimeCategoryIds(anime)
-            updateSuccessState { successState ->
-                successState.copy(
-                    dialog = Dialog.ChangeCategory(
-                        anime = anime,
-                        initialSelection = categories.mapAsCheckboxState { it.id in selection }.toImmutableList(),
-                    ),
-                )
-            }
-        }
+        screenModelScope.launchIO { chooseCategories(anime, getCategories()) }
+    }
+
+    private suspend fun chooseCategories(anime: Anime, categories: List<Category>) {
+        val selection = getAnimeCategoryIds(anime)
+        val dialog = Dialog.ChangeCategory(
+            anime = anime,
+            initialSelection = categories.mapAsCheckboxState { it.id in selection }.toImmutableList(),
+        )
+        updateSuccessState { if (it.anime.favorite == anime.favorite) it.copy(dialog = dialog) else it }
     }
 
     fun showSetAnimeFetchIntervalDialog() {
@@ -805,37 +782,11 @@ class AnimeScreenModel(
     }
 
     fun moveAnimeToCategoriesAndAddToLibrary(anime: Anime, categories: List<Long>) {
-        moveAnimeToCategory(categories)
-        if (anime.favorite) return
-
-        screenModelScope.launchIO {
-            updateAnime.awaitUpdateFavorite(anime.id, true)
+        if (anime.favorite) {
+            screenModelScope.launchIO { setAnimeCategories.await(anime.id, categories) }
+        } else {
+            addToLibrary(checkDuplicate = false, selectedCategories = categories)
         }
-    }
-
-    /**
-     * Move the given anime to categories.
-     *
-     * @param categories the selected categories.
-     */
-    private fun moveAnimeToCategories(categories: List<Category>) {
-        val categoryIds = categories.map { it.id }
-        moveAnimeToCategory(categoryIds)
-    }
-
-    private fun moveAnimeToCategory(categoryIds: List<Long>) {
-        screenModelScope.launchIO {
-            setAnimeCategories.await(animeId, categoryIds)
-        }
-    }
-
-    /**
-     * Move the given anime to the category.
-     *
-     * @param category the selected category, or null for default category.
-     */
-    private fun moveAnimeToCategory(category: Category?) {
-        moveAnimeToCategories(listOfNotNull(category))
     }
 
     // Anime info - end
@@ -847,7 +798,8 @@ class AnimeScreenModel(
             downloadManager.statusFlow()
                 .filter { transfer ->
                     successState?.let { state ->
-                        state.anime.id == transfer.anime.id || state.seasons.any { it.seasonAnime.id == transfer.anime.id }
+                        state.anime.id == transfer.anime.id ||
+                            state.seasons.any { it.seasonAnime.id == transfer.anime.id }
                     } == true
                 }
                 .catch { error -> logcat(LogPriority.ERROR, error) }
@@ -873,7 +825,11 @@ class AnimeScreenModel(
                                     if (it.id ==
                                         download.episode.id
                                     ) {
-                                        it.copy(downloadState = download.status, downloadProgress = download.progress, download = download)
+                                        it.copy(
+                                            downloadState = download.status,
+                                            downloadProgress = download.progress,
+                                            download = download,
+                                        )
                                     } else {
                                         it
                                     }
@@ -898,7 +854,10 @@ class AnimeScreenModel(
         val owners = seasons.mapTo(mutableSetOf(anime.id)) { it.seasonAnime.id }
         val active = downloadManager.queueState.value.filter { it.anime.id in owners }
         return EntryDownloadCounts(
-            queued = active.count { it.status == AnimeDownload.State.QUEUE || it.status == AnimeDownload.State.DOWNLOADING },
+            queued = active.count {
+                it.status == AnimeDownload.State.QUEUE ||
+                    it.status == AnimeDownload.State.DOWNLOADING
+            },
             failed = active.count { it.status == AnimeDownload.State.ERROR },
             offline = if (anime.fetchType == FetchType.Seasons) {
                 seasons.sumOf { it.downloadCount }.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
@@ -1108,7 +1067,7 @@ class AnimeScreenModel(
                     withDismissAction = true,
                 )
                 if (result == SnackbarResult.ActionPerformed && !isFavorited) {
-                    toggleFavorite()
+                    addToLibrary()
                 }
             }
         }
@@ -1167,7 +1126,13 @@ class AnimeScreenModel(
         updateSuccessState { it.copy(isImportingEpisodes = true) }
         screenModelScope.launchIO {
             try {
-                val preview = downloadManager.previewEpisodeImports(state.anime, state.episodes.map { it.episode }, files)
+                val preview = downloadManager.previewEpisodeImports(
+                    state.anime,
+                    state.episodes.map {
+                        it.episode
+                    },
+                    files,
+                )
                 updateSuccessState { it.copy(dialog = Dialog.ImportEpisodes(preview)) }
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
@@ -1193,13 +1158,18 @@ class AnimeScreenModel(
                     if (downloadManager.importEpisode(state.anime, candidate)) {
                         imported++
                         updateSuccessState { current ->
-                            current.copy(episodes = current.episodes.map { item ->
-                                if (item.id == candidate.episode?.id) {
-                                    item.copy(downloadState = AnimeDownload.State.DOWNLOADED, downloadProgress = 100)
-                                } else {
-                                    item
-                                }
-                            })
+                            current.copy(
+                                episodes = current.episodes.map { item ->
+                                    if (item.id == candidate.episode?.id) {
+                                        item.copy(
+                                            downloadState = AnimeDownload.State.DOWNLOADED,
+                                            downloadProgress = 100,
+                                        )
+                                    } else {
+                                        item
+                                    }
+                                },
+                            )
                         }
                     }
                 }

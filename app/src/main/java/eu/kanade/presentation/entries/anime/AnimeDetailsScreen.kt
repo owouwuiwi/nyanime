@@ -15,26 +15,27 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import aniyomi.domain.anime.SeasonAnime
-import eu.kanade.presentation.navigation.LocalNavigator
-import eu.kanade.presentation.navigation.currentOrThrow
 import eu.kanade.domain.entries.anime.model.episodesFiltered
 import eu.kanade.domain.entries.anime.model.seasonsFiltered
-import eu.kanade.presentation.components.releases.ReleaseFollowAction
-import eu.kanade.presentation.entries.components.EntryDownloadsSummary
-import eu.kanade.presentation.entries.DownloadAction
 import eu.kanade.presentation.components.AppBar
+import eu.kanade.presentation.components.releases.ReleaseFollowAction
+import eu.kanade.presentation.entries.DownloadAction
 import eu.kanade.presentation.entries.anime.components.EpisodeDownloadAction
 import eu.kanade.presentation.entries.anime.components.EpisodeDownloadIndicator
 import eu.kanade.presentation.entries.anime.components.getSwipeAction
+import eu.kanade.presentation.entries.components.EntryDownloadsSummary
 import eu.kanade.presentation.entries.details.DetailAction
 import eu.kanade.presentation.entries.details.DetailDownloadActions
 import eu.kanade.presentation.entries.details.DetailEpisodeSection
 import eu.kanade.presentation.entries.details.DetailEpisodeSections
 import eu.kanade.presentation.entries.details.DetailPart
+import eu.kanade.presentation.entries.details.DetailResume
 import eu.kanade.presentation.entries.details.TitleDetailsIcons
 import eu.kanade.presentation.entries.details.TitleDetailsScreen
 import eu.kanade.presentation.entries.details.detailStatus
 import eu.kanade.presentation.entries.details.rememberDetailDateFormatter
+import eu.kanade.presentation.navigation.LocalNavigator
+import eu.kanade.presentation.navigation.currentOrThrow
 import eu.kanade.presentation.privacy.contentPrivacyRegion
 import eu.kanade.presentation.privacy.nsfwPrivacy
 import eu.kanade.presentation.share.ContentShareDialog
@@ -51,7 +52,9 @@ import eu.kanade.tachiyomi.source.anime.getNameForAnimeInfo
 import eu.kanade.tachiyomi.ui.browse.anime.extension.details.AnimeSourcePreferencesScreen
 import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreenModel
 import eu.kanade.tachiyomi.ui.entries.anime.EpisodeList
+import eu.kanade.tachiyomi.ui.player.settings.PlayerPreferences
 import eu.kanade.tachiyomi.ui.privacy.PrivacyArea
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
@@ -90,7 +93,6 @@ internal fun AnimeDetailsScreen(
 
     onFilterButtonClicked: () -> Unit,
     onRefresh: () -> Unit,
-    onContinueWatching: () -> Unit,
     onSearch: (query: String, global: Boolean) -> Unit,
 
     // For cover dialog
@@ -123,7 +125,6 @@ internal fun AnimeDetailsScreen(
 
     // Season clicked
     onSeasonClicked: (SeasonAnime) -> Unit,
-    onContinueWatchingClicked: ((SeasonAnime) -> Unit)?,
 
     onExpandEpisodeSeason: (Long, Boolean) -> Unit = { _, _ -> },
 ) {
@@ -132,25 +133,32 @@ internal fun AnimeDetailsScreen(
     val isSeasons = anime.fetchType == FetchType.Seasons
     val episodes = state.displayEpisodes
     val episodeById = remember(episodes) { episodes.associateBy { it.id } }
-    val nativeResumeSeason = state.processedSeasons.map { it.seasonAnime }
-        .filter { it.unseenCount > 0 }.maxByOrNull { it.lastSeen }?.id
-        ?: state.processedSeasons.firstOrNull()?.seasonAnime?.id
-    val selector = remember { Injekt.get<ResumeEpisodeSelector>() }
-    var resumeId by remember(anime.id) { mutableStateOf<Long?>(null) }
-    var resumeResolved by remember(anime.id) { mutableStateOf(false) }
-    LaunchedEffect(anime.id, nativeResumeSeason, episodes.map { it.episode }) {
-        try {
-            resumeId =
-                selector.selectForAnime(if (isSeasons) nativeResumeSeason ?: anime.id else anime.id) {
-                    it.id in
-                        episodeById
-                }?.episode?.id
-        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+    val seasons = state.processedSeasons
+    val resumeSeason = remember(seasons, anime.seasonSortDescending()) {
+        DetailResume.season(seasons.map { it.seasonAnime }, anime.seasonSortDescending())
+    }.takeIf { isSeasons }
+    val owner = resumeSeason?.anime ?: anime
+    val candidates = remember(episodes, owner.id) {
+        episodes.mapNotNull { item -> item.episode.takeIf { it.animeId == owner.id } }
+    }
+    val needsSelector = remember(candidates) {
+        candidates.any { !it.seen && (it.lastSecondSeen > 0 || candidates.size > 1) }
+    }
+    var selectedId by remember(owner.id, candidates) { mutableStateOf<Long?>(null) }
+    var resolving by remember(owner.id, candidates) { mutableStateOf(needsSelector) }
+    LaunchedEffect(owner.id, candidates) {
+        if (!needsSelector) return@LaunchedEffect
+        selectedId = try {
+            Injekt.get<ResumeEpisodeSelector>().selectForAnime(owner.id) { it.id in episodeById }?.episode?.id
+        } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
-            resumeId = episodes.firstOrNull { !it.episode.seen }?.id
+            null
         }
-        resumeResolved = true
+        resolving = false
+    }
+    val current = remember(candidates, owner.sortDescending(), selectedId) {
+        DetailResume.episode(candidates, owner.sortDescending(), selectedId)
     }
     var noticesReady by remember(anime.id) { mutableStateOf(false) }
     val store = remember { ReleaseStore() }
@@ -179,6 +187,8 @@ internal fun AnimeDetailsScreen(
             state.classifications,
             newIds,
             anime.displayMode,
+            state.showPreviews,
+            state.showSummaries,
             dateText,
         ) {
             episodes.map { item ->
@@ -236,13 +246,13 @@ internal fun AnimeDetailsScreen(
                     preview = episode.previewUrl.takeIf { state.showPreviews },
                     summary = episode.summary.takeIf { state.showSummaries },
                     group = episode.group,
-                    sequence = episode.episodeNumber.toDouble().takeIf { it.isFinite() && it >= 0 },
+                    sequence = episode.episodeNumber.takeIf { it.isFinite() && it >= 0 },
+                    started = episode.lastSecondSeen > 0 && !episode.seen,
 
                 )
             }
         }
-    val seasons = state.processedSeasons
-    val partById = parts.associateBy { it.id }
+    val partById = remember(parts) { parts.associateBy { it.id } }
     val episodeSections = if (isSeasons) {
         val partsByOwner = parts.groupBy { episodeById[it.id]?.episode?.animeId }
         seasons.map { item ->
@@ -279,26 +289,37 @@ internal fun AnimeDetailsScreen(
         }
         DetailEpisodeSections.fromParts(all, androidStringResource(R.string.episode_section_other), parts)
     }
-    val rewatch = resumeResolved && resumeId == null && episodes.isNotEmpty() && episodes.all { it.episode.seen }
-    val current = episodeById[resumeId]?.episode ?: episodes.firstOrNull().takeIf { rewatch }?.episode
-    val watchStarted = state.episodes.any { it.episode.seen || it.episode.lastSecondSeen > 0 } ||
+    val rewatch = current?.seen == true
+    val keepPosition = !rewatch || remember { Injekt.get<PlayerPreferences>().preserveWatchingPosition().get() }
+    val watchStarted = episodes.any { it.episode.seen || it.episode.lastSecondSeen > 0 } ||
+        state.episodes.any { it.episode.seen || it.episode.lastSecondSeen > 0 } ||
         state.seasons.any { it.seasonAnime.hasStarted }
     val automaticFollowed = anime.favorite || state.trackingCount > 0 || watchStarted
-    val seasonResumeId = nativeResumeSeason
-    val currentNumber = current?.episodeNumber?.takeIf { it >= 0 && it.isFinite() }?.let(::formatEpisodeNumber)
-    val primary = if (currentNumber == null) {
-        stringResource(if (watchStarted) MR.strings.action_resume else MR.strings.action_start)
-    } else {
-        androidStringResource(
+    val currentNumber = current?.episodeNumber
+        ?.takeIf { it >= 0 && it.isFinite() && !(state.isFilm && state.episodes.size == 1) }
+        ?.let(::formatEpisodeNumber)
+    val primary = when {
+        current == null && resumeSeason != null -> androidStringResource(R.string.detail_open_season)
+        current == null -> androidStringResource(R.string.detail_empty_parts)
+        currentNumber != null -> androidStringResource(
             when {
                 rewatch -> R.string.detail_rewatch
                 watchStarted -> R.string.detail_resume_watch
                 else -> R.string.detail_start_watch
             },
-
             currentNumber,
         )
+        rewatch -> androidStringResource(R.string.detail_watch_again)
+        watchStarted -> stringResource(MR.strings.action_resume)
+        else -> androidStringResource(R.string.detail_play)
     }
+    val resumeInfo = listOfNotNull(
+        current?.takeIf { keepPosition && it.lastSecondSeen > 0 }?.let {
+            detailTime(it.lastSecondSeen) + if (it.totalSeconds > 0) " / " + detailTime(it.totalSeconds) else ""
+        } ?: current?.totalSeconds?.takeIf { it > 0 }?.let(::detailTime),
+        resumeSeason?.anime?.title ?: current?.group?.title,
+        current?.displayName?.takeIf { currentNumber == null && !state.isFilm && it.isNotBlank() },
+    ).joinToString(" · ")
     val navigator = LocalNavigator.currentOrThrow
     val sourceSettings: (() -> Unit)? = {
         navigator.push(AnimeSourcePreferencesScreen(state.source.id))
@@ -409,7 +430,7 @@ internal fun AnimeDetailsScreen(
         currentId = current?.id,
         episodeSections = episodeSections,
         countEpisodeSections = isSeasons,
-        initialEpisodeSection = seasonResumeId?.let { "native:$it" },
+        initialEpisodeSection = resumeSeason?.let { "native:${it.id}" },
         onExpandEpisodeSection = { key, retry ->
             if (isSeasons) {
                 val owner = seasons.firstOrNull { "native:${it.seasonAnime.id}" == key }?.seasonAnime
@@ -420,16 +441,17 @@ internal fun AnimeDetailsScreen(
             seasons.firstOrNull { "native:${it.seasonAnime.id}" == key }?.let { onSeasonClicked(it.seasonAnime) }
         },
 
-        primaryText = when {
-            isSeasons && current == null -> stringResource(MR.strings.action_resume)
-            current == null && resumeResolved -> androidStringResource(R.string.detail_empty_parts)
-            else -> primary
-        },
-        primaryLoading = !isSeasons && !resumeResolved,
-        primaryInformation =
-        current?.let {
-            detailTime(it.lastSecondSeen) + if (it.totalSeconds > 0) " / " + detailTime(it.totalSeconds) else ""
-        }.orEmpty(),
+        primaryText = primary,
+        primaryInformation = resumeInfo,
+        primaryEnabled = current != null || resumeSeason != null,
+        primaryLoading = resolving ||
+            (state.isRefreshingData && current == null && resumeSeason == null) ||
+            (
+                resumeSeason != null &&
+                    owner.fetchType == FetchType.Episodes &&
+                    current == null &&
+                    state.seasonEpisodes[owner.id]?.loading != false
+                ),
 
         totalCount = if (isSeasons) state.seasons.size else state.episodes.size,
         completedCount =
@@ -447,19 +469,15 @@ internal fun AnimeDetailsScreen(
         filterKey = if (isSeasons) anime.seasonFlags else anime.episodeFlags,
         modifier = Modifier.contentPrivacyRegion(PrivacyArea.DETAILS, anime).nsfwPrivacy(anime),
         snackbar = snackbarHostState,
-        onBack = navigateUp, onContinue = {
-            when {
-                isSeasons -> seasons.firstOrNull { it.seasonAnime.id == seasonResumeId }?.let {
-                    if (onContinueWatchingClicked != null) {
-                        onContinueWatchingClicked(it.seasonAnime)
-                    } else {
-                        onSeasonClicked(it.seasonAnime)
-                    }
-                }
-                current != null -> onEpisodeClicked(current, false)
-                else -> onContinueWatching()
+        onBack = navigateUp,
+        onContinue = {
+            if (current != null) {
+                onEpisodeClicked(current, false)
+            } else if (resumeSeason != null) {
+                onSeasonClicked(resumeSeason)
             }
-        }, onLibrary = onAddToLibraryClicked,
+        },
+        onLibrary = onAddToLibraryClicked,
         onCover = onCoverClicked, onFilter = onFilterButtonClicked, onRefresh = onRefresh,
         onShare = onShareClicked, onEditCategories = onEditCategoryClicked,
         onTracking = onTrackingClicked,
@@ -488,7 +506,13 @@ internal fun AnimeDetailsScreen(
             }
         },
         partLabel = androidStringResource(if (isSeasons) R.string.detail_seasons else R.string.detail_episodes),
-        partControls = if (onDownloadEpisode != null) ({ EntryDownloadsSummary(state.downloadCounts, manga = false) }) else null,
+        partControls = if (onDownloadEpisode !=
+            null
+        ) {
+            ({ EntryDownloadsSummary(state.downloadCounts, manga = false) })
+        } else {
+            null
+        },
         actions = menu,
         partActions = { ids, clear ->
             val selected = episodes.filter { it.id in ids }
@@ -607,28 +631,16 @@ internal fun AnimeDetailsScreen(
             }
         },
         download = { id ->
-            if (episodeById[id] != null) {
-                episodeById[id]?.let { item ->
-                    onDownloadEpisode?.let { onDownload ->
-                        EpisodeDownloadIndicator(
-                            detailsStyle = true,
-                            enabled = true,
-                            downloadStateProvider = { item.downloadState },
-                            downloadProgressProvider = { item.downloadProgress },
-                            download = item.download,
-                            onClick = { onDownload(listOf(item), it) },
-                        )
-                    }
-                }
-            } else {
-                seasons.firstOrNull { it.seasonAnime.id == id }?.let { item ->
-                    onContinueWatchingClicked?.let { play ->
-                        eu.kanade.presentation.entries.details.DetailIcon(
-                            TitleDetailsIcons.Play,
-                            stringResource(MR.strings.action_resume),
-                            { play(item.seasonAnime) },
-                        )
-                    }
+            episodeById[id]?.let { item ->
+                onDownloadEpisode?.let { onDownload ->
+                    EpisodeDownloadIndicator(
+                        detailsStyle = true,
+                        enabled = true,
+                        downloadStateProvider = { item.downloadState },
+                        downloadProgressProvider = { item.downloadProgress },
+                        download = item.download,
+                        onClick = { onDownload(listOf(item), it) },
+                    )
                 }
             }
         },

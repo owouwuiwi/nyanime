@@ -8,8 +8,6 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.util.fastAny
 import androidx.lifecycle.Lifecycle
-import eu.kanade.presentation.navigation.LifecycleScreenModel
-import eu.kanade.presentation.navigation.screenModelScope
 import eu.kanade.core.preference.asState
 import eu.kanade.core.util.addOrRemove
 import eu.kanade.core.util.insertSeparators
@@ -31,6 +29,8 @@ import eu.kanade.domain.track.model.AutoTrackState
 import eu.kanade.domain.track.service.TrackPreferences
 import eu.kanade.presentation.entries.DownloadAction
 import eu.kanade.presentation.entries.manga.components.ChapterDownloadAction
+import eu.kanade.presentation.navigation.LifecycleScreenModel
+import eu.kanade.presentation.navigation.screenModelScope
 import eu.kanade.presentation.util.formattedMessage
 import eu.kanade.tachiyomi.data.download.manga.MangaDownloadCache
 import eu.kanade.tachiyomi.data.download.manga.MangaDownloadManager
@@ -46,6 +46,8 @@ import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.CatalogueSource
 import eu.kanade.tachiyomi.source.MangaSource
 import eu.kanade.tachiyomi.source.MangaSourceUpdateGate
+import eu.kanade.tachiyomi.ui.entries.LibraryAddResult
+import eu.kanade.tachiyomi.ui.entries.mangaLibraryAdd
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import eu.kanade.tachiyomi.util.chapter.getNextUnread
 import eu.kanade.tachiyomi.util.removeCovers
@@ -68,13 +70,13 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import logcat.LogPriority
-import nyanime.extension.internal.layerRelated
 import mihon.domain.items.chapter.interactor.FilterChaptersForDownload
+import nyanime.extension.internal.layerRelated
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.preference.CheckboxState
 import tachiyomi.core.common.preference.TriState
@@ -228,10 +230,19 @@ class MangaScreenModel(
     private val selectedPositions: Array<Int> = arrayOf(-1, -1) // first and last selected index in list
     private val selectedChapterIds: HashSet<Long> = HashSet()
 
-    internal var isFromChangeCategory: Boolean = false
-
-    internal val autoOpenTrack: Boolean
-        get() = successState?.trackingAvailable == true && trackPreferences.trackOnAddingToLibrary().get()
+    private val libraryAdd by lazy {
+        mangaLibraryAdd(
+            repository = mangaRepository,
+            duplicates = getDuplicateLibraryManga,
+            categories = getCategories,
+            preferences = libraryPreferences,
+            trackerPreferences = trackPreferences,
+            trackers = trackerManager,
+            update = updateManga,
+            setCategories = setMangaCategories,
+            tracks = addTracks,
+        )
+    }
 
     /**
      * Helper function to update the UI state only if it's currently in success state
@@ -364,7 +375,10 @@ class MangaScreenModel(
         }
     }
 
-    private suspend fun loadEntryContent(force: Boolean = false, manualFetch: Boolean = false) = detailRefreshLock.withLock {
+    private suspend fun loadEntryContent(
+        force: Boolean = false,
+        manualFetch: Boolean = false,
+    ) = detailRefreshLock.withLock {
         // Opening a cached entry leaves it visible. An empty list already has its own loading indicator.
         if (manualFetch) {
             updateSuccessState { it.copy(isRefreshingData = it.hasContent, contentStatus = EntryContentStatus.Loading) }
@@ -390,7 +404,9 @@ class MangaScreenModel(
                     manager.isInitialized.first { it }
                     manager.get(state.manga.source)
                 } ?: return EntryContentStatus.Failed
-                val revision = LoadedSourceRevisions.registry.capture("manga", source.id, source) ?: return EntryContentStatus.Failed
+                val revision =
+                    LoadedSourceRevisions.registry.capture("manga", source.id, source)
+                        ?: return EntryContentStatus.Failed
                 updateSuccessState {
                     it.copy(
                         source = source,
@@ -450,10 +466,18 @@ class MangaScreenModel(
                     LoadedSourceRevisions.registry.apply("manga", revision) {
                         updateManga.awaitUpdateFromSource(state.manga, update.manga, manualFetch)
                         val identity = runCatching {
-                            eu.kanade.tachiyomi.data.workinfo.SourceWorkIdentity.fromManga(state.manga.source, update.manga)
+                            eu.kanade.tachiyomi.data.workinfo.SourceWorkIdentity.fromManga(
+                                state.manga.source,
+                                update.manga,
+                            )
                         }.getOrNull()
                         updateSuccessState { it.copy(sourceWorkIdentity = identity) }
-                        val newChapters = syncChaptersWithSource.await(update.chapters, state.manga, state.source, manualFetch)
+                        val newChapters = syncChaptersWithSource.await(
+                            update.chapters,
+                            state.manga,
+                            state.source,
+                            manualFetch,
+                        )
                         if (manualFetch) downloadNewChapters(newChapters)
                         update.chapters.isEmpty()
                     }
@@ -469,97 +493,56 @@ class MangaScreenModel(
             if (e !is HttpException || e.code != 103) {
                 logcat(LogPriority.WARN, e) { "Could not refresh the chapter list" }
                 if (showErrors) {
-                    screenModelScope.launch { snackbarHostState.showSnackbar(message = with(context) { e.formattedMessage }) }
+                    screenModelScope.launch {
+                        snackbarHostState.showSnackbar(message = with(context) { e.formattedMessage })
+                    }
                 }
             }
             return EntryContentStatus.Failed
         }
     }
 
-    fun toggleFavorite() {
-        toggleFavorite(
-            onRemoved = {
-                screenModelScope.launch {
-                    if (!hasDownloads()) return@launch
-                    val result = snackbarHostState.showSnackbar(
-                        message = context.stringResource(MR.strings.delete_downloads_for_manga),
-                        actionLabel = context.stringResource(MR.strings.action_delete),
-                        withDismissAction = true,
-                    )
-                    if (result == SnackbarResult.ActionPerformed) {
-                        deleteDownloads()
-                    }
-                }
-            },
-        )
+    fun removeFromLibrary() {
+        val manga = successState?.manga?.takeIf { it.favorite } ?: return
+        screenModelScope.launchIO {
+            if (!updateManga.awaitUpdateFavorite(manga.id, false)) return@launchIO
+            if (manga.removeCovers() != manga) updateManga.awaitUpdateCoverLastModified(manga.id)
+            if (!hasDownloads()) return@launchIO
+            val result = withUIContext {
+                snackbarHostState.showSnackbar(
+                    message = context.stringResource(MR.strings.delete_downloads_for_manga),
+                    actionLabel = context.stringResource(MR.strings.action_delete),
+                    withDismissAction = true,
+                )
+            }
+            if (result == SnackbarResult.ActionPerformed) deleteDownloads()
+        }
     }
 
-    /**
-     * Update favorite status of manga, (removes / adds) manga (to / from) library.
-     */
-    fun toggleFavorite(
-        onRemoved: () -> Unit,
-        checkDuplicate: Boolean = true,
-    ) {
-        val state = successState ?: return
+    /** An explicit add, including a duplicate confirmation, must never remove an existing favorite. */
+    fun addToLibrary(checkDuplicate: Boolean = true, selectedCategories: List<Long>? = null) {
+        val manga = successState?.manga?.takeUnless { it.favorite } ?: return
         screenModelScope.launchIO {
-            val manga = state.manga
-
-            if (isFavorited) {
-                // Remove from library
-                if (updateManga.awaitUpdateFavorite(manga.id, false)) {
-                    // Remove covers and update last modified in db
-                    if (manga.removeCovers() != manga) {
-                        updateManga.awaitUpdateCoverLastModified(manga.id)
-                    }
-                    withUIContext { onRemoved() }
+            val result = try {
+                libraryAdd.add(
+                    manga.id,
+                    interactive = true,
+                    checkDuplicate = checkDuplicate,
+                    selectedCategories = selectedCategories,
+                )
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                LibraryAddResult.Failed
+            }
+            when (result) {
+                is LibraryAddResult.Duplicate -> updateSuccessState {
+                    if (it.manga.favorite) it else it.copy(dialog = Dialog.DuplicateManga(manga, result.entry))
                 }
-            } else {
-                // Add to library
-                // First, check if duplicate exists if callback is provided
-                if (checkDuplicate) {
-                    val duplicate = getDuplicateLibraryManga.await(manga).getOrNull(0)
-
-                    if (duplicate != null) {
-                        updateSuccessState {
-                            it.copy(
-                                dialog = Dialog.DuplicateManga(manga, duplicate),
-                            )
-                        }
-                        return@launchIO
-                    }
-                }
-
-                // Now check if user previously set categories, when available
-                val categories = getCategories()
-                val defaultCategoryId = libraryPreferences.defaultMangaCategory().get().toLong()
-                val defaultCategory = categories.find { it.id == defaultCategoryId }
-                when {
-                    // Default category set
-                    defaultCategory != null -> {
-                        val result = updateManga.awaitUpdateFavorite(manga.id, true)
-                        if (!result) return@launchIO
-                        moveMangaToCategory(defaultCategory)
-                    }
-
-                    // Automatic 'Default' or no categories
-                    defaultCategoryId == 0L || categories.isEmpty() -> {
-                        val result = updateManga.awaitUpdateFavorite(manga.id, true)
-                        if (!result) return@launchIO
-                        moveMangaToCategory(null)
-                    }
-
-                    // Choose a category
-                    else -> {
-                        isFromChangeCategory = true
-                        showChangeCategoryDialog()
-                    }
-                }
-
-                // Finally match with enhanced tracking when available
-                addTracks.bindEnhancedTrackers(manga, state.source)
-                if (autoOpenTrack) {
-                    showTrackDialog()
+                is LibraryAddResult.ChooseCategories -> chooseCategories(manga, result.categories)
+                is LibraryAddResult.Saved -> if (result.openTracker && successState?.dialog == null) showTrackDialog()
+                LibraryAddResult.Failed, LibraryAddResult.NeedsTrackingDialog -> withUIContext {
+                    snackbarHostState.showSnackbar(context.stringResource(MR.strings.unknown_error))
                 }
             }
         }
@@ -567,18 +550,16 @@ class MangaScreenModel(
 
     fun showChangeCategoryDialog() {
         val manga = successState?.manga ?: return
-        screenModelScope.launch {
-            val categories = getCategories()
-            val selection = getMangaCategoryIds(manga)
-            updateSuccessState { successState ->
-                successState.copy(
-                    dialog = Dialog.ChangeCategory(
-                        manga = manga,
-                        initialSelection = categories.mapAsCheckboxState { it.id in selection }.toImmutableList(),
-                    ),
-                )
-            }
-        }
+        screenModelScope.launchIO { chooseCategories(manga, getCategories()) }
+    }
+
+    private suspend fun chooseCategories(manga: Manga, categories: List<Category>) {
+        val selection = getMangaCategoryIds(manga)
+        val dialog = Dialog.ChangeCategory(
+            manga = manga,
+            initialSelection = categories.mapAsCheckboxState { it.id in selection }.toImmutableList(),
+        )
+        updateSuccessState { if (it.manga.favorite == manga.favorite) it.copy(dialog = dialog) else it }
     }
 
     fun showSetMangaFetchIntervalDialog() {
@@ -639,37 +620,11 @@ class MangaScreenModel(
     }
 
     fun moveMangaToCategoriesAndAddToLibrary(manga: Manga, categories: List<Long>) {
-        moveMangaToCategory(categories)
-        if (manga.favorite) return
-
-        screenModelScope.launchIO {
-            updateManga.awaitUpdateFavorite(manga.id, true)
+        if (manga.favorite) {
+            screenModelScope.launchIO { setMangaCategories.await(manga.id, categories) }
+        } else {
+            addToLibrary(checkDuplicate = false, selectedCategories = categories)
         }
-    }
-
-    /**
-     * Move the given manga to categories.
-     *
-     * @param categories the selected categories.
-     */
-    private fun moveMangaToCategories(categories: List<Category>) {
-        val categoryIds = categories.map { it.id }
-        moveMangaToCategory(categoryIds)
-    }
-
-    private fun moveMangaToCategory(categoryIds: List<Long>) {
-        screenModelScope.launchIO {
-            setMangaCategories.await(mangaId, categoryIds)
-        }
-    }
-
-    /**
-     * Move the given manga to the category.
-     *
-     * @param category the selected category, or null for default category.
-     */
-    private fun moveMangaToCategory(category: Category?) {
-        moveMangaToCategories(listOfNotNull(category))
     }
 
     // Manga info - end
@@ -708,7 +663,10 @@ class MangaScreenModel(
     private fun downloadCounts(manga: Manga): EntryDownloadCounts {
         val active = downloadManager.queueState.value.filter { it.manga.id == manga.id }
         return EntryDownloadCounts(
-            queued = active.count { it.status == MangaDownload.State.QUEUE || it.status == MangaDownload.State.DOWNLOADING },
+            queued = active.count {
+                it.status == MangaDownload.State.QUEUE ||
+                    it.status == MangaDownload.State.DOWNLOADING
+            },
             failed = active.count { it.status == MangaDownload.State.ERROR },
             offline = downloadManager.getDownloadCount(manga),
         )
@@ -840,7 +798,7 @@ class MangaScreenModel(
                     withDismissAction = true,
                 )
                 if (result == SnackbarResult.ActionPerformed && !isFavorited) {
-                    toggleFavorite()
+                    addToLibrary()
                 }
             }
         }
@@ -1332,7 +1290,8 @@ class MangaScreenModel(
             val hasContent: Boolean get() = chapters.isNotEmpty() || availableScanlators.isNotEmpty()
 
             val canFetchSourceRelatedManga: Boolean
-                get() = (source as? CatalogueSource)?.let { it.supportsRelatedMangas && !it.disableRelatedMangas } == true
+                get() = (source as? CatalogueSource)?.let { it.supportsRelatedMangas && !it.disableRelatedMangas } ==
+                    true
 
             val processedChapters by lazy {
                 chapters.applyFilters(manga).toList()

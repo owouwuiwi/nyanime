@@ -12,19 +12,21 @@ Per installare Nyanime parti dai [primi passi](getting-started.md). Consulta il
 
 | Guida | Contenuto |
 | --- | --- |
+| [Interessi e consigli](interests.md) | Riga Per te, preferenze dalle copertine, esclusioni e azzeramento degli interessi. |
+| [Ricerca nelle impostazioni](interests.md#ricerca-nelle-impostazioni) | Ricerca per testo e modello locale facoltativo per i processi a 64 bit. |
 | [Pannello di tracking](tracking-panel.md) | Stati, progresso, voti reali, dati personali senza account, salvataggio e Annulla. |
 | [Invii ai tracker](tracking-outbox.md) | Coda persistente, limiti dei servizi, conflitti e Annulla per campo. |
 | [Notifiche per titolo](release-alert-controls.md) | Silenziare singoli titoli, filtro Segui e controlli Android. |
 | [Condivisione in Nyanime](content-sharing.md) | Schede, episodi con minutaggio e capitoli con pagina, senza logica specifica delle fonti. |
 | [Primi passi e FAQ](getting-started.md) | Installazione, aggiornamenti, estensioni, preferenze e problemi comuni. |
-| [Guida di benvenuto](welcome.md) | Primo avvio, cartella automatica, permessi facoltativi e ripristino. |
+| [Guida di benvenuto](welcome.md) | Primo avvio, scelta dello stile al secondo passo, permessi, aggiornamenti e ripristino. |
 | [Versioni e aggiornamenti](versioning.md) | Numerazione a quattro componenti, scelta dei canali e compatibilità OTA. |
 | [Aggiornamenti e storico](update-history.md) | Versioni intermedie, note suddivise per categoria e cronologia completa anche offline. |
 | [Trasferimento del repository](repository-migration.md) | Nuovo proprietario, continuità degli aggiornamenti e dei collegamenti. |
 | [Aiuto](support.md) | Archiviazione, migrazione, tracker e risoluzione dei problemi. |
 | [Privacy](privacy.md) | Dati locali, connessioni esterne e controlli disponibili. |
 | [Tutte le funzionalità](features.md) | Catalogo delle funzioni video, manga, librerie, rete e dati. |
-| [Interfaccia](nyanime-ui.md) | ModernUI, ritorno alla legacy, tema manga e copertine. |
+| [Interfaccia](nyanime-ui.md) | Tema, stili Flat e Liquid Glass, Home Cinema o classica e azioni sulle copertine. |
 | [Lettore Romanzi](novel-reader.md) | Apertura di EPUB e TXT, posizione di lettura e fonti compatibili. |
 | [Compatibilità Syncplay](syncplay-compatibility.md) | Connessione a una stanza Syncplay. |
 | [Attenzione alla visione](viewing-attention.md) | Funzione facoltativa, impostazioni e limiti. |
@@ -47,13 +49,13 @@ Il progetto segue il modello [bring your own content](responsible-use.md).
 | --- | --- |
 | [AnimeSchedule facoltativo](animeschedule.md) | Collegamento guidato, RAW/SUB/DUB, limiti e widget. |
 | [Uscite e calendario](release-monitor.md) | Segui, avvisi, controlli mirati, date annunciate e recupero. |
-| [Primo piano](title-details.md) | Schede anime e manga, ripresa, gestione di episodi e capitoli e transizioni. |
+| [Schede anime e manga](title-details.md) | Ripresa, gestione di episodi e capitoli e transizioni. |
 | [Aggiornamento delle schede](detail-freshness.md) | Verifiche mirate, revisioni delle fonti, cache e protezione dalle risposte obsolete. |
 | [Informazioni sulle opere](work-information.md) | Approfondimenti facoltativi senza account, cataloghi, persone e associazioni. |
-| [Atlante](unified-search.md) | Ricerca unificata, categorie, filtri, navigazione e limiti condivisi. |
+| [Ricerca unificata](unified-search.md) | Categorie, fonti, filtri, navigazione e limiti condivisi. |
 | [Ricerca intelligente](smart-title-search.md) | Motore comune, suggerimenti, limiti, privacy e licenza SymSpellKt. |
 | [Home e scoperta](discovery-home.md) | Cataloghi, associazione alle fonti, calendario, cache e ripresa. |
-| [Home Panorama](home-discovery.md) | Carosello circolare, ripresa compatta, caricamento e interazioni. |
+| [Home Cinema](home-discovery.md) | Titoli in primo piano, ripresa, consigli locali e caricamento delle sezioni. |
 | [Fluidità](ui-fluidity.md) | Rendering, immagini, aggiornamenti locali e prove di scorrimento su dispositivo. |
 | [Store](extension-store.md) | Inventario, Installa o Importa, fiducia e aggiornamenti delle estensioni. |
 | [Importazione manuale](apk-manual-import.md) | APK firmati, con catalogo opzionale. |
@@ -80,10 +82,11 @@ Il progetto segue il modello [bring your own content](responsible-use.md).
 ## Sviluppo e provenienza
 
 - [Contribuire e compilare](../CONTRIBUTING.md).
+- [Tema e stile](modern-theme.md). Preferenze, conferme al primo avvio, aggiornamenti e icona Android.
 - [Traduzioni](../i18n/README.md).
 - [Benchmark](../macrobenchmark/README.md): misurazioni dedicate.
 - [Dipendenze conservate localmente](../vendor/README.md).
-- [Manutenzione FFmpeg e build nativa](../tools/native/README.md).
+- [Librerie native e sorgenti](../tools/native/README.md). Player, archivi di ricompilazione, pagine da 16 KiB e LiteRT-LM.
 - [Crediti e licenze](credits.md).
 - [Integrazione Animetail](animetail-integration.md): upstream ufficiale, aggiornamenti e verifiche.
 - [Integrazione Mihon](mihon-integration.md): riferimento stabile, adattamenti, compatibilità e verifiche.

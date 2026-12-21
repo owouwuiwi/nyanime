@@ -8,19 +8,17 @@ import eu.kanade.presentation.navigation.StateScreenModel
 import eu.kanade.presentation.navigation.screenModelScope
 import eu.kanade.tachiyomi.data.discovery.ExtensionHomeRegistry
 import eu.kanade.tachiyomi.data.discovery.MangaHomeRegistry
-import eu.kanade.tachiyomi.data.discovery.MangaHomeCategories
-import eu.kanade.tachiyomi.data.tv.TvServices
 import eu.kanade.tachiyomi.data.news.NewsExtension
-import it.lorelore.nyanime.novel.source.NovelSources
-import it.lorelore.nyanime.novel.ui.NovelHome
-import it.lorelore.nyanime.presentation.main.HomeCategory
+import eu.kanade.tachiyomi.data.tv.TvServices
 import it.lorelore.nyanime.novel.NovelStore
+import it.lorelore.nyanime.novel.source.NovelSources
+import it.lorelore.nyanime.presentation.main.HomeCategory
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
@@ -29,25 +27,9 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import tachiyomi.domain.discovery.SourceHomeGroup
-import tachiyomi.domain.discovery.HomeSourceBrandMark
 import tachiyomi.domain.discovery.SourceHomeListing
-import tachiyomi.domain.discovery.singleExtensionHomeBrand
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
-
-internal data class SupplementalHomeTitles(val news: String, val tv: String, val novel: String)
-
-internal data class HomeNavigationState(
-    val availability: DiscoveryHomeAvailability = DiscoveryHomeAvailability(),
-    val homes: List<SourceHomeGroup> = emptyList(),
-    val choices: List<HomeCategory> = emptyList(),
-    val categoryBranding: Map<String?, HomeSourceBrandMark> = emptyMap(),
-    val hasNews: Boolean = false,
-    val hasTv: Boolean = false,
-    val hasNovels: Boolean = false,
-    val loading: Boolean = true,
-)
 
 /** Observes installed source capabilities only; it never loads the optional Home or its remote feeds. */
 class DiscoveryHomeScreenModel(
@@ -81,7 +63,7 @@ class DiscoveryHomeScreenModel(
             localNovels,
             novelSources.available(),
         ) { hasNews, hasTv, tvReady, local, remoteNovels ->
-            HomeNavigationState(
+            SupplementalHomes(
                 hasNews = hasNews,
                 hasTv = hasTv,
                 hasNovels = local == true || remoteNovels,
@@ -95,34 +77,7 @@ class DiscoveryHomeScreenModel(
         navigationState = view
         navigationObserver = screenModelScope.launch {
             combine(state, mangaListing, supplemental, categoryOrder.changes()) { anime, manga, features, order ->
-                val homes = buildList {
-                    addAll(anime.homes)
-                    addAll(MangaHomeCategories.groups(manga))
-                    if (features.hasNews) add(SourceHomeGroup(DiscoveryTab.NEWS_CATEGORY, titles.news, emptyList()))
-                    if (features.hasTv) add(SourceHomeGroup(DiscoveryTab.TV_CATEGORY, titles.tv, emptyList()))
-                    if (features.hasNovels) add(SourceHomeGroup(NovelHome.CATEGORY, titles.novel, emptyList()))
-                }
-                val branding = buildMap<String?, HomeSourceBrandMark> {
-                    for (home in homes) {
-                        val providers = home.providers.map { it.branding }
-                        val browseOnly = if (home.id == MangaHomeCategories.DEFAULT_CATEGORY) {
-                            manga.browseSources.map { it.branding }
-                        } else {
-                            emptyList()
-                        }
-                        singleExtensionHomeBrand(providers + browseOnly)?.let { put(home.id, it) }
-                    }
-                    if (anime.nativeFallback) {
-                        singleExtensionHomeBrand(anime.browseSources.map { it.branding })?.let { put(null, it) }
-                    }
-                }
-                features.copy(
-                    availability = anime,
-                    homes = homes,
-                    choices = HomeCategories.choices(homes, order, anime.nativeFallback),
-                    categoryBranding = branding,
-                    loading = anime.loading || manga.loading || features.loading,
-                )
+                homeNavigationState(anime, manga, features, titles, order)
             }.flowOn(Dispatchers.Default).collect { result.value = it }
         }
         return view

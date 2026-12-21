@@ -39,11 +39,11 @@ class SourceHomeFeedLoader(
         refresh(force = false)
     }
 
-    fun reset() {
+    fun reset(keepVisited: Boolean = false) {
         generation++
         jobs.values.forEach(Job::cancel)
         jobs.clear()
-        requests.clear()
+        if (!keepVisited) requests.clear()
         tickets.clear()
         mutableSections.value = emptyMap()
     }
@@ -53,13 +53,19 @@ class SourceHomeFeedLoader(
         if (!active || current.group == null || current.offline || current.loading) return
         val id = request.sectionId
         val sameRequest = requests[id] == request
-        if (sameRequest && !refresh && (!revalidate || jobs[id]?.isActive == true)) return
+        if (sameRequest &&
+            !refresh &&
+            id in mutableSections.value &&
+            (!revalidate || jobs[id]?.isActive == true)
+        ) {
+            return
+        }
         jobs.remove(id)?.cancel()
         requests[id] = request
         val ticket = ++generation
         tickets[id] = ticket
         // A date change must never display the previous date's events, including after an error.
-        if (!sameRequest) mutableSections.update { it + (id to SectionState()) }
+        if (!sameRequest || id !in mutableSections.value) mutableSections.update { it + (id to SectionState()) }
         // A merged feed emits intermediate subsets as its providers restore their caches.
         // Keep the complete visible snapshot during revalidation, rather than removing and
         // restoring cards on each provider response. First loads remain progressive.

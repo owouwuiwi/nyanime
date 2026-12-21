@@ -115,9 +115,35 @@ python3 scripts/verify_license_catalog.py \
 
 Il controllo rileva dichiarazioni o testi mancanti, avvisi vuoti o non leggibili,
 percorsi non validi e inventari assenti o diversi negli APK, anche se la risorsa
-è stata rinominata dall'ottimizzatore. La CI esegue questa verifica per tutte
-le varianti ABI. I controlli dei sorgenti e degli hash nativi rimangono separati:
-completare i metadati non certifica da solo licenze, marchi, dati o condizioni API.
+è stata rinominata dall'ottimizzatore. Verifica inoltre che ogni testo distinto
+in `assets/licenses/` sia raggiungibile dai registri dell'app. Due copie
+identiche dello stesso testo possono condividere una voce. La voce Android NDK
+comprende sia `NOTICE` sia `NOTICE.toolchain`.
+
+La CI esegue la verifica per tutte le varianti ABI. I controlli dei sorgenti e
+degli hash nativi rimangono separati. La completezza dei metadati da sola non
+certifica licenze, marchi, dati o condizioni API.
+
+## Ricerca nelle impostazioni
+
+L'APK usa il runtime [LiteRT-LM 0.19.1](https://github.com/google-ai-edge/LiteRT-LM/tree/7a03724cece417f1724c923b3d527b4319730841).
+I file [LICENSE](../app/src/main/assets/licenses/native/litert-lm-LICENSE.txt) e
+[THIRD_PARTY_NOTICE](../app/src/main/assets/licenses/native/litert-lm-NOTICE.txt)
+sono copiati integralmente dall'AAR. Comprendono la licenza Apache 2.0 e gli
+avvisi dei componenti inclusi. Le due librerie JNI a 64 bit, le classi di
+collegamento e l'archivio di sorgenti sono identificati nel
+[manifesto di distribuzione](../tools/native/distribution.json).
+La [guida nativa](../tools/native/README.md) distingue il codice pubblico del
+tag dal binario precompilato di Google Maven.
+
+I pesi di [EmbeddingGemma 2 Text 270M](https://huggingface.co/litert-community/embeddinggemma-2-text-270m-litert-lm/tree/9be6e8b90982095dc05c2bd162e4b954ee4dbac7)
+sono offerti separatamente secondo la [licenza Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0).
+Il [riferimento del modello](https://gemma.ai/models/embeddinggemma/model-card-v2/)
+descrive la famiglia e i suoi limiti. Nyanime scarica su richiesta la variante
+LiteRT-LM di 164 626 432 byte e verifica il digest SHA-256
+`2d079ee2f6f066b1f368e8d7c819f55214eaef1d0513b312321901f30ab286fb`.
+L'APK e le patch OTA non contengono i pesi. I consigli della Home usano
+[regole locali](interests.md) indipendenti dal modello.
 
 ## Marchio, immagini e contenuti
 

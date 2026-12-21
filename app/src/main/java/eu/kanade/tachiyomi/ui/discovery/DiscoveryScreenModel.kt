@@ -1,15 +1,18 @@
 package eu.kanade.tachiyomi.ui.discovery
 
-import eu.kanade.presentation.navigation.StateScreenModel
-import eu.kanade.presentation.navigation.screenModelScope
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.source.service.SourcePreferences
+import eu.kanade.presentation.navigation.StateScreenModel
+import eu.kanade.presentation.navigation.screenModelScope
+import eu.kanade.tachiyomi.animesource.AnimeSource
 import eu.kanade.tachiyomi.data.discovery.DiscoverySource
 import eu.kanade.tachiyomi.data.discovery.DiscoverySourceService
 import eu.kanade.tachiyomi.data.discovery.LocalHomeItem
 import eu.kanade.tachiyomi.data.discovery.LocalHomeSections
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
@@ -37,6 +40,7 @@ class DiscoveryScreenModel(
     private val jobs = mutableMapOf<CatalogFeed, Job>()
     private val sourceJobs = mutableMapOf<Boolean, Job>()
     private val selectedPreference = store.getLong("fork_discovery_selected_source", -1)
+    private var selectedEngine: AnimeSource? = null
 
     init {
         screenModelScope.launch {
@@ -47,10 +51,10 @@ class DiscoveryScreenModel(
         }
         screenModelScope.launch {
             base.downloadedOnly().changes().collectLatest { offline ->
+                val changed = offline != state.value.offline
                 mutableState.update { it.copy(offline = offline) }
                 feeds.forEach { load(it) }
-                sourceJobs.values.forEach(Job::cancel)
-                state.value.selectedSource?.let { selectSource(it) }
+                if (changed) state.value.selectedSource?.let(::selectSource)
             }
         }
         screenModelScope.launch {
@@ -61,9 +65,11 @@ class DiscoveryScreenModel(
                 sourcePreferences.showNsfwSource().changes(),
             ) { _, _, _, _ -> sourceService.available() }.collectLatest { available ->
                 val chosen = available.firstOrNull { it.id == selectedPreference.get() } ?: available.firstOrNull()
+                val previous = state.value.sources.firstOrNull { it.id == state.value.selectedSource }
                 mutableState.update { it.copy(sources = available) }
                 if (chosen == null) {
                     sourceJobs.values.forEach(Job::cancel)
+                    selectedEngine = null
                     mutableState.update {
                         it.copy(
                             selectedSource = null,
@@ -71,7 +77,7 @@ class DiscoveryScreenModel(
                             latest = SectionState(loading = false),
                         )
                     }
-                } else {
+                } else if (chosen != previous || sources.get(chosen.id) !== selectedEngine) {
                     selectSource(chosen.id)
                 }
             }
@@ -93,6 +99,7 @@ class DiscoveryScreenModel(
     }
 
     fun selectSource(id: Long) {
+        selectedEngine = sources.get(id)
         selectedPreference.set(id)
         mutableState.update {
             if (it.selectedSource == id) {
@@ -112,6 +119,10 @@ class DiscoveryScreenModel(
     fun loadSource(latest: Boolean) {
         sourceJobs.remove(latest)?.cancel()
         val id = state.value.selectedSource ?: return
+        if (latest && state.value.sources.none { it.id == id && it.supportsLatest }) {
+            setSource(latest, SectionState(loading = false))
+            return
+        }
         if (state.value.offline) {
             setSource(latest, SectionState(loading = false, error = "Modalità solo download"))
             return
@@ -120,10 +131,14 @@ class DiscoveryScreenModel(
             val previous = if (latest) state.value.latest else state.value.popular
             setSource(latest, previous.copy(loading = true, error = null))
             try {
-                setSource(latest, SectionState(sourceService.sourceFeed(id, latest), loading = false))
+                val items = sourceService.sourceFeed(id, latest)
+                currentCoroutineContext().ensureActive()
+                setSource(latest, SectionState(items, loading = false))
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
+                if (e !is Exception && e !is LinkageError) throw e
+                currentCoroutineContext().ensureActive()
                 setSource(
                     latest,
                     previous.copy(

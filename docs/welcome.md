@@ -1,60 +1,78 @@
 # First installation
 
-The welcome is displayed before the main navigator consumes launch intents. An
-installation that already completed setup keeps its existing completion flag.
-The installation-local step resumes after process death and is excluded from
-portable backups, together with permission and introduction acknowledgements.
+In Nyanime 0.89.0.0, setup runs before the main navigator handles launch
+intents. If you close the app during setup, it reopens at the last saved step.
+Updating an installation that already completed setup keeps it complete.
+On Android 13 or later, a language already selected in Android's per-app
+settings takes precedence when migrating the older in-app language preference.
 
-The five steps cover storage, appearance, optional permissions, update channel,
-and restoration. The final acknowledgement also completes the theme, channel and addon introductions.
-Existing upgrade gates continue to handle explanations not previously acknowledged.
-The search navigation upgrade notice remains upgrade-only.
+## The five steps
 
-Settings → Advanced can open a separate review of the welcome. This review starts
-at the beginning, keeps its step in the screen model instead of installation
-preferences, and returns to Settings on completion or Back from the first step.
-First installation still exits through its completion gate, independently of
-manual navigation.
+1. **Welcome** prepares a writable Nyanime folder. If you already chose a folder,
+   the app checks it and offers **Try again** or **Choose another folder** when
+   access fails. You can also read how extensions work and find them later in
+   **More → Store**.
+2. **Appearance** lets you follow the system theme or choose light or dark.
+   The theme changes as you select it. A separate **Liquid Glass** switch
+   controls the visual style. Leave it off for Flat, the initial setting on a
+   fresh install. Tap **Continue** to save the style. You can change both
+   choices later in **Settings → Appearance**. The Home layout has its own
+   setting there.
+3. **Permissions** offers individual controls for notifications, installing
+   updates and extensions, and battery restrictions. You can continue with
+   all three disabled. Nyanime checks notification access again when you return
+   from Android settings. Android handles confirmation for installation and
+   battery access.
+4. **Updates** lets you choose recommended releases or include previews.
+   **Continue** saves your channel choice.
+5. **Your library** lets you start fresh or restore a local backup. Tap
+   **Start Nyanime** to finish. You can also restore a backup later in Settings.
+   The same step explains how Home uses favorites and history locally. Open
+   **More → Interests and recommendations** to review them or turn suggestions off.
 
-New installations use a verified Nyanime directory under the app's external files
-directory, falling back to internal files when external storage is unavailable.
-No shared-storage permission or folder chooser is needed. These files survive
-updates but are removed on uninstall. Settings still allow a user-selected folder;
-an existing selection is validated and never silently replaced. Failure offers a
-retry and an explicit folder repair. Manual backups keep their existing
-Download/Nyanime publication path.
+## Storage and restore
 
-Storage observes and reconciles its first preference emission, including a choice
-made before subscription. It never drops a newly prepared directory. Migration
-release notices remain upgrade-only, including when a fresh install restores data.
+A new installation uses the app's external files directory, falling back to
+internal files when external storage is unavailable or fails a write test. Neither location requires
+a shared-storage permission. Files there survive updates and are removed on
+uninstall. You can choose a personal folder in **Settings → Data and storage**.
+Manual backups use the separate `Download/Nyanime` location.
 
-Permission actions are separate and optional. Notification status is checked both
-after the permission result and on resume; a denied request can open Android
-settings rather than repeatedly showing a blocked runtime prompt. App installation
-and battery permissions retain system confirmation.
+Choose **Restore a backup file** to inspect a `.nyabk` or compatible `.tachibk`
+file. Nyanime validates the file and lets you choose what to restore before
+confirmation. If you leave the restore screen, setup still shows the running
+WorkManager job. Another restore and final setup confirmation stay disabled
+while that job runs.
 
-Restoring a local file uses the backup validator, restore options and a tracked
-WorkManager job. Leaving a restore screen keeps its job visible in the welcome.
-A running restore prevents duplicate restoration or final setup confirmation.
-Downloaded media is excluded.
+Backups exclude downloaded videos and manga pages. They also exclude the local
+[interest profile](interests.md) and the optional settings search model and
+index. Restored library and history entries can contribute to new local
+recommendations if personalization is enabled.
 
-## Validation
+## Reopening setup and upgrading
 
-Use the isolated benchmark application for fresh-install tests, never clear the
-user's main application. Check setup interruption/resumption, no second welcome
-after finishing or upgrading, permission denial/return, local invalid and valid
-backups, themes, narrow screens and large text. Verify the
-production APK keeps its package ID and signer and excludes fixture activities.
+Use **Settings → Advanced → Onboarding guide** to review setup. Each review
+starts at the beginning and keeps its position in the screen model. Finishing
+or pressing **Back** on the first step returns to Settings. Choices you confirm
+during a review apply to the app.
 
-For 0.40.0.0, 44 targeted JVM tests and four on-device tests passed on a Galaxy
-Z Flip6 (Android 16). The device tests cover resumable setup, stable header bounds,
-non-repeated introductions, optional notification denial, valid/invalid local
-restoration, and storage initialization before preference subscription. Additional
-device checks cover notification grant/revocation, light/dark themes, narrow layout
-with larger text and reduced motion.
+On first installation, the current step belongs to that installation and stays
+out of portable backups. Setup records completion after saving the theme,
+update channel and addon introduction acknowledgements. It then clears the
+saved step. If an upgrade finds no confirmed visual style, the app offers a
+one-time choice between Flat and Liquid Glass without replaying the five steps.
 
-For 0.40.0.1, the six welcome JVM tests and two targeted device tests passed on
-the same Galaxy Z Flip6. The device regression opens the guide through
-Settings → Advanced, completes it twice, returns with Back, and reopens an
-interrupted review from the beginning. The other device test retains resumable
-first installation and verifies the welcome does not repeat after completion.
+## Validation checklist
+
+Use the isolated benchmark application for fresh-install checks. Keep the
+user's installed app and its data intact.
+
+- Interrupt setup before and after **Continue** on **Appearance**. Check the
+  saved style independently of the theme and verify the resume step.
+- Check an unavailable storage folder, a denied permission and the return from
+  Android settings. Verify that optional permissions can be skipped.
+- Try invalid and valid backup files and leave the restore screen while a job
+  is running. Verify that setup cannot start a second restore.
+- Finish setup, reopen the app and check the upgrade path. Open the guide from
+  Settings twice and verify that **Back** on the first step returns to Settings.
+- Check narrow screens, large text, light and dark themes, and reduced motion.

@@ -1,6 +1,5 @@
 package eu.kanade.presentation.more.settings
 
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -10,34 +9,30 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.util.fastForEachIndexed
-import eu.kanade.presentation.more.settings.screen.SearchableSettings
+import eu.kanade.presentation.more.settings.screen.LocalSettingsSearchTarget
+import eu.kanade.presentation.more.settings.screen.settingsSearchId
 import eu.kanade.presentation.more.settings.widget.PreferenceGroupHeader
-import kotlinx.coroutines.delay
 import tachiyomi.presentation.core.components.ScrollbarLazyColumn
-import kotlin.time.Duration.Companion.seconds
 
-/**
- * Preference Screen composable which contains a list of [Preference] items
- * @param items [Preference] items which should be displayed on the preference screen. An item can be a single [PreferenceItem] or a group ([Preference.PreferenceGroup])
- * @param modifier [Modifier] to be applied to the preferenceScreen layout
- */
 @Composable
 fun PreferenceScreen(
     items: List<Preference>,
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(0.dp),
 ) {
-    val state = rememberLazyListState()
-    val highlightKey = SearchableSettings.highlightKey
-    if (highlightKey != null) {
-        LaunchedEffect(Unit) {
-            val i = items.findHighlightedIndex(highlightKey)
-            if (i >= 0) {
-                delay(0.5.seconds)
-                state.animateScrollToItem(i)
-            }
-            SearchableSettings.highlightKey = null
+    val rows = items.toSettingsRows()
+    val target = LocalSettingsSearchTarget.current
+    val position = if (target == null) {
+        -1
+    } else {
+        rows.indexOfFirst {
+            it is SettingsRow.Item && it.id == target && it.preference.enabled
+        }
+    }
+    val state = rememberLazyListState(initialFirstVisibleItemIndex = position.coerceAtLeast(0))
+    LaunchedEffect(target, position) {
+        if (position >= 0 && state.layoutInfo.visibleItemsInfo.none { it.index == position }) {
+            state.scrollToItem(position)
         }
     }
 
@@ -46,52 +41,50 @@ fun PreferenceScreen(
         state = state,
         contentPadding = contentPadding,
     ) {
-        items.fastForEachIndexed { i, preference ->
-            when (preference) {
-                // Create Preference Group
-                is Preference.PreferenceGroup -> {
-                    if (!preference.enabled) return@fastForEachIndexed
-
-                    item {
-                        Column {
-                            PreferenceGroupHeader(title = preference.title)
-                        }
-                    }
-                    items(preference.preferenceItems) { item ->
-                        PreferenceItem(
-                            item = item,
-                            highlightKey = highlightKey,
-                        )
-                    }
-                    item {
-                        if (i < items.lastIndex) {
-                            Spacer(modifier = Modifier.height(12.dp))
-                        }
-                    }
-                }
-
-                // Create Preference Item
-                is Preference.PreferenceItem<*> -> item {
-                    PreferenceItem(
-                        item = preference,
-                        highlightKey = highlightKey,
-                    )
-                }
+        items(rows, key = { it.id }, contentType = { it.javaClass }) { row ->
+            when (row) {
+                is SettingsRow.Header -> PreferenceGroupHeader(title = row.title)
+                is SettingsRow.Item -> PreferenceItem(row.preference, highlighted = row.id == target)
+                is SettingsRow.Gap -> Spacer(modifier = Modifier.height(12.dp))
             }
         }
     }
 }
 
-private fun List<Preference>.findHighlightedIndex(highlightKey: String): Int {
-    return flatMap {
-        if (it is Preference.PreferenceGroup) {
-            buildList<String?> {
-                add(null) // Header
-                addAll(it.preferenceItems.map { groupItem -> groupItem.title })
-                add(null) // Spacer
+internal sealed interface SettingsRow {
+    val id: String
+
+    data class Header(override val id: String, val title: String) : SettingsRow
+    data class Item(
+        override val id: String,
+        val group: String?,
+        val preference: Preference.PreferenceItem<*>,
+    ) : SettingsRow
+
+    data class Gap(override val id: String) : SettingsRow
+}
+
+internal fun List<Preference>.toSettingsRows(): List<SettingsRow> = buildList {
+    val keys = mutableMapOf<String, Int>()
+    fun rowId(item: Preference.PreferenceItem<*>, position: String): String {
+        val key = item.settingsSearchId() ?: return "row:$position"
+        val occurrence = keys.getOrDefault(key, 0)
+        keys[key] = occurrence + 1
+        return "pref:$key:$occurrence"
+    }
+
+    this@toSettingsRows.forEachIndexed { index, preference ->
+        when (preference) {
+            is Preference.PreferenceGroup -> {
+                val children = preference.preferenceItems.mapIndexed { childIndex, child ->
+                    SettingsRow.Item(rowId(child, "$index.$childIndex"), preference.title, child)
+                }
+                if (!preference.enabled) return@forEachIndexed
+                if (preference.title.isNotBlank()) add(SettingsRow.Header("group:$index", preference.title))
+                addAll(children)
+                if (index < this@toSettingsRows.lastIndex) add(SettingsRow.Gap("gap:$index"))
             }
-        } else {
-            listOf(it.title)
+            is Preference.PreferenceItem<*> -> add(SettingsRow.Item(rowId(preference, "$index"), null, preference))
         }
-    }.indexOfFirst { it == highlightKey }
+    }
 }

@@ -14,6 +14,9 @@ interface MangaRepository {
 
     suspend fun getMangaByUrlAndSourceId(url: String, sourceId: Long): Manga?
 
+    /** Atomically resolve a source URL, leaving all existing local metadata and progress intact. */
+    suspend fun getOrInsertManga(manga: Manga): Manga
+
     fun getMangaByUrlAndSourceIdAsFlow(url: String, sourceId: Long): Flow<Manga?>
 
     suspend fun getMangaFavorites(): List<Manga>

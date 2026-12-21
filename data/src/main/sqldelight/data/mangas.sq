@@ -65,12 +65,27 @@ SELECT *
 FROM mangas
 WHERE _id = :id;
 
--- TODO: this should ideally never really have more than 1 result
+-- Historical duplicates may own different progress. Only inspect parts when the key is ambiguous.
 getMangaByUrlAndSource:
 SELECT *
 FROM mangas
 WHERE url = :url
 AND source = :source
+ORDER BY favorite DESC,
+    CASE WHEN EXISTS (
+        SELECT 1 FROM mangas other
+        WHERE other.url = mangas.url AND other.source = mangas.source AND other._id != mangas._id
+    ) THEN COALESCE((
+        SELECT MAX(CASE
+            WHEN H.last_read > 0 THEN H.last_read
+            WHEN P.read = 1 OR P.last_page_read > 0 THEN MAX(1, P.last_modified_at * 1000)
+            ELSE 0
+        END)
+        FROM chapters P
+        LEFT JOIN history H ON H.chapter_id = P._id
+        WHERE P.manga_id = mangas._id
+    ), 0) ELSE 0 END DESC,
+    _id ASC
 LIMIT 1;
 
 getFavorites:

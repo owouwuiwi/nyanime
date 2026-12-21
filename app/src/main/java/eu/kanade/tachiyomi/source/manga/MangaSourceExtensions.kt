@@ -5,6 +5,8 @@ import android.graphics.drawable.Drawable
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.tachiyomi.extension.manga.MangaExtensionManager
 import eu.kanade.tachiyomi.source.MangaSource
+import eu.kanade.tachiyomi.source.sourceDisplayName
+import eu.kanade.tachiyomi.source.sourceValueOrNull
 import tachiyomi.domain.source.manga.model.StubMangaSource
 import tachiyomi.source.local.entries.manga.isLocal
 import uy.kohesive.injekt.Injekt
@@ -17,18 +19,12 @@ fun MangaSource.getPreferenceKey(): String = "source_$id"
 fun MangaSource.toStubSource(): StubMangaSource = StubMangaSource(id = id, lang = lang, name = name)
 
 fun MangaSource.getNameForMangaInfo(): String {
-    val preferences = Injekt.get<SourcePreferences>()
-    val enabledLanguages = preferences.enabledLanguages().get()
-        .filterNot { it in listOf("all", "other") }
-    val hasOneActiveLanguages = enabledLanguages.size == 1
-    val isInEnabledLanguages = lang in enabledLanguages
-    return when {
-        // For edge cases where user disables a source they got manga of in their library.
-        hasOneActiveLanguages && !isInEnabledLanguages -> toString()
-        // Hide the language tag when only one language is used.
-        hasOneActiveLanguages && isInEnabledLanguages -> name
-        else -> toString()
-    }
+    val enabled = Injekt.get<SourcePreferences>().enabledLanguages().get()
+    return sourceDisplayName(
+        name = sourceValueOrNull { name }?.takeIf(String::isNotBlank) ?: id.toString(),
+        language = sourceValueOrNull { lang }.orEmpty(),
+        enabledLanguages = enabled,
+    )
 }
 
 fun MangaSource.isLocalOrStub(): Boolean = isLocal() || this is StubMangaSource

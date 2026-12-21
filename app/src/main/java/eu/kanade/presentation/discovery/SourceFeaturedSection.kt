@@ -23,7 +23,8 @@ fun SourceFeaturedSection(
     onOpen: (Anime) -> Unit,
     onSources: ((Anime) -> Unit)? = null,
     autoplay: Boolean = false,
-    primaryAction: (Anime) -> EditorialHomeAction? = { null },
+    primaryAction: @Composable (Anime) -> EditorialHomeAction? = { null },
+    secondaryAction: @Composable (Anime) -> EditorialHomeAction? = { null },
     editorial: Boolean = false,
 ) {
     val items = state.data?.items.orEmpty().let { if (limit == null) it else it.take(limit) }
@@ -31,8 +32,11 @@ fun SourceFeaturedSection(
         HomeLoadingTransition(
             loading = state.awaitingContent,
             placeholder = {
-                if (editorial) EditorialHomeHeroSkeleton()
-                else HomeHeroSkeleton(withBrowseAction = false, withSourceAction = onSources != null)
+                if (editorial) {
+                    EditorialHomeHeroSkeleton()
+                } else {
+                    HomeHeroSkeleton(withBrowseAction = false, withSourceAction = onSources != null)
+                }
             },
         ) {
             if (items.isNotEmpty()) {
@@ -44,6 +48,7 @@ fun SourceFeaturedSection(
                     autoplay && !state.loading,
                     editorial = editorial,
                     primaryAction = primaryAction,
+                    secondaryAction = secondaryAction,
                     onClick = onOpen,
                 )
             } else if (!state.loading && state.error == null) {

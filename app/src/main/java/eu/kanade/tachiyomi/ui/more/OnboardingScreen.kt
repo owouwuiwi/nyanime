@@ -13,6 +13,7 @@ import androidx.compose.ui.platform.LocalContext
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.ui.ThemeController
 import eu.kanade.domain.ui.ThemeSettingsRepository
+import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.domain.ui.model.ThemeMode
 import eu.kanade.presentation.more.onboarding.OnboardingScreen
 import eu.kanade.presentation.more.settings.screen.SettingsDataScreen
@@ -78,6 +79,8 @@ class OnboardingScreen(private val initialSetup: Boolean = false) : Screen() {
             saving = state.saving,
             error = state.error,
             theme = theme.mode,
+            glass = state.glass,
+            onGlass = model::glass,
             channel = state.channel,
             restoring = restoring,
             restoreResult = restoreResult,
@@ -111,6 +114,7 @@ class OnboardingScreen(private val initialSetup: Boolean = false) : Screen() {
 private data class WelcomeState(
     val step: Int,
     val channel: UpdateChannel,
+    val glass: Boolean,
     val storageReady: Boolean = false,
     val managedStorage: Boolean = true,
     val storageError: Boolean = false,
@@ -126,6 +130,7 @@ private class WelcomeScreenModel(
     WelcomeState(
         if (initialSetup) WelcomeSetup(Injekt.get()).currentStep() else 0,
         AppUpdatePreferences(Injekt.get()).channel(),
+        Injekt.get<UiPreferences>().liquidGlass().get(),
     ),
 ) {
     private val setup = WelcomeSetup(Injekt.get())
@@ -167,6 +172,10 @@ private class WelcomeScreenModel(
         mutableState.update { it.copy(step = nextStep, error = false) }
     }
 
+    fun glass(value: Boolean) {
+        if (!state.value.saving) mutableState.update { it.copy(glass = value) }
+    }
+
     fun channel(value: UpdateChannel) {
         if (!state.value.saving) mutableState.update { it.copy(channel = value) }
     }
@@ -193,6 +202,7 @@ private class WelcomeScreenModel(
                     setup.complete(Injekt.get<BasePreferences>(), themes, theme).getOrThrow()
                     mutableState.update { it.copy(completed = true) }
                 } else {
+                    if (state.value.step == 1) Injekt.get<UiPreferences>().confirmVisualStyle(state.value.glass)
                     if (state.value.step == 3) AppUpdatePreferences(Injekt.get()).confirm(state.value.channel)
                     moveTo(state.value.step + 1)
                 }

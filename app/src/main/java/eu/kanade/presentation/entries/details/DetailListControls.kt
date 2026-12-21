@@ -7,6 +7,7 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -32,11 +33,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import eu.kanade.presentation.motion.ModernMotion
@@ -69,41 +73,64 @@ internal fun DetailListControls(
     val keyboard = LocalSoftwareKeyboardController.current
     val focus = remember { FocusRequester() }
     val motion = modernMotionEnabled()
+    val narrow = LocalConfiguration.current.screenWidthDp < 350 || LocalDensity.current.fontScale > 1.2f
+    val simplified = compact || narrow || searching
     Column(Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(plural, Modifier.weight(1f), fontSize = 18.sp, fontWeight = FontWeight.Bold)
-            Text(count.toString(), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (compact) {
-                DetailIcon(
-                    TitleDetailsIcons.Resume,
-                    stringResource(R.string.detail_go_resume),
-                    onResume,
-                    canResume && enabled,
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            if (!simplified) {
+                Text(
+                    "$plural · $count",
+                    Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    fontWeight = FontWeight.Bold,
                 )
+            } else {
+                onManage?.let {
+                    DetailIcon(TitleDetailsIcons.SquareCheck, stringResource(R.string.detail_manage), it, enabled)
+                }
+                if (canResume) {
+                    DetailIcon(TitleDetailsIcons.Resume, stringResource(R.string.detail_go_resume), onResume, enabled)
+                }
             }
-            DetailIcon(TitleDetailsIcons.Search, stringResource(R.string.detail_search_items), onSearch, enabled)
+            DetailIcon(
+                if (searching) TitleDetailsIcons.Check else TitleDetailsIcons.Search,
+                stringResource(if (searching) R.string.detail_close_search else R.string.detail_search_items),
+                onSearch,
+                enabled,
+            )
             DetailIcon(TitleDetailsIcons.Index, stringResource(R.string.detail_index), onIndex, count > 0 && enabled)
             DetailIcon(TitleDetailsIcons.Filter, stringResource(R.string.detail_filters), onFilter, enabled)
         }
-        partControls?.invoke()
-        if (!compact) {
+        if (!searching) partControls?.invoke()
+        if (!simplified) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 onManage?.let {
                     TextButton(onClick = it, enabled = enabled) {
-                        Text(stringResource(R.string.detail_manage), fontSize = 12.sp)
+                        Icon(TitleDetailsIcons.SquareCheck, null, Modifier.size(17.dp))
+                        Text(stringResource(R.string.detail_manage), Modifier.padding(start = 6.dp))
                     }
                 }
-                if (hasFilters) {
-                    TextButton(onClick = onFilter, enabled = enabled, modifier = Modifier.weight(1f)) {
-                        Text(stringResource(R.string.detail_filtered, count, total), fontSize = 11.sp)
+                Spacer(Modifier.weight(1f))
+                if (canResume) {
+                    TextButton(onClick = onResume, enabled = enabled) {
+                        Icon(TitleDetailsIcons.Resume, null, Modifier.size(17.dp))
+                        Text(stringResource(R.string.detail_go_resume_short), Modifier.padding(start = 6.dp))
                     }
-                } else {
-                    Spacer(Modifier.weight(1f))
                 }
-                TextButton(onClick = onResume, enabled = canResume && enabled) {
-                    Icon(TitleDetailsIcons.Resume, null, Modifier.size(16.dp))
-                    Text(stringResource(R.string.detail_go_resume), Modifier.padding(start = 6.dp), fontSize = 12.sp)
-                }
+            }
+        }
+        if (hasFilters && !searching) {
+            TextButton(onClick = onFilter, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    stringResource(R.string.detail_filtered, count, total),
+                    style = MaterialTheme.typography.labelMedium,
+                )
             }
         }
         AnimatedVisibility(
@@ -146,7 +173,22 @@ internal fun DetailListControls(
                             }
                             field()
                         }
-                        DetailIcon(TitleDetailsIcons.Close, stringResource(R.string.detail_close_search), onSearch)
+                        if (query.isNotEmpty()) {
+                            Text(
+                                count.toString(),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            DetailIcon(
+                                TitleDetailsIcons.Close,
+                                stringResource(R.string.detail_clear_search),
+                                {
+                                    onQuery("")
+                                    focus.requestFocus()
+                                    keyboard?.show()
+                                },
+                            )
+                        }
                     }
                 },
             )

@@ -42,6 +42,7 @@ fun SettingsSectionRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     isSelected: Boolean? = null,
+    subtitle: String? = null,
 ) {
     Row(
         modifier = modifier
@@ -75,12 +76,20 @@ fun SettingsSectionRow(
             )
         }
         Spacer(Modifier.width(12.dp))
-        Text(
-            text = title,
-            modifier = Modifier.weight(1f),
-            style = MaterialTheme.typography.bodyLarge,
-            color = if (active) colors.onPrimaryContainer else colors.onSurface,
-        )
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                color = if (active) colors.onPrimaryContainer else colors.onSurface,
+            )
+            if (!subtitle.isNullOrBlank()) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (active) colors.onPrimaryContainer else colors.onSurfaceVariant,
+                )
+            }
+        }
         if (isSelected == null || active) {
             Spacer(Modifier.width(8.dp))
             Icon(

@@ -67,7 +67,7 @@ class BackupRestoreJob(private val context: Context, workerParams: WorkerParamet
         } catch (e: Exception) {
             if (e is CancellationException) {
                 notifier.showRestoreError(context.stringResource(MR.strings.restoring_backup_canceled))
-                Result.success()
+                throw e
             } else {
                 logcat(LogPriority.ERROR, e)
                 notifier.showRestoreError(e.message)

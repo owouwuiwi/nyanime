@@ -1,10 +1,14 @@
 // Modified for Nyanime.
+import com.mikepenz.aboutlibraries.plugin.AboutLibrariesCollectorTask
+import com.mikepenz.aboutlibraries.plugin.AboutLibrariesTask
+import com.mikepenz.aboutlibraries.plugin.model.CollectedContainer
 import mihon.buildlogic.Config
 import mihon.buildlogic.getBuildTime
 import mihon.buildlogic.getCommitCount
 import mihon.buildlogic.getGitSha
 import mihon.buildlogic.tasks.EnglishFallbackResourcesTask
 import mihon.buildlogic.tasks.PrepareShortcutsTask
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
 import java.util.Properties
 
 plugins {
@@ -38,6 +42,64 @@ androidComponents.beforeVariants(androidComponents.selector().withBuildType("pre
 
 aboutLibraries {
     configPath = file("config").absolutePath
+}
+
+// AboutLibraries 11.6.3 combines compile and runtime candidates, then reads the first candidate's
+// POM. Select the actual runtime version before that lookup, including when a version is forced down.
+androidComponents.onVariants { variant ->
+    val variantName = variant.name
+    val suffix = variantName.replaceFirstChar(Char::uppercase)
+    val runtime = variant.runtimeConfiguration
+    val runtimeVersions = providers.provider {
+        runtime.incoming.resolutionResult.allComponents
+            .mapNotNull { it.id as? ModuleComponentIdentifier }
+            .associate { "${it.group}:${it.module}" to it.version }
+            .toSortedMap()
+    }
+    tasks.withType<AboutLibrariesCollectorTask>().configureEach {
+        if (name != "collectDependencies$suffix") return@configureEach
+        inputs.property("runtimeAttributionVersions", runtimeVersions)
+        val cache = dependencyCache
+        doLast {
+            val file = cache.get().asFile
+            val root = groovy.json.JsonSlurper().parse(file) as Map<*, *>
+            val variants = root["dependencies"] as Map<*, *>
+            val collected = variants[variantName] as Map<*, *>
+            // Keep the collector's artifact IDs and platforms, not every metadata-only KMP module.
+            val selected = runtimeVersions.get().filterKeys { it in collected }.mapValues { setOf(it.value) }
+            check(selected.isNotEmpty()) { "Empty runtime attribution for $variantName" }
+            val container = CollectedContainer(mapOf(variantName to selected))
+            file.writeText(groovy.json.JsonOutput.toJson(container))
+        }
+    }
+    // The plugin can silently omit a module when its Maven POM is not cached for offline use.
+    // Verify the output in the task that owns it. Never rewrite a generated resource after the task.
+    tasks.withType<AboutLibrariesTask>().configureEach {
+        if (name != "prepareLibraryDefinitions$suffix") return@configureEach
+        val cache = dependencyCache
+        val resource = resultDirectory.file(outputFileName)
+        val retryTask = path
+        doLast {
+            val parser = groovy.json.JsonSlurper()
+            val source = parser.parse(cache.get().asFile) as Map<*, *>
+            val selected = (source["dependencies"] as Map<*, *>)[variantName] as Map<*, *>
+            val catalog = parser.parse(resource.get().asFile) as Map<*, *>
+            val rows = catalog["libraries"] as List<*>
+            val published = rows.associate {
+                val entry = it as Map<*, *>
+                entry["uniqueId"] to entry["artifactVersion"]
+            }
+            val mismatches = selected.mapNotNull { (id, choices) ->
+                val version = (choices as List<*>).single()
+                if (published[id] != version) "$id:$version" else null
+            }
+            check(mismatches.isEmpty()) {
+                "Missing or incorrect runtime attribution: ${mismatches.joinToString()}. " +
+                    "Run ./gradlew $retryTask --rerun-tasks without --offline to cache the selected Maven POMs. " +
+                    "If this persists, review the POMs and app/config/libraries overrides."
+            }
+        }
+    }
 }
 
 // A restored branch can select the same artifacts with different declarations/notices.
@@ -101,6 +163,7 @@ val generateProjectLicenses by tasks.registering(GeneratedProjectAssets::class) 
     generatedDirectory.set(layout.buildDirectory.dir("generated/projectLicenses"))
     from(rootProject.file("LICENSE")) { rename { "Nyanime-LICENSE.txt" } }
     from(rootProject.file("NOTICE")) { rename { "Nyanime-NOTICE.txt" } }
+    from(rootProject.file("core/libarchive/NOTICE")) { rename { "libarchive-android-NOTICE.txt" } }
     into(generatedDirectory.dir("licenses"))
 }
 androidComponents.onVariants { variant ->
@@ -308,6 +371,7 @@ extensions.configure<com.android.build.api.dsl.ApplicationExtension>("android") 
                 "libffmpegkit",
                 "libimagedecoder",
                 "liblibrary",
+                "liblitertlm_jni",
                 "libmpv",
                 "libplayer",
                 "libpostproc",
@@ -403,6 +467,7 @@ val nyanimePreviewArtwork by tasks.registering(Jar::class) {
 }
 
 dependencies {
+    implementation("com.google.ai.edge.litertlm:litertlm-android:0.19.1")
     implementation(projects.core.attention)
     implementation(projects.core.syncplay)
     implementation(libs.androidx.webkit)

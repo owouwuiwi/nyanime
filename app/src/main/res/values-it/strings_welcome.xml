@@ -47,6 +47,7 @@
     <string name="welcome_restore_file">Ripristina un file backup</string>
     <string name="welcome_restore_file_description">Trova un backup sul telefono oppure scegli un file .nyabk o .tachibk. Controlla il contenuto prima di ripristinarlo.</string>
     <string name="welcome_restore_later">Puoi ripristinare un backup anche dopo dalle Impostazioni.</string>
+    <string name="welcome_local_recommendations">La Home usa preferiti e cronologia per suggerirti titoli. Il profilo resta sul dispositivo. In Altro → Interessi e consigli puoi modificarlo, azzerarlo o disattivare i consigli.</string>
     <string name="welcome_restore_excludes">Video e pagine manga scaricati non sono inclusi nei backup. Nessun dato viene modificato prima della tua conferma.</string>
     <string name="welcome_restore_running">Ripristino del backup…</string>
     <string name="welcome_restore_done">Il tuo backup è stato ripristinato</string>

@@ -1,7 +1,6 @@
 // Modified for Nyanime.
 package eu.kanade.tachiyomi.ui.reader
 
-import nyanime.extension.internal.layerChapterUrl
 import android.app.Application
 import android.net.Uri
 import androidx.annotation.IntRange
@@ -29,8 +28,13 @@ import eu.kanade.tachiyomi.data.saver.Location
 import eu.kanade.tachiyomi.data.track.AutoTrackOnStart
 import eu.kanade.tachiyomi.data.track.AutoTrackingAttempt
 import eu.kanade.tachiyomi.data.track.AutoTrackingRetry
+import eu.kanade.tachiyomi.data.track.repeat.RepeatEntry
+import eu.kanade.tachiyomi.data.track.repeat.RepeatKind
+import eu.kanade.tachiyomi.data.track.repeat.RepeatSession
+import eu.kanade.tachiyomi.data.track.repeat.RepeatSessions
 import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.source.online.HttpSource
+import eu.kanade.tachiyomi.ui.entries.DownloadAheadGate
 import eu.kanade.tachiyomi.ui.reader.loader.ChapterLoader
 import eu.kanade.tachiyomi.ui.reader.loader.DownloadPageLoader
 import eu.kanade.tachiyomi.ui.reader.model.InsertPage
@@ -48,10 +52,6 @@ import eu.kanade.tachiyomi.util.lang.byteSize
 import eu.kanade.tachiyomi.util.lang.takeBytes
 import eu.kanade.tachiyomi.util.storage.DiskUtil
 import eu.kanade.tachiyomi.util.storage.cacheImageDir
-import eu.kanade.tachiyomi.data.track.repeat.RepeatEntry
-import eu.kanade.tachiyomi.data.track.repeat.RepeatKind
-import eu.kanade.tachiyomi.data.track.repeat.RepeatSession
-import eu.kanade.tachiyomi.data.track.repeat.RepeatSessions
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -71,6 +71,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import logcat.LogPriority
+import nyanime.extension.internal.layerChapterUrl
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.preference.toggle
 import tachiyomi.core.common.util.lang.launchIO
@@ -126,8 +127,9 @@ class ReaderViewModel @JvmOverloads constructor(
 
     private val eventChannel = Channel<Event>()
     private val progressMutex = Mutex()
+    private val viewerFlagsMutex = Mutex()
     private var progressSequence = 0L
-    private val progressApplied = mutableMapOf<String, Long>()
+    private val progressApplied = mutableMapOf<Long, Long>()
     val eventFlow = eventChannel.receiveAsFlow()
 
     /**
@@ -136,34 +138,22 @@ class ReaderViewModel @JvmOverloads constructor(
     val manga: Manga?
         get() = state.value.manga
 
-    /**
-     * The chapter id of the currently loaded chapter. Used to restore from process kill.
-     */
-    private var chapterId = savedState.get<Long>("chapter_id") ?: -1L
-        set(value) {
-            savedState["chapter_id"] = value
-            field = value
-        }
-
-    /**
-     * The visible page index of the currently loaded chapter. Used to restore from process kill.
-     */
-    private var chapterPageIndex = savedState.get<Int>("page_index") ?: -1
+    private val position = ReaderPosition(
+        initialChapter = savedState.get<Long>("chapter_id") ?: -1L,
+        initialPage = savedState.get<Int>("page_index") ?: -1,
+    ) { id, page ->
+        savedState["chapter_id"] = id
+        savedState["page_index"] = page
+    }
+    private val chapterId get() = position.chapterId
     private var sharedPage: Int? = null
-        set(value) {
-            savedState["page_index"] = value
-            field = value
-        }
 
     /**
      * The chapter loader for the loaded manga. It'll be null until [manga] is set.
      */
     private var loader: ChapterLoader? = null
 
-    /**
-     * The time the chapter was started reading
-     */
-    private var chapterReadStartTime: Long? = null
+    private val readTimer = ReaderSessionTimer(android.os.SystemClock::elapsedRealtime)
 
     private var chapterToDownload: MangaDownload? = null
     private var autoTrackAttemptedMangaId: Long? = null
@@ -258,29 +248,9 @@ class ReaderViewModel @JvmOverloads constructor(
             .map(::ReaderChapter)
     }
 
-    private val incognitoMode: Boolean by lazy { getIncognitoState.await(manga?.source) }
+    private val incognitoMode get() = getIncognitoState.await(manga?.source)
     private val downloadAheadAmount = downloadPreferences.autoDownloadWhileReading().get()
-
-    init {
-        // To save state
-        state.map { it.viewerChapters?.currChapter }
-            .distinctUntilChanged()
-            .filterNotNull()
-            .onEach { currentChapter ->
-                val repeat = repeatSession
-                if (chapterPageIndex >= 0) {
-                    // Restore from SavedState
-                    currentChapter.requestedPage = chapterPageIndex
-                } else if (repeat != null) {
-                    currentChapter.requestedPage = repeat.snapshot.position(currentChapter.chapter.url)
-                        ?.coerceAtMost(Int.MAX_VALUE.toLong())?.toInt() ?: 0
-                } else if (!currentChapter.chapter.read) {
-                    currentChapter.requestedPage = currentChapter.chapter.last_page_read
-                }
-                chapterId = currentChapter.chapter.id!!
-            }
-            .launchIn(viewModelScope)
-    }
+    private val downloadAhead = DownloadAheadGate(android.os.SystemClock::elapsedRealtime)
 
     override fun onCleared() {
         val currentChapters = state.value.viewerChapters
@@ -339,7 +309,7 @@ class ReaderViewModel @JvmOverloads constructor(
                     }
                     mutableState.update { it.copy(manga = manga) }
                     if (chapterId == -1L) {
-                        chapterId = initialChapterId
+                        withUIContext { position.select(initialChapterId, -1) }
                         sharedPage = startPage
                     }
 
@@ -369,7 +339,8 @@ class ReaderViewModel @JvmOverloads constructor(
     private suspend fun loadChapter(
         loader: ChapterLoader,
         chapter: ReaderChapter,
-    ): ViewerChapters {
+        followSelection: Boolean = false,
+    ) {
         manga?.let { title ->
             ReadingTogetherManager.existing()?.chapterEntered(
                 eu.kanade.tachiyomi.data.reading.ReadingChapter(
@@ -382,13 +353,13 @@ class ReaderViewModel @JvmOverloads constructor(
             )
         }
         loader.loadChapter(chapter)
+        var explicitPage: Int? = null
         sharedPage?.let { page ->
             val index = page - 1
             require(chapter.pages?.any { it.index == index } == true) {
                 Injekt.get<Application>().stringResource(AYMR.strings.content_open_page_missing)
             }
-            chapterPageIndex = index
-            chapter.requestedPage = index
+            explicitPage = index
             sharedPage = null
         }
 
@@ -400,8 +371,7 @@ class ReaderViewModel @JvmOverloads constructor(
                             eu.kanade.tachiyomi.R.string.room_reading_same_pages_required,
                         )
                     }
-                    chapterPageIndex = target.position.page
-                    chapter.requestedPage = target.position.page
+                    explicitPage = target.position.page
                 }
         }
 
@@ -413,19 +383,28 @@ class ReaderViewModel @JvmOverloads constructor(
         )
 
         withUIContext {
+            val previous = getCurrentChapter()
+            val id = requireNotNull(chapter.chapter.id)
+            // A fast swipe can return to the original chapter before its neighbour finishes loading.
+            if (followSelection && position.chapterId != id) return@withUIContext
+            if (previous != null && previous.chapter.id != id) flushReadTimer(restart = true)
+            val index = position.pageFor(
+                id = id,
+                requested = explicitPage,
+                repeatPage = repeatSession?.let { it.snapshot.position(chapter.chapter.url) ?: 0L },
+                fallback = chapter.requestedPage,
+                lastPage = chapter.pages?.lastIndex ?: 0,
+            )
+            position.select(id, index)
+            chapter.requestedPage = index
+            // Prepare the page and references before publishing the chapter to any viewer.
+            newChapters.ref()
+            state.value.viewerChapters?.unref()
+            chapterToDownload = cancelQueuedDownloads(chapter)
             mutableState.update {
-                // Add new references first to avoid unnecessary recycling
-                newChapters.ref()
-                it.viewerChapters?.unref()
-
-                chapterToDownload = cancelQueuedDownloads(newChapters.currChapter)
-                it.copy(
-                    viewerChapters = newChapters,
-                    bookmarked = newChapters.currChapter.chapter.bookmark,
-                )
+                it.copy(viewerChapters = newChapters, currentPage = index + 1, bookmarked = chapter.chapter.bookmark)
             }
         }
-        return newChapters
     }
 
     /**
@@ -438,11 +417,8 @@ class ReaderViewModel @JvmOverloads constructor(
         viewModelScope.launchIO {
             logcat { "Loading ${chapter.chapter.url}" }
 
-            flushReadTimer()
-            restartReadTimer()
-
             try {
-                loadChapter(loader, chapter)
+                loadChapter(loader, chapter, followSelection = true)
             } catch (e: Throwable) {
                 if (e is CancellationException) {
                     throw e
@@ -533,7 +509,6 @@ class ReaderViewModel @JvmOverloads constructor(
         page: ReaderPage,
         allowComplete: Boolean = true,
         progressPage: ReaderPage? = page,
-        preserveSelection: Boolean = false,
     ) {
         // InsertPage doesn't change page progress
         if (page is InsertPage) {
@@ -543,25 +518,24 @@ class ReaderViewModel @JvmOverloads constructor(
         val selectedChapter = page.chapter
         val pages = selectedChapter.pages ?: return
         selectedChapter.pageLoader?.setActivePage(page.index)
-        // A spread's active page and last displayed page have independent meanings.
-        if (preserveSelection || progressPage != page) {
-            mutableState.update { it.copy(currentPage = page.index + 1) }
-            selectedChapter.requestedPage = page.index
-            chapterPageIndex = page.index
-        }
-        // Save only pages actually displayed; a loading partner cannot complete a chapter.
-        if (progressPage != null) {
+        // Keep viewer selection synchronous. Delayed writes from a previous page must not move the UI.
+        val id = selectedChapter.chapter.id ?: return
+        selectedChapter.requestedPage = page.index
+        position.select(id, page.index)
+        mutableState.update { it.copy(currentPage = page.index + 1) }
+
+        // A spread's last fully displayed page can differ from its active page.
+        if (!incognitoMode &&
+            progressPage != null &&
+            progressPage !is InsertPage &&
+            progressPage.chapter === selectedChapter
+        ) {
             val sequence = ++progressSequence
             viewModelScope.launchNonCancellable {
                 progressMutex.withLock {
-                    if (sequence > (progressApplied[selectedChapter.chapter.url] ?: -1L)) {
-                        updateChapterProgress(
-                            selectedChapter,
-                            progressPage,
-                            allowComplete,
-                            !preserveSelection && progressPage == page,
-                        )
-                        progressApplied[selectedChapter.chapter.url] = sequence
+                    if (sequence > (progressApplied[id] ?: -1L)) {
+                        updateChapterProgress(selectedChapter, progressPage, allowComplete)
+                        progressApplied[id] = sequence
                     }
                 }
             }
@@ -573,7 +547,7 @@ class ReaderViewModel @JvmOverloads constructor(
         }
 
         val inDownloadRange = page.number.toDouble() / pages.size > 0.25
-        if (inDownloadRange) {
+        if (inDownloadRange && !incognitoMode && selectedChapter === getCurrentChapter()) {
             downloadNextChapters()
         }
 
@@ -581,33 +555,29 @@ class ReaderViewModel @JvmOverloads constructor(
     }
 
     private fun downloadNextChapters() {
-        if (downloadAheadAmount == 0) return
+        if (downloadAheadAmount <= 0) return
         val manga = manga ?: return
-
-        // Only download ahead if current + next chapter is already downloaded too to avoid jank
-        if (getCurrentChapter()?.pageLoader !is DownloadPageLoader) return
+        val active = getCurrentChapter() ?: return
+        if (active.pageLoader !is DownloadPageLoader) return
         val nextChapter = state.value.viewerChapters?.nextChapter?.chapter ?: return
+        val request = downloadAhead.begin(active.chapter.id ?: return) ?: return
 
         viewModelScope.launchIO {
-            val isNextChapterDownloaded = downloadManager.isChapterDownloaded(
-                nextChapter.name,
-                nextChapter.scanlator,
-                manga.title,
-                manga.source,
-            )
-            if (!isNextChapterDownloaded) return@launchIO
-
-            val chaptersToDownload = getNextChapters.await(manga.id, nextChapter.id!!).run {
-                if (readerPreferences.skipDupe().get()) {
-                    removeDuplicates(nextChapter.toDomainChapter()!!)
-                } else {
-                    this
-                }
-            }.take(downloadAheadAmount)
-            downloadManager.downloadChapters(
-                manga,
-                chaptersToDownload,
-            )
+            request.enqueueIfReady {
+                val downloaded = downloadManager.isChapterDownloaded(
+                    nextChapter.name,
+                    nextChapter.scanlator,
+                    manga.title,
+                    manga.source,
+                )
+                if (!downloaded) return@enqueueIfReady false
+                val next = nextChapter.toDomainChapter() ?: return@enqueueIfReady false
+                val upcoming = getNextChapters.await(manga.id, next.id).run {
+                    if (readerPreferences.skipDupe().get()) removeDuplicates(next) else this
+                }.take(downloadAheadAmount)
+                if (upcoming.isNotEmpty()) downloadManager.downloadChapters(manga, upcoming)
+                true
+            }
         }
     }
 
@@ -649,18 +619,9 @@ class ReaderViewModel @JvmOverloads constructor(
     private suspend fun updateChapterProgress(
         readerChapter: ReaderChapter,
         page: Page,
-        allowComplete: Boolean = true,
-        updateSelection: Boolean = true,
+        allowComplete: Boolean,
     ) {
         val pageIndex = page.index
-
-        if (updateSelection) {
-            mutableState.update {
-                it.copy(currentPage = pageIndex + 1)
-            }
-            readerChapter.requestedPage = pageIndex
-            chapterPageIndex = pageIndex
-        }
 
         if (!incognitoMode && page.status != Page.State.ERROR) {
             repeatSession?.let { repeat ->
@@ -681,7 +642,7 @@ class ReaderViewModel @JvmOverloads constructor(
             startAutoTracking()
             readerChapter.chapter.last_page_read = pageIndex
 
-            if (allowComplete && readerChapter.pages?.lastIndex == pageIndex) {
+            if (allowComplete && !readerChapter.chapter.read && readerChapter.pages?.lastIndex == pageIndex) {
                 updateChapterProgressOnComplete(readerChapter)
             }
 
@@ -759,30 +720,15 @@ class ReaderViewModel @JvmOverloads constructor(
         updateChapter.awaitAll(duplicateUnreadChapters)
     }
 
-    fun restartReadTimer() {
-        chapterReadStartTime = Instant.now().toEpochMilli()
-    }
+    fun restartReadTimer() = readTimer.start()
 
-    fun flushReadTimer() {
-        getCurrentChapter()?.let {
-            viewModelScope.launchNonCancellable {
-                updateHistory(it)
-            }
-        }
-    }
-
-    /**
-     * Saves the chapter last read history if incognito mode isn't on.
-     */
-    private suspend fun updateHistory(readerChapter: ReaderChapter) {
+    fun flushReadTimer(restart: Boolean = false) {
+        val duration = readTimer.drain(restart) ?: return
+        val id = getCurrentChapter()?.chapter?.id ?: return
         if (incognitoMode || repeatSession != null) return
 
-        val chapterId = readerChapter.chapter.id!!
-        val readAt = Date()
-        val sessionReadDuration = chapterReadStartTime?.let { readAt.time - it } ?: 0
-
-        upsertHistory.await(MangaHistoryUpdate(chapterId, readAt, sessionReadDuration))
-        chapterReadStartTime = null
+        val update = MangaHistoryUpdate(id, Date(), duration)
+        viewModelScope.launchNonCancellable { upsertHistory.await(update) }
     }
 
     /**
@@ -893,36 +839,30 @@ class ReaderViewModel @JvmOverloads constructor(
     }
 
     fun setGuidedReading(enabled: Boolean) {
-        val title = manga ?: return
-        viewModelScope.launch {
-            val chapters = state.value.viewerChapters
-            chapters?.currChapter?.requestedPage = (state.value.currentPage - 1).coerceAtLeast(0)
-            setMangaViewerFlags.awaitSetGuided(title.id, enabled)
-            val updated = getManga.await(title.id)
-            mutableState.update { it.copy(manga = updated, menuVisible = false) }
-            eventChannel.send(Event.ReloadViewerChapters)
-        }
+        updateViewerFlags(closeMenu = true) { id -> setMangaViewerFlags.awaitSetGuided(id, enabled) }
     }
 
     fun setMangaReadingMode(readingMode: ReadingMode) {
-        val manga = manga ?: return
-        runBlocking(Dispatchers.IO) {
-            setMangaViewerFlags.awaitSetReadingMode(
-                manga.id,
-                readingMode.flagValue.toLong(),
-            )
-            val currChapters = state.value.viewerChapters
-            if (currChapters != null) {
-                // Save current page
-                val currChapter = currChapters.currChapter
-                currChapter.requestedPage = currChapter.chapter.last_page_read
+        updateViewerFlags { id -> setMangaViewerFlags.awaitSetReadingMode(id, readingMode.flagValue.toLong()) }
+    }
 
-                mutableState.update {
-                    it.copy(
-                        manga = getManga.await(manga.id),
-                        viewerChapters = currChapters,
-                    )
-                }
+    private fun updateViewerFlags(
+        closeMenu: Boolean = false,
+        orientationChanged: Boolean = false,
+        update: suspend (Long) -> Unit,
+    ) {
+        val id = manga?.id ?: return
+        viewModelScope.launch {
+            viewerFlagsMutex.withLock {
+                val title = withIOContext {
+                    update(id)
+                    getManga.await(id)
+                } ?: return@withLock
+                // The current selection also works in private mode and for the first page of a spread.
+                val current = state.value
+                current.currentChapter?.requestedPage = (current.currentPage - 1).coerceAtLeast(0)
+                mutableState.update { it.copy(manga = title, menuVisible = !closeMenu && it.menuVisible) }
+                if (orientationChanged) eventChannel.send(Event.SetOrientation(getMangaOrientation()))
                 eventChannel.send(Event.ReloadViewerChapters)
             }
         }
@@ -958,24 +898,8 @@ class ReaderViewModel @JvmOverloads constructor(
      * Updates the orientation type for the open manga.
      */
     fun setMangaOrientationType(orientation: ReaderOrientation) {
-        val manga = manga ?: return
-        viewModelScope.launchIO {
-            setMangaViewerFlags.awaitSetOrientation(manga.id, orientation.flagValue.toLong())
-            val currChapters = state.value.viewerChapters
-            if (currChapters != null) {
-                // Save current page
-                val currChapter = currChapters.currChapter
-                currChapter.requestedPage = currChapter.chapter.last_page_read
-
-                mutableState.update {
-                    it.copy(
-                        manga = getManga.await(manga.id),
-                        viewerChapters = currChapters,
-                    )
-                }
-                eventChannel.send(Event.SetOrientation(getMangaOrientation()))
-                eventChannel.send(Event.ReloadViewerChapters)
-            }
+        updateViewerFlags(orientationChanged = true) { id ->
+            setMangaViewerFlags.awaitSetOrientation(id, orientation.flagValue.toLong())
         }
     }
 

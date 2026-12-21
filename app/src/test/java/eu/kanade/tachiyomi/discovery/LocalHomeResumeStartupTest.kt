@@ -13,11 +13,13 @@ import eu.kanade.tachiyomi.data.discovery.ResumeEpisodeSelection
 import eu.kanade.tachiyomi.data.discovery.ResumeEpisodeSelector
 import eu.kanade.tachiyomi.data.discovery.ResumeVisibility
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -44,13 +46,14 @@ class LocalHomeResumeStartupTest {
     private val sources = MutableStateFlow(emptyList<AnimeSource>())
     private val hidden = MutableStateFlow(emptySet<String>())
     private val source = mockk<AnimeSource>()
+    private val lookup = mockk<GetAnime> { coEvery { await(7) } returns anime }
     private val provider = LocalHomeSectionProvider(
         history = mockk<GetAnimeHistory> { every { subscribe("") } returns history },
         resumeSelector = mockk<ResumeEpisodeSelector> {
             coEvery { select(7, 9, any()) } returns ResumeEpisodeSelection(episode)
         },
         updates = mockk(),
-        getAnime = mockk<GetAnime> { coEvery { await(7) } returns anime },
+        getAnime = lookup,
         getEpisode = mockk(),
         base = mockk<BasePreferences> {
             every { incognitoMode() } returns preference(false)
@@ -72,10 +75,24 @@ class LocalHomeResumeStartupTest {
         sourceService = mockk<DiscoverySourceService> { every { isEnabled(source) } returns true },
         endingCues = mockk<EpisodeEndingCueStore> { every { observeChanges() } returns flowOf(0L) },
         resume = true,
+        sourceIds = setOf(anime.source),
         visibility = mockk<ResumeVisibility> {
             every { this@mockk.hidden } returns preference(this@LocalHomeResumeStartupTest.hidden)
         },
     )
+
+    @Test
+    fun sourceSpecificResumeSkipsLookupsForUnrelatedHistory() = runBlocking {
+        sources.value = listOf(source)
+        history.value = (100L..299L).map { id ->
+            val unrelated = anime.copy(id = id, source = 99L)
+            storedHistory.single().copy(animeId = id, coverData = unrelated.asAnimeCover())
+        } +
+            storedHistory
+        val result = withTimeout(5_000) { provider.observe().first() }
+        assertEquals(episode, result.data!!.single().episode)
+        coVerify(exactly = 1) { lookup.await(any()) }
+    }
 
     @Test
     fun animeResumeRecoversAfterLateRegistrationAndExtensionReplacement() = runBlocking {

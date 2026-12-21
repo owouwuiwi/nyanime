@@ -17,6 +17,7 @@
     <string name="unified_search_begin">Inizia con un titolo o scegli un genere.</string>
     <string name="unified_search_confirm">Premi Cerca per vedere i risultati.</string>
     <string name="unified_search_empty">Nessun titolo trovato con queste scelte.</string>
+    <string name="unified_search_sources_failed">Alcune fonti non hanno risposto.</string>
     <string name="unified_search_clear_filters">Rimuovi i filtri di genere</string>
     <string name="unified_search_retry_sources">Riprova %1$d fonti non disponibili</string>
     <string name="unified_search_more">Carica altri risultati</string>

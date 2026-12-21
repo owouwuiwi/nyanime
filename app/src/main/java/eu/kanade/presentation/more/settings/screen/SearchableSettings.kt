@@ -4,10 +4,10 @@ package eu.kanade.presentation.more.settings.screen
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
-import eu.kanade.presentation.navigation.Screen
 import dev.icerock.moko.resources.StringResource
 import eu.kanade.presentation.more.settings.Preference
 import eu.kanade.presentation.more.settings.PreferenceScaffold
+import eu.kanade.presentation.navigation.Screen
 import eu.kanade.presentation.util.LocalBackPress
 
 interface SearchableSettings : Screen {
@@ -32,13 +32,5 @@ interface SearchableSettings : Screen {
             actions = { AppBarAction() },
             itemsProvider = { getPreferences() },
         )
-    }
-
-    companion object {
-        // HACK: for the background blipping thingy.
-        // The title of the target PreferenceItem
-        // Set before showing the destination screen and reset after
-        // See BasePreferenceWidget.highlightBackground
-        var highlightKey: String? = null
     }
 }

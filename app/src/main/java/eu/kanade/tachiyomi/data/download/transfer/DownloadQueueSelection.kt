@@ -22,17 +22,26 @@ internal fun <T> selectDownloads(
     active: (T) -> Boolean,
 ): List<T> {
     val maximum = if (slots == 0) 3 else slots.coerceIn(1, 5)
-    val result = queue.filter(active).take(maximum).toMutableList()
-    val groups = queue.filterNot { it in result }.groupBy(source).values.map { it.iterator() }
-    while (result.size < maximum) {
-        var added = false
-        groups.forEach {
-            if (result.size < maximum && it.hasNext()) {
-                result += it.next()
-                added = true
-            }
+    val result = ArrayList<T>(maximum)
+    val occupied = mutableMapOf<Long, Int>()
+    val waiting = linkedMapOf<Long, ArrayDeque<T>>()
+    // Sample a transfer's state once. Keep its slot during reorders, and count that slot
+    // when deciding which source gets the next turn. Ties follow the user's queue order.
+    for (item in queue) {
+        val key = source(item)
+        if (active(item)) {
+            result += item
+            if (result.size == maximum) return result
+            occupied[key] = occupied.getOrDefault(key, 0) + 1
+        } else {
+            waiting.getOrPut(key) { ArrayDeque() }.addLast(item)
         }
-        if (!added) break
+    }
+    while (result.size < maximum && waiting.isNotEmpty()) {
+        val (key, candidates) = waiting.minBy { occupied.getOrDefault(it.key, 0) }
+        result += candidates.removeFirst()
+        occupied[key] = occupied.getOrDefault(key, 0) + 1
+        if (candidates.isEmpty()) waiting.remove(key)
     }
     return result
 }

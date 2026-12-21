@@ -5,6 +5,9 @@ import android.graphics.drawable.Drawable
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.tachiyomi.animesource.AnimeSource
 import eu.kanade.tachiyomi.extension.anime.AnimeExtensionManager
+import eu.kanade.tachiyomi.extension.anime.model.AnimeExtension
+import eu.kanade.tachiyomi.source.sourceDisplayName
+import eu.kanade.tachiyomi.source.sourceValueOrNull
 import tachiyomi.domain.source.anime.model.StubAnimeSource
 import tachiyomi.source.local.entries.anime.isLocal
 import uy.kohesive.injekt.Injekt
@@ -17,25 +20,22 @@ fun AnimeSource.getPreferenceKey(): String = "source_$id"
 fun AnimeSource.toStubSource(): StubAnimeSource = StubAnimeSource(id = id, lang = lang, name = name)
 
 fun AnimeSource.getNameForAnimeInfo(): String {
-    val preferences = Injekt.get<SourcePreferences>()
-    val enabledLanguages = preferences.enabledLanguages().get()
-        .filterNot { it in listOf("all", "other") }
-    val hasOneActiveLanguages = enabledLanguages.size == 1
-    val isInEnabledLanguages = lang in enabledLanguages
-    return when {
-        // For edge cases where user disables a source they got manga of in their library.
-        hasOneActiveLanguages && !isInEnabledLanguages -> toString()
-        // Hide the language tag when only one language is used.
-        hasOneActiveLanguages && isInEnabledLanguages -> name
-        else -> toString()
-    }
+    val enabled = Injekt.get<SourcePreferences>().enabledLanguages().get()
+    return sourceDisplayName(
+        name = sourceValueOrNull { name }?.takeIf(String::isNotBlank) ?: id.toString(),
+        language = sourceValueOrNull { lang }.orEmpty(),
+        enabledLanguages = enabled,
+    )
 }
 
 fun AnimeSource.isLocalOrStub(): Boolean = isLocal() || this is StubAnimeSource
 
 fun AnimeSource?.isSourceForTorrents(): Boolean {
-    if (this == null || this.isLocalOrStub()) return false
-    val sourceUsed = Injekt.get<AnimeExtensionManager>().installedExtensionsFlow.value
-        .find { ext -> ext.sources.any { it.id == this.id } }!!
-    return sourceUsed.isTorrent
+    if (this == null) return false
+    val sourceId = sourceValueOrNull { if (isLocalOrStub()) null else id } ?: return false
+    return Injekt.get<AnimeExtensionManager>().installedExtensionsFlow.value.isTorrentSource(sourceId)
 }
+
+internal fun List<AnimeExtension.Installed>.isTorrentSource(sourceId: Long): Boolean =
+    firstOrNull { extension -> extension.sources.any { sourceValueOrNull { it.id } == sourceId } }
+        ?.isTorrent == true

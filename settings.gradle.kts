@@ -39,6 +39,7 @@ dependencyResolutionManagement {
                 includeVersion("com.github.arkon.FlexibleAdapter", "flexible-adapter", "c8013533")
                 includeVersion("it.owouwuiwi.native", "nyanime-ffmpeg", "1.0.1")
                 includeVersion("it.owouwuiwi.native", "nyanime-mpv", "1.0.2")
+                includeVersion("it.owouwuiwi.native", "nyanime-torrserver", "0.1.1-16k.1")
             }
         }
         mavenCentral()
@@ -57,6 +58,7 @@ rootProject.name = "Aniyomi"
 include(":app")
 include(":core-metadata")
 include(":core:archive")
+include(":core:libarchive")
 include(":core:attention")
 include(":core:common")
 include(":core:metro")

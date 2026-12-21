@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.discovery
 
 import eu.kanade.tachiyomi.ui.discovery.EDITORIAL_RANKING_PERIODS_ROW
 import eu.kanade.tachiyomi.ui.discovery.editorialEpisodeTarget
+import eu.kanade.tachiyomi.ui.discovery.editorialRank
 import eu.kanade.tachiyomi.ui.discovery.groupEditorialRankingPeriods
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
@@ -13,6 +14,14 @@ import tachiyomi.domain.discovery.SourceHomeSectionGroup
 import tachiyomi.domain.entries.anime.model.Anime
 
 class SourceHomeEditorialTest {
+    @Test
+    fun onlyADeclaredRankOrAnUnambiguousListPositionCanBeShown() {
+        assertEquals(37, editorialRank(37, singleFeed = false, index = 3))
+        assertEquals(4, editorialRank(null, singleFeed = true, index = 3))
+        assertNull(editorialRank(null, singleFeed = false, index = 3))
+        assertNull(editorialRank(-1, singleFeed = false, index = 3))
+    }
+
     @Test
     fun combinesStandardUngroupedPeriodsWithoutChangingDeclaredTabs() {
         val month = standalone("top-month")
@@ -34,7 +43,10 @@ class SourceHomeEditorialTest {
         val grouped = groupEditorialRankingPeriods(listOf(month, explicit, day, week), "Rankings")
 
         assertEquals(listOf(EDITORIAL_RANKING_PERIODS_ROW, explicit.id), grouped.map { it.id })
-        assertEquals(listOf(day.sections.single(), week.sections.single(), month.sections.single()), grouped.first().sections)
+        assertEquals(
+            listOf(day.sections.single(), week.sections.single(), month.sections.single()),
+            grouped.first().sections,
+        )
         assertEquals(explicit, grouped.last())
         assertEquals("top-week", grouped.first().selected("top-week").id)
     }

@@ -62,6 +62,8 @@ class BackupCreateJob(private val context: Context, workerParams: WorkerParamete
                 setProgress(workDataOf(PROGRESS_PHASE to phase))
             }
             pendingUri?.let { BackupExportStore.publish(context, it) }
+            // Only unpublished manual exports belong to failure cleanup.
+            pendingUri = null
             if (isAutoBackup) {
                 backupPreferences.autoBackupFailures().set(0)
                 backupPreferences.autoBackupError().set("")

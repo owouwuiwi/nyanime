@@ -16,8 +16,11 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Check
@@ -64,6 +67,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import eu.kanade.domain.ui.UiPreferences
@@ -253,7 +257,8 @@ internal fun rememberAllLibrariesContent(
                     !novelShelf.loading &&
                     !novelShelf.error -> {
                     Column(
-                        Modifier.fillMaxSize().padding(contentPadding).padding(horizontal = 32.dp),
+                        Modifier.fillMaxSize().padding(contentPadding)
+                            .verticalScroll(rememberScrollState()).padding(32.dp),
                         verticalArrangement = Arrangement.Center,
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
@@ -316,6 +321,7 @@ internal fun rememberAllLibrariesContent(
                         }
                         AllLibraryShelf(
                             entries = filteredEntries,
+                            groupNews = quickFilter == LibraryQuickFilter.ALL,
                             displayMode = displayMode,
                             contentPadding =
                             PaddingValues(
@@ -457,6 +463,7 @@ private fun AllLibraryControls(
 ) {
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
+    var focusOnSearch by remember { mutableStateOf(false) }
     var displayMenu by remember { mutableStateOf(false) }
     var collectionMenu by remember { mutableStateOf(false) }
     Surface(
@@ -509,6 +516,11 @@ private fun AllLibraryControls(
                                 DropdownMenuItem(
                                     text = { Text(label) },
                                     modifier = Modifier.semantics { selected = collection == key },
+                                    trailingIcon = if (collection == key) {
+                                        { Icon(Icons.Outlined.Check, null) }
+                                    } else {
+                                        null
+                                    },
                                     onClick = {
                                         onCollection(key)
                                         collectionMenu = false
@@ -548,7 +560,10 @@ private fun AllLibraryControls(
                             }
                         }
                     }
-                    IconButton(onClick = { onQueryChange("") }) {
+                    IconButton(onClick = {
+                        focusOnSearch = true
+                        onQueryChange("")
+                    }) {
                         Icon(Icons.Outlined.Search, stringResource(R.string.library_search_action))
                     }
                     IconButton(onClick = onRefresh) {
@@ -570,18 +585,29 @@ private fun AllLibraryControls(
                     value = query,
                     onValueChange = onQueryChange,
                     modifier = Modifier.weight(1f).focusRequester(focusRequester),
-                    placeholder = { Text(stringResource(R.string.library_search_action)) },
+                    placeholder = {
+                        Text(
+                            collections.firstOrNull { it.first == collection }?.second
+                                ?: stringResource(R.string.library_search_action),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
                     singleLine = true,
                     trailingIcon = if (query.isNotEmpty()) {
                         {
-                            IconButton(onClick = { onQueryChange("") }) {
+                            IconButton(onClick = {
+                                onQueryChange("")
+                                focusRequester.requestFocus()
+                            }) {
                                 Icon(Icons.Outlined.Close, stringResource(R.string.library_clear_query))
                             }
                         }
                     } else {
                         null
                     },
-                    keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
                     colors =
                     TextFieldDefaults.colors(
                         focusedContainerColor = androidx.compose.ui.graphics.Color.Transparent,
@@ -592,8 +618,21 @@ private fun AllLibraryControls(
                         androidx.compose.ui.graphics.Color.Transparent,
                     ),
                 )
+                if (query.isNotBlank()) {
+                    Text(
+                        text = count.toString(),
+                        modifier = Modifier.padding(end = 14.dp),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
-            LaunchedEffect(Unit) { focusRequester.requestFocus() }
+            LaunchedEffect(focusOnSearch) {
+                if (focusOnSearch) {
+                    focusRequester.requestFocus()
+                    focusOnSearch = false
+                }
+            }
         }
     }
 }
@@ -610,6 +649,7 @@ private val allLibraryDisplayModes =
 @Composable
 private fun AllLibraryShelf(
     entries: List<UnifiedLibraryEntry>,
+    groupNews: Boolean,
     displayMode: LibraryDisplayMode,
     contentPadding: PaddingValues,
     onOpen: (UnifiedLibraryEntry) -> Unit,
@@ -676,7 +716,13 @@ private fun AllLibraryShelf(
     }
 
     if (displayMode == LibraryDisplayMode.Shelf) {
-        val (news, library) = remember(entries) { entries.partition { it.status.newReleaseCount > 0 } }
+        val (news, library) = remember(entries, groupNews) {
+            if (groupNews) {
+                entries.partition { it.status.newReleaseCount > 0 }
+            } else {
+                emptyList<UnifiedLibraryEntry>() to entries
+            }
+        }
         FastScrollLazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = contentPadding + PaddingValues(horizontal = 12.dp, vertical = 7.dp),
@@ -810,6 +856,7 @@ private fun AllLibraryGridOrList(
                     EntryCompactGridItem(
                         title =
                         entry.title.takeIf { displayMode == LibraryDisplayMode.CompactGrid },
+                        coverOnlyTitle = entry.title,
                         coverData = entry.cover,
                         contentLabels = entry.contentLabels,
                         libraryStyle = true,
@@ -892,7 +939,7 @@ private fun UnifiedShelfRow(
         position = position,
         onClick = onOpen,
         onLongClick = onLongClick,
-        onContinue = onContinue.takeIf { entry.canContinue && entry.linkedGroup == null },
+        onContinue = onContinue.takeIf { entry.canContinue },
         onDownload = onDownload.takeIf { !entry.isLocal && entry.unviewedCount > 0 && entry.linkedGroup == null },
         contentLabels = entry.contentLabels,
         modifier = modifier.padding(vertical = 1.dp),

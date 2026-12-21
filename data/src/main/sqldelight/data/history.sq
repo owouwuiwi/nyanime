@@ -12,6 +12,27 @@ CREATE TABLE history(
 
 CREATE INDEX history_history_chapter_id_index ON history(chapter_id);
 
+-- History may be the only state left after a history-only restore.
+getNonLibraryMangaForBackup:
+SELECT *
+FROM mangas
+WHERE favorite = 0 AND _id IN (
+    SELECT manga_id
+    FROM chapters
+    WHERE read = 1 OR last_page_read != 0 OR bookmark = 1
+    UNION
+    SELECT P.manga_id
+    FROM history H
+    JOIN chapters P ON P._id = H.chapter_id
+    WHERE H.last_read > 0
+);
+
+getHistoryForBackup:
+SELECT P.url, P.name, P.chapter_number, P.source_order, H.last_read, H.time_read
+FROM history H
+JOIN chapters P ON P._id = H.chapter_id
+WHERE P.manga_id = :mangaId;
+
 getHistoryByMangaId:
 SELECT
 H._id,

@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.discovery
 
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
@@ -28,26 +29,65 @@ import tachiyomi.domain.discovery.SourceHomeSection
 import tachiyomi.domain.discovery.SourceHomeSource
 import tachiyomi.domain.discovery.homePresentation
 import tachiyomi.domain.entries.anime.model.Anime
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicReference
 
 class MergedSourceHomeRepositoryTest {
+    @Test fun interruptedAndIncompatibleProvidersCannotLeaveHealthyRowsLoading() = runBlocking {
+        val request = SourceHomeRequest("popular")
+        for (scenario in 0..3) {
+            val merged = MergedSourceHomeRepository({ source ->
+                when {
+                    source == first -> provider { flowOf(page(item(first.id, first.id))) }
+                    scenario == 0 -> provider { emptyFlow() }
+                    scenario == 1 -> provider { flowOf(SectionState()) }
+                    scenario == 2 -> throw NoSuchMethodError("API")
+                    else -> provider { error("Unavailable") }
+                }
+            }, { access })
+            val result = merged.observe(access, request).last()
+            assertFalse(result.loading)
+            assertEquals(listOf(first.id), result.data!!.items.map { it.source })
+            assertTrue(result.error.orEmpty().startsWith("Due:"))
+        }
+    }
+
     @Test fun browseAndFilterCursorsCannotInheritTheEndOfAnotherCatalogue() = runBlocking {
-        val calls = mutableListOf<SourceHomeRequest>()
-        val merged = MergedSourceHomeRepository({
+        val filter = SourceHomeFilter("Category", SourceHomeFilter.Kind.MULTIPLE, listOf("Adventure"))
+        val sources = listOf(first, second).map { it.copy(search = shelf, browseFilters = listOf(filter)) }
+        val current = access.copy(
+            group = access.group!!.copy(providers = sources),
+            providers = sources.map { SourceHomeAccess(it) },
+        )
+        // Each provider runs in its own collector on Dispatchers.IO.
+        val calls = CopyOnWriteArrayList<Pair<Long, SourceHomeRequest>>()
+        val merged = MergedSourceHomeRepository({ source ->
             provider { request ->
-                calls += request
+                calls += source.id to request
                 flowOf(page())
             }
-        }, { access })
+        }, { current })
+        suspend fun assertPage(request: SourceHomeRequest, vararg expected: Long) {
+            calls.clear()
+            val result = merged.observe(current, request).last()
+            assertNull(result.error)
+            assertFalse(result.loading)
+            assertEquals(expected.sorted().map { it to request }, calls.sortedBy { it.first })
+        }
+
         val initial = SourceHomeRequest("popular")
-        merged.observe(access, initial).last()
-        calls.clear()
-        merged.observe(access, initial.copy(page = 2)).last()
-        assertTrue(calls.isEmpty())
-        merged.observe(access, initial.copy(page = 2, browse = true)).last()
-        assertTrue(calls.isNotEmpty())
-        calls.clear()
-        merged.observe(access, initial.copy(page = 2, filters = mapOf("Category" to listOf("Adventure")))).last()
-        assertTrue(calls.isNotEmpty())
+        val browse = initial.copy(page = 2, browse = true)
+        assertPage(initial, first.id, second.id)
+        assertPage(initial.copy(page = 2))
+        assertPage(browse, first.id, second.id)
+        assertPage(browse.copy(page = 3))
+
+        val search = SourceHomeRequest(SourceHomeRequest.SEARCH, browse = true)
+        val filtered = search.copy(page = 2, filters = mapOf(filter.name to filter.options))
+        assertPage(search, first.id, second.id)
+        assertPage(search.copy(page = 2))
+        assertPage(filtered, first.id, second.id)
+        assertPage(filtered.copy(page = 3))
     }
 
     @Test fun selectedDateOnlyQueriesCapableProvidersAndKeepsItsOwnPagination() = runBlocking {
@@ -56,7 +96,7 @@ class MergedSourceHomeRepositoryTest {
             group = access.group!!.copy(providers = listOf(first, dated)),
             providers = listOf(SourceHomeAccess(first), SourceHomeAccess(dated)),
         )
-        val calls = mutableListOf<Pair<Long, SourceHomeRequest>>()
+        val calls = CopyOnWriteArrayList<Pair<Long, SourceHomeRequest>>()
         val merged = MergedSourceHomeRepository({ source ->
             provider { request ->
                 calls += source.id to request
@@ -210,7 +250,7 @@ class MergedSourceHomeRepositoryTest {
             group = SourceHomeGroup("cartoons", "Cartoni", listOf(limited, other)),
             providers = listOf(SourceHomeAccess(limited), SourceHomeAccess(other)),
         )
-        val queried = mutableListOf<Long>()
+        val queried = CopyOnWriteArrayList<Long>()
         val merged = MergedSourceHomeRepository({ source ->
             provider {
                 queried += source.id
@@ -264,21 +304,21 @@ class MergedSourceHomeRepositoryTest {
     }
 
     @Test fun removedSourceCannotLeakLateResults() = runBlocking {
-        var current = access
+        val current = AtomicReference(access)
         val merged =
             MergedSourceHomeRepository({
                 provider {
                     flow {
-                        current = access.copy(group = null)
+                        current.set(access.copy(group = null))
                         emit(page(item(1, 1)))
                     }
                 }
-            }, { current })
+            }, { current.get() })
         assertNull(merged.observe(access, SourceHomeRequest("popular")).last().data)
     }
 
     @Test fun paginationStopsEachSourceIndependentlyAndRefreshRestartsIt() = runBlocking {
-        val calls = mutableListOf<Pair<Long, Int>>()
+        val calls = CopyOnWriteArrayList<Pair<Long, Int>>()
         val merged = MergedSourceHomeRepository({ source ->
             provider { request ->
                 calls += source.id to request.page
@@ -310,7 +350,7 @@ class MergedSourceHomeRepositoryTest {
 
     @Test fun requestedSourceIsScopedAndStaleOrForgedChoicesAreRejected() = runBlocking {
         var current = access
-        val calls = mutableListOf<Long>()
+        val calls = CopyOnWriteArrayList<Long>()
         val merged = MergedSourceHomeRepository({ source ->
             provider {
                 calls += source.id
@@ -337,7 +377,7 @@ class MergedSourceHomeRepositoryTest {
     }
 
     @Test fun singleAndAllSourcesKeepIndependentPagination() = runBlocking {
-        val calls = mutableListOf<Pair<Long, Int>>()
+        val calls = CopyOnWriteArrayList<Pair<Long, Int>>()
         val merged = MergedSourceHomeRepository({ source ->
             provider { request ->
                 calls += source.id to request.page

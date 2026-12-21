@@ -52,13 +52,11 @@ fun ReaderSettingsDialog(
         ) { page ->
             val window = (LocalView.current.parent as? DialogWindowProvider)?.window
 
-            LaunchedEffect(pagerState.currentPage) {
-                if (pagerState.currentPage == 2) {
-                    window?.setDimAmount(0f)
-                    onHideMenus()
-                } else {
-                    window?.setDimAmount(0.5f)
-                    onShowMenus()
+            if (pagerState.currentPage == page) {
+                LaunchedEffect(window, page) {
+                    val previewingColors = page == 2
+                    window?.setDimAmount(if (previewingColors) 0f else 0.5f)
+                    if (previewingColors) onHideMenus() else onShowMenus()
                 }
             }
 

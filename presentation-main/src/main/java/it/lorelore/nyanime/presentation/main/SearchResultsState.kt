@@ -38,6 +38,8 @@ data class SearchResultsState(
     val scrollRevision: Int = 0,
 ) {
     val narrowed: Boolean get() = otherCount > 0
+    val canPage: Boolean
+        get() = more && !loading && !initializing && !offline && !inputDiffers && !exploring && !narrowed
 }
 
 sealed interface SearchResultsAction {
@@ -48,6 +50,7 @@ sealed interface SearchResultsAction {
     data object ShowOtherTitles : SearchResultsAction
     data object ClearGenres : SearchResultsAction
     data object ClearExtensions : SearchResultsAction
+    data object ClearCategory : SearchResultsAction
     data object Retry : SearchResultsAction
     data object LoadMore : SearchResultsAction
 }

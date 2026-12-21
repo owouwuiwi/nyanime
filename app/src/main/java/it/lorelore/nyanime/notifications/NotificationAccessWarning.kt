@@ -9,6 +9,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -101,7 +102,7 @@ internal fun rememberNotificationAccess(active: Boolean = true): State<Notificat
 }
 
 @Composable
-internal fun NotificationAccessWarningButton() {
+internal fun NotificationAccessWarningButton(compact: Boolean = false) {
     val fallback = if (LocalNotificationAccess.current == null) rememberNotificationAccess().value else null
     val access = LocalNotificationAccess.current ?: fallback ?: return
     val context = LocalContext.current
@@ -114,7 +115,11 @@ internal fun NotificationAccessWarningButton() {
         exit = androidx.compose.animation.fadeOut(tween(if (motion) ModernMotion.EXIT_MILLIS else 0)),
     ) {
         IconButton(onClick = { open = true }) {
-            Icon(Icons.Outlined.WarningAmber, stringResource(R.string.release_home_warning_action), tint = warningTint)
+            Icon(
+                if (compact) Icons.Outlined.NotificationsOff else Icons.Outlined.WarningAmber,
+                stringResource(R.string.release_home_warning_action),
+                tint = if (compact) MaterialTheme.colorScheme.onSurfaceVariant else warningTint,
+            )
         }
     }
     if (open && access.blocked) {

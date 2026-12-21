@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -13,15 +14,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import eu.kanade.presentation.navigation.LocalNavigator
-import eu.kanade.presentation.navigation.currentOrThrow
-import eu.kanade.presentation.components.releases.ReleaseFollowAction
-import eu.kanade.presentation.entries.components.EntryDownloadsSummary
-import eu.kanade.presentation.entries.DownloadAction
 import eu.kanade.presentation.components.AppBar
+import eu.kanade.presentation.components.releases.ReleaseFollowAction
+import eu.kanade.presentation.entries.DownloadAction
+import eu.kanade.presentation.entries.components.EntryDownloadsSummary
 import eu.kanade.presentation.entries.details.DetailAction
 import eu.kanade.presentation.entries.details.DetailDownloadActions
 import eu.kanade.presentation.entries.details.DetailPart
+import eu.kanade.presentation.entries.details.DetailResume
 import eu.kanade.presentation.entries.details.TitleDetailsIcons
 import eu.kanade.presentation.entries.details.TitleDetailsScreen
 import eu.kanade.presentation.entries.details.detailStatus
@@ -29,6 +29,8 @@ import eu.kanade.presentation.entries.details.rememberDetailDateFormatter
 import eu.kanade.presentation.entries.manga.components.ChapterDownloadAction
 import eu.kanade.presentation.entries.manga.components.ChapterDownloadIndicator
 import eu.kanade.presentation.entries.manga.components.getSwipeAction
+import eu.kanade.presentation.navigation.LocalNavigator
+import eu.kanade.presentation.navigation.currentOrThrow
 import eu.kanade.presentation.privacy.contentPrivacyRegion
 import eu.kanade.presentation.privacy.nsfwPrivacy
 import eu.kanade.presentation.share.ContentShareDialog
@@ -44,17 +46,21 @@ import eu.kanade.tachiyomi.ui.browse.manga.extension.details.MangaSourcePreferen
 import eu.kanade.tachiyomi.ui.entries.manga.ChapterList
 import eu.kanade.tachiyomi.ui.entries.manga.MangaScreenModel
 import eu.kanade.tachiyomi.ui.privacy.PrivacyArea
-import eu.kanade.tachiyomi.util.chapter.getNextUnread
+import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import me.saket.swipe.SwipeableActionsBox
 import tachiyomi.domain.entries.manga.model.Manga
+import tachiyomi.domain.history.manga.interactor.GetMangaHistory
 import tachiyomi.domain.items.chapter.model.Chapter
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.source.manga.model.StubMangaSource
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
+import uy.kohesive.injekt.Injekt
+import uy.kohesive.injekt.api.get
 import java.time.Instant
 import androidx.compose.ui.res.stringResource as androidStringResource
 import tachiyomi.core.common.i18n.stringResource as localized
@@ -79,7 +85,6 @@ internal fun MangaDetailsScreen(
     onFilterButtonClicked: () -> Unit,
     chapterGroupControl: (@Composable () -> Unit)?,
     onRefresh: () -> Unit,
-    onContinueReading: () -> Unit,
     onSearch: (query: String, global: Boolean) -> Unit,
 
     // For cover dialog
@@ -108,9 +113,27 @@ internal fun MangaDetailsScreen(
     val manga = state.manga
     val chapters = state.processedChapters
     val chapterById = remember(chapters) { chapters.associateBy { it.id } }
-    val unread = state.chapters.getNextUnread(manga)
-    val reread = unread == null && chapters.isNotEmpty() && chapters.all { it.chapter.read }
-    val current = unread ?: chapters.firstOrNull().takeIf { reread }?.chapter
+    val candidates = remember(chapters) { chapters.map { it.chapter } }
+    val started = remember(state.chapters) { state.chapters.any { it.chapter.read || it.chapter.lastPageRead > 0 } }
+    val useHistory = remember(started, candidates) { started && candidates.size > 1 && candidates.any { !it.read } }
+    var lastReadId by remember(manga.id, candidates) { mutableStateOf<Long?>(null) }
+    var resolving by remember(manga.id, candidates, useHistory) { mutableStateOf(useHistory) }
+    LaunchedEffect(manga.id, candidates, useHistory) {
+        if (!useHistory) return@LaunchedEffect
+        lastReadId = try {
+            DetailResume.latestVisibleChapter(Injekt.get<GetMangaHistory>().await(manga.id), chapterById.keys)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        }
+        resolving = false
+    }
+    val current = remember(candidates, lastReadId, manga.sortDescending()) {
+        DetailResume.chapter(candidates, manga.sortDescending(), lastReadId)
+    }
+    val reread = current?.read == true
+    val keepPosition = !reread || remember { Injekt.get<ReaderPreferences>().preserveReadingPosition().get() }
     var noticesReady by remember(manga.id) { mutableStateOf(false) }
     val store = remember { ReleaseStore() }
     val newIds by remember(manga.id) {
@@ -161,32 +184,32 @@ internal fun MangaDetailsScreen(
                 bookmarked = chapter.bookmark,
                 offline = item.isDownloaded,
                 fresh = item.id in newIds && !chapter.read,
-                sequence = chapter.chapterNumber.toDouble().takeIf { it.isFinite() && it >= 0 },
+                sequence = chapter.chapterNumber.takeIf { it.isFinite() && it >= 0 },
+                started = chapter.lastPageRead > 0 && !chapter.read,
             )
         }
     }
     val currentNumber = current?.chapterNumber?.takeIf { it >= 0 && it.isFinite() }?.let(::formatChapterNumber)
-    val primary = if (currentNumber == null) {
-        stringResource(MR.strings.action_resume)
-    } else {
-        androidStringResource(
-            if (state.chapters.any {
-                    it.chapter.read || it.chapter.lastPageRead > 0
-                }
-            ) {
-                R.string.detail_resume_read
-            } else {
-                R.string.detail_start_read
+    val primary = when {
+        current == null -> androidStringResource(R.string.detail_empty_parts)
+        currentNumber != null -> androidStringResource(
+            when {
+                reread -> R.string.detail_reread
+                started -> R.string.detail_resume_read
+                else -> R.string.detail_start_read
             },
             currentNumber,
         )
+        reread -> androidStringResource(R.string.detail_read_again)
+        started -> stringResource(MR.strings.action_resume)
+        else -> androidStringResource(R.string.detail_read_now)
     }
     val navigator = LocalNavigator.currentOrThrow
     val sourceSettings: (() -> Unit)? = {
         navigator.push(MangaSourcePreferencesScreen(state.source.id))
     }.takeIf { state.source is ConfigurableSource }
     val menu = buildList {
-        if (state.trackingAvailable) {
+        if (state.trackingAvailable || state.hasLoggedInTrackers) {
             add(
                 DetailAction(
                     androidStringResource(R.string.detail_tracking) +
@@ -237,9 +260,14 @@ internal fun MangaDetailsScreen(
         kicker =
         androidStringResource(R.string.detail_manga) + " · " + detailStatus(manga.status),
         subtitle = state.source.getNameForMangaInfo(), artwork = manga, parts = parts, currentId = current?.id,
-        primaryText = if (current == null) androidStringResource(R.string.detail_empty_parts) else primary,
+        primaryText = primary,
+        primaryLoading = resolving || (state.isRefreshingData && current == null),
         primaryInformation = current?.let {
-            androidStringResource(R.string.detail_page, it.lastPageRead + 1)
+            val page = if (keepPosition) it.lastPageRead.coerceAtLeast(0) + 1 else 1L
+            listOfNotNull(
+                androidStringResource(R.string.detail_page, page),
+                it.name.takeIf { name -> currentNumber == null && name.isNotBlank() },
+            ).joinToString(" · ")
         }.orEmpty(),
         totalCount = state.chapters.size, completedCount = state.chapters.count { it.chapter.read },
         noticeLoading = !noticesReady,
@@ -259,15 +287,9 @@ internal fun MangaDetailsScreen(
         filterKey = Triple(manga.chapterFlags, state.excludedScanlators, state.includedScanlators),
         modifier = Modifier.contentPrivacyRegion(PrivacyArea.DETAILS, manga).nsfwPrivacy(manga),
         snackbar = snackbarHostState,
-        onBack = navigateUp, onContinue = {
-            if (reread &&
-                current != null
-            ) {
-                onChapterClicked(current)
-            } else {
-                onContinueReading()
-            }
-        }, onLibrary = onAddToLibraryClicked,
+        onBack = navigateUp,
+        onContinue = { current?.let(onChapterClicked) },
+        onLibrary = onAddToLibraryClicked,
         onCover = onCoverClicked, onFilter = onFilterButtonClicked, onRefresh = onRefresh,
         onShare = onShareClicked, onEditCategories = onEditCategoryClicked,
         onTracking = onTrackingClicked,
@@ -285,7 +307,7 @@ internal fun MangaDetailsScreen(
                 manga.id,
                 manga.favorite ||
                     state.trackingCount > 0 ||
-                    state.chapters.any { it.chapter.read || it.chapter.lastPageRead > 0 },
+                    started,
                 detailsStyle = true,
             )
         },

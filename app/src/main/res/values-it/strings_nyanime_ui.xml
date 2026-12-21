@@ -80,7 +80,7 @@
     <string name="home_named_details">Scheda di %1$s</string>
     <string name="home_hide_resume">Nascondi %1$s da Continua a guardare</string>
     <string name="home_hidden_message">Titolo nascosto. Cronologia conservata.</string>
-    <string name="home_no_extensions_title">Aggiungi la tua prima estensione</string>
-    <string name="home_no_extensions_summary">Aggiungi o abilita un’estensione nello Store per vedere qui le sue categorie e i suoi contenuti.</string>
+    <string name="home_no_extensions_title">Crea la tua Home</string>
+    <string name="home_no_extensions_summary">Scegli o attiva un’estensione nello Store. Qui troverai le sue categorie e i titoli da guardare o leggere.</string>
     <string name="home_no_extensions_store">Aggiungi estensioni</string>
 </resources>

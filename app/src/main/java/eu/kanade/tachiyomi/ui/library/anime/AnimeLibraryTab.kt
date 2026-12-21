@@ -154,9 +154,7 @@ data object AnimeLibraryTab : Tab {
                     },
                     onClickFilter = screenModel::showSettingsDialog,
                     onClickRefresh = {
-                        onClickRefresh(
-                            state.categories[screenModel.activeCategoryIndex],
-                        )
+                        state.categories.getOrNull(screenModel.activeCategoryIndex)?.let(onClickRefresh)
                     },
                     onClickGlobalUpdate = { onClickRefresh(null) },
                     onClickUpdates = { navigator.push(UpdatesTab) },
@@ -226,6 +224,8 @@ data object AnimeLibraryTab : Tab {
                         categories = state.categories,
                         searchQuery = state.searchQuery,
                         selection = state.selection,
+                        quickFilter = state.quickFilter,
+                        onQuickFilter = screenModel::setQuickFilter,
                         contentPadding = contentPadding +
                             PaddingValues(
                                 bottom = eu.kanade.tachiyomi.ui.home.LocalFloatingNavigationInset.current,
@@ -251,6 +251,7 @@ data object AnimeLibraryTab : Tab {
                         onShelfChangeCategory = screenModel::openChangeCategoryDialog,
                         onShelfRemove = screenModel::openDeleteAnimeDialog,
                         onOpenSearch = { screenModel.search("") },
+                        onClearSearch = { screenModel.search("") },
                         onOpenFilter = screenModel::showSettingsDialog,
                         onOpenUpdates = { navigator.push(UpdatesTab) },
                         onOpenRandomEntry = {

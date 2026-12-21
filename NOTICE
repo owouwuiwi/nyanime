@@ -87,3 +87,21 @@ The launch animation uses Manrope 700 by the Manrope Project Authors and
 DM Sans 500 by the DM Sans Project Authors, distributed under the SIL Open
 Font License 1.1. Copyright and license texts are included in
 app/src/main/assets/licenses/manrope-OFL.txt and dmsans-OFL.txt.
+
+Settings search includes the unmodified Google AI Edge LiteRT-LM 0.19.1
+Android runtime, Apache-2.0 with bundled third-party licenses. Its LICENSE
+and THIRD_PARTY_NOTICE.txt are reproduced in the two litert-lm files under
+app/src/main/assets/licenses/native. Google EmbeddingGemma 2 Text 270M
+(Apache-2.0) is an optional separate download. The Nyanime APK and update
+patches do not include EmbeddingGemma weights.
+
+The local Home interest calculation is an independent Nyanime implementation.
+Flow Android Client was a design reference. See docs/credits.md and the separate
+GPL-3.0-only attribution for the adapted player UI above.
+
+The Nyanime 16 KiB build of Secozzi's TorrServer 0.1.1 (GPL-3.0-only)
+rebuilds the 64-bit Android Go libraries with updated linker flags. The
+original sources, corresponding dependencies and additional recipe are
+identified in tools/native/distribution.json. See tools/native/README.md
+for rebuild instructions and app/src/main/assets/licenses/native/torrserver.txt
+for copyright, license and patent notices.

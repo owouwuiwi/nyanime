@@ -9,7 +9,6 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
@@ -27,43 +26,38 @@ import eu.kanade.presentation.more.settings.widget.SwitchPreferenceWidget
 import eu.kanade.presentation.more.settings.widget.TextPreferenceWidget
 import eu.kanade.presentation.more.settings.widget.TitleFontSize
 import eu.kanade.presentation.more.settings.widget.TrackingPreferenceWidget
+import eu.kanade.presentation.more.settings.widget.highlightBackground
 import kotlinx.coroutines.launch
 import tachiyomi.presentation.core.components.BaseSliderItem
 import tachiyomi.presentation.core.util.collectAsState
 
-val LocalPreferenceHighlighted = compositionLocalOf(structuralEqualityPolicy()) { false }
 val LocalPreferenceMinHeight = compositionLocalOf(structuralEqualityPolicy()) { 56.dp }
 
 @Composable
 fun StatusWrapper(
     item: Preference.PreferenceItem<*>,
-    highlightKey: String?,
+    highlighted: Boolean,
     content: @Composable () -> Unit,
 ) {
     val enabled = item.enabled
-    val highlighted = item.title == highlightKey
     AnimatedVisibility(
         visible = enabled,
+        modifier = Modifier.highlightBackground(highlighted),
         enter = expandVertically() + fadeIn(),
         exit = shrinkVertically() + fadeOut(),
-        content = {
-            CompositionLocalProvider(
-                LocalPreferenceHighlighted provides highlighted,
-                content = content,
-            )
-        },
+        content = { content() },
     )
 }
 
 @Composable
 internal fun PreferenceItem(
     item: Preference.PreferenceItem<*>,
-    highlightKey: String?,
+    highlighted: Boolean,
 ) {
     val scope = rememberCoroutineScope()
     StatusWrapper(
         item = item,
-        highlightKey = highlightKey,
+        highlighted = highlighted,
     ) {
         when (item) {
             is Preference.PreferenceItem.SwitchPreference -> {

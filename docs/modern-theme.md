@@ -1,32 +1,59 @@
-# Aspetto ModernUI
+# Tema, stile e disposizione della Home
 
-La modalità salvata rimane `pref_theme_mode_key` (LIGHT, DARK, SYSTEM).
-`resolveDarkTheme` è una funzione pura condivisa tra Compose e icona Android.
+In **Altro → Impostazioni → Aspetto** puoi cambiare tre preferenze
+indipendenti. La [guida all'interfaccia](nyanime-ui.md) mostra come usarle.
 
-La scelta iniziale usa `__APP_STATE_nyanime_initial_theme_choice_complete`, locale
-al dispositivo ed esclusa dalle preferenze portabili. Non dipende dal numero di
-versione: dopo la conferma gli aggiornamenti non la fanno ricomparire.
+| Preferenza | Valore iniziale | Cosa cambia |
+| --- | --- | --- |
+| Tema | Segui il sistema | Aspetto chiaro o scuro e variante dell'icona Android. L'opzione AMOLED si applica al tema scuro. |
+| Liquid Glass | Disattivato, stile Flat | Estende i controlli traslucidi della Home Cinema al resto dell'app, compresa la barra inferiore. |
+| Home classica | Disattivata, Home Cinema | Ripristina la disposizione precedente dei contenuti della Home. |
 
-`ThemeSettingsRepository` osserva e salva le preferenze. L’adapter Android salva
-modalità e completamento nello stesso commit su un thread IO e ripristina lo
-stato in memoria se il commit fallisce. `ThemeController` serializza i cambi e
-applica gli effetti Android solo dopo il salvataggio. Schermata iniziale e
-impostazioni usano lo stesso controller e le stesse card prive di dipendenze IO.
+## Primo avvio e aggiornamenti
 
-`InitialThemeChoiceGate` precede la composizione del navigatore. La scelta in
-corso è saveable; gli intent iniziali non vengono consumati fino alla conferma
-e sopravvivono alla ricreazione dell’Activity. Il vecchio passaggio dei temi è
-stato rimosso dall’onboarding, che conserva le altre configurazioni.
+Alla prima installazione `InitialAppSetupGate` apre la [guida di benvenuto](welcome.md)
+prima del navigatore principale. Al secondo passaggio, **Aspetto**, le schede
+del tema applicano la scelta appena viene salvata. Il comando **Liquid Glass**
+aggiorna la scelta nella schermata. Toccando **Continua**, `confirmVisualStyle`
+salva lo stile e ne registra la conferma.
 
-Palette Material e colori del marchio hanno ruoli separati. Le risorse native
-day/night corrispondono alle palette Compose; un test confronta i ruoli principali
-e verifica il contrasto del testo chiaro. Le sfumature delle copertine usano i
-colori del tema senza ricolorare immagini, marchi delle fonti o pagine dei manga.
+Alla fine della guida, `WelcomeSetup.complete` conferma anche il tema, il canale
+di aggiornamento e l'introduzione agli addon. Registra il completamento della
+guida per ultimo, così un'interruzione permette di riprendere la configurazione.
 
-Gli alias LauncherRed e LauncherOrange puntano alla stessa MainActivity, che
-rimane sempre abilitata per intent espliciti e collegamenti. Da Android 13 il
-cambio degli alias è atomico; nelle versioni precedenti viene prima abilitato
-l’alias selezionato. L’icona viene riconciliata all’avvio, al ritorno in primo
-piano e ai cambi di configurazione, senza un servizio permanente. I launcher
-possono aggiornare la propria cache con ritardo; le icone tematizzate seguono
-la colorazione Android.
+Su un'installazione già configurata l'app controlla separatamente le conferme
+ancora mancanti.
+
+- `InitialThemeChoiceGate` chiede il tema solo se manca la conferma iniziale.
+  La scelta precede l'apertura del navigatore principale e la gestione degli
+  intent di avvio.
+- `MainStartupNotices` gestisce la scelta dello stile dopo gli eventuali avvisi
+  di avvio. Se manca la conferma, `ChooseVisualStyleOnce` propone **Usa Flat**
+  e **Usa Liquid Glass**. La scelta confermata rimane modificabile in **Aspetto**.
+
+## Preferenze e salvataggio
+
+`pref_theme_mode_key` conserva la modalità `LIGHT`, `DARK` o `SYSTEM`.
+`ThemePreferenceKeys.INITIAL_CHOICE` è uno stato della singola installazione
+escluso dai backup delle preferenze. `UiPreferences` mantiene separati
+`nyanime_liquid_glass`, `nyanime_visual_style_confirmed` e
+`nyanime_classic_home_layout`.
+
+`ThemeController` serializza i cambi di tema e applica gli effetti Android
+dopo il salvataggio. `AndroidThemeSettingsRepository` scrive la modalità e
+l'eventuale conferma iniziale nella stessa operazione su un thread di I/O.
+Se la scrittura fallisce, ripristina i valori precedenti in memoria.
+
+## Icona Android
+
+`resolveDarkTheme` determina se usare il tema scuro a partire dalla modalità
+scelta e dal tema di sistema. `LauncherIconController` seleziona
+`LauncherClassicRed` per il tema scuro e `LauncherOrange` per quello chiaro.
+L'alias precedente `LauncherRed` resta nel manifest per compatibilità e viene
+disattivato quando l'app applica l'icona selezionata.
+
+I tre alias aprono `LauncherActivity`, che inoltra l'avvio a `MainActivity`
+o alla schermata di migrazione quando prevista. Da Android 13 il cambio degli
+alias è atomico. Sulle versioni precedenti l'app abilita prima l'alias scelto
+e poi disabilita gli altri. Il launcher può conservare temporaneamente
+l'icona nella cache. Le icone a tema seguono la colorazione di Android.

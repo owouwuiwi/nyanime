@@ -36,9 +36,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import eu.kanade.presentation.navigation.rememberScreenModel
-import eu.kanade.presentation.navigation.LocalNavigator
-import eu.kanade.presentation.navigation.currentOrThrow
 import eu.kanade.presentation.discovery.CatalogDetailsContent
 import eu.kanade.presentation.discovery.LoadNotice
 import eu.kanade.presentation.discovery.PosterCard
@@ -46,10 +43,14 @@ import eu.kanade.presentation.discovery.SectionHeader
 import eu.kanade.presentation.motion.PosterDetailsScreen
 import eu.kanade.presentation.motion.PosterLoadingBody
 import eu.kanade.presentation.motion.posterDetailPreview
+import eu.kanade.presentation.navigation.LocalNavigator
+import eu.kanade.presentation.navigation.currentOrThrow
+import eu.kanade.presentation.navigation.rememberScreenModel
 import eu.kanade.presentation.theme.LocalNyanimeStyle
 import eu.kanade.presentation.theme.nyanimeBrandColors
 import eu.kanade.presentation.util.Screen
 import eu.kanade.tachiyomi.ui.browse.anime.source.browse.BrowseAnimeSourceScreen
+import eu.kanade.tachiyomi.ui.entries.AddToLibraryRequest
 import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreen
 import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.ui.player.settings.PlayerPreferences
@@ -58,8 +59,13 @@ import tachiyomi.domain.entries.anime.model.asAnimeCover
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
-class CatalogDetailScreen(private val catalogId: Long, private val provider: String = "anilist") :
-    Screen(), PosterDetailsScreen {
+class CatalogDetailScreen(
+    private val catalogId: Long,
+    private val provider: String = "anilist",
+    addToLibraryOnOpen: Boolean = false,
+) : Screen(), PosterDetailsScreen {
+    private val libraryRequest = AddToLibraryRequest(addToLibraryOnOpen)
+
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable
     override fun Content() {
@@ -70,6 +76,11 @@ class CatalogDetailScreen(private val catalogId: Long, private val provider: Str
         var query by rememberSaveable { mutableStateOf("") }
         var manualVersion by rememberSaveable { mutableStateOf(false) }
         val anime = state.details.data
+        LaunchedEffect(model, anime?.id) {
+            if (anime != null && libraryRequest.consume(state.linked?.favorite == true)) {
+                model.open(CatalogDetailScreenModel.Action.ADD)
+            }
+        }
         val loadingPoster = posterDetailPreview() != null && anime == null
         LaunchedEffect(state.query) { if (query.isBlank()) query = state.query }
         LaunchedEffect(model) {

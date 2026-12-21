@@ -1,18 +1,16 @@
 package it.lorelore.nyanime.presentation.main
 
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -20,14 +18,16 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ManageSearch
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -43,13 +43,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -78,137 +74,46 @@ fun MainSearchResults(
             appliedScrollRevision = state.scrollRevision
         }
     }
-    LaunchedEffect(grid) {
+    val pageSize by rememberUpdatedState(if (state.canPage) state.cards.size else 0)
+    LaunchedEffect(grid, state.scrollRevision) {
+        var previousRequest = -1
         snapshotFlow {
             val info = grid.layoutInfo
-            val nearEnd = info.totalItemsCount > 0 &&
-                (info.visibleItemsInfo.lastOrNull()?.index ?: 0) >= info.totalItemsCount - 5
-            nearEnd to (grid.firstVisibleItemIndex > 1)
-        }.distinctUntilChanged().collect { (nearEnd, reading) ->
+            val last = info.visibleItemsInfo.lastOrNull()?.index ?: -1
+            val reading = grid.canScrollBackward && info.totalItemsCount > 0
+            // A short, empty or duplicate page must never drain a source automatically.
+            // A tap on "Load more" remains available when the grid cannot scroll.
+            val nearEnd = reading && grid.isScrollInProgress && last >= info.totalItemsCount - 5
+            (if (nearEnd) pageSize else 0) to reading
+        }.distinctUntilChanged().collect { (count, reading) ->
+            val nearEnd = count > 0 && count != previousRequest
+            if (nearEnd) previousRequest = count
             currentAction(SearchResultsAction.ViewportChanged(nearEnd, reading))
         }
     }
-    LaunchedEffect(state.loading, state.cards.size, state.narrowed) {
-        val last = grid.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
-        if (!state.loading && !state.narrowed && last >= grid.layoutInfo.totalItemsCount - 5) {
-            currentAction(SearchResultsAction.LoadMore)
-        }
-    }
+    val rows = state.exploring || (state.narrowed && state.cards.size == 1)
+    val scale = LocalDensity.current.fontScale.coerceIn(1f, 1.6f)
     LazyVerticalGrid(
-        columns = GridCells.Adaptive(if (LocalDensity.current.fontScale > 1.3f) 154.dp else 128.dp),
+        columns = GridCells.Adaptive(if (rows) 312.dp * scale else 100.dp * scale),
         state = grid,
         modifier = Modifier.fillMaxSize().testTag("unified_search_results"),
         contentPadding = contentPadding,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(if (rows) 8.dp else 12.dp),
     ) {
         item(key = "heading", span = { GridItemSpan(maxLineSpan) }) {
-            Column {
-                SearchHeading(state.exploring, categoryLabel) {
-                    onAction(SearchResultsAction.ChooseCategory)
-                }
-                if (!state.exploring) {
-                    Text(
-                        stringResource(
-                            R.string.unified_search_query_scope,
-                            state.queryLabel,
-                            categoryLabel,
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 6.dp),
-                    )
-                }
-            }
+            SearchHeading(state, categoryLabel, onAction)
         }
-        if (!state.exploring) {
-            item(key = "assistance", span = { GridItemSpan(maxLineSpan) }) {
-                val corrected = state.correctedQueries
-                Surface(
-                    onClick = { onAction(SearchResultsAction.OpenAssistance) },
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier.fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                        .testTag("unified_search_assistance"),
-                ) {
-                    Row(
-                        Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            when {
-                                !state.assistanceAvailable && state.loading ->
-                                    stringResource(R.string.unified_search_preparing_help)
-                                state.exact -> stringResource(R.string.search_exact_active)
-                                corrected.isNotEmpty() ->
-                                    stringResource(
-                                        R.string.search_recovered,
-                                        corrected.joinToString(" · "),
-                                    )
-                                state.assistanceLoading -> stringResource(R.string.search_finding_titles)
-                                else -> stringResource(R.string.unified_search_search_help)
-                            },
-                            Modifier.weight(1f),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Icon(Icons.Outlined.ExpandMore, null, Modifier.size(18.dp))
-                    }
-                }
-            }
-        }
-        if (state.anyCards) {
-            item(key = "count", span = { GridItemSpan(maxLineSpan) }) {
-                Row(
-                    Modifier.fillMaxWidth().semantics(mergeDescendants = true) { heading() },
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Text(
-                        stringResource(
-                            if (state.exploring) {
-                                R.string.unified_search_discover
-                            } else {
-                                R.string.unified_search_found
-                            },
-                        ),
-                        modifier = Modifier.weight(1f, fill = false),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Text(
-                        state.cards.size.toString(),
-                        modifier = Modifier
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(12.dp))
-                            .padding(horizontal = 9.dp, vertical = 3.dp),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        }
-        itemsIndexed(
-            state.cards,
-            key = { _, card -> card.key },
-            contentType = { index, card ->
-                when {
-                    index == 0 && state.exploring -> "featured"
-                    card.kind == SearchArtworkKind.Live -> "channel"
-                    else -> "cover"
-                }
-            },
-            span = { index, _ ->
-                GridItemSpan(if (index == 0 && state.exploring) maxLineSpan else 1)
-            },
-        ) { index, card ->
+        items(
+            items = state.cards,
+            key = SearchResultCard::key,
+            contentType = { if (rows) "row" else "poster" },
+        ) { card ->
             val transition = motion?.takeUnless { grid.isScrollInProgress }
-            UnifiedSearchPoster(
-                card,
-                index == 0 && state.exploring,
-                { onAction(SearchResultsAction.Open(card.key)) },
+            MainSearchResult(
+                card = card,
+                row = rows,
+                onOpen = { onAction(SearchResultsAction.Open(card.key)) },
                 artwork = artwork,
                 modifier = Modifier.animateItem(
                     fadeInSpec = transition?.let { tween(it.enterMillis) },
@@ -247,7 +152,7 @@ fun MainSearchResults(
                     Modifier.fillMaxWidth().padding(vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                    if (motion != null) LinearProgressIndicator(Modifier.fillMaxWidth())
                     Text(
                         stringResource(R.string.unified_search_searching),
                         style = MaterialTheme.typography.bodySmall,
@@ -256,46 +161,23 @@ fun MainSearchResults(
             }
         } else if (!state.anyCards) {
             item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
-                Column(
-                    Modifier.fillMaxWidth().padding(vertical = 44.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Icon(Icons.Outlined.Search, null, Modifier.size(28.dp))
-                    Text(
-                        stringResource(
-                            when {
-                                state.offline -> R.string.unified_search_offline
-                                state.exploring -> R.string.unified_search_begin
-                                state.inputDiffers ->
-                                    R.string.unified_search_confirm
-                                else -> R.string.unified_search_empty
-                            },
-                        ),
-                        style = MaterialTheme.typography.titleMedium,
-                        textAlign = TextAlign.Center,
-                    )
-                    if (state.genreFiltersActive) {
-                        TextButton(onClick = { onAction(SearchResultsAction.ClearGenres) }) {
-                            Text(stringResource(R.string.unified_search_clear_filters))
-                        }
-                    }
-                    if (state.extensionFiltersActive) {
-                        TextButton(onClick = { onAction(SearchResultsAction.ClearExtensions) }) {
-                            Text(stringResource(R.string.unified_search_all_extensions))
-                        }
-                    }
-                }
+                EmptySearchResults(state, onAction)
             }
         }
-        if (state.failures > 0) {
+        if (state.failures > 0 && !state.loading && !state.initializing && !state.inputDiffers) {
             item(key = "errors", span = { GridItemSpan(maxLineSpan) }) {
                 TextButton(onClick = { onAction(SearchResultsAction.Retry) }, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.unified_search_retry_sources, state.failures))
+                    Text(
+                        if (state.failures == 1) {
+                            stringResource(R.string.search_results_retry_one)
+                        } else {
+                            stringResource(R.string.unified_search_retry_sources, state.failures)
+                        },
+                    )
                 }
             }
         }
-        if (state.more && !state.loading) {
+        if (state.canPage) {
             item(key = "more", span = { GridItemSpan(maxLineSpan) }) {
                 TextButton(
                     onClick = { onAction(SearchResultsAction.LoadMore) },
@@ -309,48 +191,158 @@ fun MainSearchResults(
 }
 
 @Composable
-private fun SearchHeading(exploring: Boolean, categoryLabel: String, onCategory: () -> Unit) {
-    val title = stringResource(if (exploring) R.string.unified_search_explore else R.string.unified_search_results)
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val stacked = maxWidth < 300.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
-        val titleContent: @Composable (Modifier) -> Unit = { modifier ->
-            Text(
-                title,
-                modifier.semantics { heading() },
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.ExtraBold,
-            )
-        }
-        val maxCategoryWidth = maxWidth * .46f
-        if (stacked) {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                titleContent(Modifier)
-                SearchCategoryButton(categoryLabel, onCategory, Modifier.fillMaxWidth())
+private fun EmptySearchResults(state: SearchResultsState, onAction: (SearchResultsAction) -> Unit) {
+    val message = when {
+        state.offline -> R.string.unified_search_offline
+        state.inputDiffers -> R.string.unified_search_confirm
+        state.failures == 1 -> R.string.search_results_source_failed
+        state.failures > 1 -> R.string.unified_search_sources_failed
+        state.exploring && state.categoryLabel == null && !state.extensionFiltersActive -> R.string.unified_search_begin
+        else -> R.string.unified_search_empty
+    }
+    Column(
+        Modifier.fillMaxWidth().padding(vertical = 20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Icon(Icons.Outlined.Search, null, Modifier.size(32.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(message), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+        if (!state.offline && !state.inputDiffers) {
+            if (state.genreFiltersActive) {
+                TextButton(onClick = { onAction(SearchResultsAction.ClearGenres) }) {
+                    Text(stringResource(R.string.unified_search_clear_filters))
+                }
             }
-        } else {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                titleContent(Modifier.weight(1f))
-                SearchCategoryButton(categoryLabel, onCategory, Modifier.widthIn(max = maxCategoryWidth))
+            if (state.extensionFiltersActive) {
+                TextButton(onClick = { onAction(SearchResultsAction.ClearExtensions) }) {
+                    Text(stringResource(R.string.unified_search_all_extensions))
+                }
+            }
+            if (state.categoryLabel != null) {
+                TextButton(onClick = { onAction(SearchResultsAction.ClearCategory) }) {
+                    Text(stringResource(R.string.search_results_clear_category))
+                }
             }
         }
     }
 }
 
 @Composable
-private fun SearchCategoryButton(label: String, onCategory: () -> Unit, modifier: Modifier) {
+private fun SearchHeading(
+    state: SearchResultsState,
+    categoryLabel: String,
+    onAction: (SearchResultsAction) -> Unit,
+) {
+    val title = stringResource(
+        if (state.exploring) R.string.unified_search_explore else R.string.unified_search_results,
+    )
+    val colors = MaterialTheme.colorScheme
+    Column {
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val stacked = maxWidth < 324.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
+            val controlWidth = maxWidth * .5f
+            val heading: @Composable (Modifier) -> Unit = { modifier ->
+                Row(
+                    modifier.semantics(mergeDescendants = true) { heading() },
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        title,
+                        Modifier.weight(1f, fill = false),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                    if (state.anyCards) {
+                        Text(
+                            state.cards.size.toString(),
+                            Modifier.background(colors.surfaceContainerHigh, RoundedCornerShape(12.dp))
+                                .padding(horizontal = 8.dp, vertical = 3.dp),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = colors.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+            val controls: @Composable (Modifier) -> Unit = { modifier ->
+                Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+                    SearchCategoryButton(categoryLabel, Modifier.weight(1f, fill = false)) {
+                        onAction(SearchResultsAction.ChooseCategory)
+                    }
+                    if (!state.exploring) {
+                        IconButton(
+                            onClick = { onAction(SearchResultsAction.OpenAssistance) },
+                            modifier = Modifier.testTag("unified_search_assistance"),
+                        ) {
+                            Icon(
+                                Icons.AutoMirrored.Outlined.ManageSearch,
+                                stringResource(R.string.unified_search_search_help),
+                                tint = if (state.exact) colors.primary else colors.onSurface,
+                            )
+                        }
+                    }
+                }
+            }
+            if (stacked) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    heading(Modifier)
+                    controls(Modifier.fillMaxWidth())
+                }
+            } else {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    heading(Modifier.weight(1f))
+                    controls(Modifier.widthIn(max = controlWidth))
+                }
+            }
+        }
+        when {
+            state.inputDiffers && state.anyCards && !state.exploring -> {
+                Text(
+                    stringResource(R.string.unified_search_query_scope, state.queryLabel, categoryLabel),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            !state.exploring && (state.exact || state.correctedQueries.isNotEmpty()) -> {
+                TextButton(onClick = { onAction(SearchResultsAction.OpenAssistance) }) {
+                    Text(
+                        if (state.exact) {
+                            stringResource(R.string.search_exact_active)
+                        } else {
+                            stringResource(R.string.search_recovered, state.correctedQueries.joinToString(" · "))
+                        },
+                        modifier = Modifier.weight(1f, fill = false),
+                        style = MaterialTheme.typography.labelLarge,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Icon(Icons.Outlined.ExpandMore, null, Modifier.size(18.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SearchCategoryButton(label: String, modifier: Modifier, onCategory: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
     Surface(
         onClick = onCategory,
         shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        color = colors.surfaceContainerLow.copy(alpha = .8f),
+        border = BorderStroke(1.dp, colors.onSurface.copy(alpha = .17f)),
         modifier = modifier.heightIn(min = 48.dp).testTag("unified_search_category"),
     ) {
         Row(
-            Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+            Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Text(
                 label,
@@ -360,122 +352,7 @@ private fun SearchCategoryButton(label: String, onCategory: () -> Unit, modifier
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            Icon(
-                Icons.Outlined.ExpandMore,
-                stringResource(R.string.unified_search_categories),
-                Modifier.size(20.dp),
-                tint = MaterialTheme.colorScheme.primary,
-            )
-        }
-    }
-}
-
-private val featuredScrim = Brush.verticalGradient(
-    0f to Color.Transparent,
-    .4f to Color.Black.copy(alpha = .72f),
-    1f to Color.Black.copy(alpha = .94f),
-)
-
-@Composable
-private fun UnifiedSearchPoster(
-    card: SearchResultCard,
-    featured: Boolean,
-    onOpen: () -> Unit,
-    artwork: @Composable (SearchResultCard, Modifier) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val live = card.kind == SearchArtworkKind.Live
-    val badge = card.badge.ifBlank { stringResource(card.fallbackBadge) }
-    val shape = RoundedCornerShape(if (featured) 22.dp else 16.dp)
-    // Artwork, title and source count all open the same result. Expose one target to TalkBack.
-    Column(modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onOpen)) {
-        Box(
-            Modifier.fillMaxWidth()
-                .then(
-                    when {
-                        featured && !live -> Modifier.heightIn(min = 224.dp)
-                        featured -> Modifier.height(160.dp)
-                        live -> Modifier.aspectRatio(16f / 9f)
-                        else -> Modifier.aspectRatio(.72f)
-                    },
-                )
-                .clip(shape)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-        ) {
-            artwork(card, Modifier.matchParentSize().then(if (live) Modifier.padding(18.dp) else Modifier))
-            if (featured && !live) {
-                // In-flow text can grow with Android's font scale without colliding with the badge.
-                Column(
-                    Modifier.align(Alignment.BottomStart)
-                        .fillMaxWidth()
-                        .background(featuredScrim)
-                        .padding(start = 16.dp, end = 16.dp, top = 72.dp, bottom = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Text(
-                        badge,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = Color.White,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        card.title,
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = Color.White,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            } else if (!live) {
-                Text(
-                    badge,
-                    Modifier.padding(8.dp)
-                        .background(Color.Black.copy(alpha = .78f), RoundedCornerShape(9.dp))
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
-                    color = Color.White,
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-        if (live) {
-            Text(
-                badge,
-                modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 8.dp),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        if (!featured || live) {
-            Text(
-                card.title,
-                Modifier.padding(horizontal = 4.dp).padding(top = if (live) 2.dp else 8.dp, bottom = 4.dp),
-                style = if (featured) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        if (card.targetCount > 1) {
-            Row(
-                Modifier.padding(start = 4.dp, end = 4.dp, top = if (featured) 6.dp else 0.dp, bottom = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Text(
-                    stringResource(R.string.unified_search_sources, card.targetCount),
-                    Modifier.weight(1f, fill = false),
-                    color = MaterialTheme.colorScheme.primary,
-                    style = MaterialTheme.typography.labelMedium,
-                )
-                Icon(Icons.Outlined.ExpandMore, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
-            }
+            Icon(Icons.Outlined.ExpandMore, stringResource(R.string.unified_search_categories), Modifier.size(18.dp))
         }
     }
 }

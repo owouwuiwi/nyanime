@@ -1,6 +1,7 @@
 package eu.kanade.presentation.theme
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
 internal object NyanimeAccents {
@@ -48,6 +49,24 @@ private val darkGlass = NyanimeGlassColors(
     shortcutFade = Color(0xFF2C1C16),
 )
 
+/** Scope neutral controls to the cinema surfaces without changing the selected theme elsewhere. */
+val LocalCinemaGlass = staticCompositionLocalOf { false }
+
+private val cinemaGlass = darkGlass.copy(
+    lensTop = Color(0xFF686870),
+    lensBottom = Color(0xFF38383E),
+    panelTint = Color(0xFF17171A),
+    switchHighlight = Color.White,
+    artworkShade = Color(0xFF09090B),
+    artworkGlow = Color(0xFF38121B),
+    artworkAccent = Color(0xFFFF6570),
+    artworkMuted = Color(0xFFD8D8DF),
+    actionTint = Color(0xFF111114),
+    shortcutSurface = Color(0xFF19191D),
+    shortcutGlow = Color(0xFF32323A),
+    shortcutFade = Color(0xFF121215),
+)
+
 private val lightGlass = NyanimeGlassColors(
     lensTop = Color(0xFFFF5900),
     lensBottom = Color(0xFFD83400),
@@ -67,7 +86,7 @@ private val lightGlass = NyanimeGlassColors(
 internal fun nyanimeGlassPalette(dark: Boolean): NyanimeGlassColors = if (dark) darkGlass else lightGlass
 
 val nyanimeGlassColors: NyanimeGlassColors
-    @Composable get() = nyanimeGlassPalette(LocalDarkTheme.current)
+    @Composable get() = if (LocalCinemaGlass.current) cinemaGlass else nyanimeGlassPalette(LocalDarkTheme.current)
 
 data class NyanimeSatinColors(val top: Color, val middle: Color, val bottom: Color, val edge: Color)
 

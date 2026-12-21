@@ -91,20 +91,26 @@
   },
   {
     "name": "Image decoder and static image codecs",
-    "website": "https://github.com/tachiyomiorg/image-decoder",
-    "licenseName": "MPL-2.0 \u00b7 LGPL-3.0-or-later \u00b7 third-party licenses",
+    "website": "https://github.com/mihonapp/image-decoder",
+    "licenseName": "MPL-2.0 · LGPL-3.0-or-later · third-party licenses",
     "asset": "licenses/native/image-decoder.txt"
   },
   {
     "name": "libarchive and archive codecs",
     "website": "https://github.com/zhanghai/libarchive-android",
-    "licenseName": "BSD \u00b7 Apache-2.0 \u00b7 third-party licenses",
+    "licenseName": "BSD · Apache-2.0 · third-party licenses",
     "asset": "licenses/native/libarchive-android.txt"
+  },
+  {
+    "name": "libarchive-android, compression codecs and NDK acknowledgements",
+    "website": "https://github.com/zhanghai/libarchive-android/tree/v1.1.7",
+    "licenseName": "Apache-2.0 · BSD · zlib · third-party notices",
+    "asset": "licenses/libarchive-android-NOTICE.txt"
   },
   {
     "name": "TorrServer and vendored Go dependencies",
     "website": "https://gitlab.com/Secozzi/torrserver",
-    "licenseName": "GPL-3.0-only \u00b7 third-party licenses",
+    "licenseName": "GPL-3.0-only · third-party licenses",
     "asset": "licenses/native/torrserver.txt"
   },
   {
@@ -116,31 +122,43 @@
   {
     "name": "Zstandard native compression",
     "website": "https://github.com/square/okio-zstd",
-    "licenseName": "Apache-2.0 \u00b7 BSD-3-Clause",
+    "licenseName": "Apache-2.0 · BSD-3-Clause",
     "asset": "licenses/native/okio-zstd.txt"
   },
   {
     "name": "QuickJS Java and native JavaScript engine",
-    "website": "https://github.com/cashapp/quickjs-java",
-    "licenseName": "Apache-2.0 \u00b7 MIT",
+    "website": "https://github.com/zhanghai/quickjs-java",
+    "licenseName": "Apache-2.0 · MIT",
     "asset": "licenses/native/quickjs-java.txt"
   },
   {
-    "name": "Conscrypt native TLS bridge",
-    "website": "https://github.com/google/conscrypt",
-    "licenseName": "Apache-2.0 \u00b7 third-party licenses",
+    "name": "Conscrypt 2.10.0 and BoringSSL",
+    "website": "https://github.com/google/conscrypt/releases/tag/2.10.0",
+    "licenseName": "Apache-2.0 · third-party licenses",
     "asset": "licenses/native/conscrypt.txt"
   },
   {
     "name": "LiteRT / TensorFlow Lite runtime",
     "website": "https://github.com/google-ai-edge/LiteRT",
-    "licenseName": "Apache-2.0 \u00b7 third-party licenses",
+    "licenseName": "Apache-2.0 · third-party licenses",
     "asset": "licenses/native/litert.txt"
   },
   {
     "name": "Android NDK native runtime",
     "website": "https://android.googlesource.com/toolchain/llvm-project",
-    "licenseName": "Apache-2.0 with LLVM exception \u00b7 third-party licenses",
-    "asset": "licenses/native/NOTICE.toolchain"
+    "licenseName": "Apache-2.0 with LLVM exception · third-party licenses",
+    "asset": "licenses/native/NOTICE.toolchain",
+    "assetSha256": "789714a9076571c580cf531bdcebec776a4d889c12c3c1108adafc6e4338710a",
+    "notice": "licenses/native/NOTICE",
+    "noticeSha256": "faf0dc52cf6ce9ab09a04b0c074a378dd2565ee1ed9bc1179d83793bcdba012e"
+  },
+  {
+    "name": "LiteRT-LM 0.19.1 · Android",
+    "website": "https://github.com/google-ai-edge/LiteRT-LM/tree/7a03724cece417f1724c923b3d527b4319730841",
+    "licenseName": "Apache-2.0 · third-party licenses",
+    "asset": "licenses/native/litert-lm-NOTICE.txt",
+    "assetSha256": "06d9b46be2ba89a39650012cd3be07e3654c98fafb108868219c198b3a72b7c7",
+    "notice": "licenses/native/litert-lm-LICENSE.txt",
+    "noticeSha256": "ec40a2da15ab0e8b44a9f787ab210203d3cad32572f5f99744a88eb90ff9ba4e"
   }
 ]

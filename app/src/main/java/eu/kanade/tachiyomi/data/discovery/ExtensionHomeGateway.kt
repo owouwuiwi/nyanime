@@ -19,6 +19,7 @@ import tachiyomi.domain.discovery.SourceHomePresentation
 import tachiyomi.domain.discovery.SourceHomeRequest
 import tachiyomi.domain.discovery.homeItemKey
 import tachiyomi.domain.entries.anime.interactor.NetworkToLocalAnime
+import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.search.searchAliases
 import tachiyomi.domain.search.withSearchAliases
 import tachiyomi.domain.source.anime.service.AnimeSourceManager
@@ -67,12 +68,15 @@ class ExtensionHomeGateway(
                 withTimeout(30_000) {
                     val page = source.layerSearch(request.page, request.query.trim(), filters)
                     check(access == currentAccess()) { "La fonte è stata disabilitata" }
+                    // Several episode cards can refer to one work. Resolve the local identity once
+                    // per response while keeping each card's independent episode and artwork.
+                    val localByWork = mutableMapOf<Pair<String, String>, Anime>()
                     SourceHomePage(
                         page.animes.map { remote ->
                             val incoming = remote.toDomainAnime(source.id)
-                            val local = toLocal.await(
-                                incoming.copy(memo = SourceHomePresentation.without(incoming.memo)),
-                            )
+                            val local = localByWork.getOrPut(incoming.url to incoming.title) {
+                                toLocal.await(incoming.copy(memo = SourceHomePresentation.without(incoming.memo)))
+                            }
                             // Home artwork is presentation data: never rewrite library flags or progress.
                             local.copy(
                                 thumbnailUrl = remote.thumbnail_url?.takeIf(String::isNotBlank) ?: local.thumbnailUrl,
@@ -80,6 +84,7 @@ class ExtensionHomeGateway(
                                     String::isNotBlank,
                                 ) ?: local.backgroundUrl,
                                 description = remote.description ?: local.description,
+                                genre = local.genre?.takeIf { it.isNotEmpty() } ?: incoming.genre ?: local.genre,
                                 memo = withSearchAliases(
                                     SourceHomeMetadata.attach(remote, local.memo),
                                     searchAliases(incoming.memo),

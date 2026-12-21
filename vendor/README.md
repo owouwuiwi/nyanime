@@ -24,8 +24,8 @@ versions resolve normally. The source files and native libraries in the AAR are 
 
 ## Native player
 
-`it.owouwuiwi.native:nyanime-mpv:1.0.0` and
-`it.owouwuiwi.native:nyanime-ffmpeg:1.0.0` preserve the original bridge APIs
+`it.owouwuiwi.native:nyanime-mpv:1.0.2` and
+`it.owouwuiwi.native:nyanime-ffmpeg:1.0.1` preserve the original bridge APIs
 and replace the complete native closure with a pinned GPL build.
 The [native guide](../tools/native/README.md) identifies its sources,
 patches, build configuration and corresponding-source archives.
@@ -36,3 +36,22 @@ entry from the original AARs is carried into these artifacts.
 
 The historical `1.18-hls1` dependency is no longer used. Its generic patches
 and original maintenance recipes remain available for provenance.
+
+## TorrServer and native source packages
+
+The [Gradle catalog](../gradle/aniyomi.versions.toml) selects
+[`it.owouwuiwi.native:nyanime-torrserver:0.1.1-16k.1`](maven/it/owouwuiwi/native/nyanime-torrserver/0.1.1-16k.1).
+This build of Secozzi's TorrServer 0.1.1 updates both 64-bit Go shared libraries
+for 16 KiB pages. The [TorrServer notices](../app/src/main/assets/licenses/native/torrserver.txt)
+retain the applicable licenses and attributions.
+
+| File | SHA-256 |
+| --- | --- |
+| `nyanime-torrserver-0.1.1-16k.1.aar` | `ff4975cb24112fea24062b224fa7124474585c0fce63ca1558dadd9c8b2f031d` |
+| `nyanime-torrserver-0.1.1-16k.1.pom` | `1fe8813dfe4658a563ff8e65b54e54783fcb3332e256a972bc17a283f8ce5710` |
+
+The [native directory](native) contains the supplemental source and build
+packages for version 0.89.0.0. Rebuilding TorrServer also requires the
+0.82.0.0 supplemental package distributed with the release. Use the
+[distribution manifest](../tools/native/distribution.json) to check package
+names and hashes, then follow the [native guide](../tools/native/README.md).

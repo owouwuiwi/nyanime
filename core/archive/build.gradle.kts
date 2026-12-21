@@ -11,6 +11,9 @@ extensions.configure<com.android.build.api.dsl.LibraryExtension>("android") {
 
 dependencies {
     implementation(libs.jsoup)
-    implementation(libs.libarchive)
+    implementation(projects.core.libarchive)
     implementation(libs.unifile)
+
+    testImplementation(libs.junit)
+    testRuntimeOnly(libs.junit.launcher)
 }

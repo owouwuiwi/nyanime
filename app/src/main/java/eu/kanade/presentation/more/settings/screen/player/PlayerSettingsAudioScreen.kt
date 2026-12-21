@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import eu.kanade.presentation.more.settings.Preference
 import eu.kanade.presentation.more.settings.screen.SearchableSettings
+import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.ui.player.settings.AudioChannels
 import eu.kanade.tachiyomi.ui.player.settings.AudioPreferences
 import kotlinx.collections.immutable.toImmutableMap
@@ -17,6 +18,7 @@ import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.util.Locale
 import java.util.MissingResourceException
+import androidx.compose.ui.res.stringResource as androidStringResource
 
 object PlayerSettingsAudioScreen : SearchableSettings {
 
@@ -42,7 +44,10 @@ object PlayerSettingsAudioScreen : SearchableSettings {
             ),
             Preference.PreferenceItem.SwitchPreference(
                 preference = audioPreferences.preferOriginalAudio(),
-                title = androidx.compose.ui.res.stringResource(eu.kanade.tachiyomi.R.string.player_prefer_original_audio),
+                searchDescription = androidStringResource(R.string.settings_search_original_audio_terms),
+                title = androidx.compose.ui.res.stringResource(
+                    eu.kanade.tachiyomi.R.string.player_prefer_original_audio,
+                ),
                 subtitle = androidx.compose.ui.res.stringResource(
                     eu.kanade.tachiyomi.R.string.player_prefer_original_audio_summary,
                 ),

@@ -1,3 +1,4 @@
+// Modified for Nyanime.
 package mihon.core.archive
 
 import org.jsoup.Jsoup
@@ -14,7 +15,7 @@ class EpubReader(private val reader: ArchiveReader) : Closeable by reader {
     /**
      * Path separator used by this epub.
      */
-    private val pathSeparator = getPathSeparator()
+    private val pathSeparator = reader.closeOnFailure { getPathSeparator() }
 
     /**
      * Returns an input stream for reading the contents of the specified zip file entry.

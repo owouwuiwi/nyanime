@@ -14,6 +14,9 @@ internal class PlaybackSurfaceLease<S : Any>(
     private var ready = false
     private var closed = false
 
+    fun owns(token: Any): Boolean =
+        ready && !closed && owner === token && attached != null && entries[token]?.surface === attached
+
     fun activate(token: Any) {
         if (closed) return
         owner = token

@@ -601,15 +601,17 @@ private fun BookmarkDownloadIcons(
             )
         }
 
-        EpisodeDownloadIndicator(
-            enabled = downloadIndicatorEnabled,
-            modifier = Modifier
-                .padding(start = 4.dp),
-            downloadStateProvider = downloadStateProvider,
-            downloadProgressProvider = downloadProgressProvider,
-            download = download,
-            onClick = { onDownloadClick?.invoke(it) },
-        )
+        if (onDownloadClick != null) {
+            EpisodeDownloadIndicator(
+                enabled = downloadIndicatorEnabled,
+                modifier = Modifier
+                    .padding(start = 4.dp),
+                downloadStateProvider = downloadStateProvider,
+                downloadProgressProvider = downloadProgressProvider,
+                download = download,
+                onClick = onDownloadClick,
+            )
+        }
     }
 }
 

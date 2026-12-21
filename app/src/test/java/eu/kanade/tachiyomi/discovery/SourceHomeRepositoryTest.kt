@@ -8,6 +8,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -31,6 +32,51 @@ import java.time.ZoneOffset
 import java.util.concurrent.atomic.AtomicInteger
 
 class SourceHomeRepositoryTest {
+    @Test fun repeatedSurprisesNeverReturnAnOldCardBeforeTheNewDraw() = runBlocking {
+        val gateway = Gateway()
+        val disk = Disk()
+        val repository = CachedSourceHomeRepository(gateway, TestClock(), persistent = disk)
+        for (id in listOf(SourceHomeRequest.RANDOM, SourceHomeRequest.RANDOM_EPISODE)) {
+            repeat(2) {
+                val states = repository.observe(gateway.currentAccess(), SourceHomeRequest(id), refresh = true).toList()
+                assertNull(states.first().data)
+                assertFalse(states.last().loading)
+                assertTrue(states.last().data != null)
+            }
+        }
+        assertEquals(4, gateway.calls.get())
+        assertEquals(0, disk.reads)
+        assertEquals(0, disk.writes)
+    }
+
+    @Test fun unrelatedRowsWithTheSameHashCanFetchInParallel() = runBlocking {
+        val gateway = Gateway()
+        val repository = CachedSourceHomeRepository(gateway, TestClock())
+        val slow = SourceHomeRequest("FB")
+        val fast = SourceHomeRequest("Ea")
+        assertEquals(slow.hashCode(), fast.hashCode())
+        val gate = CompletableDeferred<Unit>()
+        val started = CompletableDeferred<Unit>()
+        gateway.beforeFetch = {
+            if (it == slow) {
+                started.complete(Unit)
+                gate.await()
+            }
+        }
+        val pending = async { repository.observe(gateway.currentAccess(), slow).toList() }
+        try {
+            withTimeout(5_000) {
+                started.await()
+                val result = repository.observe(gateway.currentAccess(), fast).toList().last()
+                assertFalse(result.loading)
+                assertTrue(result.data != null)
+            }
+        } finally {
+            gate.complete(Unit)
+        }
+        assertTrue(pending.await().last().data != null)
+    }
+
     @Test fun filteredSearchAndFullPagesNeverReuseThePublicPreviewDiskCache() = runBlocking {
         val gateway = Gateway()
         val disk = Disk()
@@ -73,12 +119,14 @@ class SourceHomeRepositoryTest {
         val calls = AtomicInteger()
         var error: Exception? = null
         var gate: CompletableDeferred<Unit>? = null
+        var beforeFetch: suspend (SourceHomeRequest) -> Unit = {}
         var projection: (SourceHomePage) -> SourceHomePage = { it }
         override fun observeAccess() = access
         override fun currentAccess() = access.value
         override fun preparePresentation(page: SourceHomePage) = projection(page)
         override suspend fun fetch(access: SourceHomeAccess, request: SourceHomeRequest): SourceHomePage {
             calls.incrementAndGet()
+            beforeFetch(request)
             delay(20)
             gate?.await()
             error?.let { throw it }

@@ -1,7 +1,20 @@
 package eu.kanade.presentation.discovery
 
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import eu.kanade.presentation.theme.LocalCinemaGlass
+
+/** Only two anchors keep long detail panels reachable with large system text. */
+@Composable
+internal fun rememberExpandedHomeSheetState() = rememberBottomSheetState(
+    initialValue = SheetValue.Hidden,
+    enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+)
 
 /** Real cards and their loading placeholders must share the same layout policy. */
 internal object HomeLayout {
@@ -17,6 +30,22 @@ internal object HomeLayout {
     }
 
     fun posterWidth(fontScale: Float): Dp = (132 * fontScale.coerceIn(1f, 1.5f)).dp
+
+    fun cinemaPosterWidth(viewport: Dp, fontScale: Float): Dp {
+        // Leave part of a fourth cover visible to signal horizontal scrolling on a phone.
+        val base = ((viewport - 46.dp) / 3.14f).coerceIn(100.dp, 140.dp)
+        return (base * fontScale.coerceIn(1f, 1.55f)).coerceAtMost((viewport - 32.dp).coerceAtLeast(1.dp))
+    }
+
+    @Composable
+    fun currentPosterWidth(): Dp {
+        val scale = LocalDensity.current.fontScale
+        return if (LocalCinemaGlass.current) {
+            cinemaPosterWidth(LocalConfiguration.current.screenWidthDp.dp, scale)
+        } else {
+            posterWidth(scale)
+        }
+    }
 
     fun resumeWidth(fontScale: Float, viewport: Dp): Dp = (228 * fontScale.coerceIn(1f, 1.4f)).dp
         .coerceAtMost((viewport - 32.dp).coerceAtLeast(160.dp))

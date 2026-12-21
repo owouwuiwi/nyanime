@@ -11,7 +11,7 @@ import android.os.Build
 import android.os.Bundle
 import androidx.core.content.FileProvider
 import androidx.core.net.toUri
-import eu.kanade.domain.base.BasePreferences
+import eu.kanade.domain.source.anime.interactor.GetAnimeIncognitoState
 import eu.kanade.domain.track.anime.model.toDbTrack
 import eu.kanade.domain.track.anime.service.DelayedAnimeTrackingUpdateJob
 import eu.kanade.domain.track.service.TrackPreferences
@@ -169,7 +169,12 @@ class ExternalIntents {
         }
     }
 
-    private fun EpisodePlayback.webVideoCasterIntent(pkgName: String, context: Context, uri: Uri, video: Video): Intent {
+    private fun EpisodePlayback.webVideoCasterIntent(
+        pkgName: String,
+        context: Context,
+        uri: Uri,
+        video: Video,
+    ): Intent {
         return Intent(Intent.ACTION_VIEW).apply {
             setDataAndType(uri, "video/*")
             if (isPackageInstalled(pkgName, context.packageManager)) setPackage(WEB_VIDEO_CASTER)
@@ -199,7 +204,12 @@ class ExternalIntents {
      * @param uri the path data of the video.
      * @param video the video being sent to the external player.
      */
-    private fun EpisodePlayback.standardIntentForPackage(pkgName: String, context: Context, uri: Uri, video: Video): Intent {
+    private fun EpisodePlayback.standardIntentForPackage(
+        pkgName: String,
+        context: Context,
+        uri: Uri,
+        video: Video,
+    ): Intent {
         return Intent(Intent.ACTION_VIEW).apply {
             if (isPackageInstalled(pkgName, context.packageManager)) {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && pkgName.contains("vlc")) {
@@ -320,59 +330,35 @@ class ExternalIntents {
         }
     }
 
-    /**
-     * Saves the episode's data based on whats returned by the external player.
-     *
-     * @param intent the [Intent] that contains the episode's position and duration.
-     */
+    /** Accept the two result conventions without treating a missing position as a seek to zero. */
     @OptIn(DelicateCoroutinesApi::class)
     @Suppress("DEPRECATION")
     fun onActivityResult(animeId: Long, episodeId: Long, data: Intent?) {
-        if (data == null) return
-        val currentPosition: Long
-        val duration: Long
-        val cause = data.getStringExtra("end_by") ?: ""
+        val extras = data?.extras ?: return
+        val completed = data.getStringExtra("end_by") == "playback_completion"
+        val position = PlaybackProgress.milliseconds(extras.get("extra_position") ?: extras.get("position"))
+        val duration = PlaybackProgress.milliseconds(extras.get("extra_duration") ?: extras.get("duration"))
+        if (!completed && (position == null || position < 0 || duration == null || duration <= 0)) return
 
-        // Check for position and duration as Long values
-        if (cause.isNotEmpty()) {
-            val positionExtra = data.extras?.get("position")
-            currentPosition = if (positionExtra is Int) {
-                positionExtra.toLong()
-            } else {
-                positionExtra as? Long ?: 0L
-            }
-            val durationExtra = data.extras?.get("duration")
-            duration = if (durationExtra is Int) {
-                durationExtra.toLong()
-            } else {
-                durationExtra as? Long ?: 0L
-            }
-        } else {
-            if (data.extras?.get("extra_position") != null) {
-                currentPosition = data.getLongExtra("extra_position", 0L)
-                duration = data.getLongExtra("extra_duration", 0L)
-            } else {
-                currentPosition = data.getIntExtra("position", 0).toLong()
-                duration = data.getIntExtra("duration", 0).toLong()
-            }
-        }
-
-        // Update the episode's progress and history
-        if (cause != "playback_completion" && (currentPosition < 0L || duration <= 0L)) return
         launchIO {
             val anime = getAnime.await(animeId) ?: return@launchIO
-            val currentExtEpisode = getEpisodesByAnimeId.await(anime.id).firstOrNull { it.id == episodeId } ?: return@launchIO
-            if (cause == "playback_completion") {
-                saveEpisodeProgress(
-                    currentExtEpisode,
-                    anime,
-                    currentExtEpisode.totalSeconds,
-                    currentExtEpisode.totalSeconds,
-                )
-            } else {
-                saveEpisodeProgress(currentExtEpisode, anime, currentPosition, duration)
+            if (getIncognitoState.await(anime.source)) return@launchIO
+            val episode = getEpisodesByAnimeId.await(anime.id).firstOrNull { it.id == episodeId } ?: return@launchIO
+            val progress = PlaybackProgress.update(
+                episodeId = episode.id,
+                seen = episode.seen,
+                position = position,
+                duration = duration,
+                threshold = playerPreferences.progressPreference().get(),
+                completed = completed,
+                knownDuration = episode.totalSeconds,
+            ) ?: return@launchIO
+            updateEpisode.await(progress)
+            upsertHistory.await(AnimeHistoryUpdate(episode.id, Date()))
+            if (!episode.seen && progress.seen == true) {
+                updateTrackEpisodeSeen(episode.episodeNumber, anime)
+                deleteEpisodeIfNeeded(episode, anime)
             }
-            saveEpisodeHistory(currentExtEpisode)
         }
     }
 
@@ -382,93 +368,17 @@ class ExternalIntents {
     private val getAnime: GetAnime = Injekt.get()
     private val sourceManager: AnimeSourceManager = Injekt.get()
     private val getEpisodesByAnimeId: GetEpisodesByAnimeId = Injekt.get()
-    private val getTracks: GetAnimeTracks = Injekt.get()
-    private val insertTrack: InsertAnimeTrack = Injekt.get()
+    private val getIncognitoState: GetAnimeIncognitoState by injectLazy()
     private val downloadManager: AnimeDownloadManager by injectLazy()
     private val playerPreferences: PlayerPreferences = Injekt.get()
     private val downloadPreferences: DownloadPreferences = Injekt.get()
     private val trackPreferences: TrackPreferences = Injekt.get()
-    private val basePreferences: BasePreferences by injectLazy()
 
-    /**
-     * Saves this episode's last seen history if incognito mode isn't on.
-     *
-     * @param currentEpisode the episode to update.
-     */
-    private suspend fun saveEpisodeHistory(currentEpisode: Episode) {
-        if (basePreferences.incognitoMode().get()) return
-        upsertHistory.await(
-            AnimeHistoryUpdate(currentEpisode.id, Date()),
-        )
-    }
-
-    /**
-     * Saves this episode's progress (last seen second and whether it's seen).
-     * Only if incognito mode isn't on
-     *
-     * @param currentEpisode the episode to update.
-     * @param anime the anime of the episode.
-     * @param lastSecondSeen the position of the episode.
-     * @param totalSeconds the duration of the episode.
-     */
-    private suspend fun saveEpisodeProgress(
-        currentEpisode: Episode?,
-        anime: Anime,
-        lastSecondSeen: Long,
-        totalSeconds: Long,
-    ) {
-        if (basePreferences.incognitoMode().get()) return
-        val currEp = currentEpisode ?: return
-
-        if (totalSeconds > 0L) {
-            val progress = playerPreferences.progressPreference().get()
-            val seen = if (!currEp.seen) lastSecondSeen >= totalSeconds * progress else true
-            updateEpisode.await(
-                EpisodeUpdate(
-                    id = currEp.id,
-                    seen = seen,
-                    bookmark = currEp.bookmark,
-                    fillermark = currEp.fillermark,
-                    lastSecondSeen = lastSecondSeen,
-                    totalSeconds = totalSeconds,
-                ),
-            )
-            if (trackPreferences.autoUpdateTrack().get() && currEp.seen) {
-                updateTrackEpisodeSeen(currEp.episodeNumber.toDouble(), anime)
-            }
-            if (seen) {
-                deleteEpisodeIfNeeded(currentEpisode, anime)
-            }
-        }
-    }
-
-    /**
-     * Determines if deleting option is enabled and nth to last episode actually exists.
-     * If both conditions are satisfied enqueues episode for delete
-     *
-     * @param episode the episode, which is going to be marked as seen.
-     * @param anime the anime of the episode.
-     */
     private suspend fun deleteEpisodeIfNeeded(episode: Episode, anime: Anime) {
-        // Determine which episode should be deleted and enqueue
-        val sortFunction: (Episode, Episode) -> Int = when (anime.sorting) {
-            Anime.EPISODE_SORTING_SOURCE -> { c1, c2 -> c2.sourceOrder.compareTo(c1.sourceOrder) }
-            Anime.EPISODE_SORTING_NUMBER -> { c1, c2 -> c1.episodeNumber.compareTo(c2.episodeNumber) }
-            Anime.EPISODE_SORTING_UPLOAD_DATE -> { c1, c2 -> c1.dateUpload.compareTo(c2.dateUpload) }
-            else -> throw NotImplementedError("Unknown sorting method")
-        }
-
-        val episodes = getEpisodesByAnimeId.await(anime.id)
-            .sortedWith { e1, e2 -> sortFunction(e1, e2) }
-
-        val currentEpisodePosition = episodes.indexOf(episode)
-        val removeAfterSeenSlots = downloadPreferences.removeAfterReadSlots().get()
-        val episodeToDelete = episodes.getOrNull(currentEpisodePosition - removeAfterSeenSlots)
-
-        // Check if deleting option is enabled and episode exists
-        if (removeAfterSeenSlots != -1 && episodeToDelete != null) {
-            enqueueDeleteSeenEpisodes(episodeToDelete, anime)
-        }
+        val slots = downloadPreferences.removeAfterReadSlots().get()
+        if (slots < 0) return
+        PlaybackProgress.deletionCandidate(anime, getEpisodesByAnimeId.await(anime.id), episode.id, slots)
+            ?.let { enqueueDeleteSeenEpisodes(it, anime) }
     }
 
     /**

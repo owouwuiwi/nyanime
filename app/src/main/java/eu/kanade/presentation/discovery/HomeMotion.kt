@@ -12,11 +12,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.zIndex
 import eu.kanade.presentation.motion.appMotionEnabled
 import eu.kanade.presentation.motion.blockInactiveContent
 import eu.kanade.presentation.motion.posterNavigationRunning
+import eu.kanade.presentation.theme.LocalCinemaGlass
 
 internal object HomeMotion {
     const val CONTENT_MILLIS = 220
@@ -45,8 +47,13 @@ internal fun <T> HomeCategoryTransition(
     ) { displayed ->
         if (retainedContent && displayed != page) return@Crossfade
         val active = tabActive && displayed == page
-        CompositionLocalProvider(LocalHomeContentActive provides active) {
+        val backdrop = if (LocalCinemaGlass.current) remember(displayed) { FeaturedBackdrop() } else null
+        CompositionLocalProvider(
+            LocalHomeContentActive provides active,
+            LocalFeaturedBackdrop provides backdrop,
+        ) {
             Box(Modifier.fillMaxSize().zIndex(if (active) 1f else 0f).blockInactiveContent(active)) {
+                if (backdrop != null) HeroBackdrop(backdrop, motion, Modifier.matchParentSize())
                 content(displayed, active)
             }
         }

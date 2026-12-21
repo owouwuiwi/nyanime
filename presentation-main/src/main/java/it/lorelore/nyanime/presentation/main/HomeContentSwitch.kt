@@ -39,9 +39,13 @@ import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
@@ -66,6 +70,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import eu.kanade.presentation.theme.LocalCinemaGlass
 import it.lorelore.nyanime.navigation.FlatCategorySelection
 import it.lorelore.nyanime.navigation.GlassCategorySelection
 import it.lorelore.nyanime.navigation.glassReflectionSource
@@ -85,6 +90,7 @@ fun HomeContentSwitch(
     labelContent: @Composable (HomeCategory, Color, TextStyle) -> Unit,
 ) {
     if (choices.isEmpty()) return
+    val cinema = LocalCinemaGlass.current
     val textMeasurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val haptics = LocalHapticFeedback.current
@@ -95,20 +101,41 @@ fun HomeContentSwitch(
     val currentSelection by rememberUpdatedState(selectedHome)
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val horizontalPadding = 16.dp
-        val pageWidth = (maxWidth - horizontalPadding * 2).coerceAtLeast(1.dp)
-        val widths = remember(choices, pageWidth, density, labelStyle, textMeasurer, labelWidths) {
+        val available = (maxWidth - horizontalPadding * 2).coerceAtLeast(1.dp)
+        val widths = remember(choices, available, density, labelStyle, textMeasurer, labelWidths) {
             choices.map { category ->
                 val labelWidth = labelWidths[category.id] ?: with(density) {
                     textMeasurer.measure(AnnotatedString(category.title), style = labelStyle).size.width.toDp()
                 }
-                (labelWidth + 24.dp).coerceIn(64.dp, 220.dp).coerceAtMost(pageWidth)
+                (labelWidth + 24.dp).coerceIn(64.dp, 220.dp).coerceAtMost(available)
             }
         }
-        val pages = remember(widths, pageWidth) {
-            categoryPages(widths.map { it.value }, pageWidth.value, 8f)
+        val pageWidth = remember(widths, available, cinema) {
+            if (cinema) {
+                val rowWidth = widths.fold(0.dp) { total, width -> total + width } + 8.dp * (widths.size - 1)
+                maxOf(available, rowWidth + 1.dp)
+            } else {
+                available
+            }
         }
+        val pages = remember(widths, pageWidth, cinema) {
+            if (cinema) {
+                listOf(listOf(widths.indices.toList()))
+            } else {
+                categoryPages(
+                    widths.map {
+                        it.value
+                    },
+                    pageWidth.value,
+                    8f,
+                )
+            }
+        }
+        val inset = with(density) { if (cinema) 6.dp.toPx() else 0f }
+        // Avoid allocating an unbounded reflection texture for a large extension catalogue.
+        val reflect = refractionEnabled && (!cinema || pageWidth <= available * 2)
         val scroll = rememberScrollState()
-        val reflectionPages = if (useGlass && refractionEnabled && motionEnabled) {
+        val reflectionPages = if (useGlass && reflect && motionEnabled) {
             val pageWidthPx = with(density) { pageWidth.roundToPx().coerceAtLeast(1) }
             val viewportWidthPx = with(density) { maxWidth.roundToPx() }
             val horizontalPaddingPx = with(density) { horizontalPadding.roundToPx() }
@@ -162,7 +189,7 @@ fun HomeContentSwitch(
                 selectedBounds = selectedBounds,
                 motionEnabled = motionEnabled,
                 modifier = Modifier.matchParentSize(),
-                refractionEnabled = refractionEnabled,
+                refractionEnabled = reflect,
                 reflectionSources = reflectionPages.values.toList(),
                 onCoveredTargetChange = { coveredBounds = it },
             )
@@ -176,7 +203,10 @@ fun HomeContentSwitch(
                             Row(
                                 Modifier.fillMaxWidth(),
                                 horizontalArrangement =
-                                Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                                Arrangement.spacedBy(
+                                    8.dp,
+                                    if (cinema) Alignment.Start else Alignment.CenterHorizontally,
+                                ),
                             ) {
                                 row.forEach { index ->
                                     val category = choices[index]
@@ -246,7 +276,12 @@ fun HomeContentSwitch(
                                                             clipBounds = false,
                                                         )
                                                         if (bounds.width > 0f && bounds.height > 0f) {
-                                                            categoryBounds[category.id] = bounds
+                                                            categoryBounds[category.id] = Rect(
+                                                                bounds.left,
+                                                                bounds.top + inset,
+                                                                bounds.right,
+                                                                bounds.bottom - inset,
+                                                            )
                                                         } else {
                                                             categoryBounds.remove(category.id)
                                                         }
@@ -254,7 +289,16 @@ fun HomeContentSwitch(
                                                 }
                                                 .then(dragModifier)
                                                 .bringIntoViewRequester(bringIntoView)
-                                                .clip(RoundedCornerShape(16.dp))
+                                                .clip(RoundedCornerShape(24.dp))
+                                                .then(
+                                                    if (cinema &&
+                                                        !isSelected
+                                                    ) {
+                                                        Modifier.categoryOutline(inset)
+                                                    } else {
+                                                        Modifier
+                                                    },
+                                                )
                                                 .combinedClickable(
                                                     interactionSource = null,
                                                     indication = null,
@@ -280,6 +324,7 @@ fun HomeContentSwitch(
                                             contentAlignment = Alignment.Center,
                                         ) {
                                             val color = when {
+                                                cinema -> if (isSelected) Color.White else Color(0xFFE2E2E6)
                                                 coveredCategory != category.orderKey ->
                                                     MaterialTheme.colorScheme.onSurfaceVariant
                                                 useGlass -> Color.White
@@ -296,6 +341,17 @@ fun HomeContentSwitch(
             }
         }
     }
+}
+
+private fun Modifier.categoryOutline(inset: Float): Modifier = drawBehind {
+    val rim = 1.dp.toPx()
+    val height = size.height - 2 * inset - rim
+    if (height <= 0f) return@drawBehind
+    val origin = Offset(rim / 2, inset + rim / 2)
+    val dimensions = Size((size.width - rim).coerceAtLeast(0f), height)
+    val radius = CornerRadius(height / 2)
+    drawRoundRect(Color.Black.copy(alpha = .14f), origin, dimensions, radius)
+    drawRoundRect(Color.White.copy(alpha = .40f), origin, dimensions, radius, style = Stroke(rim))
 }
 
 @Stable

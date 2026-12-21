@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.Download
@@ -39,13 +41,18 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -55,19 +62,21 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import it.lorelore.nyanime.presentation.design.components.ActivityIndicator
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import eu.kanade.presentation.components.DropdownMenu
 import eu.kanade.presentation.entries.components.ItemCover
 import eu.kanade.presentation.motion.appMotionEnabled
 import eu.kanade.presentation.navigation.LocalNavigator
 import eu.kanade.presentation.navigation.currentOrThrow
+import eu.kanade.presentation.privacy.nsfwPrivacy
 import eu.kanade.presentation.theme.LocalNyanimeStyle
 import eu.kanade.presentation.theme.NyanimeFloatingSurface
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.download.transfer.TransferPhase
+import eu.kanade.tachiyomi.data.download.transfer.TransferRuntime
 import eu.kanade.tachiyomi.data.download.transfer.TransferSnapshot
 import eu.kanade.tachiyomi.data.download.transfer.label
+import it.lorelore.nyanime.presentation.design.components.ActivityIndicator
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import tachiyomi.i18n.MR
@@ -97,37 +106,32 @@ internal fun <T : DownloadQueueEntry> StandardDownloadQueue(
     }
     val navigator = LocalNavigator.currentOrThrow
     val animate = appMotionEnabled()
-    var draft by remember { mutableStateOf<List<Long>?>(null) }
-    val byId = remember(entries) { entries.associateBy(DownloadQueueEntry::id) }
+    var draft by remember { mutableStateOf<List<TransferRuntime>?>(null) }
     val titleCounts = remember(entries) { entries.groupingBy(DownloadQueueEntry::titleId).eachCount() }
-    val visibleEntries = remember(draft, byId) {
-        draft?.let { ids ->
-            val known = ids.toHashSet()
-            ids.mapNotNull(byId::get) + entries.filterNot { it.id in known }
-        } ?: entries
-    }
+    // A map keyed by ID compares equal across pure reorders. Key the projection on the list.
+    val visibleEntries = remember(entries, draft) { downloadOrder(entries, draft) }
+    val liveQueue by rememberUpdatedState(entries)
     val lazyListState = rememberLazyListState()
-    val reorderState = rememberReorderableLazyListState(lazyListState, contentPadding) { from, to ->
+    val listPadding = PaddingValues(
+        start = 16.dp,
+        end = 16.dp,
+        top = 8.dp,
+        bottom = contentPadding.calculateBottomPadding() + 20.dp,
+    )
+    val reorderState = rememberReorderableLazyListState(lazyListState, listPadding) { from, to ->
         val fromId = from.key as? Long ?: return@rememberReorderableLazyListState
         val toId = to.key as? Long ?: return@rememberReorderableLazyListState
-        val next = visibleEntries.map(DownloadQueueEntry::id).toMutableList()
-        val start = next.indexOf(fromId)
-        val end = next.indexOf(toId)
-        if (start >= 0 && end >= 0) next.add(end, next.removeAt(start))
-        draft = next
+        val current = downloadOrder(liveQueue, draft)
+        val start = current.indexOfFirst { it.id == fromId }
+        val end = current.indexOfFirst { it.id == toId }
+        if (start >= 0 && end >= 0 && start != end) {
+            val next = current.map(DownloadQueueEntry::runtime).toMutableList()
+            next.add(end, next.removeAt(start))
+            draft = next
+        }
     }
-    LaunchedEffect(entries) {
-        if (!reorderState.isAnyItemDragging) draft = null
-    }
-    var pendingCancelTitle by remember { mutableStateOf<Long?>(null) }
-    pendingCancelTitle?.let { titleId ->
-        DownloadQueueCancelDialog(
-            count = entries.count { it.titleId == titleId },
-            cancelLabel = stringResource(R.string.download_hub_cancel_title),
-            onDismiss = { pendingCancelTitle = null },
-            onConfirm = { onCancel(entries.filter { it.titleId == titleId }) },
-        )
-    }
+    var pending by remember { mutableStateOf<DownloadCancellation?>(null) }
+    DownloadQueueCancelDialog(pending, entries, onDismiss = { pending = null }, onCancel = onCancel)
     Box(
         modifier.fillMaxSize(),
         contentAlignment = Alignment.TopCenter,
@@ -142,12 +146,7 @@ internal fun <T : DownloadQueueEntry> StandardDownloadQueue(
             LazyColumn(
                 modifier = Modifier.fillMaxWidth().weight(1f),
                 state = lazyListState,
-                contentPadding = PaddingValues(
-                    start = 16.dp,
-                    end = 16.dp,
-                    top = 8.dp,
-                    bottom = contentPadding.calculateBottomPadding() + 20.dp,
-                ),
+                contentPadding = listPadding,
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 items(visibleEntries, key = DownloadQueueEntry::id) { entry ->
@@ -164,11 +163,15 @@ internal fun <T : DownloadQueueEntry> StandardDownloadQueue(
                                 }
                                 onReorder(if (toStart) selected + remaining else remaining + selected)
                             },
-                            onCancel = { onCancel(listOf(entry)) },
-                            onCancelTitle = { pendingCancelTitle = entry.titleId },
+                            onCancel = { pending = DownloadCancellation.item(entry) },
+                            onCancelTitle = { pending = DownloadCancellation.title(entries, entry) },
                             dragHandle = if (entries.size > 1) {
                                 Modifier.draggableHandle(
-                                    onDragStopped = { draft?.let { onReorder(it.mapNotNull(byId::get)) } },
+                                    onDragStopped = {
+                                        val order = downloadOrder(liveQueue, draft)
+                                        draft = null
+                                        if (order != liveQueue) onReorder(order)
+                                    },
                                 )
                             } else {
                                 null
@@ -185,23 +188,35 @@ internal fun <T : DownloadQueueEntry> StandardDownloadQueue(
 @Composable
 private fun QueueOverview(count: Int, running: Boolean, onToggle: () -> Unit, modifier: Modifier) {
     DownloadQueueCard(modifier, highlighted = true) {
-        Row(
-            Modifier.fillMaxWidth().padding(start = 18.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                pluralStringResource(R.plurals.download_hub_count, count, count),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.weight(1f),
-            )
-            Button(onClick = onToggle) {
+        val label = pluralStringResource(R.plurals.download_hub_count, count, count)
+        val action: @Composable (Modifier) -> Unit = { bounds ->
+            Button(onClick = onToggle, modifier = bounds) {
                 Icon(if (running) Icons.Outlined.Pause else Icons.Filled.PlayArrow, contentDescription = null)
                 Text(
                     mokoStringResource(if (running) MR.strings.action_pause else MR.strings.action_resume),
                     Modifier.padding(start = 4.dp),
                 )
+            }
+        }
+        val bounds = Modifier.fillMaxWidth().padding(start = 18.dp, end = 12.dp, top = 12.dp, bottom = 12.dp)
+        if (LocalDensity.current.fontScale > 1.3f || LocalConfiguration.current.screenWidthDp < 340) {
+            Column(bounds, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                action(Modifier.fillMaxWidth())
+            }
+        } else {
+            Row(
+                bounds,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    label,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f),
+                )
+                action(Modifier)
             }
         }
     }
@@ -230,7 +245,10 @@ internal fun DownloadQueueCard(
 
 @Composable
 internal fun DownloadQueueEmpty(title: String, hint: String, modifier: Modifier = Modifier) {
-    Box(modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+    Box(
+        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+        contentAlignment = Alignment.Center,
+    ) {
         DownloadQueueCard(Modifier.widthIn(max = 360.dp), highlighted = true) {
             Column(
                 Modifier.fillMaxWidth().padding(28.dp),
@@ -263,11 +281,12 @@ private fun DownloadQueueRow(
     dragHandle: Modifier?,
     modifier: Modifier,
 ) {
-    val transfer by entry.runtime.state.collectAsStateWithLifecycle()
-    val failed = transfer.phase == TransferPhase.FAILED
+    val snapshot = entry.runtime.state.collectAsStateWithLifecycle()
+    val phase by remember(snapshot) { derivedStateOf { snapshot.value.phase } }
+    val failed = phase == TransferPhase.FAILED
     DownloadQueueCard(
-        modifier.testTag("download_queue_item_${entry.id}"),
-        highlighted = transfer.phase == TransferPhase.TRANSFERRING,
+        modifier.nsfwPrivacy(entry.cover, entry.contentLabels).testTag("download_queue_item_${entry.id}"),
+        highlighted = phase == TransferPhase.TRANSFERRING,
     ) {
         Column(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -321,7 +340,7 @@ private fun DownloadQueueRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(Modifier.weight(1f)) { QueueProgress(entry, transfer) }
+                Box(Modifier.weight(1f)) { QueueProgress(entry, snapshot) }
                 if (dragHandle != null) {
                     Box(dragHandle.size(48.dp), contentAlignment = Alignment.Center) {
                         Icon(
@@ -337,17 +356,18 @@ private fun DownloadQueueRow(
 }
 
 @Composable
-private fun QueueProgress(entry: DownloadQueueEntry, transfer: TransferSnapshot) {
+private fun QueueProgress(entry: DownloadQueueEntry, snapshot: State<TransferSnapshot>) {
     val context = LocalContext.current
+    val transfer = snapshot.value
     val phase = transfer.phase
     var pageLabel: String? = null
     val rawPercent = when (entry) {
         is DownloadQueueEntry.Video -> {
-            val progress by entry.download.progressFlow.collectAsStateWithLifecycle()
-            when {
-                transfer.total > 0 -> (100.0 * transfer.bytes / transfer.total).toInt()
-                progress > 0 -> progress
-                else -> null
+            if (transfer.total > 0) {
+                (100.0 * transfer.bytes / transfer.total).toInt()
+            } else {
+                val progress by entry.download.progressFlow.collectAsStateWithLifecycle()
+                progress.takeIf { it > 0 }
             }
         }
         is DownloadQueueEntry.Chapter -> {
@@ -377,22 +397,37 @@ private fun QueueProgress(entry: DownloadQueueEntry, transfer: TransferSnapshot)
         TransferPhase.COMPLETE -> stringResource(R.string.download_hub_complete)
         else -> transfer.label(context, stringResource(R.string.download_hub_waiting))
     }
-    val statusColor = if (phase == TransferPhase.FAILED) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+    val statusColor = if (phase == TransferPhase.FAILED) {
+        MaterialTheme.colorScheme.error
+    } else {
+        MaterialTheme.colorScheme.primary
+    }
     val metrics = buildList {
         pageLabel?.let(::add)
         if (transfer.bytes > 0 || transfer.total > 0) {
             val received = Formatter.formatShortFileSize(context, transfer.bytes)
             add(
                 if (transfer.total > 0) {
-                    stringResource(R.string.download_hub_bytes_of, received, Formatter.formatShortFileSize(context, transfer.total))
+                    stringResource(
+                        R.string.download_hub_bytes_of,
+                        received,
+                        Formatter.formatShortFileSize(context, transfer.total),
+                    )
                 } else {
                     received
                 },
             )
         }
         if (phase == TransferPhase.TRANSFERRING && transfer.bytesPerSecond > 0) {
-            add(stringResource(R.string.download_hub_rate, Formatter.formatShortFileSize(context, transfer.bytesPerSecond)))
-            transfer.secondsRemaining?.let { add(stringResource(R.string.download_hub_eta, DateUtils.formatElapsedTime(it))) }
+            add(
+                stringResource(
+                    R.string.download_hub_rate,
+                    Formatter.formatShortFileSize(context, transfer.bytesPerSecond),
+                ),
+            )
+            transfer.secondsRemaining?.let {
+                add(stringResource(R.string.download_hub_eta, DateUtils.formatElapsedTime(it)))
+            }
         }
     }
     Column(
@@ -405,7 +440,10 @@ private fun QueueProgress(entry: DownloadQueueEntry, transfer: TransferSnapshot)
         ) {
             Text(phaseLabel, Modifier.weight(1f), color = statusColor, style = MaterialTheme.typography.labelLarge)
             if (percent != null) {
-                Text(stringResource(R.string.download_hub_percent, percent), style = MaterialTheme.typography.labelLarge)
+                Text(
+                    stringResource(R.string.download_hub_percent, percent),
+                    style = MaterialTheme.typography.labelLarge,
+                )
             } else if (phase in activePhases) {
                 ActivityIndicator(Modifier.size(16.dp), color = statusColor)
             }
@@ -492,16 +530,32 @@ private fun QueueRowMenu(
 }
 
 @Composable
-internal fun DownloadQueueCancelDialog(count: Int, cancelLabel: String, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+internal fun <T : DownloadQueueEntry> DownloadQueueCancelDialog(
+    pending: DownloadCancellation?,
+    queue: List<T>,
+    onDismiss: () -> Unit,
+    onCancel: (List<T>) -> Unit,
+) {
+    if (pending == null) return
+    val selected = remember(pending, queue) { pending.remaining(queue) }
+    if (selected.isEmpty()) {
+        LaunchedEffect(pending) { onDismiss() }
+        return
+    }
+    val count = selected.size
+    val cancelLabel = when (pending.scope) {
+        DownloadCancellation.Scope.ITEM -> stringResource(R.string.download_hub_cancel_item)
+        DownloadCancellation.Scope.TITLE -> stringResource(R.string.download_hub_cancel_title)
+        DownloadCancellation.Scope.QUEUE -> mokoStringResource(MR.strings.action_cancel_all)
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(cancelLabel) },
         text = { Text(pluralStringResource(R.plurals.download_hub_cancel_message, count, count)) },
         confirmButton = {
             TextButton(
-                enabled = count > 0,
                 onClick = {
-                    onConfirm()
+                    onCancel(selected)
                     onDismiss()
                 },
             ) { Text(cancelLabel) }

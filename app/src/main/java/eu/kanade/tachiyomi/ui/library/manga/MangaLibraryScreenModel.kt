@@ -1,13 +1,5 @@
 package eu.kanade.tachiyomi.ui.library.manga
 
-import tachiyomi.domain.entries.merge.interactor.ObserveMergedEntry
-import tachiyomi.domain.entries.merge.model.EntryMerge
-import tachiyomi.domain.entries.merge.interactor.MergedEntry
-import tachiyomi.domain.entries.merge.model.MergeEntryRef
-import tachiyomi.domain.entries.merge.model.MergeMedia
-import tachiyomi.domain.entries.merge.repository.EntryMergeRepository
-import tachiyomi.domain.entries.merge.service.observeLibraryLinks
-import tachiyomi.domain.entries.merge.service.projectLinkedLibrary
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -15,8 +7,6 @@ import androidx.compose.ui.util.fastAny
 import androidx.compose.ui.util.fastFilter
 import androidx.compose.ui.util.fastMap
 import androidx.compose.ui.util.fastMapNotNull
-import eu.kanade.presentation.navigation.StateScreenModel
-import eu.kanade.presentation.navigation.screenModelScope
 import eu.kanade.core.preference.PreferenceMutableState
 import eu.kanade.core.preference.asState
 import eu.kanade.core.util.fastFilterNot
@@ -28,6 +18,8 @@ import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.components.SEARCH_DEBOUNCE_MILLIS
 import eu.kanade.presentation.entries.DownloadAction
 import eu.kanade.presentation.library.components.LibraryToolbarTitle
+import eu.kanade.presentation.navigation.StateScreenModel
+import eu.kanade.presentation.navigation.screenModelScope
 import eu.kanade.tachiyomi.data.cache.MangaCoverCache
 import eu.kanade.tachiyomi.data.download.manga.MangaDownloadCache
 import eu.kanade.tachiyomi.data.download.manga.MangaDownloadManager
@@ -41,6 +33,7 @@ import eu.kanade.tachiyomi.ui.library.LibraryShelfStatus
 import eu.kanade.tachiyomi.ui.library.mangaShelfStatuses
 import eu.kanade.tachiyomi.util.chapter.getNextUnread
 import eu.kanade.tachiyomi.util.removeCovers
+import it.lorelore.nyanime.presentation.library.LibraryQuickFilter
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.mutate
@@ -72,6 +65,14 @@ import tachiyomi.domain.entries.applyFilter
 import tachiyomi.domain.entries.manga.interactor.GetLibraryManga
 import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.domain.entries.manga.model.MangaUpdate
+import tachiyomi.domain.entries.merge.interactor.MergedEntry
+import tachiyomi.domain.entries.merge.interactor.ObserveMergedEntry
+import tachiyomi.domain.entries.merge.model.EntryMerge
+import tachiyomi.domain.entries.merge.model.MergeEntryRef
+import tachiyomi.domain.entries.merge.model.MergeMedia
+import tachiyomi.domain.entries.merge.repository.EntryMergeRepository
+import tachiyomi.domain.entries.merge.service.observeLibraryLinks
+import tachiyomi.domain.entries.merge.service.projectLinkedLibrary
 import tachiyomi.domain.history.manga.interactor.GetNextChapters
 import tachiyomi.domain.items.chapter.interactor.GetChaptersByMangaId
 import tachiyomi.domain.items.chapter.model.Chapter
@@ -168,7 +169,10 @@ class MangaLibraryScreenModel(
                     .applySort(tracks, trackingFilter.keys, randomSeed)
             }
             val shelves = sortedLibrary.combine(
-                Injekt.get<EntryMergeRepository>().observeLibraryLinks(MergeMedia.Manga, Injekt.get<ObserveMergedEntry>()::manga),
+                Injekt.get<EntryMergeRepository>().observeLibraryLinks(
+                    MergeMedia.Manga,
+                    Injekt.get<ObserveMergedEntry>()::manga,
+                ),
             ) { library, links -> Triple(library, linkLibrary(library, links), links) }
             combine(
                 state.map { it.searchQuery }.distinctUntilChanged().debounce(SEARCH_DEBOUNCE_MILLIS),
@@ -667,13 +671,13 @@ class MangaLibraryScreenModel(
     }
 
     suspend fun getRandomLibraryItemForCurrentCategory(): MangaLibraryItem? {
-        if (state.value.categories.isEmpty()) return null
+        val current = state.value
+        val page = activeCategoryIndex
+        return withIOContext { current.getLibraryItemsByPage(page).randomOrNull() }
+    }
 
-        return withIOContext {
-            state.value
-                .getLibraryItemsByCategoryId(state.value.categories[activeCategoryIndex].id)
-                ?.randomOrNull()
-        }
+    fun setQuickFilter(filter: LibraryQuickFilter) {
+        mutableState.update { it.copy(quickFilter = filter) }
     }
 
     fun showSettingsDialog() {
@@ -754,7 +758,7 @@ class MangaLibraryScreenModel(
     fun invertSelection(index: Int) {
         mutableState.update { state ->
             val newSelection = state.selection.mutate { list ->
-                val categoryId = state.categories[index].id
+                val categoryId = state.categories.getOrNull(index)?.id ?: return@mutate
                 val items = state.getLibraryItemsByCategoryId(categoryId)?.fastMap { it.libraryManga }.orEmpty()
                 val selectedIds = list.fastMap { it.id }
                 val (toRemove, toAdd) = items.fastPartition { it.id in selectedIds }
@@ -853,14 +857,35 @@ class MangaLibraryScreenModel(
         val showMangaCount: Boolean = false,
         val showMangaContinueButton: Boolean = false,
         val dialog: Dialog? = null,
+        val quickFilter: LibraryQuickFilter = LibraryQuickFilter.ALL,
     ) {
         val displayedLibrary get() = if (selectionMode) library else linkedLibrary
+
+        // Commands, counters and the pager must address the same rows. The unfiltered
+        // collection remains available for recovering from an empty quick filter.
+        private val visibleLibrary by lazy {
+            if (quickFilter == LibraryQuickFilter.ALL) {
+                displayedLibrary
+            } else {
+                displayedLibrary.mapValues { (_, rows) ->
+                    rows.filter { row ->
+                        val entry = row.libraryManga
+                        quickFilter.includes(
+                            entry.unreadCount,
+                            entry.readCount,
+                            entry.lastRead,
+                            row.shelfStatus.newReleaseCount,
+                        )
+                    }
+                }
+            }
+        }
 
         fun findLinkedGroup(id: Long): EntryMerge? = displayedLibrary.values.asSequence().flatten()
             .firstOrNull { it.libraryManga.id == id }?.linkedGroup
 
         private val libraryCount by lazy {
-            displayedLibrary.values.asSequence().flatten().map { it.libraryManga.id }.toSet().size
+            visibleLibrary.values.asSequence().flatten().map { it.libraryManga.id }.toSet().size
         }
 
         val isLibraryEmpty by lazy { displayedLibrary.values.all { it.isEmpty() } }
@@ -870,15 +895,15 @@ class MangaLibraryScreenModel(
         val categories = library.keys.toList()
 
         fun getLibraryItemsByCategoryId(categoryId: Long): List<MangaLibraryItem>? {
-            return library.firstNotNullOfOrNull { (k, v) -> v.takeIf { k.id == categoryId } }
+            return visibleLibrary.firstNotNullOfOrNull { (k, v) -> v.takeIf { k.id == categoryId } }
         }
 
         fun getLibraryItemsByPage(page: Int): List<MangaLibraryItem> {
-            return categories.getOrNull(page)?.let { displayedLibrary[it] }.orEmpty()
+            return categories.getOrNull(page)?.let { visibleLibrary[it] }.orEmpty()
         }
 
         fun getMangaCountForCategory(category: Category): Int? {
-            return if (showMangaCount || !searchQuery.isNullOrEmpty()) displayedLibrary[category]?.size else null
+            return if (showMangaCount || !searchQuery.isNullOrEmpty()) visibleLibrary[category]?.size else null
         }
 
         fun getToolbarTitle(

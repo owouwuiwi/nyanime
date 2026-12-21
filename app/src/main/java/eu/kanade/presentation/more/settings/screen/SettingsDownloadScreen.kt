@@ -12,7 +12,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -27,6 +26,7 @@ import eu.kanade.presentation.category.visualName
 import eu.kanade.presentation.more.settings.Preference
 import eu.kanade.presentation.more.settings.widget.TriStateListDialog
 import eu.kanade.presentation.more.settings.widget.UltraQueueDialog
+import eu.kanade.tachiyomi.R
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
@@ -46,6 +46,7 @@ import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.collectAsState
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
+import androidx.compose.ui.res.stringResource as androidStringResource
 
 object SettingsDownloadScreen : SearchableSettings {
 
@@ -55,10 +56,12 @@ object SettingsDownloadScreen : SearchableSettings {
 
     @Composable
     override fun getPreferences(): List<Preference> {
-        val getMangaCategories = remember { Injekt.get<GetMangaCategories>() }
-        val allMangaCategories by getMangaCategories.subscribe().collectAsState(initial = emptyList())
-        val getAnimeCategories = remember { Injekt.get<GetAnimeCategories>() }
-        val allAnimeCategories by getAnimeCategories.subscribe().collectAsState(initial = emptyList())
+        val allMangaCategories = settingsDisplayValue(emptyList<Category>()) {
+            Injekt.get<GetMangaCategories>().subscribe()
+        }
+        val allAnimeCategories = settingsDisplayValue(emptyList<Category>()) {
+            Injekt.get<GetAnimeCategories>().subscribe()
+        }
         val downloadPreferences = remember { Injekt.get<DownloadPreferences>() }
         var showUltraQueue by rememberSaveable { mutableStateOf(false) }
         if (showUltraQueue) UltraQueueDialog { showUltraQueue = false }
@@ -83,9 +86,11 @@ object SettingsDownloadScreen : SearchableSettings {
             Preference.PreferenceItem.SwitchPreference(
                 preference = downloadPreferences.downloadOnlyOverWifi(),
                 title = stringResource(MR.strings.connected_to_wifi),
+                searchDescription = androidStringResource(R.string.settings_search_wifi_download_terms),
             ),
             Preference.PreferenceItem.TextPreference(
                 title = stringResource(AYMR.strings.download_speed_limit),
+                searchId = "download-speed-limit-picker",
                 subtitle = if (speedLimit == 0) {
                     stringResource(MR.strings.off)
                 } else {
@@ -96,6 +101,7 @@ object SettingsDownloadScreen : SearchableSettings {
             Preference.PreferenceItem.SwitchPreference(
                 preference = downloadPreferences.saveChaptersAsCBZ(),
                 title = stringResource(MR.strings.save_chapter_as_cbz),
+                searchDescription = androidStringResource(R.string.settings_search_cbz_terms),
             ),
             Preference.PreferenceItem.SwitchPreference(
                 preference = downloadPreferences.splitTallImages(),
@@ -109,6 +115,7 @@ object SettingsDownloadScreen : SearchableSettings {
                         (0 to stringResource(MR.strings.automatic_background))
                     ).toImmutableMap(),
                 title = stringResource(AYMR.strings.pref_download_slots),
+                searchDescription = androidStringResource(R.string.settings_search_concurrent_downloads_terms),
             ),
             Preference.PreferenceItem.InfoPreference(stringResource(AYMR.strings.transfer_slots_info)),
             Preference.PreferenceGroup(
@@ -182,6 +189,7 @@ object SettingsDownloadScreen : SearchableSettings {
                         4 to stringResource(MR.strings.fifth_to_last),
                     ),
                     title = stringResource(AYMR.strings.pref_remove_after_read),
+                    searchDescription = androidStringResource(R.string.settings_search_delete_downloads_terms),
                 ),
                 Preference.PreferenceItem.SwitchPreference(
                     preference = downloadPreferences.removeBookmarkedChapters(),
@@ -363,6 +371,7 @@ object SettingsDownloadScreen : SearchableSettings {
                         }
                         .toImmutableMap(),
                     title = stringResource(AYMR.strings.auto_download_while_watching),
+                    searchDescription = androidStringResource(R.string.settings_search_watch_offline_terms),
                 ),
                 Preference.PreferenceItem.ListPreference(
                     preference = downloadPreferences.autoDownloadWhileReading(),
@@ -376,6 +385,7 @@ object SettingsDownloadScreen : SearchableSettings {
                         }
                         .toImmutableMap(),
                     title = stringResource(MR.strings.auto_download_while_reading),
+                    searchDescription = androidStringResource(R.string.settings_search_read_offline_terms),
                 ),
                 Preference.PreferenceItem.InfoPreference(
                     stringResource(AYMR.strings.download_ahead_info),

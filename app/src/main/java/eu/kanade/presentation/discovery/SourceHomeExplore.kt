@@ -31,13 +31,13 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -69,26 +69,25 @@ fun SourceHomeExploreBar(
     onCategory: (SourceHomeGroup.Section) -> Unit,
 ) {
     var genresOpen by remember { mutableStateOf(false) }
-    var genreQuery by remember { mutableStateOf("") }
     if (genresOpen) {
+        var genreQuery by remember { mutableStateOf("") }
+        val visible = remember(genreQuery, categories) {
+            categories.filter { it.title.contains(genreQuery.trim(), ignoreCase = true) }
+        }
         ModalBottomSheet(onDismissRequest = { genresOpen = false }) {
             Column(Modifier.imePadding().padding(horizontal = 20.dp)) {
                 Text(androidStringResource(R.string.home_all_genres), style = MaterialTheme.typography.headlineSmall)
                 OutlinedTextField(
                     value = genreQuery,
-                    onValueChange = { genreQuery = it },
+                    onValueChange = { genreQuery = it.take(100) },
                     modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
                     placeholder = { Text(androidStringResource(R.string.home_search_genre)) },
                     singleLine = true,
                     leadingIcon = { Icon(Icons.Outlined.Search, null) },
                 )
                 LazyColumn(contentPadding = PaddingValues(bottom = 36.dp)) {
-                    items(
-                        categories.filter {
-                            it.title.contains(genreQuery.trim(), ignoreCase = true)
-                        },
-                        key = { it.id },
-                    ) { category ->
+                    if (visible.isEmpty()) item { EmptyFilterMessage { genreQuery = "" } }
+                    items(visible, key = { it.id }) { category ->
                         TextButton(onClick = {
                             genresOpen = false
                             onCategory(category)
@@ -184,7 +183,7 @@ fun SourceHomeFilterSheet(
     onDismiss: () -> Unit,
     onApply: (Map<String, List<String>>) -> Unit,
 ) {
-    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheet = rememberExpandedHomeSheetState()
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet) {
         SourceHomeFilterContent(definitions, applied, onApply = {
             onApply(it)
@@ -293,7 +292,7 @@ private fun SourceHomeFilterOptions(
     selected: List<String>,
     onSelect: (List<String>) -> Unit,
 ) {
-    var search by remember(filter.name) { mutableStateOf("") }
+    var search by remember(filter.name, filter.options) { mutableStateOf("") }
     Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) {
         if (filter.kind == SourceHomeFilter.Kind.TEXT) {
             OutlinedTextField(
@@ -307,7 +306,7 @@ private fun SourceHomeFilterOptions(
             if (filter.options.size > 16) {
                 OutlinedTextField(
                     search,
-                    { search = it },
+                    { search = it.take(100) },
                     Modifier.fillMaxWidth(),
                     singleLine = true,
                     placeholder = { Text(androidStringResource(R.string.home_search_options)) },
@@ -317,8 +316,12 @@ private fun SourceHomeFilterOptions(
             if (filter.kind == SourceHomeFilter.Kind.MULTIPLE) {
                 TextButton(onClick = { onSelect(emptyList()) }) { Text(androidStringResource(R.string.home_unlimited)) }
             }
+            val matches = remember(filter.options, search) {
+                filter.options.filter { it.contains(search.trim(), ignoreCase = true) }
+            }
+            if (matches.isEmpty() && search.isNotBlank()) EmptyFilterMessage { search = "" }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                filter.options.filter { it.contains(search, ignoreCase = true) }.forEach { option ->
+                matches.forEach { option ->
                     FilterChip(selected = option in selected, onClick = {
                         onSelect(
                             if (filter.kind == SourceHomeFilter.Kind.SINGLE) {
@@ -333,5 +336,17 @@ private fun SourceHomeFilterOptions(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun EmptyFilterMessage(onReset: () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+        Text(
+            androidStringResource(R.string.home_filter_empty),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        TextButton(onClick = onReset) { Text(androidStringResource(R.string.home_reset)) }
     }
 }

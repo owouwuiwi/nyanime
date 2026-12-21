@@ -79,13 +79,14 @@ fun SourceHomeArtwork(
     imageLoader: ImageLoader = SingletonImageLoader.get(LocalContext.current),
     initialPainter: Painter? = null,
     animateAppearance: Boolean = LocalSourceHomeArtworkMotion.current,
+    allowDetailLookup: Boolean = true,
     onPainterReady: (Painter) -> Unit = {},
 ) {
     val reduceMotion = !animateAppearance || !appMotionEnabled()
     val latestData by rememberUpdatedState(data)
     key(sourceHomeArtworkIdentity(data)) {
         var previousPainter by remember { mutableStateOf(initialPainter) }
-        key(background, sourceHomeArtworkRevision(data, background)) {
+        key(background, allowDetailLookup, sourceHomeArtworkRevision(data, background)) {
             var attempt by remember { mutableIntStateOf(0) }
             var failure by remember { mutableStateOf<Throwable?>(null) }
             var artwork by remember { mutableStateOf(data) }
@@ -133,6 +134,7 @@ fun SourceHomeArtwork(
                     return@LaunchedEffect
                 }
                 if (anime != null &&
+                    allowDetailLookup &&
                     !detailsAttempted &&
                     (error is IllegalStateException || error is ArtworkHttpException && error.code in listOf(404, 410))
                 ) {

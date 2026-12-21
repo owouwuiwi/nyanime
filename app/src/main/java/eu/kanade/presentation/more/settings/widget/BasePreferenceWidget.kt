@@ -2,9 +2,6 @@
 package eu.kanade.presentation.more.settings.widget
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.StartOffset
-import androidx.compose.animation.core.StartOffsetType
 import androidx.compose.animation.core.repeatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -29,10 +26,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import eu.kanade.presentation.more.settings.LocalPreferenceHighlighted
 import eu.kanade.presentation.more.settings.LocalPreferenceMinHeight
 import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.seconds
@@ -48,11 +46,9 @@ internal fun BasePreferenceWidget(
     onClick: (() -> Unit)? = null,
     widget: @Composable (() -> Unit)? = null,
 ) {
-    val highlighted = LocalPreferenceHighlighted.current
     val minHeight = LocalPreferenceMinHeight.current
     Row(
         modifier = modifier
-            .highlightBackground(highlighted)
             .sizeIn(minHeight = minHeight)
             .then(
                 if (onLongClick != null) {
@@ -102,9 +98,9 @@ internal fun BasePreferenceWidget(
 
 internal fun Modifier.highlightBackground(highlighted: Boolean): Modifier = composed {
     var highlightFlag by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
+    LaunchedEffect(highlighted) {
+        highlightFlag = highlighted
         if (highlighted) {
-            highlightFlag = true
             delay(3.seconds)
             highlightFlag = false
         }
@@ -115,22 +111,14 @@ internal fun Modifier.highlightBackground(highlighted: Boolean): Modifier = comp
         } else {
             Color.Transparent
         },
-        animationSpec = if (highlightFlag) {
-            repeatable(
-                iterations = 5,
-                animation = tween(durationMillis = 200),
-                repeatMode = RepeatMode.Reverse,
-                initialStartOffset = StartOffset(
-                    offsetMillis = 600,
-                    offsetType = StartOffsetType.Delay,
-                ),
-            )
-        } else {
-            tween(200)
-        },
+        animationSpec = tween(200),
         label = "highlight",
     )
-    Modifier.background(color = highlight)
+    if (highlightFlag) {
+        Modifier.background(highlight).semantics { selected = true }
+    } else {
+        Modifier.background(highlight)
+    }
 }
 
 internal val TrailingWidgetBuffer = 16.dp

@@ -86,16 +86,6 @@ fun UpdateChannelChoice(selected: UpdateChannel, onSelect: (UpdateChannel) -> Un
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.SemiBold,
                         )
-                        if (channel == UpdateChannel.RECOMMENDED) {
-                            Surface(shape = RoundedCornerShape(8.dp), color = colors.primary.copy(alpha = 0.1f)) {
-                                Text(
-                                    stringResource(R.string.app_update_recommended_badge),
-                                    Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                    color = colors.primary,
-                                    style = MaterialTheme.typography.labelMedium,
-                                )
-                            }
-                        }
                         Text(
                             stringResource(
                                 if (channel == UpdateChannel.RECOMMENDED) {

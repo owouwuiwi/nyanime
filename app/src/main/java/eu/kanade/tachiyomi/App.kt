@@ -5,13 +5,16 @@ import android.annotation.SuppressLint
 import android.app.Application
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.os.Build
 import android.os.Looper
 import android.webkit.WebView
+import androidx.core.app.LocaleManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
@@ -73,7 +76,11 @@ import uy.kohesive.injekt.api.get
 import java.io.File
 import java.security.Security
 
-internal class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factory, GraphProvider<NyanimeAppGraph> {
+internal class App :
+    Application(),
+    DefaultLifecycleObserver,
+    SingletonImageLoader.Factory,
+    GraphProvider<NyanimeAppGraph> {
 
     override lateinit var graph: NyanimeAppGraph
         private set
@@ -85,6 +92,23 @@ internal class App : Application(), DefaultLifecycleObserver, SingletonImageLoad
     private var uiDependenciesInitialized = false
     var migrationStartupDeferred = false
         private set
+
+    // AppCompat can start legacy migration before its first activity delegate is registered.
+    // In that window getApplicationLocales() reports an empty list. Respect an existing Android
+    // selection, marking only that migration complete. Leave legacy preferences to AppCompat.
+    private fun preserveSystemLanguage() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        try {
+            if (LocaleManagerCompat.getApplicationLocales(this).isEmpty) return
+            val holder = ComponentName(this, "androidx.appcompat.app.AppLocalesMetadataHolderService")
+            val enabled = PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+            if (packageManager.getComponentEnabledSetting(holder) != enabled) {
+                packageManager.setComponentEnabledSetting(holder, enabled, PackageManager.DONT_KILL_APP)
+            }
+        } catch (error: RuntimeException) {
+            logcat(LogPriority.WARN, error) { "Unable to check application language migration" }
+        }
+    }
 
     @SuppressLint("LaunchActivityFromNotification")
     override fun onCreate() {
@@ -101,6 +125,7 @@ internal class App : Application(), DefaultLifecycleObserver, SingletonImageLoad
         if (recoveryProcess?.startsWith("$packageName:recovery") == true) return
         if (recoveryProcess?.startsWith("$packageName:migration") == true) return
         if (recoveryProcess == "$packageName:reader_quality") return
+        if (recoveryProcess == "$packageName:settings_embeddings") return
         if (eu.kanade.tachiyomi.data.migration.MigrationState.frozen(this)) {
             migrationStartupDeferred = true
             return
@@ -133,6 +158,7 @@ internal class App : Application(), DefaultLifecycleObserver, SingletonImageLoad
         // The crash screen runs in a separate process without the main-process startup providers.
         // It needs UI dependencies, but must never start extension loading or background workers.
         if (!mainProcess) return
+        preserveSystemLanguage()
         eu.kanade.tachiyomi.data.imported.ExtensionUsageSessions.start(this)
 
         setupNotificationChannels()

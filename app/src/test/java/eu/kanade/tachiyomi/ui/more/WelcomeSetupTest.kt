@@ -123,6 +123,28 @@ class WelcomeSetupTest {
         assertEquals("keep me", blocker.readText())
     }
 
+    @Test
+    fun firstRunFallsBackOnlyIfTheExternalFolderCannotBeUsed() {
+        val external = File(root, "external").apply { mkdir() }
+        val internal = File(root, "private").apply { mkdir() }
+        val previous = File(external, "Nyanime").apply { writeText("existing") }
+
+        assertEquals(File(internal, "Nyanime"), WelcomeStorage.newInstallationFolder(external, internal))
+        assertEquals("existing", previous.readText())
+        assertEquals(File(internal, "Nyanime"), WelcomeStorage.newInstallationFolder(null, internal))
+        assertEquals(File(root, "Nyanime"), WelcomeStorage.newInstallationFolder(root, internal))
+    }
+
+    @Test
+    fun bothBlockedFoldersStillReportAStorageError() {
+        val blocked = File(root, "file").apply { writeText("unchanged") }
+        val unavailable = File(root, "unavailable").apply { writeText("existing") }
+
+        assertThrows(IOException::class.java) { WelcomeStorage.newInstallationFolder(blocked, unavailable) }
+        assertEquals("unchanged", blocked.readText())
+        assertEquals("existing", unavailable.readText())
+    }
+
     private fun themes(save: () -> Result<Unit>) = object : ThemeSettingsRepository {
         override val settings = flowOf(current())
         override fun current() = ThemeSettings(ThemeMode.SYSTEM, false)

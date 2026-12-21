@@ -83,6 +83,8 @@ object SettingsAppearanceScreen : SearchableSettings {
             preferenceItems = persistentListOf(
                 Preference.PreferenceItem.CustomPreference(
                     title = stringResource(MR.strings.pref_app_theme),
+                    searchId = "app-theme-picker",
+                    searchDescription = androidStringResource(R.string.settings_search_theme_terms),
                 ) {
                     Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                         ThemeModeCards(
@@ -149,6 +151,13 @@ object SettingsAppearanceScreen : SearchableSettings {
         return Preference.PreferenceGroup(
             title = stringResource(MR.strings.pref_category_display),
             preferenceItems = persistentListOf(
+                Preference.PreferenceItem.TextPreference(
+                    title = androidStringResource(R.string.interests_title),
+                    subtitle = androidStringResource(R.string.interests_subtitle),
+                    searchId = "home_interests",
+                    searchDescription = androidStringResource(R.string.settings_search_interests_terms),
+                    onClick = { navigator.push(eu.kanade.tachiyomi.ui.interests.HomeInterestsScreen()) },
+                ),
                 Preference.PreferenceItem.SwitchPreference(
                     preference = uiPreferences.classicHomeLayout(),
                     title = androidStringResource(R.string.classic_home_layout),

@@ -234,9 +234,13 @@ internal fun HomeAnimeRow(
         placeholder = { if (resume) WatchResumeSkeleton() else HomePosterRowSkeleton() },
     ) {
         if (resume) {
-            WatchResumeCarousel(entries) { item, cardModifier, remaining ->
-                val poster =
-                    rememberPosterSource(item.anime, RoundedCornerShape(topStart = 18.dp, bottomStart = 18.dp))
+            WatchResumeCarousel(entries) { item, cardModifier, remaining, landscape ->
+                val shape = if (landscape) {
+                    RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp)
+                } else {
+                    RoundedCornerShape(topStart = 18.dp, bottomStart = 18.dp)
+                }
+                val poster = rememberPosterSource(item.anime, shape)
                 val openDetails = posterOpen(poster, item.anime.title) { onOpen(item) }
                 WatchResumeCard(
                     title = item.anime.title,
@@ -251,6 +255,7 @@ internal fun HomeAnimeRow(
                         },
                     onResume = { onPlay(item) },
                     modifier = cardModifier.nsfwPrivacy(item.anime),
+                    landscape = landscape,
                     foregroundModifier = Modifier.posterForeground(poster),
                     progress = item.progress.takeIf { item.episode.totalSeconds > 0 },
                     menu = { close ->

@@ -188,6 +188,9 @@ def prepare(directory, version, code, application_id, repository, previous=None,
             raise ValueError('Use at most three VCDIFF base releases')
         from scripts.vcdiff import create_patch
         bases = [node for node in graph['packages'] if node['versionCode'] < code]
+        # A first patch after parallel full checkpoints promises direct updates from each
+        # installed APK. Cold reachability alone would allow an entire checkpoint to be skipped.
+        first_patch = patch_only and not graph['patches'] and all(node.get('url') for node in bases)
         for base_dir in vcdiff_bases:
             matched = [node for node in bases if (Path(base_dir) / apk_name(node)).is_file()]
             if {node['abi'] for node in matched} != ABIS or len(matched) != len(ABIS):
@@ -202,6 +205,11 @@ def prepare(directory, version, code, application_id, repository, previous=None,
                     graph['patches'].append({'from': base['sha256'], 'to': target['sha256'],
                                              'size': patch.stat().st_size, 'sha256': sha256(patch),
                                              'url': asset_url(repository, version, patch.name)})
+        if first_patch:
+            direct = {edge['from'] for edge in graph['patches'] if edge['to'] in graph['targets']}
+            missing = sorted(apk_name(base) for base in bases if base['sha256'] not in direct)
+            if missing:
+                raise ValueError('Missing direct VCDIFF updates from ' + ', '.join(missing))
     elif (directory / DELTA_MANIFEST).is_file():
         manifest = json.loads((directory / DELTA_MANIFEST).read_text(encoding='utf-8'))
         for entry in manifest['patches']:

@@ -17,6 +17,7 @@ import tachiyomi.domain.release.model.ReleaseHistoryEntry
 import tachiyomi.domain.release.model.ReleaseVersion
 import tachiyomi.domain.release.model.UpdateChannel
 import tachiyomi.domain.release.service.ReleaseService
+import java.io.IOException
 
 class ReleaseServiceImpl(
     private val networkService: NetworkHelper,
@@ -59,6 +60,15 @@ class ReleaseServiceImpl(
 
     private suspend fun latestFromRepository(arguments: GetApplicationRelease.Arguments): Release? {
         val candidates = mutableListOf<GithubRelease>()
+        var partialFailure: Exception? = null
+        fun selectCandidate() = ApplicationReleasePolicy.select(
+            candidates,
+            arguments.channel,
+            supportedAbis,
+            arguments.assetPrefix,
+            allowGraph = !arguments.requireCompletePackage,
+        )
+
         if (arguments.channel == UpdateChannel.RECOMMENDED) {
             // GitHub already excludes previews here, even after thousands of preview releases.
             try {
@@ -70,7 +80,16 @@ class ReleaseServiceImpl(
                 }
                 candidates.add(recommended)
             } catch (e: HttpException) {
-                if (e.code != 404) throw e
+                // A temporary checkpoint outage need not prevent checking the release feed.
+                // Authentication and rate limits apply to both endpoints.
+                when (e.code) {
+                    404 -> Unit
+                    408, 500, 502, 503, 504 -> partialFailure = e
+                    else -> throw e
+                }
+            } catch (e: IOException) {
+                currentCoroutineContext().ensureActive()
+                partialFailure = e
             }
         }
         // /latest deliberately stays on a complete checkpoint for old clients.
@@ -79,13 +98,7 @@ class ReleaseServiceImpl(
             if (page == 1 &&
                 arguments.requireCompletePackage &&
                 arguments.channel == UpdateChannel.RECOMMENDED &&
-                ApplicationReleasePolicy.select(
-                    candidates,
-                    arguments.channel,
-                    supportedAbis,
-                    arguments.assetPrefix,
-                    allowGraph = false,
-                ) != null
+                selectCandidate() != null
             ) {
                 break
             }
@@ -103,18 +116,7 @@ class ReleaseServiceImpl(
                 throw cancel
             } catch (error: Exception) {
                 currentCoroutineContext().ensureActive()
-                val known = ApplicationReleasePolicy.select(
-                    candidates,
-                    arguments.channel,
-                    supportedAbis,
-                    arguments.assetPrefix,
-                    allowGraph = !arguments.requireCompletePackage,
-                )
-                val installed = ReleaseVersion.installed(arguments.versionName)
-                val available = known?.version?.let(ReleaseVersion::parse)
-                // A partial feed can still offer a verified newer candidate. Do not turn
-                // a failed check into a successful NoNewUpdate and its three-day cooldown.
-                if (installed == null || available == null || available <= installed) throw error
+                partialFailure = error
                 break
             }
             candidates.addAll(batch)
@@ -122,13 +124,15 @@ class ReleaseServiceImpl(
                 break
             }
         }
-        val release = ApplicationReleasePolicy.select(
-            candidates,
-            arguments.channel,
-            supportedAbis,
-            arguments.assetPrefix,
-            allowGraph = !arguments.requireCompletePackage,
-        ) ?: return null
+        val release = selectCandidate()
+        // A partial result can offer a newer compatible candidate. Never let a failed check
+        // become a successful NoNewUpdate with its three-day cooldown.
+        partialFailure?.let { error ->
+            val installed = ReleaseVersion.installed(arguments.versionName)
+            val available = ReleaseVersion.parse(release?.version)
+            if (installed == null || available == null || available <= installed) throw error
+        }
+        if (release == null) return null
 
         val downloadLink =
             ApplicationReleaseAssets.selectUpdate(

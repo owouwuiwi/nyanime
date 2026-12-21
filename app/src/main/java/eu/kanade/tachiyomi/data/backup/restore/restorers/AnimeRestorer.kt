@@ -126,6 +126,10 @@ class AnimeRestorer(
     private fun Anime.copyFrom(newer: Anime): Anime {
         return this.copy(
             favorite = this.favorite || newer.favorite,
+            dateAdded = restoredFavoriteDate(
+                newer.dateAdded.takeIf { newer.favorite },
+                dateAdded.takeIf { favorite },
+            ),
             author = newer.author,
             artist = newer.artist,
             description = newer.description,
@@ -199,8 +203,8 @@ class AnimeRestorer(
                     ?: // New episode
                     return@mapNotNull episode
 
-                if (episode.forComparison() == dbEpisode.forComparison()) {
-                    // Same state; skip
+                // A history reference must never overwrite local progress or metadata.
+                if (!episode.hasStateToRestore() || episode.forComparison() == dbEpisode.forComparison()) {
                     return@mapNotNull null
                 }
 
@@ -246,6 +250,16 @@ class AnimeRestorer(
             }
         }
     }
+
+    private fun Episode.hasStateToRestore() =
+        seen ||
+            bookmark ||
+            fillermark ||
+            lastSecondSeen != 0L ||
+            totalSeconds != 0L ||
+            memo.isNotEmpty() ||
+            customTitle != null ||
+            version != 0L
 
     private fun Episode.forComparison() =
         this.copy(id = 0L, animeId = 0L, dateFetch = 0L, dateUpload = 0L, lastModifiedAt = 0L, version = 0L)
@@ -356,7 +370,12 @@ class AnimeRestorer(
         tracks: List<BackupAnimeTracking>,
     ): Anime {
         restoreCategories(anime, categories, backupCategories)
-        restoreEpisodes(anime, episodes)
+        val linkedEpisodes = episodes.ifEmpty {
+            history.activeHistoryUrls(BackupAnimeHistory::url, BackupAnimeHistory::lastRead).map { url ->
+                BackupEpisode(url, anime.title, episodeNumber = -1F)
+            }
+        }
+        restoreEpisodes(anime, linkedEpisodes)
         restoreTracking(anime, tracks)
         restoreHistory(anime.id, history)
         updateAnime.awaitUpdateFetchInterval(anime, now, currentFetchWindow)

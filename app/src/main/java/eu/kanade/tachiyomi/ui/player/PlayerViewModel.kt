@@ -67,11 +67,6 @@ import eu.kanade.tachiyomi.data.cast.CastController
 import eu.kanade.tachiyomi.data.database.models.anime.Episode
 import eu.kanade.tachiyomi.data.database.models.anime.isRecognizedNumber
 import eu.kanade.tachiyomi.data.database.models.anime.toDomainEpisode
-import eu.kanade.tachiyomi.data.track.repeat.RepeatEntry
-import eu.kanade.tachiyomi.data.track.repeat.RepeatKind
-import eu.kanade.tachiyomi.data.track.repeat.RepeatPartProgress
-import eu.kanade.tachiyomi.data.track.repeat.RepeatSession
-import eu.kanade.tachiyomi.data.track.repeat.RepeatSessions
 import eu.kanade.tachiyomi.data.discovery.EpisodeEndingCue
 import eu.kanade.tachiyomi.data.discovery.EpisodeEndingCueStore
 import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadManager
@@ -87,27 +82,34 @@ import eu.kanade.tachiyomi.data.track.SourceTrackingHints
 import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.data.track.anilist.Anilist
 import eu.kanade.tachiyomi.data.track.myanimelist.MyAnimeList
+import eu.kanade.tachiyomi.data.track.repeat.RepeatEntry
+import eu.kanade.tachiyomi.data.track.repeat.RepeatKind
+import eu.kanade.tachiyomi.data.track.repeat.RepeatPartProgress
+import eu.kanade.tachiyomi.data.track.repeat.RepeatSession
+import eu.kanade.tachiyomi.data.track.repeat.RepeatSessions
 import eu.kanade.tachiyomi.data.watch.WatchMedia
 import eu.kanade.tachiyomi.data.watch.WatchPlayback
 import eu.kanade.tachiyomi.data.watch.WatchPlayer
 import eu.kanade.tachiyomi.data.watch.WatchProblem
 import eu.kanade.tachiyomi.data.watch.WatchTogetherManager
+import eu.kanade.tachiyomi.source.anime.isLocalOrStub
+import eu.kanade.tachiyomi.ui.entries.DownloadAheadGate
 import eu.kanade.tachiyomi.ui.player.controls.components.IndexedSegment
 import eu.kanade.tachiyomi.ui.player.controls.components.sheets.HosterState
 import eu.kanade.tachiyomi.ui.player.controls.components.sheets.getChangedAt
 import eu.kanade.tachiyomi.ui.player.loader.EpisodeLoader
 import eu.kanade.tachiyomi.ui.player.loader.HosterLoader
 import eu.kanade.tachiyomi.ui.player.settings.AudioPreferences
-import eu.kanade.tachiyomi.ui.player.settings.audioPreferenceEntry
 import eu.kanade.tachiyomi.ui.player.settings.GesturePreferences
 import eu.kanade.tachiyomi.ui.player.settings.PlayerPreferences
+import eu.kanade.tachiyomi.ui.player.settings.audioPreferenceEntry
 import eu.kanade.tachiyomi.ui.player.utils.AniSkipApi
 import eu.kanade.tachiyomi.ui.player.utils.ChapterUtils
 import eu.kanade.tachiyomi.ui.player.utils.ChapterUtils.Companion.getStringRes
-import eu.kanade.tachiyomi.ui.player.utils.preferredShowAudio
-import eu.kanade.tachiyomi.ui.player.utils.rememberedAudioChoice
 import eu.kanade.tachiyomi.ui.player.utils.SubtitlesForAudio
 import eu.kanade.tachiyomi.ui.player.utils.TrackSelect
+import eu.kanade.tachiyomi.ui.player.utils.preferredShowAudio
+import eu.kanade.tachiyomi.ui.player.utils.rememberedAudioChoice
 import eu.kanade.tachiyomi.ui.reader.SaveImageNotifier
 import eu.kanade.tachiyomi.util.editBackground
 import eu.kanade.tachiyomi.util.editCover
@@ -125,11 +127,8 @@ import it.lorelore.nyanime.syncplay.SyncplayManager
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -179,7 +178,6 @@ import uy.kohesive.injekt.injectLazy
 import java.io.File
 import java.io.InputStream
 import java.util.Date
-import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Duration.Companion.seconds
 
@@ -799,11 +797,8 @@ class PlayerViewModel @JvmOverloads constructor(
         val anime = currentAnime.value ?: return null
         val episode = currentEpisode.value ?: return null
         val source = currentSource.value ?: return null
-        return source is AnimeHttpSource &&
-            !EpisodeLoader.isDownload(
-                episode.toDomainEpisode()!!,
-                anime,
-            )
+        val current = episode.toDomainEpisode() ?: return null
+        return !source.isLocalOrStub() && !EpisodeLoader.isDownload(current, anime)
     }
 
     fun updateIsLoadingEpisode(value: Boolean) {
@@ -914,7 +909,9 @@ class PlayerViewModel @JvmOverloads constructor(
         }
         if (!tracksCurrent(generation)) return
         publishTracks(snapshot)
-        val show = currentAnime.value?.takeIf { it.id >= 0 && it.url.isNotBlank() }?.let { getAnime.audioPreferenceEntry(it) }
+        val show = currentAnime.value?.takeIf {
+            it.id >= 0 && it.url.isNotBlank()
+        }?.let { getAnime.audioPreferenceEntry(it) }
         if (!tracksCurrent(generation)) return
         val preferredAudio = preferredShowAudio(
             audioTracks.value,
@@ -1040,13 +1037,16 @@ class PlayerViewModel @JvmOverloads constructor(
             }
             if (!tracksCurrent(generation) || version != audioSelectionVersion) return@launch
             if (activity.player.aid != nativeId) activity.player.aid = nativeId
-            val audio = audioTracks.value.firstOrNull { it.id != -1 && (it.id == nativeId || it.id == id) } ?: return@launch
+            val audio =
+                audioTracks.value.firstOrNull { it.id != -1 && (it.id == nativeId || it.id == id) } ?: return@launch
             rememberShowAudio(generation, version, audio)
             if (subtitleSelectionJob?.isActive == true || subtitleVersion != subtitleSelectionVersion) return@launch
             val paired = SubtitlesForAudio.subtitleFor(subtitleTracks.value, initialSubtitle, audio) ?: return@launch
             val subtitle = resolveTrack(PlaybackTrackKind.Subtitle, paired.id, generation) ?: return@launch
-            if (tracksCurrent(generation) && version == audioSelectionVersion &&
-                subtitleVersion == subtitleSelectionVersion && activity.player.sid == initialSubtitle &&
+            if (tracksCurrent(generation) &&
+                version == audioSelectionVersion &&
+                subtitleVersion == subtitleSelectionVersion &&
+                activity.player.sid == initialSubtitle &&
                 activity.player.secondarySid != subtitle
             ) {
                 activity.player.sid = subtitle
@@ -1550,7 +1550,6 @@ class PlayerViewModel @JvmOverloads constructor(
     fun changeVideoAspect(aspect: VideoAspect) {
         playerPreferences.aspectState().set(aspect)
         if (!activity.available) return
-        activity.applySurfaceAspect()
         playerUpdate.update { PlayerUpdates.AspectRatio }
     }
 
@@ -1834,8 +1833,11 @@ class PlayerViewModel @JvmOverloads constructor(
     private val eventChannel = Channel<Event>()
     val eventFlow = eventChannel.receiveAsFlow()
 
-    internal val incognitoMode: Boolean by lazy { getIncognitoState.await(currentAnime.value?.source) }
+    internal val incognitoMode get() = getIncognitoState.await(currentAnime.value?.source)
+    private val progressWrites = PlaybackWrites()
+    private var currentProgress: EpisodeUpdate? = null
     private val downloadAheadAmount = downloadPreferences.autoDownloadWhileWatching().get()
+    private val downloadAhead = DownloadAheadGate(android.os.SystemClock::elapsedRealtime)
 
     internal val relativeTime = uiPreferences.relativeTime().get()
     internal val dateFormat = UiPreferences.dateFormat(uiPreferences.dateFormat().get())
@@ -1953,14 +1955,7 @@ class PlayerViewModel @JvmOverloads constructor(
      * to persist the current progress of the active episode.
      */
     fun onSaveInstanceStateNonConfigurationChange() {
-        val currentEpisode = currentEpisode.value ?: return
-        if (repeatSession != null) {
-            saveWatchingProgress(currentEpisode)
-            return
-        }
-        viewModelScope.launchNonCancellable {
-            saveEpisodeProgress(currentEpisode)
-        }
+        currentEpisode.value?.let { saveWatchingProgress(it, includeHistory = false) }
     }
 
     // ====== Initialize anime, episode, hoster, and video list ======
@@ -2034,66 +2029,15 @@ class PlayerViewModel @JvmOverloads constructor(
             throw ExceptionWithStringResource("Hoster list is empty", AYMR.strings.no_hosters)
         }
         val staleChoice = supplied != null && restored == null
-        val resolved = resolvePreparedHosters(
-            source, hosters, if (staleChoice) -1 else hostIndex, if (staleChoice) -1 else vidIndex,
+        val resolved = HosterLoader.prepare(
+            source,
+            hosters,
+            if (staleChoice) -1 else hostIndex,
+            if (staleChoice) -1 else vidIndex,
+        ) ?: throw ExceptionWithStringResource("No available videos", AYMR.strings.no_available_videos)
+        PreparedSelection(
+            anime, episode, available, source, hosters, resolved.states, resolved.selected, resolved.video, repeat,
         )
-        PreparedSelection(anime, episode, available, source, hosters, resolved.first, resolved.second, resolved.third, repeat)
-    }
-
-    private suspend fun resolvePreparedHosters(
-        source: AnimeSource,
-        hosters: List<Hoster>,
-        hostIndex: Int,
-        videoIndex: Int,
-    ): Triple<List<HosterState>, Pair<Int, Int>, Video> = coroutineScope {
-        val states = hosters.map { HosterState.Idle(it.hosterName) as HosterState }.toMutableList()
-        val updates = Channel<Pair<Int, HosterState>>(Channel.UNLIMITED)
-        val jobs = hosters.mapIndexed { index, hoster ->
-            launch {
-                val force = index == hostIndex || hosters.all { it.lazy }
-                val state = EpisodeLoader.loadHosterVideos(source, hoster, force = force)
-                updates.send(index to state)
-            }
-        }
-        suspend fun resolve(index: Pair<Int, Int>): Video? {
-            val state = states.getOrNull(index.first) as? HosterState.Ready ?: return null
-            val video = state.videoList.getOrNull(index.second) ?: return null
-            val resolved = HosterLoader.getResolvedVideo(source, video)?.takeIf { it.videoUrl.isNotBlank() }
-            currentCoroutineContext().ensureActive()
-            states[index.first] = state.getChangedAt(
-                index.second,
-                resolved ?: video,
-                if (resolved == null) Video.State.ERROR else Video.State.READY,
-            )
-            return resolved
-        }
-        try {
-            repeat(hosters.size) {
-                val (index, state) = updates.receive()
-                states[index] = state
-                val preferred = when {
-                    index == hostIndex && state is HosterState.Ready && videoIndex in state.videoList.indices ->
-                        index to videoIndex
-                    hostIndex < 0 && state is HosterState.Ready ->
-                        state.videoList.indexOfFirst { it.preferred }.takeIf { it >= 0 }?.let { index to it }
-                    else -> null
-                }
-                if (preferred != null) {
-                    resolve(preferred)?.let { video ->
-                        return@coroutineScope Triple(states.toList(), preferred, video)
-                    }
-                }
-            }
-            while (true) {
-                val selected = HosterLoader.selectBestVideo(states)
-                if (selected.first < 0) break
-                resolve(selected)?.let { video -> return@coroutineScope Triple(states.toList(), selected, video) }
-            }
-            throw ExceptionWithStringResource("No available videos", AYMR.strings.no_available_videos)
-        } finally {
-            jobs.forEach { it.cancel() }
-            updates.close()
-        }
     }
 
     /** Commit on the service dispatcher only after all required preparation has succeeded. */
@@ -2101,6 +2045,7 @@ class PlayerViewModel @JvmOverloads constructor(
         val (anime, episode, playlist, source, hosters, states, selected, video, repeat) = selection
         episodeId = requireNotNull(episode.id)
         episodePosition = null
+        currentProgress = null
         repeatSession = repeat
         repeatProgress = null
         _currentAnime.value = anime
@@ -2156,13 +2101,13 @@ class PlayerViewModel @JvmOverloads constructor(
             .map { it.toDbEpisode() }
     }
 
-    @Volatile private var hasTrackers: Boolean = false
+    @Volatile private var trackedAnimeId: Long? = null
     private var autoTrackAttemptedAnimeId: Long? = null
     private var autoTrackAttemptedAt: Long = 0L
     private var autoTrackJob: Job? = null
 
     fun startAutoTracking() {
-        if (basePreferences.incognitoMode().get() || !trackPreferences.autoUpdateTrack().get()) return
+        if (incognitoMode || !trackPreferences.autoUpdateTrack().get()) return
         val anime = currentAnime.value ?: return
         val source = currentSource.value ?: return
         if (autoTrackJob?.isActive == true) {
@@ -2187,7 +2132,7 @@ class PlayerViewModel @JvmOverloads constructor(
             }
             if (result.linked) {
                 if (currentAnime.value?.id != anime.id) return@launchIO
-                hasTrackers = true
+                trackedAnimeId = anime.id
                 val episode = currentEpisode.value
                 if (episode?.seen == true) {
                     AutoTrackingRetry.safely {
@@ -2198,9 +2143,10 @@ class PlayerViewModel @JvmOverloads constructor(
             }
         }
     }
-    private val checkTrackers: (Anime) -> Unit = { anime ->
-        val tracks = runBlocking { getTracks.await(anime.id) }
-        hasTrackers = tracks.isNotEmpty()
+
+    private suspend fun checkTrackers(anime: Anime) {
+        val tracked = getTracks.await(anime.id).isNotEmpty()
+        if (currentAnime.value?.id == anime.id) trackedAnimeId = anime.id.takeIf { tracked }
     }
 
     private var getHosterVideoLinksJob: Job? = null
@@ -2213,92 +2159,19 @@ class PlayerViewModel @JvmOverloads constructor(
      * Set the video list for hosters.
      */
     fun loadHosters(source: AnimeSource, hosterList: List<Hoster>, hosterIndex: Int, videoIndex: Int) {
-        val hasFoundPreferredVideo = AtomicBoolean(false)
-
-        _hosterList.update { _ -> hosterList }
-        _hosterExpandedList.update { _ ->
-            List(hosterList.size) { true }
-        }
-
         getHosterVideoLinksJob?.cancel()
-        if (hosterList.any { !it.lazy }) {
-            playbackLoad.begin()
-            isLoading.value = true
-        }
+        _hosterList.value = hosterList
+        _hosterExpandedList.value = List(hosterList.size) { true }
+        _hosterState.value = hosterList.map { HosterState.Loading(it.hosterName) }
+        playbackLoad.begin()
+        isLoading.value = true
         getHosterVideoLinksJob = viewModelScope.launchIO {
-            _hosterState.update { _ ->
-                hosterList.map { hoster ->
-                    if (hoster.lazy) {
-                        HosterState.Idle(hoster.hosterName)
-                    } else if (hoster.videoList == null) {
-                        HosterState.Loading(hoster.hosterName)
-                    } else {
-                        val videoList = hoster.videoList!!
-                        HosterState.Ready(
-                            hoster.hosterName,
-                            videoList,
-                            List(videoList.size) { Video.State.QUEUE },
-                        )
-                    }
-                }
-            }
-
             try {
-                coroutineScope {
-                    hosterList.mapIndexed { hosterIdx, hoster ->
-                        async {
-                            val hosterState = EpisodeLoader.loadHosterVideos(source, hoster)
-                            currentCoroutineContext().ensureActive()
-                            _hosterState.updateAt(hosterIdx, hosterState)
-
-                            if (hosterState is HosterState.Ready) {
-                                if (hosterIdx == hosterIndex) {
-                                    hosterState.videoList.getOrNull(videoIndex)?.let {
-                                        hasFoundPreferredVideo.set(true)
-                                        val success = loadVideo(source, it, hosterIndex, videoIndex)
-                                        if (!success) {
-                                            hasFoundPreferredVideo.set(false)
-                                        }
-                                    }
-                                }
-
-                                val prefIndex = hosterState.videoList.indexOfFirst { it.preferred }
-                                if (prefIndex != -1 && hosterIndex == -1) {
-                                    if (hasFoundPreferredVideo.compareAndSet(false, true)) {
-                                        if (selectedHosterVideoIndex.value == Pair(-1, -1)) {
-                                            val success =
-                                                loadVideo(
-                                                    source,
-                                                    hosterState.videoList[prefIndex],
-                                                    hosterIdx,
-                                                    prefIndex,
-                                                )
-                                            if (!success) {
-                                                hasFoundPreferredVideo.set(false)
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }.awaitAll()
-
-                    if (hasFoundPreferredVideo.compareAndSet(false, true)) {
-                        if (selectedHosterVideoIndex.value == Pair(-1, -1)) {
-                            val (hosterIdx, videoIdx) = HosterLoader.selectBestVideo(hosterState.value)
-                            if (hosterIdx == -1) {
-                                throw ExceptionWithStringResource(
-                                    "No available videos",
-                                    AYMR.strings.no_available_videos,
-                                )
-                            }
-
-                            val video = (hosterState.value[hosterIdx] as HosterState.Ready).videoList[videoIdx]
-
-                            loadVideo(source, video, hosterIdx, videoIdx)
-                        }
-                    }
-                }
+                val choice = HosterLoader.prepare(source, hosterList, hosterIndex, videoIndex)
+                    ?: throw ExceptionWithStringResource("No available videos", AYMR.strings.no_available_videos)
+                currentCoroutineContext().ensureActive()
+                _hosterState.value = choice.states
+                loadVideo(source, choice.video, choice.selected.first, choice.selected.second)
             } catch (e: CancellationException) {
                 // A newer episode owns the state now; cancellation must not overwrite its hosters.
                 throw e
@@ -2374,7 +2247,7 @@ class PlayerViewModel @JvmOverloads constructor(
             is HosterState.Ready -> {
                 _hosterExpandedList.updateAt(index, !_hosterExpandedList.value[index])
             }
-            is HosterState.Idle -> {
+            is HosterState.Idle, is HosterState.Error -> {
                 val hoster = hosterList.value.getOrNull(index) ?: return
                 val source = currentSource.value ?: return
                 val episode = currentEpisode.value?.id ?: return
@@ -2396,7 +2269,7 @@ class PlayerViewModel @JvmOverloads constructor(
                     }
                 }
             }
-            is HosterState.Loading, is HosterState.Error, null -> {}
+            is HosterState.Loading, null -> {}
         }
     }
 
@@ -2447,6 +2320,7 @@ class PlayerViewModel @JvmOverloads constructor(
 
         val chosenEpisode = currentPlaylist.value.firstOrNull { ep -> ep.id == episodeId } ?: return null
 
+        currentProgress = null
         _currentEpisode.update { _ -> chosenEpisode }
         updateEpisode(chosenEpisode)
 
@@ -2485,8 +2359,7 @@ class PlayerViewModel @JvmOverloads constructor(
         if (remoteProgressOwned || cast.active || cast.connecting) return
         if (isLoadingEpisode.value || !playbackLoadState.value.canSaveProgress) return
         val currentEp = currentEpisode.value ?: return
-        if (episodeId == -1L) return
-        if (duration == 0) return
+        if (episodeId < 0 || currentEp.id != episodeId || duration <= 0 || position < 0) return
 
         val seconds = position * 1000L
         val totalSeconds = duration * 1000L
@@ -2497,7 +2370,8 @@ class PlayerViewModel @JvmOverloads constructor(
                 val item = RepeatPartProgress(currentEp.url, seconds, seconds >= totalSeconds * progress)
                 repeatProgress = item
                 if (
-                    previous == null || item.completed ||
+                    previous == null ||
+                    item.completed ||
                     seconds / repeatSaveIntervalMs != previous.position / repeatSaveIntervalMs
                 ) {
                     saveRepeatProgress(session, item)
@@ -2505,20 +2379,37 @@ class PlayerViewModel @JvmOverloads constructor(
             }
             return
         }
-        // Save last second seen and mark as seen if needed
-        currentEp.last_second_seen = seconds
+        val privateSession = incognitoMode
+        if (privateSession && (trackedAnimeId == null || currentEp.anime_id != trackedAnimeId)) {
+            currentProgress = null
+            return
+        }
+        val update = PlaybackProgress.update(
+            episodeId = episodeId,
+            seen = currentEp.seen,
+            position = seconds,
+            duration = totalSeconds,
+            threshold = progress,
+            localOnly = privateSession,
+        ) ?: return
+        if (currentProgress == update) return
+        currentProgress = update
+        currentEp.last_second_seen = requireNotNull(update.lastSecondSeen)
         currentEp.total_seconds = totalSeconds
+        episodePosition = currentEp.last_second_seen
 
-        episodePosition = seconds
-
-        val shouldTrack = !incognitoMode || hasTrackers
-        if (seconds >= totalSeconds * progress && shouldTrack) {
-            viewModelScope.launchNonCancellable {
-                updateEpisodeProgressOnComplete(currentEp)
+        // Complete synchronously so the same tick is saved as seen and later ticks cannot repeat side effects.
+        if (!currentEp.seen && update.seen == true) {
+            currentEp.seen = true
+            if (!privateSession) {
+                updateTrackEpisodeSeen(currentEp)
+                deleteEpisodeIfNeeded(currentEp)
+                val playlist = currentPlaylist.value
+                viewModelScope.launchNonCancellable { markEpisodeDuplicates(currentEp, playlist) }
             }
         }
-
         saveWatchingProgress(currentEp)
+        if (privateSession) return
 
         val inDownloadRange = seconds.toDouble() / totalSeconds > 0.35
         if (inDownloadRange) {
@@ -2526,16 +2417,12 @@ class PlayerViewModel @JvmOverloads constructor(
         }
     }
 
-    private suspend fun updateEpisodeProgressOnComplete(currentEp: Episode) {
-        currentEp.seen = true
-        updateTrackEpisodeSeen(currentEp)
-        deleteEpisodeIfNeeded(currentEp)
-
+    private suspend fun markEpisodeDuplicates(currentEp: Episode, playlist: List<Episode>) {
         val markDuplicateAsSeen = libraryPreferences.markDuplicateSeenEpisodeAsSeen().get()
             .contains(LibraryPreferences.MARK_DUPLICATE_EPISODE_SEEN_EXISTING)
         if (!markDuplicateAsSeen) return
 
-        val duplicateUnseenEpisodes = currentPlaylist.value
+        val duplicateUnseenEpisodes = playlist
             .mapNotNull { episode ->
                 if (
                     !episode.seen &&
@@ -2554,25 +2441,23 @@ class PlayerViewModel @JvmOverloads constructor(
     }
 
     private fun downloadNextEpisodes() {
-        if (downloadAheadAmount == 0) return
+        if (downloadAheadAmount <= 0) return
         val anime = currentAnime.value ?: return
-
-        // Only download ahead if current + next episode is already downloaded too to avoid jank
-        if (getCurrentEpisodeIndex() == currentPlaylist.value.lastIndex) return
-        val currentEpisode = currentEpisode.value ?: return
-
-        val nextEpisode = nextGuidedEpisode().first ?: return
-        val episodesAreDownloaded =
-            EpisodeLoader.isDownload(currentEpisode.toDomainEpisode()!!, anime) &&
-                EpisodeLoader.isDownload(nextEpisode.toDomainEpisode()!!, anime)
-
+        val episode = currentEpisode.value ?: return
+        val request = downloadAhead.begin(episode.id ?: return) ?: return
+        val next = nextGuidedEpisode().first
         viewModelScope.launchIO {
-            if (!episodesAreDownloaded) {
-                return@launchIO
+            request.enqueueIfReady {
+                if (currentEpisode.value?.id != request.partId || next == null) return@enqueueIfReady false
+                val currentItem = episode.toDomainEpisode() ?: return@enqueueIfReady false
+                val nextItem = next.toDomainEpisode() ?: return@enqueueIfReady false
+                if (!EpisodeLoader.isDownload(currentItem, anime) || !EpisodeLoader.isDownload(nextItem, anime)) {
+                    return@enqueueIfReady false
+                }
+                val upcoming = getNextEpisodes.await(anime.id, nextItem.id).take(downloadAheadAmount)
+                if (upcoming.isNotEmpty()) downloadManager.downloadEpisodes(anime, upcoming)
+                true
             }
-            val episodesToDownload = getNextEpisodes.await(anime.id, nextEpisode.id!!)
-                .take(downloadAheadAmount)
-            downloadManager.downloadEpisodes(anime, episodesToDownload)
         }
     }
 
@@ -2616,16 +2501,26 @@ class PlayerViewModel @JvmOverloads constructor(
     /**
      * Called when episode is changed in player or when activity is paused.
      */
-    private fun saveWatchingProgress(episode: Episode) {
+    private fun saveWatchingProgress(episode: Episode, includeHistory: Boolean = true) {
         val cast = CastController.get(activity.applicationContext).state.value
         if (remoteProgressOwned || cast.active || cast.connecting) return
         repeatSession?.takeIf { episode.url in it.snapshot.orderedParts }?.let { session ->
             repeatProgress?.takeIf { it.url == episode.url }?.let { saveRepeatProgress(session, it) }
             return
         }
+        // No successful playback sample means an opening/failed episode must not displace real history.
+        val update = currentProgress?.takeIf { it.id == episode.id } ?: return
+        if (!update.localOnly && incognitoMode) return
+        val order = progressWrites.next()
+        val seenAt = if (includeHistory && !update.localOnly) Date() else null
         viewModelScope.launchNonCancellable {
-            saveEpisodeProgress(episode)
-            saveEpisodeHistory(episode)
+            progressWrites.apply(update.id, order) {
+                if (remoteProgressOwned) return@apply
+                updateEpisode.await(update)
+                if (seenAt != null && !remoteProgressOwned) {
+                    upsertHistory.await(AnimeHistoryUpdate(update.id, seenAt))
+                }
+            }
         }
     }
 
@@ -2647,41 +2542,6 @@ class PlayerViewModel @JvmOverloads constructor(
         return repeatProgress?.takeIf { it.url == episode.url }?.position
             ?: session.snapshot.position(episode.url)
             ?: 0L
-    }
-
-    /**
-     * Saves this [episode] progress (last second seen and whether it's seen).
-     * If incognito mode isn't on or has at least 1 tracker
-     */
-    private suspend fun saveEpisodeProgress(episode: Episode) {
-        if (remoteProgressOwned) return
-        if (!incognitoMode || hasTrackers) {
-            updateEpisode.await(
-                EpisodeUpdate(
-                    id = episode.id!!,
-                    seen = episode.seen,
-                    bookmark = episode.bookmark,
-                    fillermark = episode.fillermark,
-                    lastSecondSeen = episode.last_second_seen,
-                    totalSeconds = episode.total_seconds,
-                    localOnly = incognitoMode,
-                ),
-            )
-        }
-    }
-
-    /**
-     * Saves this [episode] last seen history if incognito mode isn't on.
-     */
-    private suspend fun saveEpisodeHistory(episode: Episode) {
-        if (remoteProgressOwned) return
-        if (!incognitoMode) {
-            val episodeId = episode.id!!
-            val seenAt = Date()
-            upsertHistory.await(
-                AnimeHistoryUpdate(episodeId, seenAt),
-            )
-        }
     }
 
     /**
@@ -2835,8 +2695,7 @@ class PlayerViewModel @JvmOverloads constructor(
     }
 
     private fun updateTrackEpisodeSeen(episode: Episode) {
-        if (basePreferences.incognitoMode().get()) return
-        if (!trackPreferences.autoUpdateTrack().get()) return
+        if (incognitoMode || !trackPreferences.autoUpdateTrack().get()) return
 
         val anime = currentAnime.value ?: return
         val context = Injekt.get<Application>()

@@ -46,9 +46,9 @@ import eu.kanade.presentation.more.settings.widget.PrefsHorizontalPadding
 import eu.kanade.presentation.navigation.LocalNavigator
 import eu.kanade.presentation.navigation.currentOrThrow
 import eu.kanade.presentation.util.relativeTimeSpanString
+import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.backup.create.BackupCreateJob
 import eu.kanade.tachiyomi.data.cache.ChapterCache
-import eu.kanade.tachiyomi.data.export.ExportEntry
 import eu.kanade.tachiyomi.data.export.ExportEntry.Companion.toExportEntry
 import eu.kanade.tachiyomi.data.export.LibraryExporter
 import eu.kanade.tachiyomi.data.export.LibraryExporter.ExportOptions
@@ -76,6 +76,7 @@ import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.collectAsState
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
+import androidx.compose.ui.res.stringResource as androidStringResource
 
 object SettingsDataScreen : SearchableSettings {
 
@@ -102,25 +103,28 @@ object SettingsDataScreen : SearchableSettings {
         val context = LocalContext.current
         val backupPreferences = Injekt.get<BackupPreferences>()
         val storagePreferences = Injekt.get<StoragePreferences>()
+        val indexing = LocalSettingsSearchIndexing.current
         val installScope = rememberCoroutineScope()
         val migrationLifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
         var removalAvailable by remember { mutableStateOf(false) }
-        androidx.compose.runtime.DisposableEffect(context, migrationLifecycle) {
-            val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
-                if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
-                    installScope.launch {
-                        removalAvailable = kotlinx.coroutines.withContext(Dispatchers.IO) {
-                            eu.kanade.tachiyomi.data.migration.MigrationState.mayRemoveLegacy(context)
+        if (!indexing) {
+            androidx.compose.runtime.DisposableEffect(context, migrationLifecycle) {
+                val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+                    if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                        installScope.launch {
+                            removalAvailable = kotlinx.coroutines.withContext(Dispatchers.IO) {
+                                eu.kanade.tachiyomi.data.migration.MigrationState.mayRemoveLegacy(context)
+                            }
                         }
                     }
                 }
+                migrationLifecycle.addObserver(observer)
+                onDispose { migrationLifecycle.removeObserver(observer) }
             }
-            migrationLifecycle.addObserver(observer)
-            onDispose { migrationLifecycle.removeObserver(observer) }
-        }
-        LaunchedEffect(Unit) {
-            removalAvailable = kotlinx.coroutines.withContext(Dispatchers.IO) {
-                eu.kanade.tachiyomi.data.migration.MigrationState.mayRemoveLegacy(context)
+            LaunchedEffect(Unit) {
+                removalAvailable = kotlinx.coroutines.withContext(Dispatchers.IO) {
+                    eu.kanade.tachiyomi.data.migration.MigrationState.mayRemoveLegacy(context)
+                }
             }
         }
 
@@ -236,14 +240,21 @@ object SettingsDataScreen : SearchableSettings {
         storagePreferences: StoragePreferences,
     ): Preference.PreferenceItem.TextPreference {
         val context = LocalContext.current
-        val pickStorageLocation = storageLocationPicker(storagePreferences.baseStorageDirectory())
+        val indexing = LocalSettingsSearchIndexing.current
+        val pickStorageLocation = if (indexing) {
+            null
+        } else {
+            storageLocationPicker(storagePreferences.baseStorageDirectory())
+        }
 
         return Preference.PreferenceItem.TextPreference(
             title = stringResource(MR.strings.pref_storage_location),
-            subtitle = storageLocationText(storagePreferences.baseStorageDirectory()),
+            searchId = "storage-location-picker",
+            searchDescription = androidStringResource(R.string.settings_search_directory_terms),
+            subtitle = if (indexing) null else storageLocationText(storagePreferences.baseStorageDirectory()),
             onClick = {
                 try {
-                    pickStorageLocation.launch(null)
+                    pickStorageLocation?.launch(null)
                 } catch (e: ActivityNotFoundException) {
                     context.toast(MR.strings.file_picker_error)
                 }
@@ -256,8 +267,9 @@ object SettingsDataScreen : SearchableSettings {
         val context = LocalContext.current
         val navigator = LocalNavigator.currentOrThrow
 
-        val lastAutoBackup by backupPreferences.lastAutoBackupTimestamp().collectAsState()
-        val autoBackupError by backupPreferences.autoBackupError().collectAsState()
+        val indexing = LocalSettingsSearchIndexing.current
+        val lastAutoBackup = if (indexing) 0L else backupPreferences.lastAutoBackupTimestamp().collectAsState().value
+        val autoBackupError = if (indexing) "" else backupPreferences.autoBackupError().collectAsState().value
 
         return Preference.PreferenceGroup(
             title = stringResource(MR.strings.label_backup),
@@ -265,6 +277,8 @@ object SettingsDataScreen : SearchableSettings {
                 // Manual actions
                 Preference.PreferenceItem.CustomPreference(
                     title = stringResource(restorePreferenceKeyString),
+                    searchId = "backup-and-restore-actions",
+                    searchDescription = androidStringResource(R.string.settings_search_manual_backup_terms),
                 ) {
                     QuickBackupCard(
                         onViewBackups = { navigator.push(BackupBrowserScreen()) },
@@ -285,6 +299,7 @@ object SettingsDataScreen : SearchableSettings {
                         168 to stringResource(MR.strings.update_weekly),
                     ),
                     title = stringResource(MR.strings.pref_backup_interval),
+                    searchDescription = androidStringResource(R.string.settings_search_backup_interval_terms),
                     onValueChanged = {
                         BackupCreateJob.setupTask(context, it)
                         true
@@ -309,9 +324,14 @@ object SettingsDataScreen : SearchableSettings {
         val scope = rememberCoroutineScope()
         val libraryPreferences = remember { Injekt.get<LibraryPreferences>() }
 
-        val chapterCache = remember { Injekt.get<ChapterCache>() }
+        val indexing = LocalSettingsSearchIndexing.current
         var cacheReadableSizeSema by remember { mutableIntStateOf(0) }
-        val cacheReadableSize = remember(cacheReadableSizeSema) { chapterCache.readableSize }
+        val cacheSummary = if (indexing) {
+            null
+        } else {
+            val size = remember(cacheReadableSizeSema) { Injekt.get<ChapterCache>().readableSize }
+            stringResource(MR.strings.used_cache, size)
+        }
 
         return Preference.PreferenceGroup(
             title = stringResource(MR.strings.pref_storage_usage),
@@ -330,6 +350,8 @@ object SettingsDataScreen : SearchableSettings {
 
                 Preference.PreferenceItem.TextPreference(
                     title = stringResource(AYMR.strings.label_storage),
+                    searchId = "manage-storage",
+                    searchDescription = androidStringResource(R.string.settings_search_manage_storage_terms),
                     icon = Icons.Outlined.Storage,
                     onClick = {
                         navigator.push(StorageTab)
@@ -338,11 +360,13 @@ object SettingsDataScreen : SearchableSettings {
 
                 Preference.PreferenceItem.TextPreference(
                     title = stringResource(AYMR.strings.pref_clear_chapter_cache),
-                    subtitle = stringResource(MR.strings.used_cache, cacheReadableSize),
+                    searchId = "clear-reading-cache",
+                    searchDescription = androidStringResource(R.string.settings_search_clear_cache_terms),
+                    subtitle = cacheSummary,
                     onClick = {
                         scope.launchNonCancellable {
                             try {
-                                val deletedFiles = chapterCache.clear()
+                                val deletedFiles = Injekt.get<ChapterCache>().clear()
                                 withUIContext {
                                     context.toast(context.stringResource(MR.strings.cache_deleted, deletedFiles))
                                     cacheReadableSizeSema++
@@ -380,20 +404,15 @@ object SettingsDataScreen : SearchableSettings {
         val context = LocalContext.current
         val scope = rememberCoroutineScope()
 
-        val getAnimeFavorites = remember { Injekt.get<GetAnimeFavorites>() }
-        val getMangaFavorites = remember { Injekt.get<GetMangaFavorites>() }
-
-        var favorites by remember { mutableStateOf<List<ExportEntry>>(emptyList()) }
-        LaunchedEffect(Unit) {
-            favorites = getAnimeFavorites.await().map { it.toExportEntry() } +
-                getMangaFavorites.await().map { it.toExportEntry() }
-        }
-
         val saveFileLauncher = rememberLauncherForActivityResult(
             contract = ActivityResultContracts.CreateDocument("text/csv"),
         ) { uri ->
             uri?.let {
                 scope.launch {
+                    val favorites = kotlinx.coroutines.withContext(Dispatchers.IO) {
+                        Injekt.get<GetAnimeFavorites>().await().map { it.toExportEntry() } +
+                            Injekt.get<GetMangaFavorites>().await().map { it.toExportEntry() }
+                    }
                     LibraryExporter.exportToCsv(
                         context = context,
                         uri = it,
@@ -425,11 +444,15 @@ object SettingsDataScreen : SearchableSettings {
             preferenceItems = persistentListOf(
                 Preference.PreferenceItem.TextPreference(
                     title = stringResource(MR.strings.backup_complete_title),
+                    searchId = "complete-library-backup",
+                    searchDescription = androidStringResource(R.string.settings_search_complete_backup_terms),
                     subtitle = stringResource(MR.strings.backup_complete_description),
                     onClick = { navigator.push(CreateBackupScreen(completePreset = true)) },
                 ),
                 Preference.PreferenceItem.TextPreference(
                     title = stringResource(MR.strings.library_list),
+                    searchId = "export-library-csv",
+                    searchDescription = androidStringResource(R.string.settings_search_csv_terms),
                     onClick = { showDialog = true },
                 ),
             ),

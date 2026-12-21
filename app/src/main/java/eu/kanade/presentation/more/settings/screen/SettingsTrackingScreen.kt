@@ -42,12 +42,12 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import eu.kanade.presentation.navigation.currentOrThrow
 import dev.icerock.moko.resources.StringResource
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.track.model.AutoTrackState
 import eu.kanade.domain.track.service.TrackPreferences
 import eu.kanade.presentation.more.settings.Preference
+import eu.kanade.presentation.navigation.currentOrThrow
 import eu.kanade.tachiyomi.data.track.EnhancedAnimeTracker
 import eu.kanade.tachiyomi.data.track.EnhancedMangaTracker
 import eu.kanade.tachiyomi.data.track.LibraryAutoTracking
@@ -111,10 +111,12 @@ object SettingsTrackingScreen : SearchableSettings {
         val autoTrackEnabled by trackPreferences.autoUpdateTrack().collectPreferenceAsState()
         val aniListLoggedIn by trackerManager.aniList.isLoggedInFlow.collectAsState(trackerManager.aniList.isLoggedIn)
         val incognito by basePreferences.incognitoMode().collectPreferenceAsState()
-        LaunchedEffect(autoTrackEnabled, incognito) {
-            if (autoTrackEnabled && !incognito) {
-                RetroactiveTracking.start()
-                LibraryAutoTracking.onForeground()
+        if (!LocalSettingsSearchIndexing.current) {
+            LaunchedEffect(autoTrackEnabled, incognito) {
+                if (autoTrackEnabled && !incognito) {
+                    RetroactiveTracking.start()
+                    LibraryAutoTracking.onForeground()
+                }
             }
         }
 

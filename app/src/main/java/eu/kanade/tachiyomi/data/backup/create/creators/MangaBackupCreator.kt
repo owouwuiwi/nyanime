@@ -12,14 +12,12 @@ import eu.kanade.tachiyomi.ui.reader.setting.ReadingMode
 import tachiyomi.data.handlers.manga.MangaDatabaseHandler
 import tachiyomi.domain.category.manga.interactor.GetMangaCategories
 import tachiyomi.domain.entries.manga.model.Manga
-import tachiyomi.domain.history.manga.interactor.GetMangaHistory
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
 class MangaBackupCreator(
     private val handler: MangaDatabaseHandler = Injekt.get(),
     private val getCategories: GetMangaCategories = Injekt.get(),
-    private val getHistory: GetMangaHistory = Injekt.get(),
 ) {
 
     suspend operator fun invoke(mangas: List<Manga>, options: BackupOptions): List<BackupManga> {
@@ -33,7 +31,8 @@ class MangaBackupCreator(
         val mangaObject = manga.toBackupManga()
 
         handler.await(inTransaction = true) {
-            mangaObject.excludedScanlators = excluded_scanlatorsQueries.getExcludedScanlatorsByMangaId(manga.id).awaitAsList()
+            mangaObject.excludedScanlators =
+                excluded_scanlatorsQueries.getExcludedScanlatorsByMangaId(manga.id).awaitAsList()
             mangaObject.includedScanlators = included_scanlatorsQueries.getByMangaId(manga.id).awaitAsList()
         }
 
@@ -65,14 +64,20 @@ class MangaBackupCreator(
         }
 
         if (options.history) {
-            val historyByMangaId = getHistory.await(manga.id)
-            if (historyByMangaId.isNotEmpty()) {
-                val history = historyByMangaId.map { history ->
-                    val chapter = handler.awaitOne { chaptersQueries.getChapterById(history.chapterId) }
-                    BackupHistory(chapter.url, history.readAt?.time ?: 0L, history.readDuration)
-                }
-                if (history.isNotEmpty()) {
-                    mangaObject.history = history
+            val rows = handler.awaitList { historyQueries.getHistoryForBackup(manga.id) }
+            val events = if (options.chapters) rows else rows.filter { (it.last_read?.time ?: 0L) > 0L }
+            mangaObject.history = events.map {
+                BackupHistory(it.url, it.last_read?.time ?: 0L, it.time_read)
+            }
+            if (!options.chapters) {
+                // The history format links by URL. Include only enough metadata to recreate that link.
+                mangaObject.chapters = events.distinctBy { it.url }.map {
+                    BackupChapter(
+                        url = it.url,
+                        name = it.name,
+                        chapterNumber = it.chapter_number.toFloat(),
+                        sourceOrder = it.source_order,
+                    )
                 }
             }
         }

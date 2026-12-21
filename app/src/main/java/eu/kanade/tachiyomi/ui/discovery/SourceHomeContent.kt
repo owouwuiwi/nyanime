@@ -12,6 +12,8 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -61,8 +63,10 @@ import eu.kanade.presentation.navigation.currentOrThrow
 import eu.kanade.presentation.privacy.nsfwSourcePrivacy
 import eu.kanade.presentation.theme.LocalNyanimeStyle
 import eu.kanade.tachiyomi.R
+import eu.kanade.tachiyomi.data.discovery.LocalHomeItem
 import eu.kanade.tachiyomi.data.discovery.SourceHomeSourceChoice
 import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreen
+import eu.kanade.tachiyomi.ui.interests.VideoSuggestions
 import eu.kanade.tachiyomi.ui.privacy.PrivacyMedia
 import eu.kanade.tachiyomi.ui.updates.AcknowledgeUpdateNoticeWhenVisible
 import eu.kanade.tachiyomi.ui.updates.UpdatesTab
@@ -134,15 +138,24 @@ private fun DiscoveryTab.SourceHomeReadyContent(
     val source = access.group
     if (source == null) {
         Text(
-            "Questa Home non è disponibile",
+            stringResource(R.string.home_unavailable_title),
             Modifier.padding(top = eu.kanade.presentation.discovery.LocalHomeContentInset.current).padding(16.dp),
         )
         return
     }
     HandleHomeReselect(listState, onCycleCategory, active)
     var pendingChoice by remember(providerKey) { mutableStateOf<Pair<Anime, Boolean>?>(null) }
+    val library = rememberFeaturedLibraryActions(active)
+    // Resolve the user's preferred local version for both playback and library actions.
+    var choiceRevision by remember(providerKey) { mutableStateOf(0) }
+    val preferred: (Anime) -> Long = remember(context, choiceRevision) {
+        { anime -> SourceHomeSourceChoice.preferredAnimeId(context, anime) }
+    }
+    val resume: (LocalHomeItem) -> Unit = { item ->
+        scope.launch { context.playDiscoveryEpisode(item.episode, item.forcedStartPositionMs) }
+    }
     val openCard: (Anime, Boolean) -> Unit = { anime, playEpisode ->
-        val id = SourceHomeSourceChoice.preferredAnimeId(context, anime)
+        val id = preferred(anime)
         navigator.push(AnimeScreen(id, true, SourceHomeSourceChoice.episodeTarget(anime, id).takeIf { playEpisode }))
     }
     pendingChoice?.takeIf { active }?.let { (anime, playEpisode) ->
@@ -152,7 +165,10 @@ private fun DiscoveryTab.SourceHomeReadyContent(
             SourceHomeSourceChoice.preferredAnimeId(context, anime),
             { pendingChoice = null },
         ) { id, remember ->
-            if (remember) SourceHomeSourceChoice.remember(context, anime, id)
+            if (remember) {
+                SourceHomeSourceChoice.remember(context, anime, id)
+                choiceRevision++
+            }
             pendingChoice = null
             navigator.push(
                 AnimeScreen(
@@ -166,17 +182,12 @@ private fun DiscoveryTab.SourceHomeReadyContent(
         }
     }
     val chooseSource: (Anime, Boolean) -> Unit = { anime, play -> pendingChoice = anime to play }
-    val openEpisode: (Anime) -> Unit = { anime ->
-        anime.editorialEpisodeTarget()?.let { target ->
-            navigator.push(AnimeScreen(anime.id, true, target))
-        }
-    }
     val artworkRefreshKey = state.artworkRefreshKey
     val rows = remember(source) { source.rows }
     val sourceIds = remember(source) { source.sourceIds }
     val nyanimeStyle = LocalNyanimeStyle.current
     val editorial = nyanimeStyle && !classicHome
-    val viewing = rememberHomeViewingSignals(state.resume.data, editorial)
+    val viewing = rememberHomeViewingSignals(state.resume.data, editorial && active)
     KeepDiscoveryStartVisible(listState, viewing.resumeFirst)
     val classicFeaturedRow = remember(rows, classicHome, nyanimeStyle) {
         if (classicHome && nyanimeStyle) {
@@ -238,8 +249,10 @@ private fun DiscoveryTab.SourceHomeReadyContent(
     )
     val hasNewUpdates = hasNewLibraryUpdateNotice(updateKeys, lastSeenAt)
     val updatesSectionKey = "updates:" + source.id
+    val showSuggestions = editorial && !access.offline
     val updatesIndex = (if (!access.offline && heroSection != null) 1 else 0) +
         (if (showSourcePicker) 1 else 0) +
+        (if (showSuggestions) 1 else 0) +
         1
     HandleHomeUpdateRequest(listState, page.key, updatesIndex, active)
     AcknowledgeUpdateNoticeWhenVisible(
@@ -294,10 +307,9 @@ private fun DiscoveryTab.SourceHomeReadyContent(
                                         sourceHomeSectionState(model, heroSection.id, source, providerKey, sourceIds)
                                     val items = featured.data?.items.orEmpty()
                                     val ordered = remember(viewing, items) {
-                                        viewing.rankFeatured(items) { it.genre.orEmpty() }
+                                        viewing.rankSourceFeatured(items)
                                     }
                                     val hero = featured.copy(data = featured.data?.copy(items = ordered))
-                                    val playEpisode = stringResource(R.string.source_home_editorial_play_episode)
                                     key(homeKey, providerKey, sourceIds, heroSection.id) {
                                         SourceFeaturedSection(
                                             state = hero,
@@ -313,11 +325,28 @@ private fun DiscoveryTab.SourceHomeReadyContent(
                                             onSources = { pendingChoice = it to false },
                                             editorial = editorial,
                                             primaryAction = { anime ->
-                                                if (anime.editorialEpisodeTarget() != null) {
-                                                    EditorialHomeAction(playEpisode, { openEpisode(anime) })
-                                                } else {
-                                                    null
+                                                val id = remember(preferred, anime) { preferred(anime) }
+                                                val interrupted = remember(viewing, anime, id) {
+                                                    viewing.resumeFor(anime, id)
                                                 }
+                                                when {
+                                                    interrupted != null -> EditorialHomeAction(
+                                                        stringResource(R.string.home_featured_resume),
+                                                        { resume(interrupted) },
+                                                        icon = Icons.Filled.PlayArrow,
+                                                    )
+                                                    SourceHomeSourceChoice.episodeTarget(anime, id) != null ->
+                                                        EditorialHomeAction(
+                                                            stringResource(R.string.home_featured_play),
+                                                            { openCard(anime, true) },
+                                                            icon = Icons.Filled.PlayArrow,
+                                                        )
+                                                    else -> null
+                                                }
+                                            },
+                                            secondaryAction = { anime ->
+                                                val id = remember(preferred, anime) { preferred(anime) }
+                                                library.anime(id, favorite = id == anime.id && anime.favorite)
                                             },
                                         )
                                     }
@@ -340,18 +369,20 @@ private fun DiscoveryTab.SourceHomeReadyContent(
                                     onOpen = { navigator.push(AnimeScreen(it)) },
                                     emptyMessage = stringResource(R.string.home_resume_empty),
                                     compactWhenEmpty = editorial,
-                                ) { item ->
-                                    scope.launch {
-                                        context.playDiscoveryEpisode(item.episode, item.forcedStartPositionMs)
-                                    }
-                                }
+                                    onPlay = resume,
+                                )
                             }
                         }
                     }
                 }
+                if (showSuggestions) {
+                    item(key = "suggestions:" + source.id, contentType = "home_suggestions") {
+                        VideoSuggestions(model, providerKey, active, artworkRefreshKey) { openCard(it, false) }
+                    }
+                }
                 if (state.updates.data?.isNotEmpty() == true) {
                     item(key = updatesSectionKey, contentType = "source_home_updates") {
-                        SectionHeader("Le tue novità", openUpdatesScreen)
+                        SectionHeader(stringResource(R.string.home_your_updates), openUpdatesScreen)
                         LocalAnimeRow(
                             state.updates,
                             onOpen = { item ->
@@ -387,7 +418,7 @@ private fun DiscoveryTab.SourceHomeReadyContent(
                 }
                 if (access.offline) {
                     item(key = "offline", contentType = "source_home_notice") {
-                        Text("Solo download · nessuna richiesta alle fonti", Modifier.padding(horizontal = 16.dp))
+                        Text(stringResource(R.string.home_downloads_only), Modifier.padding(horizontal = 16.dp))
                     }
                 }
                 if (!access.offline) {
@@ -408,13 +439,13 @@ private fun DiscoveryTab.SourceHomeReadyContent(
                             editorial,
                             openCard,
                             chooseSource,
-                            openEpisode,
+                            preferred,
                         )
                     }
                     if (source.sections.isEmpty()) {
                         item(key = "empty:" + source.id, contentType = "source_home_notice") {
                             Text(
-                                "Aggiorna l’estensione per usare le sezioni della Home",
+                                stringResource(R.string.home_source_update_hint),
                                 Modifier.padding(16.dp),
                             )
                         }
@@ -439,7 +470,7 @@ private fun SourceHomeSectionRow(
     editorial: Boolean,
     onOpen: (Anime, Boolean) -> Unit,
     onChoice: (Anime, Boolean) -> Unit,
-    onEpisode: (Anime) -> Unit,
+    preferred: (Anime) -> Long,
 ) {
     val navigator = LocalNavigator.currentOrThrow
     var selection by rememberSaveable(homeKey, providerKey, row.id) { mutableStateOf<String?>(null) }
@@ -449,9 +480,9 @@ private fun SourceHomeSectionRow(
         .takeUnless { it == SourceHomeSectionRole.DEFAULT }
         .let { it ?: row.editorialRole }
         .takeIf { editorial }
-    val compactEntries = editorialRole == SourceHomeSectionRole.RECENT || editorialRole == SourceHomeSectionRole.RANKING
+    val posterRail = editorialRole == SourceHomeSectionRole.RECENT || editorialRole == SourceHomeSectionRole.RANKING
     val singleRankingFeed = remember(source, section.id, editorialRole) {
-        editorialRole == SourceHomeSectionRole.RANKING &&
+        (editorialRole == SourceHomeSectionRole.RANKING || section.layout == "ranking") &&
             source.providers.count { provider -> provider.sections.any { it.id == section.id } } == 1
     }
     var date by rememberSaveable(homeKey, providerKey, section.id) { mutableStateOf<String?>(null) }
@@ -493,49 +524,13 @@ private fun SourceHomeSectionRow(
                 loading = value.awaitingContent,
                 placeholder = {
                     when {
-                        compactEntries -> SourceHomeEditorialPlaceholder(EDITORIAL_LIST_PREVIEW)
+                        posterRail -> HomePosterRowSkeleton()
                         section.layout == "featured" -> FeaturedCoverSkeleton()
                         else -> HomePosterRowSkeleton()
                     }
                 },
             ) {
-                if (compactEntries) {
-                    Column(
-                        Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        value.data?.items.orEmpty().take(EDITORIAL_LIST_PREVIEW).forEachIndexed { index, anime ->
-                            key(anime.homeItemKey) {
-                                val presentation = remember(anime.memo) { anime.homePresentation }
-                                SourceHomeEditorialEntry(
-                                    anime,
-                                    source.sourceLabel(anime.source),
-                                    onOpen = { onOpen(anime, false) },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    refreshKey = refreshKey,
-                                    rank = if (editorialRole == SourceHomeSectionRole.RANKING) {
-                                        presentation?.rank ?: (index + 1).takeIf { singleRankingFeed }
-                                    } else {
-                                        null
-                                    },
-                                    onEpisode = if (
-                                        editorialRole == SourceHomeSectionRole.RECENT &&
-                                        anime.editorialEpisodeTarget() != null
-                                    ) {
-                                        { onEpisode(anime) }
-                                    } else {
-                                        null
-                                    },
-                                    onSources = if (presentation?.choices.orEmpty().size > 1) {
-                                        { onChoice(anime, false) }
-                                    } else {
-                                        null
-                                    },
-                                )
-                            }
-                        }
-                    }
-                } else if (section.layout == "featured") {
+                if (!posterRail && section.layout == "featured") {
                     key(homeKey, providerKey, sourceIds) {
                         SourceFeaturedCarousel(
                             value.data?.items.orEmpty(),
@@ -555,7 +550,27 @@ private fun SourceHomeSectionRow(
                             anime.homeItemKey
                         }, contentType = { _, _ -> section.layout }) { index, anime ->
                             val openLinkedEpisode = !editorial
-                            if (section.layout == "ranking") {
+                            if (editorial) {
+                                val presentation = remember(anime.memo) { anime.homePresentation }
+                                val episode = editorialRole == SourceHomeSectionRole.RECENT &&
+                                    SourceHomeSourceChoice.episodeTarget(anime, preferred(anime)) != null
+                                val rank = if (editorialRole == SourceHomeSectionRole.RANKING ||
+                                    section.layout == "ranking"
+                                ) {
+                                    editorialRank(presentation?.rank, singleRankingFeed, index)
+                                } else {
+                                    null
+                                }
+                                SourceHomePosterCard(
+                                    anime = anime,
+                                    sourceLabel = source.sourceLabel(anime.source),
+                                    onClick = { onOpen(anime, false) },
+                                    refreshKey = refreshKey,
+                                    onSources = { onChoice(anime, false) },
+                                    onEpisode = if (episode) ({ onOpen(anime, true) }) else null,
+                                    rank = rank,
+                                )
+                            } else if (section.layout == "ranking") {
                                 val position = index + 1
                                 SourceHomeRankingCard(
                                     anime,
@@ -585,7 +600,6 @@ private fun SourceHomeSectionRow(
     }
 }
 
-private const val EDITORIAL_LIST_PREVIEW = 4
 private const val CLASSIC_FALLBACK_HERO_LIMIT = 8
 
 @Composable

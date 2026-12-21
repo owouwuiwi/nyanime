@@ -38,6 +38,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.motion.modernMotionEnabled
+import eu.kanade.presentation.theme.LocalCinemaGlass
+import eu.kanade.presentation.theme.LocalNyanimeStyle
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.i18n.stringResource
@@ -74,7 +76,8 @@ internal fun SkeletonBlock(modifier: Modifier) {
 
 @Composable
 fun HomeHeroSkeleton(withBrowseAction: Boolean = true, withSourceAction: Boolean = false) {
-    if (eu.kanade.presentation.theme.LocalNyanimeStyle.current) return FeaturedCoverSkeleton()
+    if (LocalCinemaGlass.current) return EditorialHomeHeroSkeleton()
+    if (LocalNyanimeStyle.current) return FeaturedCoverSkeleton()
     HomeSkeleton {
         Column {
             BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -157,7 +160,11 @@ fun HomeHeroSkeleton(withBrowseAction: Boolean = true, withSourceAction: Boolean
 fun HomePosterRowSkeleton(wide: Boolean = false, modifier: Modifier = Modifier) {
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val fontScale = LocalDensity.current.fontScale
-        val cardWidth = if (wide) HomeLayout.resumeWidth(fontScale, maxWidth) else HomeLayout.posterWidth(fontScale)
+        val cardWidth = when {
+            !wide -> HomeLayout.currentPosterWidth()
+            LocalCinemaGlass.current -> WatchResumeLayout.landscapeWidth(maxWidth, fontScale)
+            else -> HomeLayout.resumeWidth(fontScale, maxWidth)
+        }
         HomeSkeleton {
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 16.dp),

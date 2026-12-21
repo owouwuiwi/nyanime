@@ -16,6 +16,9 @@ interface AnimeRepository {
 
     suspend fun getAnimeByUrlAndSourceId(url: String, sourceId: Long): Anime?
 
+    /** Atomically resolve a source URL, leaving all existing local metadata and progress intact. */
+    suspend fun getOrInsertAnime(anime: Anime): Anime
+
     fun getAnimeByUrlAndSourceIdAsFlow(url: String, sourceId: Long): Flow<Anime?>
 
     suspend fun getAnimeFavorites(): List<Anime>

@@ -46,8 +46,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SecondaryTabRow
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -77,9 +77,9 @@ import eu.kanade.presentation.browse.manga.components.MangaExtensionIcon
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.extensionstore.StoreAction
 import eu.kanade.tachiyomi.data.extensionstore.StoreActivation
+import eu.kanade.tachiyomi.data.extensionstore.StoreBridge
 import eu.kanade.tachiyomi.data.extensionstore.StoreEntry
 import eu.kanade.tachiyomi.data.extensionstore.StoreMedium
-import eu.kanade.tachiyomi.data.extensionstore.StoreBridge
 import eu.kanade.tachiyomi.data.extensionstore.StoreShelf
 import eu.kanade.tachiyomi.ui.home.LocalFloatingNavigationInset
 import it.lorelore.nyanime.presentation.design.components.ActivityIndicator
@@ -277,7 +277,8 @@ internal fun StoreList(
     val locale = LocalConfiguration.current.locales[0]
     val multilingual = stringResource(R.string.store_language_multi)
     val unspecified = stringResource(R.string.store_language_unspecified)
-    val approval = remember(entries) { entries.filter { it.action == StoreAction.TRUST || it.requiresBridgeScopeReview } }
+    val approval =
+        remember(entries) { entries.filter { it.action == StoreAction.TRUST || it.requiresBridgeScopeReview } }
     val updates = remember(entries) {
         entries.filter { it.installed && it.action == StoreAction.UPDATE && !it.requiresBridgeScopeReview }
     }
@@ -300,14 +301,19 @@ internal fun StoreList(
                     }
                 }
             }
-        }.toSortedMap(Comparator { left, right ->
-            collation.compare(left, right).takeUnless { it == 0 } ?: left.compareTo(right)
-        })
+        }.toSortedMap(
+            Comparator { left, right ->
+                collation.compare(left, right).takeUnless { it == 0 } ?: left.compareTo(right)
+            },
+        )
     }
     val row: @Composable (StoreEntry) -> Unit = { entry ->
         StoreCatalogueRow(
-            entryUi(entry), bridges[entry.id].orEmpty(),
-            onInfo = { onInfo(entry) }, onAction = { onAction(entry) }, onCancel = { onCancel(entry) },
+            entryUi(entry),
+            bridges[entry.id].orEmpty(),
+            onInfo = { onInfo(entry) },
+            onAction = { onAction(entry) },
+            onCancel = { onCancel(entry) },
         )
     }
     LaunchedEffect(filterKey) { state.requestScrollToItem(0) }
@@ -320,8 +326,12 @@ internal fun StoreList(
         if (firstCatalogue) {
             item(key = "first-catalogue") {
                 StoreEmptyCard(
-                    R.string.store_first_catalogue_title, R.string.store_first_catalogue_description,
-                    R.string.extensions_catalogue_add, onAddCatalogue, R.string.store_from_file, onImport,
+                    R.string.store_first_catalogue_title,
+                    R.string.store_first_catalogue_description,
+                    R.string.extensions_catalogue_add,
+                    onAddCatalogue,
+                    R.string.store_from_file,
+                    onImport,
                 )
             }
         }
@@ -330,7 +340,7 @@ internal fun StoreList(
                 CenteredActivityIndicator(Modifier.fillMaxWidth(), color = c.accent)
             }
         }
-        if (failed && !firstCatalogue) {
+        if (failed && !loading && !firstCatalogue) {
             item(key = "error") {
                 Row(
                     Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp),
@@ -378,18 +388,24 @@ internal fun StoreList(
                 when {
                     loading || hasCatalogues == null ->
                         CenteredActivityIndicator(Modifier.fillMaxWidth().padding(24.dp), color = c.accent)
+                    failed -> Unit
                     hasFilters -> StoreEmptyCard(
-                        R.string.store_no_results, R.string.store_empty_description,
-                        R.string.store_clear_filters, onClear,
+                        R.string.store_no_results,
+                        R.string.store_empty_description,
+                        R.string.store_clear_filters,
+                        onClear,
                     )
                     shelf == StoreShelf.OWNED -> StoreEmptyCard(
-                        R.string.store_owned_empty_title, R.string.store_owned_empty_description,
-                        R.string.store_shelf_discover, onDiscover,
+                        R.string.store_owned_empty_title,
+                        R.string.store_owned_empty_description,
+                        R.string.store_shelf_discover,
+                        onDiscover,
                     )
-                    failed -> Unit
                     else -> StoreEmptyCard(
-                        R.string.store_empty, R.string.store_catalogue_empty_description,
-                        R.string.store_refresh, onRetry,
+                        R.string.store_empty,
+                        R.string.store_catalogue_empty_description,
+                        R.string.store_refresh,
+                        onRetry,
                     )
                 }
             }
@@ -418,7 +434,9 @@ private fun StoreEmptyCard(
             Text(stringResource(description), color = colors.muted, style = MaterialTheme.typography.bodyMedium)
             StoreButton(stringResource(action), onAction, Modifier.fillMaxWidth(), accent = true)
             if (secondary != null && onSecondary != null) {
-                TextButton(onClick = onSecondary, modifier = Modifier.fillMaxWidth()) { Text(stringResource(secondary)) }
+                TextButton(onClick = onSecondary, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(secondary))
+                }
             }
         }
     }

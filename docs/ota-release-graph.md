@@ -91,6 +91,31 @@ partial files are not resume evidence. Explicit cancellation cleans only the
 owning job. Reserve space for the patch and reconstructed target plus metadata.
 The installed APK is never modified or deleted.
 
+## Direct updates from two complete releases
+
+When the latest preview and recommended versions are both complete installers,
+a recommended patch can serve each directly. In the [0.89.0.0 declaration](../distribution/deltas/v0.89.0.0.json),
+`version` and `sha256` pin the public 0.87.2.0 preview graph. The additional
+`checkpointVersion` and `checkpointSha256` pin 0.87.1.2 on the recommended
+channel. Each base APK must match its own graph, production signature, Android
+version, application ID and ABI. The two verified sets become separate inputs
+to VCDIFF generation. The upgrade probe uses `testVersion` to exercise the
+previous recommended installation. A user on that build can update directly
+without enabling previews.
+
+For the first patch after these checkpoints, preparation requires a direct
+edge from every signed base APK to its matching target. With two releases
+and five variants, all ten edges must be present. When preparing a later
+release, CI reconstructs the set from the complete checkpoint with the
+lowest combined download size across all variants. This choice affects only
+CI. Each device still picks its own route from the published graph.
+
+A much older installer can still download the complete recommended checkpoint
+from GitHub, reopen the updated app and continue on the graph. Keep that
+installer available at `releases/latest` while the newer recommended release
+is delivered by patch. The numeric release page and the full installer link
+can therefore show different versions.
+
 ## Publication
 
 Prepare the full transition using `scripts.public_distribution --release-graph`.

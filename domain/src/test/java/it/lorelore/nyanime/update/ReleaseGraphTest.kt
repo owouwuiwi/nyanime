@@ -58,6 +58,26 @@ class ReleaseGraphTest {
     }
 
     @Test
+    fun `VCDIFF picks one direct patch from either complete channel checkpoint`() {
+        val stable = node(1, complete = true)
+        val preview = node(2, complete = true)
+        val updated = node(3)
+        val patches = listOf(stable, preview).map { base ->
+            val name = ReleaseGraph.patchName(base.sha256, updated.versionName, updated.abi, schema = 3)
+            edge(base, updated).copy(url = ReleaseGraph.assetUrl(repository, updated.versionName, name))
+        }
+        val release = graph(listOf(stable, preview, updated), patches).copy(schema = 3)
+        val parsed = ReleaseGraph.parse(Json.encodeToString(release), repository, packageName, updated.versionName)
+        for (base in listOf(stable, preview)) {
+            val route = requireNotNull(parsed.route(listOf(base.abi), setOf(base.sha256)))
+            assertEquals(base, route.base)
+            assertEquals(base.sha256, route.steps.single().from)
+            assertEquals(updated.sha256, route.targetHash)
+            assertEquals(route.steps.single().size, route.downloadBytes)
+        }
+    }
+
+    @Test
     fun `skipped versions use cheapest exact hash route and direct patch when cheaper`() {
         val a = node(1, true)
         val b = node(2)
@@ -136,7 +156,8 @@ class ReleaseGraphTest {
         val text = Json.encodeToString(good)
         assertEquals(good, ReleaseGraph.parse(text, repository, packageName, a.versionName))
         for (bad in listOf(
-            text.replace("\"schema\":2", "\"schema\":3"),
+            Json.encodeToString(good.copy(schema = 1)),
+            Json.encodeToString(good.copy(schema = 4)),
             text.dropLast(1) + ",\"extra\":true}",
             "[".repeat(100),
             " ".repeat(ReleaseGraph.MAX_BYTES + 1),

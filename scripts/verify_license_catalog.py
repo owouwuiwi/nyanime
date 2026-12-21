@@ -38,6 +38,56 @@ def validate(catalog):
     return failures
 
 
+def validate_selected_versions(catalog, selected, runtime=None):
+    """Compare the published rows with the single POM selected per module for this variant."""
+    if not isinstance(selected, dict) or not selected:
+        return ['Missing dependency selection for this variant']
+    failures = []
+    actual = {}
+    for row in catalog['libraries']:
+        module, version = row.get('uniqueId'), row.get('artifactVersion')
+        if not isinstance(module, str) or not module:
+            failures.append('Missing dependency identity')
+            continue
+        if module in actual:
+            failures.append(f'{module}: duplicate inventory entry')
+        if not isinstance(version, str) or not version.strip():
+            failures.append(f'{module}: missing artifact version')
+        actual[module] = version
+    for module, choices in selected.items():
+        if not isinstance(choices, list) or len(choices) != 1 or not isinstance(choices[0], str):
+            failures.append(f'{module}: expected one resolved version, got {choices!r}')
+            continue
+        expected = choices[0]
+        if actual.get(module) != expected:
+            failures.append(f'{module}: inventory has {actual.get(module)}, selected POM is {expected}')
+        if runtime is not None and runtime.get(module) != expected:
+            failures.append(f'{module}: selected POM is {expected}, runtime has {runtime.get(module)}')
+    return failures
+
+
+def verify_generated_versions(path, catalog):
+    """Inspect Gradle outputs alongside generated resources. Standalone catalogs remain supported."""
+    directory = next((p for p in path.resolve().parents if p.parent.name == 'aboutLibraries'), None)
+    if directory is None:
+        return []
+    cache = directory / 'dependency_cache.json'
+    if not cache.is_file():
+        return [f'{directory.name}: missing AboutLibraries dependency cache']
+    selected = json.loads(cache.read_bytes()).get('dependencies', {}).get(directory.name)
+    runtime = None
+    if directory.name == 'preview':
+        # The existing publication check resolves both preview classpaths independently of the plugin.
+        report = directory.parents[2] / 'reports' / 'ordinary-runtime-dependencies.json'
+        if not report.is_file():
+            return ['Missing preview runtime dependency report']
+        modules = json.loads(report.read_bytes()).get('previewRuntimeClasspath', [])
+        if not isinstance(modules, list) or not all(isinstance(item, str) and ':' in item for item in modules):
+            return ['Invalid preview runtime dependency report']
+        runtime = dict(item.rsplit(':', 1) for item in modules)
+    return validate_selected_versions(catalog, selected, runtime)
+
+
 def asset_name(name):
     if not isinstance(name, str) or not name or '\\' in name or ':' in name or '\x00' in name:
         raise ValueError('Invalid attribution asset path')
@@ -114,7 +164,24 @@ def verify_apk(apk, expected_catalog, catalogs):
         candidates = (name for name in archive.namelist() if name.startswith('res/') and name.endswith('.json'))
         if not any(hashlib.sha256(archive.read(name)).digest() == expected for name in candidates):
             return [f'{apk.name}: exact dependency inventory missing from APK'], 0
-        return verify_bundled(lambda path: archive.read('assets/' + asset_name(path)), catalogs)
+        # A text can be packaged twice under upstream and application filenames.
+        # Every distinct text under licenses/ must be reachable from the in-app reader.
+        displayed = set()
+
+        def read_asset(path):
+            raw = archive.read('assets/' + asset_name(path))
+            if path not in catalogs:
+                displayed.add(hashlib.sha256(raw).digest())
+            return raw
+
+        errors, count = verify_bundled(read_asset, catalogs)
+        for info in archive.infolist():
+            path = info.filename
+            if info.is_dir() or not path.startswith('assets/licenses/') or path.endswith('/catalog.json'):
+                continue
+            if hashlib.sha256(archive.read(info)).digest() not in displayed:
+                errors.append(f'{apk.name}: unlisted bundled attribution: {path}')
+        return errors, count
 
 
 def main():
@@ -127,6 +194,8 @@ def main():
     raw = args.catalog.read_bytes()
     catalog = json.loads(raw)
     errors = validate(catalog)
+    if not errors:
+        errors.extend(verify_generated_versions(args.catalog, catalog))
     bundled = args.bundled_catalog or DEFAULT_BUNDLED_CATALOGS
     if args.asset_root:
         failures, count = verify_bundled(directory_reader(args.asset_root), bundled)

@@ -153,58 +153,34 @@ data object DiscoveryTab : Tab {
             tv = androidx.compose.ui.res.stringResource(eu.kanade.tachiyomi.R.string.tv_title),
             novel = androidx.compose.ui.res.stringResource(eu.kanade.tachiyomi.R.string.novel_library),
         )
-        val navigation by remember(model, news.repository, titles) {
+        val navigation = remember(model, news.repository, titles) {
             model.navigation(news.repository.registry.state, titles)
-        }.collectAsState()
-        val availability = navigation.availability
-        val headerHomes = navigation.homes
-        val choices = navigation.choices
-        val initializing = navigation.loading
-        val categoryBranding = if (eu.kanade.presentation.discovery.sourceHomeLogoEnabled() && !initializing) {
-            navigation.categoryBranding
-        } else {
-            emptyMap()
+        }.collectAsState().value
+        val requested = selected
+        val selection = remember(navigation, requested) { navigation.select(requested) }
+        val headerSelection by rememberUpdatedState(selection)
+        LaunchedEffect(requested, selection.id, navigation.loading) {
+            if (!navigation.loading && requested != selection.id && selected == requested) selected = selection.id
         }
-        val effectiveSelection =
-            if (initializing) {
-                selected
-            } else {
-                selected.takeIf { id -> choices.any { it.id == id } } ?: choices.firstOrNull()?.id
-            }
-        LaunchedEffect(initializing, effectiveSelection) {
-            if (!initializing && selected != effectiveSelection) selected = effectiveSelection
-        }
-        val mangaHomeId = MangaHomeCategories.homeId(effectiveSelection)
-        val isManga = mangaHomeId != null
-        val isNews = effectiveSelection == NEWS_CATEGORY && navigation.hasNews
-        val isTv = effectiveSelection == TV_CATEGORY && navigation.hasTv
-        val isNovel =
-            effectiveSelection == it.lorelore.nyanime.novel.ui.NovelHome.CATEGORY && navigation.hasNovels
-        LaunchedEffect(isNews) { newsSelected.value = isNews }
-        val homeKey =
-            if (isManga || isNews || isTv || isNovel) {
-                null
-            } else {
-                availability.selectedHome(effectiveSelection)
-            }
+        LaunchedEffect(selection.news) { newsSelected.value = selection.news }
         val selectCategory: (String?) -> Unit = { id ->
             selected = id
             model.rememberCategory(id)
         }
-        val cycleCategory = { selectCategory(HomeCategories.next(effectiveSelection, choices)) }
+        val cycleCategory = { selectCategory(HomeCategories.next(selection.id, navigation.choices)) }
         val savedState = rememberSaveableStateHolder()
         val page =
             rememberHomePage(
-                homeKey,
-                isManga,
-                initializing,
-                isNews,
-                mangaHomeId ?: MangaHomeCategories.DEFAULT_HOME,
-                tv = isTv,
-                empty = !initializing && choices.isEmpty(),
-                novel = isNovel,
+                homeKey = selection.sourceHomeId,
+                manga = selection.mangaHomeId != null,
+                initializing = navigation.loading,
+                news = selection.news,
+                mangaHomeId = selection.mangaHomeId ?: MangaHomeCategories.DEFAULT_HOME,
+                tv = selection.tv,
+                empty = !navigation.loading && navigation.choices.isEmpty(),
+                novel = selection.novel,
             )
-        val header = page.headerState(headerHomes)
+        val header = page.headerState(navigation.homes)
         val navigator = LocalNavigator.currentOrThrow
         val continuousHeader = LocalHomeFixedHeader.current
         val glassContinuity = LocalHomeContinuity.current
@@ -215,20 +191,12 @@ data object DiscoveryTab : Tab {
             if (continuousHeader) WindowInsets(0) else ScaffoldDefaults.contentWindowInsets,
             topBar = {
                 val controls: @Composable () -> Unit = {
+                    // Read the selection in the persistent controls' own composition.
+                    val current = headerSelection
+                    val menu = current.navigation
                     DiscoveryHomeHeader(
-                        selectedHome =
-                        if (isManga) {
-                            effectiveSelection
-                        } else if (isTv) {
-                            TV_CATEGORY
-                        } else if (isNews) {
-                            NEWS_CATEGORY
-                        } else if (isNovel) {
-                            it.lorelore.nyanime.novel.ui.NovelHome.CATEGORY
-                        } else {
-                            homeKey
-                        },
-                        homes = headerHomes,
+                        selectedHome = current.id,
+                        homes = menu.homes,
                         onSelect = selectCategory,
                         onBack =
                         if (navigator.lastItem == DiscoveryTab) ({ navigator.pop() }) else null,
@@ -237,10 +205,14 @@ data object DiscoveryTab : Tab {
                         onUpdates = header.onUpdates,
                         hasUpdates = header.hasUpdates,
                         artworkRefreshKey = header.artworkRefreshKey,
-                        categoryChoices = choices,
-                        categoryBranding = categoryBranding,
+                        categoryChoices = menu.choices,
+                        categoryBranding = if (eu.kanade.presentation.discovery.sourceHomeLogoEnabled()) {
+                            menu.categoryBranding
+                        } else {
+                            emptyMap()
+                        },
                         onPrioritizeCategory = model::prioritizeCategory,
-                        nativeFallback = availability.nativeFallback,
+                        nativeFallback = menu.nativeFallback,
                     )
                 }
                 when {
@@ -309,7 +281,9 @@ data object DiscoveryTab : Tab {
                                 }
                             DiscoveryHomePage.Initializing -> HomeLoadingSkeleton()
                             DiscoveryHomePage.Empty ->
-                                eu.kanade.presentation.discovery.HomeEmptyContent {
+                                eu.kanade.presentation.discovery.HomeEmptyContent(
+                                    onDownloads = { navigator.push(eu.kanade.tachiyomi.ui.download.DownloadsTab) },
+                                ) {
                                     navigator.push(eu.kanade.tachiyomi.ui.browse.BrowseTab)
                                 }
                             is DiscoveryHomePage.Manga ->
@@ -368,7 +342,7 @@ data object DiscoveryTab : Tab {
         val updateKeys = state.updates.data.orEmpty().mapNotNull { it.updateKey }.toSet()
         val hasNewUpdates = hasNewLibraryUpdateNotice(updateKeys, lastSeenAt)
         val listState = rememberLazyListState()
-        val viewing = rememberHomeViewingSignals(state.resume.data, editorial)
+        val viewing = rememberHomeViewingSignals(state.resume.data, editorial && active)
         KeepDiscoveryStartVisible(listState, viewing.resumeFirst)
         HandleHomeReselect(listState, onCycleCategory, active)
         HandleHomeUpdateRequest(listState, page.key, 2, active)
@@ -384,6 +358,7 @@ data object DiscoveryTab : Tab {
             markLibraryUpdateNoticesSeen(seenNotices, updateKeys)
             navigator.push(UpdatesTab)
         }
+        val library = rememberFeaturedLibraryActions(active)
         val openCatalog: (CatalogAnime) -> Unit = {
             navigator.push(CatalogDetailScreen(it.id.value, it.id.provider))
         }
@@ -441,6 +416,7 @@ data object DiscoveryTab : Tab {
                                                 active,
                                             ),
                                             editorial = editorial,
+                                            secondaryAction = { library.catalog(it) },
                                         )
                                     }
                                 }
@@ -481,7 +457,7 @@ data object DiscoveryTab : Tab {
                     }
                     if (state.updates.data?.isNotEmpty() == true) {
                         item(key = "updates") {
-                            SectionHeader("Le tue novità", openUpdatesScreen)
+                            SectionHeader(stringResource(R.string.home_your_updates), openUpdatesScreen)
                             LocalAnimeRow(
                                 state.updates,
                                 { item ->
@@ -519,7 +495,9 @@ data object DiscoveryTab : Tab {
                     state.catalogueOutage?.let { message ->
                         item(key = "catalogue-outage") {
                             LoadNotice(false, message, false) {
-                                DiscoveryScreenModel.feeds.forEach { model.load(it, true) }
+                                state.catalog
+                                    .filterValues { it.failureReason == CatalogFailureReason.SERVICE_UNAVAILABLE }
+                                    .keys.forEach { model.load(it, true) }
                             }
                         }
                     }
@@ -534,7 +512,8 @@ data object DiscoveryTab : Tab {
                     }
                     items(
                         DiscoveryScreenModel.feeds.filter { feed ->
-                            state.catalogueOutage == null || state.catalog[feed]?.data != null
+                            val section = state.catalog[feed]
+                            section?.failureReason != CatalogFailureReason.SERVICE_UNAVAILABLE || section.data != null
                         },
                         key = { it.name },
                     ) { feed ->

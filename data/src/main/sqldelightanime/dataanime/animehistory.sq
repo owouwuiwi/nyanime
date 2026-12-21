@@ -11,6 +11,27 @@ CREATE TABLE animehistory(
 
 CREATE INDEX animehistory_history_episode_id_index ON animehistory(episode_id);
 
+-- History may be the only state left after a history-only restore.
+getNonLibraryAnimeForBackup:
+SELECT *
+FROM animes
+WHERE favorite = 0 AND _id IN (
+    SELECT anime_id
+    FROM episodes
+    WHERE seen = 1 OR last_second_seen != 0 OR bookmark = 1
+    UNION
+    SELECT P.anime_id
+    FROM animehistory H
+    JOIN episodes P ON P._id = H.episode_id
+    WHERE H.last_seen > 0
+);
+
+getHistoryForBackup:
+SELECT P.url, P.name, P.episode_number, P.source_order, H.last_seen
+FROM animehistory H
+JOIN episodes P ON P._id = H.episode_id
+WHERE P.anime_id = :animeId;
+
 getHistoryByAnimeId:
 SELECT
 H._id,

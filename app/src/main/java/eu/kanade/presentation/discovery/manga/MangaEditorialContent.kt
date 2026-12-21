@@ -1,5 +1,6 @@
 package eu.kanade.presentation.discovery.manga
 
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,13 +19,21 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import eu.kanade.presentation.discovery.PosterCard
+import eu.kanade.presentation.discovery.RankedHomePoster
+import eu.kanade.presentation.discovery.TitleInformationSheet
 import eu.kanade.presentation.privacy.nsfwPrivacy
+import eu.kanade.presentation.theme.LocalCinemaGlass
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.discovery.MangaHomeChapter
 import eu.kanade.tachiyomi.data.discovery.MangaHomeItem
@@ -67,8 +76,25 @@ internal fun MangaEditorialUpdateCard(
     ) {
         Column(Modifier.padding(10.dp)) {
             val openTitle = { onTitle(item.manga) }
+            var information by remember(item.key) { mutableStateOf(false) }
+            if (information) {
+                TitleInformationSheet(
+                    title = item.manga.title,
+                    metadata = item.presentation?.badges.orEmpty().joinToString(" · "),
+                    description = item.subtitle(sourceLabel),
+                    onDismiss = { information = false },
+                    onOpen = openTitle,
+                    cover = item.manga,
+                    mangaVariants = item.alternateSources,
+                )
+            }
             Surface(
-                onClick = openTitle,
+                modifier = Modifier.combinedClickable(
+                    role = Role.Button,
+                    onClick = openTitle,
+                    onLongClick = { information = true },
+                    onLongClickLabel = androidStringResource(R.string.home_title_information, item.manga.title),
+                ),
                 shape = RoundedCornerShape(16.dp),
                 color = colors.surfaceContainerLow,
             ) {
@@ -191,10 +217,23 @@ internal fun MangaEditorialShelfCard(
     ranking: Boolean = false,
     sourceLabel: String = "",
 ) {
+    if (LocalCinemaGlass.current) {
+        RankedHomePoster(item.presentation?.rank, modifier.nsfwPrivacy(item.manga)) {
+            PosterCard(
+                title = item.manga.title,
+                cover = item.manga,
+                subtitle = item.subtitle(sourceLabel),
+                onClick = { onTitle(item.manga) },
+                badges = item.presentation?.badges.orEmpty(),
+                mangaVariants = item.alternateSources,
+            )
+        }
+        return
+    }
     val colors = MaterialTheme.colorScheme
     Surface(
         onClick = { onTitle(item.manga) },
-        modifier = modifier.nsfwPrivacy(item.manga),
+        modifier = modifier.width(144.dp).nsfwPrivacy(item.manga),
         shape = RoundedCornerShape(18.dp),
         color = colors.surfaceContainerLow,
     ) {
@@ -257,3 +296,6 @@ internal fun MangaEditorialShelfCard(
         }
     }
 }
+
+private fun MangaHomeItem.subtitle(sourceLabel: String): String =
+    (presentation?.details.orEmpty() + sourceLabel).filter(String::isNotBlank).joinToString("\n")

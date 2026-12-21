@@ -991,7 +991,7 @@ class ReaderActivity : BaseActivity() {
     }
 
     fun onSpreadPageSelected(page: ReaderPage, displayed: ReaderPage?) {
-        viewModel.onPageSelected(page, progressPage = displayed, preserveSelection = true)
+        viewModel.onPageSelected(page, progressPage = displayed)
         shareReadingPage(page)
     }
 

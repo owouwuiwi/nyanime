@@ -25,7 +25,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import eu.kanade.presentation.more.settings.LocalPreferenceHighlighted
 import eu.kanade.presentation.track.components.TrackLogoIcon
 import eu.kanade.tachiyomi.data.track.BaseTracker
 import eu.kanade.tachiyomi.data.track.Tracker
@@ -44,7 +43,6 @@ fun TrackingPreferenceWidget(
     checked: Boolean,
     onClick: (() -> Unit)? = null,
 ) {
-    val highlighted = LocalPreferenceHighlighted.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val account = tracker as? BaseTracker
@@ -56,7 +54,7 @@ fun TrackingPreferenceWidget(
     } else {
         ""
     }
-    Box(modifier = Modifier.highlightBackground(highlighted)) {
+    Box {
         Row(
             modifier = modifier
                 .clickable(enabled = onClick != null, onClick = { onClick?.invoke() })

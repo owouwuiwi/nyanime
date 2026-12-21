@@ -25,6 +25,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,21 +33,31 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.motion.appMotionEnabled
 import eu.kanade.presentation.motion.posterNavigationRunning
 import eu.kanade.presentation.privacy.privacyRegion
+import eu.kanade.presentation.theme.LocalCinemaGlass
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.discovery.LocalHomeItem
 import eu.kanade.tachiyomi.ui.privacy.PrivacyArea
 import androidx.compose.ui.res.stringResource as androidStringResource
 
+internal fun shouldRevealNewestResume(
+    previous: Long?,
+    newest: Long?,
+    index: Int,
+    offset: Int,
+    scrolling: Boolean,
+): Boolean = previous != null && newest != null && previous != newest && index == 0 && offset == 0 && !scrolling
+
 @Composable
 internal fun WatchResumeCarousel(
     entries: List<LocalHomeItem>,
-    card: @Composable (item: LocalHomeItem, modifier: Modifier, remainingMinutes: Long?) -> Unit,
+    card: @Composable (item: LocalHomeItem, modifier: Modifier, remainingMinutes: Long?, landscape: Boolean) -> Unit,
 ) {
     var requested by rememberSaveable { mutableStateOf<Int?>(null) }
     val filter = remember(entries, requested) { resumeTimeFilter(entries, requested) }
@@ -55,8 +66,25 @@ internal fun WatchResumeCarousel(
     }
     val all = rememberLazyListState()
     val matches = rememberLazyListState()
+    val list = if (filter.selected == null) all else matches
+    val newest = filter.visible.firstOrNull()?.anime?.id
+    // LazyRow normally anchors by key, even when a new title is inserted before a single card.
+    // Inspect the previous layout after composition and before the next measure, without
+    // subscribing the carousel to scroll updates.
+    SideEffect {
+        val previous = list.layoutInfo.visibleItemsInfo.firstOrNull()?.key as? Long
+        val reveal = shouldRevealNewestResume(
+            previous,
+            newest,
+            list.firstVisibleItemIndex,
+            list.firstVisibleItemScrollOffset,
+            list.isScrollInProgress,
+        )
+        if (reveal) list.requestScrollToItem(0)
+    }
     val animate = appMotionEnabled() && !posterNavigationRunning()
-    val inset = PaddingValues(horizontal = 20.dp)
+    val landscape = LocalCinemaGlass.current && entries.size > 1
+    val inset = PaddingValues(horizontal = if (landscape) 16.dp else 20.dp)
     val layout = Modifier.fillMaxWidth().privacyRegion(PrivacyArea.RESUME)
     Column(if (animate) layout.animateContentSize(tween(HomeMotion.RESIZE_MILLIS)) else layout) {
         if (filter.limits.isNotEmpty()) {
@@ -78,9 +106,13 @@ internal fun WatchResumeCarousel(
         }
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             // Keep card geometry stable while switching limits, even when only one item matches.
-            val width = WatchResumeLayout.width(maxWidth, entries.size)
+            val width = if (landscape) {
+                WatchResumeLayout.landscapeWidth(maxWidth, LocalDensity.current.fontScale)
+            } else {
+                WatchResumeLayout.width(maxWidth, entries.size)
+            }
             LazyRow(
-                state = if (filter.selected == null) all else matches,
+                state = list,
                 contentPadding = inset,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -96,7 +128,14 @@ internal fun WatchResumeCarousel(
                             Modifier
                         },
                     )
-                    card(item, modifier, if (filter.selected != null) item.remainingVideoMinutes else null)
+                    card(
+                        item,
+                        modifier,
+                        item.remainingVideoMinutes.takeIf {
+                            landscape || filter.selected != null
+                        },
+                        landscape,
+                    )
                 }
             }
         }

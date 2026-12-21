@@ -49,15 +49,19 @@ object WelcomeStorage {
     ): Result<Boolean> = withContext(Dispatchers.IO) {
         try {
             val selected = preferences.baseStorageDirectory()
+            val external = try {
+                context.getExternalFilesDir(null)
+            } catch (_: SecurityException) {
+                null
+            }
             if (selected.isSet()) {
                 val directory = UniFile.fromUri(context, selected.get().toUri())
                 checkWritable(directory ?: throw IOException("Storage is unavailable"))
-                val managed = listOfNotNull(context.getExternalFilesDir(null), context.filesDir)
+                val managed = listOfNotNull(external, context.filesDir)
                     .any { selected.get() == File(it, "Nyanime").toUri().toString() }
                 Result.success(managed)
             } else {
-                val parent = context.getExternalFilesDir(null) ?: context.filesDir
-                val folder = createManagedFolder(parent)
+                val folder = newInstallationFolder(external, context.filesDir)
                 selected.set(folder.toUri().toString())
                 Result.success(true)
             }
@@ -66,6 +70,21 @@ object WelcomeStorage {
         } catch (failure: Exception) {
             Result.failure(failure)
         }
+    }
+
+    // A removable volume can be unavailable, or contain directories owned by an older UID.
+    // Only an installation with no saved location is allowed to fall back to private storage.
+    internal fun newInstallationFolder(preferred: File?, privateRoot: File): File {
+        if (preferred != null && preferred != privateRoot) {
+            try {
+                return createManagedFolder(preferred)
+            } catch (_: IOException) {
+                // Check the internal directory with the same write probe below.
+            } catch (_: SecurityException) {
+                // An inaccessible external folder must not block first launch.
+            }
+        }
+        return createManagedFolder(privateRoot)
     }
 
     internal fun createManagedFolder(parent: File): File {

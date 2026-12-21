@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
-  "ndkVersion": "26.2.11394342",
+  "ndkVersion": "28.2.13676358",
   "api": 21,
   "sources": [
     {
       "path": "decoder",
-      "url": "https://github.com/tachiyomiorg/image-decoder.git",
-      "commit": "41c059e5405c1d982c937767707270ee96c32614",
+      "url": "https://github.com/mihonapp/image-decoder.git",
+      "commit": "e03b81e18a6b5f27e094ca48f548afa173baa9d0",
       "license": "MPL-2.0"
     },
     {
@@ -58,5 +58,5 @@
       "license": "BSD-3-Clause plus pinned submodule licences"
     }
   ],
-  "note": "Original unmodified image-decoder build, including static codec dependencies. Build with library/build.gradle; dependency source revisions below are the tags selected by its CMake recipe."
+  "note": "Mihon Android decoder build library/build.gradle.kts. Codec trees from the 0.82.0.0 supplement match the unchanged native sources. See the page-size addendum for local rebuilding."
 }

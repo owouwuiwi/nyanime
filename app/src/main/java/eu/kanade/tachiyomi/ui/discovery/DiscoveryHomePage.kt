@@ -4,11 +4,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import eu.kanade.presentation.navigation.rememberScreenModel
+import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.navigation.LocalNavigator
 import eu.kanade.presentation.navigation.currentOrThrow
-import eu.kanade.domain.ui.UiPreferences
+import eu.kanade.presentation.navigation.rememberScreenModel
+import eu.kanade.tachiyomi.R
+import eu.kanade.tachiyomi.data.discovery.LocalHomeItem
 import eu.kanade.tachiyomi.data.discovery.MangaHomeCategories
 import eu.kanade.tachiyomi.ui.discovery.manga.MangaHomeScreenModel
 import eu.kanade.tachiyomi.ui.discovery.manga.archiveDestination
@@ -16,8 +19,12 @@ import eu.kanade.tachiyomi.ui.discovery.manga.canBrowse
 import eu.kanade.tachiyomi.ui.updates.hasNewLibraryUpdateNotice
 import eu.kanade.tachiyomi.ui.updates.inboxKey
 import eu.kanade.tachiyomi.ui.updates.markLibraryUpdateNoticesSeen
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import tachiyomi.domain.discovery.CatalogFeed
 import tachiyomi.domain.discovery.SourceHomeGroup
+import tachiyomi.domain.discovery.SourceHomeGroupAccess
 import tachiyomi.domain.discovery.SourceHomeRequest
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
@@ -116,6 +123,21 @@ internal data class DiscoveryHeaderState(
     val artworkRefreshKey: Int = 0,
 )
 
+private data class VideoHeaderInput(
+    val access: SourceHomeGroupAccess,
+    val artworkRefreshKey: Int,
+    val updates: List<LocalHomeItem>?,
+)
+
+/** Feed, artwork and cooldown events outside the selected projection cannot recompose the toolbar. */
+@Composable
+private fun <T, R> StateFlow<T>.headerValue(project: (T) -> R): R {
+    val input = remember(this, project) { map(project).distinctUntilChanged() }
+    val initial = remember(input) { project(value) }
+    val result by input.collectAsStateWithLifecycle(initialValue = initial)
+    return result
+}
+
 /** Derived directly from the selected model; no child registers transient header callbacks. */
 @Composable
 internal fun DiscoveryHomePage.headerState(homes: List<SourceHomeGroup>): DiscoveryHeaderState {
@@ -147,19 +169,22 @@ internal fun DiscoveryHomePage.headerState(homes: List<SourceHomeGroup>): Discov
             DiscoveryHomePage.Empty,
             -> DiscoveryHeaderState()
             is DiscoveryHomePage.Catalog -> {
-                val state by model.state.collectAsStateWithLifecycle()
-                updateKeys = state.updates.data.orEmpty().mapNotNull { it.updateKey }.toSet()
+                val updates = model.state.headerValue { it.updates.data }
+                updateKeys = remember(updates) { updates.orEmpty().mapNotNull { it.updateKey }.toSet() }
                 DiscoveryHeaderState(
                     onSearch = { navigator.push(CatalogListScreen(CatalogFeed.SEARCH)) },
                     onRefresh = model::refresh,
                 )
             }
             is DiscoveryHomePage.Source -> {
-                val state by model.state.collectAsStateWithLifecycle()
+                val state = model.state.headerValue {
+                    VideoHeaderInput(it.access, it.artworkRefreshKey, it.updates.data)
+                }
                 // The registry already validated the category; its actions need not disappear
                 // during model startup.
                 val group = state.access.group ?: homes.firstOrNull { it.id == homeKey }
-                updateKeys = state.updates.data.orEmpty().mapNotNull { it.updateKey }.toSet()
+                val title = stringResource(R.string.home_search_category, group?.title.orEmpty())
+                updateKeys = remember(state.updates) { state.updates.orEmpty().mapNotNull { it.updateKey }.toSet() }
                 DiscoveryHeaderState(
                     onSearch =
                     if (!state.access.offline && group?.searchable == true) {
@@ -168,7 +193,7 @@ internal fun DiscoveryHomePage.headerState(homes: List<SourceHomeGroup>): Discov
                                 SourceHomeListScreen(
                                     homeKey,
                                     SourceHomeRequest.SEARCH,
-                                    "Cerca ${group.title}",
+                                    title,
                                     providerKey = state.access.selectedProviderKey,
                                 ),
                             )
@@ -181,11 +206,11 @@ internal fun DiscoveryHomePage.headerState(homes: List<SourceHomeGroup>): Discov
                 )
             }
             is DiscoveryHomePage.Manga -> {
-                val state by model.state.collectAsStateWithLifecycle()
-                updateKeys = state.updates.map { it.inboxKey() }.toSet()
+                val (canBrowse, updates) = model.state.headerValue { it.canBrowse to it.updates }
+                updateKeys = remember(updates) { updates.map { it.inboxKey() }.toSet() }
                 DiscoveryHeaderState(
-                    onSearch = if (state.canBrowse) {
-                        { state.archiveDestination(homeId)?.let(navigator::push) }
+                    onSearch = if (canBrowse) {
+                        { model.state.value.archiveDestination(homeId)?.let(navigator::push) }
                     } else {
                         null
                     },

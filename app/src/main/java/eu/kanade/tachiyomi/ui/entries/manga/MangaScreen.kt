@@ -1,9 +1,6 @@
 // Modified for Nyanime.
 package eu.kanade.tachiyomi.ui.entries.manga
 
-import eu.kanade.tachiyomi.ui.entries.merge.CombinedEntriesScreen
-import tachiyomi.domain.entries.merge.model.MergeMedia
-import nyanime.extension.internal.layerMangaUrl
 import android.content.Context
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -26,11 +23,6 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import eu.kanade.tachiyomi.R
-import eu.kanade.presentation.navigation.rememberScreenModel
-import eu.kanade.presentation.navigation.LocalNavigator
-import eu.kanade.presentation.navigation.Navigator
-import eu.kanade.presentation.navigation.currentOrThrow
 import eu.kanade.core.util.ifMangaSourcesLoaded
 import eu.kanade.domain.entries.manga.model.hasCustomCover
 import eu.kanade.domain.entries.manga.model.toSManga
@@ -40,18 +32,23 @@ import eu.kanade.presentation.entries.EditCoverAction
 import eu.kanade.presentation.entries.components.AnimetailEntryLoading
 import eu.kanade.presentation.entries.components.DeleteItemsDialog
 import eu.kanade.presentation.entries.components.SetIntervalDialog
+import eu.kanade.presentation.entries.components.useAnimetailEntryLayout
 import eu.kanade.presentation.entries.manga.ChapterSettingsDialog
 import eu.kanade.presentation.entries.manga.DuplicateMangaDialog
 import eu.kanade.presentation.entries.manga.MangaScreen
-import eu.kanade.presentation.entries.components.useAnimetailEntryLayout
 import eu.kanade.presentation.entries.manga.components.ChapterGroupFilterDialog
 import eu.kanade.presentation.entries.manga.components.MangaCoverDialog
 import eu.kanade.presentation.entries.manga.components.MangaSourceRelatedSection
+import eu.kanade.presentation.navigation.LocalNavigator
+import eu.kanade.presentation.navigation.Navigator
+import eu.kanade.presentation.navigation.currentOrThrow
+import eu.kanade.presentation.navigation.rememberScreenModel
 import eu.kanade.presentation.share.ContentShareDialog
 import eu.kanade.presentation.theme.LegacyMangaTheme
 import eu.kanade.presentation.util.AssistContentScreen
 import eu.kanade.presentation.util.Screen
 import eu.kanade.presentation.util.isTabletUi
+import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.share.ContentLink
 import eu.kanade.tachiyomi.data.share.SharedMedium
 import eu.kanade.tachiyomi.source.MangaSource
@@ -64,8 +61,10 @@ import eu.kanade.tachiyomi.ui.browse.manga.migration.search.MigrateMangaSearchSc
 import eu.kanade.tachiyomi.ui.browse.manga.source.browse.BrowseMangaSourceScreen
 import eu.kanade.tachiyomi.ui.browse.manga.source.globalsearch.GlobalMangaSearchScreen
 import eu.kanade.tachiyomi.ui.category.CategoriesTab
+import eu.kanade.tachiyomi.ui.entries.AddToLibraryRequest
 import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreen
 import eu.kanade.tachiyomi.ui.entries.manga.track.MangaTrackInfoDialogHomeScreen
+import eu.kanade.tachiyomi.ui.entries.merge.CombinedEntriesScreen
 import eu.kanade.tachiyomi.ui.home.HomeScreen
 import eu.kanade.tachiyomi.ui.library.manga.MangaLibraryTab
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
@@ -76,11 +75,13 @@ import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import logcat.LogPriority
+import nyanime.extension.internal.layerMangaUrl
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.lang.withIOContext
 import tachiyomi.core.common.util.system.logcat
-import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.domain.entries.manga.interactor.NetworkToLocalManga
+import tachiyomi.domain.entries.manga.model.Manga
+import tachiyomi.domain.entries.merge.model.MergeMedia
 import tachiyomi.domain.items.chapter.model.Chapter
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.screens.LoadingScreen
@@ -91,12 +92,14 @@ class MangaScreen(
     internal val mangaId: Long,
     val fromSource: Boolean = false,
     private val chapterTarget: Double? = null,
+    addToLibraryOnOpen: Boolean = false,
 ) : Screen(), AssistContentScreen, eu.kanade.presentation.motion.PosterDetailsScreen {
 
     override val posterDestinationShape
         get() = androidx.compose.foundation.shape.RoundedCornerShape(20.dp)
 
     private var assistUrl: String? = null
+    internal val libraryRequest = AddToLibraryRequest(addToLibraryOnOpen)
 
     override fun onProvideAssistUrl() = assistUrl
 
@@ -114,7 +117,8 @@ class MangaScreen(
             when {
                 animetailLayout -> AnimetailEntryLoading(isTabletUi(), navigator::pop)
                 nyanimeDetails -> eu.kanade.presentation.entries.details.TitleDetailsLoadingScreen(
-                    manga = true, onBack = navigator::pop,
+                    manga = true,
+                    onBack = navigator::pop,
                 )
                 else -> LoadingScreen()
             }
@@ -134,7 +138,8 @@ class MangaScreen(
             when {
                 animetailLayout -> AnimetailEntryLoading(isTabletUi(), navigator::pop)
                 nyanimeDetails -> eu.kanade.presentation.entries.details.TitleDetailsLoadingScreen(
-                    manga = true, onBack = navigator::pop,
+                    manga = true,
+                    onBack = navigator::pop,
                 )
                 else -> LoadingScreen()
             }
@@ -142,6 +147,9 @@ class MangaScreen(
         }
 
         val successState = state as MangaScreenModel.State.Success
+        LaunchedEffect(screenModel) {
+            if (libraryRequest.consume(successState.manga.favorite)) screenModel.addToLibrary()
+        }
         LaunchedEffect(
             successState.manga.initialized,
             successState.manga.lastUpdate,
@@ -217,7 +225,7 @@ class MangaScreen(
             onChapterClicked = { openChapter(context, it) },
             onDownloadChapter = screenModel::runChapterDownloadActions.takeIf { !successState.source.isLocalOrStub() },
             onAddToLibraryClicked = {
-                screenModel.toggleFavorite()
+                if (successState.manga.favorite) screenModel.removeFromLibrary() else screenModel.addToLibrary()
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
             },
             onWebViewClicked = {
@@ -253,8 +261,13 @@ class MangaScreen(
             onDownloadActionClicked = screenModel::runDownloadAction.takeIf { !successState.source.isLocalOrStub() },
 
             onEntryMerge = {
-                navigator.push(CombinedEntriesScreen(MergeMedia.Manga, successState.manga.source, successState.manga.url))
-            }.takeIf { successState.manga.url.isNotBlank() },            onEditCategoryClicked = screenModel::showChangeCategoryDialog.takeIf { successState.manga.favorite },
+                navigator.push(
+                    CombinedEntriesScreen(MergeMedia.Manga, successState.manga.source, successState.manga.url),
+                )
+            }.takeIf {
+                successState.manga.url.isNotBlank()
+            },
+            onEditCategoryClicked = screenModel::showChangeCategoryDialog.takeIf { successState.manga.favorite },
             onEditFetchIntervalClicked = screenModel::showSetMangaFetchIntervalDialog.takeIf {
                 successState.manga.favorite
             },
@@ -271,13 +284,7 @@ class MangaScreen(
             onInvertSelection = screenModel::invertSelection,
         )
 
-        val onDismissRequest = {
-            screenModel.dismissDialog()
-            if (screenModel.autoOpenTrack && screenModel.isFromChangeCategory) {
-                screenModel.isFromChangeCategory = false
-                screenModel.showTrackDialog()
-            }
-        }
+        val onDismissRequest = screenModel::dismissDialog
         when (val dialog = successState.dialog) {
             null -> {}
             is MangaScreenModel.Dialog.ChangeCategory -> {
@@ -307,7 +314,7 @@ class MangaScreen(
             is MangaScreenModel.Dialog.DuplicateManga -> {
                 DuplicateMangaDialog(
                     onDismissRequest = onDismissRequest,
-                    onConfirm = { screenModel.toggleFavorite(onRemoved = {}, checkDuplicate = false) },
+                    onConfirm = { screenModel.addToLibrary(checkDuplicate = false) },
                     onOpenManga = { navigator.push(MangaScreen(dialog.duplicate.id)) },
                     onMigrate = {
                         screenModel.showMigrateDialog(dialog.duplicate)

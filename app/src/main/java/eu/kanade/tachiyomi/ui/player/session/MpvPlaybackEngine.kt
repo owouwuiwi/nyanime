@@ -23,6 +23,7 @@ import android.os.Environment
 import android.view.KeyCharacterMap
 import android.view.KeyEvent
 import android.view.Surface
+import android.view.SurfaceView
 import eu.kanade.tachiyomi.network.NetworkPreferences
 import eu.kanade.tachiyomi.ui.player.Anime4KTelemetry
 import eu.kanade.tachiyomi.ui.player.Debanding
@@ -37,16 +38,23 @@ import eu.kanade.tachiyomi.ui.player.settings.PlayerPreferences
 import eu.kanade.tachiyomi.ui.player.settings.SubtitlePreferences
 import `is`.xyz.mpv.KeyMapping
 import `is`.xyz.mpv.MPVLib
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import logcat.LogPriority
 import logcat.logcat
 import uy.kohesive.injekt.injectLazy
 import kotlin.reflect.KProperty
 
 /** Native lifetime belongs to the playback service, independently of its current surface. */
-class MpvPlaybackEngine(private val context: Context) {
+class MpvPlaybackEngine(
+    private val context: Context,
+    onSurfaceFailure: (Exception) -> Unit,
+) {
     private val mutableSurfaceReady = kotlinx.coroutines.flow.MutableStateFlow(false)
     internal val surfaceReady = mutableSurfaceReady
-    private var initialized = false
+
+    @Volatile private var initialized = false
     var width: Int = 0
         private set
     var height: Int = 0
@@ -54,37 +62,104 @@ class MpvPlaybackEngine(private val context: Context) {
     private var voInUse = "gpu"
     internal var requiresCpuVideoFrames = false
         private set
-    var isExiting = true
+
+    @Volatile var isExiting = true
         internal set
 
-    private val surfaces = PlaybackSurfaceLease<Surface>(
-        attach = {
-            MPVLib.attachSurface(it)
+    private val retained: RetainedVideoSurface? = if (Build.VERSION.SDK_INT >= 29) {
+        SessionVideoSurface(
+            PlaybackSurfaceQueue(
+                dispatcher = Dispatchers.IO,
+                ready = mutableSurfaceReady,
+                attach = ::connectOutput,
+                resize = ::sizeOutput,
+                detach = {
+                    // Stop the file before dropping the final video output. Switching to
+                    // vo=null with a paused file can start a fresh MediaCodec without a window.
+                    try {
+                        MPVLib.command(arrayOf("stop"))
+                    } finally {
+                        disconnectOutput()
+                    }
+                },
+                failure = onSurfaceFailure,
+            ),
+            onSurfaceFailure,
+        )
+    } else {
+        null
+    }
+
+    private fun connectOutput(surface: Surface) {
+        MPVLib.attachSurface(surface)
+        try {
             MPVLib.setOptionString("force-window", "yes")
             MPVLib.setPropertyString("vo", voInUse)
-            mutableSurfaceReady.value = true
+        } catch (failure: Exception) {
+            // attachSurface has already created a JNI global reference.
+            MPVLib.detachSurface()
+            throw failure
+        }
+    }
+
+    private fun disconnectOutput() {
+        try {
+            MPVLib.setOptionString("force-window", "no")
+            MPVLib.setPropertyString("vo", "null")
+        } finally {
+            MPVLib.detachSurface()
+        }
+    }
+
+    private fun sizeOutput(width: Int, height: Int) {
+        MPVLib.setPropertyString("android-surface-size", "${width}x$height")
+    }
+
+    // Before Android 10 only a borrowed Surface is available. It must be detached
+    // synchronously before SurfaceHolder.Callback.surfaceDestroyed can return.
+    private val surfaces = PlaybackSurfaceLease<SurfaceView>(
+        attach = { view ->
+            if (retained != null) {
+                retained.attach(view)
+            } else {
+                connectOutput(view.holder.surface)
+            }
         },
         detach = {
-            mutableSurfaceReady.value = false
-            MPVLib.setPropertyString("vo", "null")
-            MPVLib.setOptionString("force-window", "no")
-            MPVLib.detachSurface()
+            if (retained != null) {
+                retained.detach()
+            } else {
+                mutableSurfaceReady.value = false
+                disconnectOutput()
+            }
         },
         resize = { width, height ->
             this.width = width
             this.height = height
-            MPVLib.setPropertyString("android-surface-size", "${width}x$height")
+            if (retained != null) {
+                retained.resize(width, height)
+            } else {
+                sizeOutput(width, height)
+                mutableSurfaceReady.value = true
+            }
         },
     )
 
     internal fun activateSurface(token: Any) = surfaces.activate(token)
     internal fun deactivateSurface(token: Any) = surfaces.deactivate(token)
-    internal fun offerSurface(token: Any, surface: Surface, width: Int, height: Int) {
-        if (surface.isValid) surfaces.offer(token, surface, width, height)
+    internal fun offerSurface(token: Any, view: SurfaceView, width: Int, height: Int) {
+        if (view.holder.surface.isValid && width > 0 && height > 0) surfaces.offer(token, view, width, height)
     }
     internal fun removeSurface(token: Any) = surfaces.removed(token)
 
-    fun initialize(configDir: String, cacheDir: String, logLvl: String) {
+    internal fun captureSurface(token: Any, view: SurfaceView): Surface? {
+        if (!surfaces.owns(token) || !mutableSurfaceReady.value || isExiting) return null
+        return (if (retained != null) retained.surface else view.holder.surface)?.takeIf { it.isValid }
+    }
+
+    internal fun closeSurfaces() = surfaces.close()
+
+    suspend fun initialize(configDir: String, cacheDir: String, logLvl: String) {
         check(!initialized)
         MPVLib.create(context, logLvl)
         initialized = true
@@ -112,12 +187,22 @@ class MpvPlaybackEngine(private val context: Context) {
         if (initialized && !isExiting) observeProperties()
     }
 
-    fun destroy() {
+    suspend fun destroy() {
         if (!initialized) return
         isExiting = true
-        surfaces.close()
+        closeSurfaces()
         initialized = false
-        MPVLib.destroy()
+        withContext(NonCancellable + Dispatchers.IO) {
+            try {
+                retained?.disconnect()
+            } finally {
+                try {
+                    MPVLib.destroy()
+                } finally {
+                    retained?.release()
+                }
+            }
+        }
     }
 
     private val playerPreferences: PlayerPreferences by injectLazy()
@@ -133,10 +218,6 @@ class MpvPlaybackEngine(private val context: Context) {
 
     private fun getPropertyBoolean(property: String): Boolean? {
         return if (!initialized || isExiting) null else MPVLib.getPropertyBoolean(property) as Boolean?
-    }
-
-    private fun getPropertyDouble(property: String): Double? {
-        return if (!initialized || isExiting) null else MPVLib.getPropertyDouble(property) as Double?
     }
 
     private fun getPropertyString(property: String): String? {
@@ -170,19 +251,6 @@ class MpvPlaybackEngine(private val context: Context) {
     val hwdecActive: String
         get() = getPropertyString("hwdec-current") ?: "no"
 
-    val videoH: Int?
-        get() = getPropertyInt("video-params/h")
-
-    /**
-     * Returns the video aspect ratio. Rotation is taken into account.
-     */
-    fun getVideoOutAspect(): Double? {
-        return getPropertyDouble("video-params/aspect")?.let {
-            if (it < 0.001) return 0.0
-            if ((getPropertyInt("video-params/rotate") ?: 0) % 180 == 90) 1.0 / it else it
-        }
-    }
-
     inner class TrackDelegate(private val name: String) {
         operator fun getValue(thisRef: Any?, property: KProperty<*>): Int {
             val v = getPropertyString(name)
@@ -210,6 +278,10 @@ class MpvPlaybackEngine(private val context: Context) {
     private fun initOptions() {
         voInUse = if (decoderPreferences.gpuNext().get()) "gpu-next" else "gpu"
         MPVLib.setOptionString("vo", voInUse)
+        // The host applies fit/crop/stretch via its transform. Never reconfigure
+        // the decoder as a side effect of resuming, rotating or entering PiP.
+        MPVLib.setOptionString("panscan", "0")
+        MPVLib.setOptionString("video-aspect-override", "-1")
         MPVLib.setPropertyBoolean("pause", true)
         MPVLib.setOptionString("profile", "fast")
         val filter = decoderPreferences.cpuVideoFilter()
@@ -330,6 +402,8 @@ class MpvPlaybackEngine(private val context: Context) {
         "display-fps" to MPVLib.mpvFormat.MPV_FORMAT_DOUBLE,
         "estimated-display-fps" to MPVLib.mpvFormat.MPV_FORMAT_DOUBLE,
         "video-params/aspect" to MPVLib.mpvFormat.MPV_FORMAT_DOUBLE,
+        "video-params/rotate" to MPVLib.mpvFormat.MPV_FORMAT_INT64,
+        "video-params/h" to MPVLib.mpvFormat.MPV_FORMAT_INT64,
 
         "hwdec-current" to MPVLib.mpvFormat.MPV_FORMAT_STRING,
         "hwdec" to MPVLib.mpvFormat.MPV_FORMAT_STRING,

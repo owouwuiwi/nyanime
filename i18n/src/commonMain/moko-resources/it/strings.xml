@@ -3,6 +3,7 @@
 <resources>
     <string name="name">Nome</string>
     <string name="label_settings">Impostazioni</string>
+    <string name="settings_meaning_title">Ricerca nelle impostazioni</string>
     <string name="label_download_queue">Coda download</string>
     <string name="label_library">Libreria</string>
     <string name="label_recent_manga">Cronologia</string>

@@ -75,17 +75,17 @@ until the initial setup is complete.
 ## Publication and permanent compatibility
 
 From 0.50.0.0, the in-app downloader can use optional
-[byte-exact differential updates](delta-updates.md). Until the v2 client transition
-has been published and verified, full APKs remain mandatory. The first capable
-version is itself available as a complete package. Later patch-only releases must
+[byte-exact differential updates](delta-updates.md). Version 0.81.1.8 introduced
+the complete checkpoint for VCDIFF updates. Subsequent patch-only releases must
 retain a reachable complete checkpoint, keep `/releases/latest` on that checkpoint
 for older clients, and satisfy the [release graph gates](ota-release-graph.md).
 Existing asset names and published bytes remain immutable.
 
 The main Android workflow builds the production package and verifies its release certificate.
-Canonical releases use `vX.Y.Z.W` tags. From 0.42.0.0, they contain only
+Canonical releases use `vX.Y.Z.W` tags. Full releases use
 `Nyanime-Production-X.Y.Z.W-<abi>.apk` assets for the production package and
-certificate. Historical `rNNNN` tags record the retired updater protocol.
+certificate. Patch-only releases publish a release graph and differences against
+verified base APKs. Historical `rNNNN` tags record the retired updater protocol.
 Recommended releases are not GitHub prereleases; previews are. Both have a numeric
 title, per-release notes, checksums and compatible ABI/universal targets. A verified
 patch-only release reconstructs those exact signed targets from retained materials.
@@ -102,17 +102,17 @@ app, and removal is offered only after the transfer is verified. See the
 
 Source builds run in the private `owouwuiwi/nyanime-source` repository with complete
 Git history. The original public `owouwuiwi/nyanime` repository retains its identity,
-historical redirects, APK download URLs and releases. Only documentation, signed APKs
-and verified checksums are transferred to its bot publisher. Public documentation
-snapshot dates may be normalized to preserve GitHub feed ordering; source history
-and release publication dates remain unchanged.
+historical redirects, APK download URLs and releases. The publisher receives the
+reviewed public source snapshot, documentation, release notes, checksums and
+either complete APKs or patches. Each release also carries source archives
+and the [native distribution manifest](../tools/native/distribution.json).
 
 The private build transfers its verified APK/document bundle through a temporary
 draft Release in the private source repository. This transfer does not consume
 Actions artifact storage; deleting artifacts cannot erase storage usage already
 accrued during the billing month. The public bot checks the originating build,
 draft, exact asset, archive hash, allowed document paths and every APK checksum
-before publishing. Only the approved public documents and signed APKs are exposed.
+before publishing. Signing credentials remain private.
 The temporary draft is removed after successful publication and confirmation of
 the private source tags. A failed publication retains it for investigation/retry.
 Already-prepared older Actions artifacts remain supported for historical retries.

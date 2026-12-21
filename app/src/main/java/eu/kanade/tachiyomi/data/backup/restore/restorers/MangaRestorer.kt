@@ -100,6 +100,10 @@ class MangaRestorer(
     private fun Manga.copyFrom(newer: Manga): Manga {
         return this.copy(
             favorite = this.favorite || newer.favorite,
+            dateAdded = restoredFavoriteDate(
+                newer.dateAdded.takeIf { newer.favorite },
+                dateAdded.takeIf { favorite },
+            ),
             author = newer.author,
             artist = newer.artist,
             description = newer.description,
@@ -163,8 +167,8 @@ class MangaRestorer(
                     ?: // New chapter
                     return@mapNotNull chapter
 
-                if (chapter.forComparison() == dbChapter.forComparison()) {
-                    // Same state; skip
+                // A history reference must never overwrite local progress or metadata.
+                if (!chapter.hasStateToRestore() || chapter.forComparison() == dbChapter.forComparison()) {
                     return@mapNotNull null
                 }
 
@@ -192,6 +196,9 @@ class MangaRestorer(
         insertNewChapters(newChapters)
         updateExistingChapters(existingChapters)
     }
+
+    private fun Chapter.hasStateToRestore() =
+        read || bookmark || lastPageRead != 0L || version != 0L
 
     private fun Chapter.forComparison() =
         this.copy(id = 0L, mangaId = 0L, dateFetch = 0L, dateUpload = 0L, lastModifiedAt = 0L, version = 0L)
@@ -284,7 +291,12 @@ class MangaRestorer(
         includedScanlators: List<String>,
     ): Manga {
         restoreCategories(manga, categories, backupCategories)
-        restoreChapters(manga, chapters)
+        val linkedChapters = chapters.ifEmpty {
+            history.activeHistoryUrls(BackupHistory::url, BackupHistory::lastRead).map { url ->
+                BackupChapter(url, manga.title, chapterNumber = -1F)
+            }
+        }
+        restoreChapters(manga, linkedChapters)
         restoreTracking(manga, tracks)
         restoreHistory(manga.id, history)
         restoreExcludedScanlators(manga, excludedScanlators)

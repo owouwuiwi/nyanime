@@ -11,11 +11,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -38,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -90,14 +90,14 @@ internal fun LibraryEntryRow(
     val container by animateColorAsState(
         when {
             selected -> MaterialTheme.colorScheme.secondaryContainer
-            news -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = .35f)
-            else -> MaterialTheme.colorScheme.surfaceContainerLow
+            news -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = .22f)
+            else -> MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = .7f)
         },
         tween(if (motion) ModernMotion.RESIZE_MILLIS else 0),
         label = "library-entry-surface",
     )
-    val largeText = LocalDensity.current.fontScale > 1.3f
-    val coverWidth = if (largeText) 76.dp else 90.dp
+    val largeText = LocalDensity.current.fontScale > 1.2f || LocalConfiguration.current.screenWidthDp < 340
+    val coverWidth = if (largeText) 76.dp else 92.dp
     val medium = if (manga) R.string.library_medium_manga else R.string.library_medium_anime
     val colors = MaterialTheme.colorScheme
     val secondary = if (selected) colors.onSecondaryContainer else colors.onSurfaceVariant
@@ -112,111 +112,103 @@ internal fun LibraryEntryRow(
         shape = shape,
         color = container,
         contentColor = if (selected) colors.onSecondaryContainer else colors.onSurface,
-        border = BorderStroke(
-            if (selected) 2.dp else 1.dp,
-            if (selected || news) {
-                accent
-            } else {
-                MaterialTheme.colorScheme.outlineVariant.copy(alpha = .65f)
-            },
-        ),
+        border = if (selected) BorderStroke(2.dp, accent) else null,
     ) {
-        // The text sets the row height. The poster follows without an intrinsic pass over every child.
-        Box(Modifier.fillMaxWidth().heightIn(min = 136.dp)) {
-            Box(Modifier.matchParentSize()) {
-                Box(Modifier.width(coverWidth).fillMaxHeight().posterSource(poster)) {
-                    SourceHomeArtwork(
-                        cover,
-                        Modifier.fillMaxSize(),
-                        initialPainter = poster.painter,
-                        animateAppearance = false,
-                        onPainterReady = { poster.painter = it },
+        // Enlarging the text must not stretch a portrait into a strip along the entire row.
+        Row(
+            Modifier.fillMaxWidth().padding(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                Modifier.width(coverWidth).aspectRatio(2f / 3f)
+                    .clip(RoundedCornerShape(11.dp)).posterSource(poster),
+            ) {
+                SourceHomeArtwork(
+                    cover,
+                    Modifier.fillMaxSize(),
+                    initialPainter = poster.painter,
+                    animateAppearance = false,
+                    onPainterReady = { poster.painter = it },
+                )
+                if (selected) {
+                    Icon(
+                        Icons.Filled.Check,
+                        null,
+                        Modifier.padding(8.dp).background(accent, CircleShape).padding(5.dp).size(18.dp),
+                        tint = colors.onPrimary,
                     )
-                    if (selected) {
-                        Icon(
-                            Icons.Filled.Check,
-                            null,
-                            Modifier.padding(8.dp).background(accent, CircleShape).padding(5.dp).size(18.dp),
-                            tint = colors.onPrimary,
-                        )
-                    }
                 }
             }
-            Row(
-                Modifier.fillMaxWidth().padding(start = coverWidth).align(Alignment.CenterStart),
-                verticalAlignment = Alignment.CenterVertically,
+            Column(
+                Modifier.weight(1f).posterForeground(poster).padding(
+                    start = 12.dp,
+                    end = 8.dp,
+                    top = 4.dp,
+                    bottom = 4.dp,
+                ),
+                verticalArrangement = Arrangement.spacedBy(5.dp),
             ) {
-                Column(
-                    Modifier.weight(1f).posterForeground(poster).padding(
-                        start = 14.dp,
-                        end = 8.dp,
-                        top = 14.dp,
-                        bottom = 14.dp,
-                    ),
-                    verticalArrangement = Arrangement.spacedBy(5.dp),
-                ) {
+                Text(
+                    mediumLabel ?: stringResource(medium),
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = secondary,
+                )
+                Text(
+                    title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = if (largeText) 3 else 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    status,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (news && !selected) accent else secondary,
+                    fontWeight = if (news) FontWeight.SemiBold else FontWeight.Normal,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                progress?.let {
                     Text(
-                        mediumLabel ?: stringResource(medium),
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
+                        it,
+                        style = MaterialTheme.typography.labelMedium,
                         color = secondary,
                     )
-                    Text(
-                        title,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = if (largeText) 3 else 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        status,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (news && !selected) accent else secondary,
-                        fontWeight = if (news) FontWeight.SemiBold else FontWeight.Normal,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    progress?.let {
+                }
+                if (downloads > 0) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Icon(
+                            Icons.Outlined.Download,
+                            null,
+                            Modifier.size(14.dp),
+                            tint = secondary,
+                        )
                         Text(
-                            it,
-                            style = MaterialTheme.typography.labelMedium,
+                            stringResource(R.string.library_downloaded_count, downloads),
+                            style = MaterialTheme.typography.labelSmall,
                             color = secondary,
                         )
                     }
-                    if (downloads > 0) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Icon(
-                                Icons.Outlined.Download,
-                                null,
-                                Modifier.size(14.dp),
-                                tint = secondary,
-                            )
-                            Text(
-                                stringResource(R.string.library_downloaded_count, downloads),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = secondary,
-                            )
-                        }
-                    }
-                    fraction?.takeIf { it.isFinite() }?.let {
-                        LibraryEntryProgress(fraction = it, motion = motion)
-                    }
-                    if (largeText && (onContinue != null || onDownload != null)) {
-                        Row {
-                            LibraryRowActions(title, manga, downloading, onContinue, onDownload)
-                        }
-                    }
                 }
-                if (!largeText && (onContinue != null || onDownload != null)) {
-                    Column(
-                        Modifier.padding(end = 8.dp, top = 8.dp, bottom = 8.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
+                fraction?.takeIf { it.isFinite() }?.let {
+                    LibraryEntryProgress(fraction = it, motion = motion)
+                }
+                if (largeText && (onContinue != null || onDownload != null)) {
+                    Row {
                         LibraryRowActions(title, manga, downloading, onContinue, onDownload)
                     }
+                }
+            }
+            if (!largeText && (onContinue != null || onDownload != null)) {
+                Column(
+                    Modifier.padding(vertical = 4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    LibraryRowActions(title, manga, downloading, onContinue, onDownload)
                 }
             }
         }
@@ -270,7 +262,7 @@ private fun LibraryEntryProgress(fraction: Float, motion: Boolean) {
     )
     val colors = MaterialTheme.colorScheme
     // Read the animated fraction in draw only, avoiding recomposition and layout on every frame.
-    Canvas(Modifier.fillMaxWidth().padding(top = 2.dp).height(4.dp).clip(CircleShape)) {
+    Canvas(Modifier.fillMaxWidth().padding(top = 2.dp).height(3.dp).clip(CircleShape)) {
         drawRect(colors.surfaceContainerHighest)
         val width = size.width * progress
         val x = if (layoutDirection == LayoutDirection.Rtl) size.width - width else 0f

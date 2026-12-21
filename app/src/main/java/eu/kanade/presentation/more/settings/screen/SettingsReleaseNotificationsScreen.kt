@@ -17,11 +17,11 @@ import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import eu.kanade.presentation.navigation.LocalNavigator
-import eu.kanade.presentation.navigation.currentOrThrow
 import eu.kanade.presentation.components.releases.ReleaseReminderSettingsScreen
 import eu.kanade.presentation.components.releases.ReleaseStatusScreen
 import eu.kanade.presentation.more.settings.Preference
+import eu.kanade.presentation.navigation.LocalNavigator
+import eu.kanade.presentation.navigation.currentOrThrow
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.releases.ReleaseMonitor
 import eu.kanade.tachiyomi.data.releases.ReleaseNotifications
@@ -57,18 +57,20 @@ object SettingsReleaseNotificationsScreen : SearchableSettings {
         var canRemind by remember { mutableStateOf(ReleaseNotifications.canPost(context, ReleaseReminders.CHANNEL)) }
         var exact by remember { mutableStateOf(ReleaseReminders.exactAllowed(context)) }
         val lifecycleOwner = LocalLifecycleOwner.current
-        DisposableEffect(lifecycleOwner, context) {
-            val observer = LifecycleEventObserver { _, event ->
-                if (event == Lifecycle.Event.ON_RESUME) {
-                    canNotify = ReleaseNotifications.canPost(context)
-                    canRemind = ReleaseNotifications.canPost(context, ReleaseReminders.CHANNEL)
-                    exact = ReleaseReminders.exactAllowed(context)
-                    ReleaseNotifications.afterCommit(context)
-                    ReleaseReminders.reschedule(context)
+        if (!LocalSettingsSearchIndexing.current) {
+            DisposableEffect(lifecycleOwner, context) {
+                val observer = LifecycleEventObserver { _, event ->
+                    if (event == Lifecycle.Event.ON_RESUME) {
+                        canNotify = ReleaseNotifications.canPost(context)
+                        canRemind = ReleaseNotifications.canPost(context, ReleaseReminders.CHANNEL)
+                        exact = ReleaseReminders.exactAllowed(context)
+                        ReleaseNotifications.afterCommit(context)
+                        ReleaseReminders.reschedule(context)
+                    }
                 }
+                lifecycleOwner.lifecycle.addObserver(observer)
+                onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
             }
-            lifecycleOwner.lifecycle.addObserver(observer)
-            onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
         }
 
         return listOfNotNull(

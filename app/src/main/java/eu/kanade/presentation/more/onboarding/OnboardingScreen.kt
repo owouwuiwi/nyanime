@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -37,6 +38,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -49,6 +51,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -74,6 +77,8 @@ fun OnboardingScreen(
     saving: Boolean,
     error: Boolean,
     theme: ThemeMode,
+    glass: Boolean,
+    onGlass: (Boolean) -> Unit,
     channel: UpdateChannel,
     restoring: Boolean,
     restoreResult: Int?,
@@ -268,7 +273,35 @@ fun OnboardingScreen(
                                 }
                             }
                         }
-                        1 -> ThemeModeCards(theme, onTheme, enabled = !saving, animationsEnabled = motion)
+                        1 -> {
+                            ThemeModeCards(theme, onTheme, enabled = !saving, animationsEnabled = motion)
+                            WelcomePanel {
+                                Row(
+                                    Modifier.fillMaxWidth().toggleable(
+                                        value = glass,
+                                        enabled = !saving,
+                                        role = Role.Switch,
+                                        onValueChange = onGlass,
+                                    ),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Text(
+                                            stringResource(R.string.liquid_glass_style),
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.Bold,
+                                        )
+                                        Text(
+                                            stringResource(R.string.welcome_glass_summary),
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = colors.onSurfaceVariant,
+                                        )
+                                    }
+                                    Switch(checked = glass, onCheckedChange = null, enabled = !saving)
+                                }
+                            }
+                        }
                         2 -> PermissionStep()
                         3 -> UpdateChannelChoice(channel, onChannel)
                         4 -> {
@@ -295,6 +328,18 @@ fun OnboardingScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.onSurfaceVariant,
                             )
+                            WelcomePanel {
+                                Text(
+                                    stringResource(R.string.interests_title),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                Text(
+                                    stringResource(R.string.welcome_local_recommendations),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = colors.onSurfaceVariant,
+                                )
+                            }
                         }
                     }
                 }

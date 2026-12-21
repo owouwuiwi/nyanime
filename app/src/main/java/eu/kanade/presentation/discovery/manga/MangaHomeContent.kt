@@ -22,11 +22,14 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -43,6 +46,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -70,6 +74,7 @@ import eu.kanade.presentation.discovery.HomeUpdateCard
 import eu.kanade.presentation.discovery.LoadNotice
 import eu.kanade.presentation.discovery.SectionHeader
 import eu.kanade.presentation.discovery.SourceHomeExploreBar
+import eu.kanade.presentation.discovery.featuredCaption
 import eu.kanade.presentation.discovery.featuredCarouselAutoplay
 import eu.kanade.presentation.motion.PosterSource
 import eu.kanade.presentation.motion.appMotionEnabled
@@ -103,6 +108,8 @@ internal fun MangaHomeContent(
     onSelectHome: (String) -> Unit,
     onSelectAll: () -> Unit,
     onManga: (Manga) -> Unit,
+    libraryAction: @Composable (Manga) -> EditorialHomeAction,
+    suggestions: @Composable () -> Unit,
     onChapter: (MangaHomeItem, MangaHomeChapter) -> Unit,
     onResume: (MangaHistoryWithRelations) -> Unit,
     onExplore: () -> Unit,
@@ -156,7 +163,8 @@ internal fun MangaHomeContent(
             }
         }
     }
-    val featured = remember(featuredSections, featuredRows) { MangaHomeFeatured.collect(featuredSections, featuredRows) }
+    val featured =
+        remember(featuredSections, featuredRows) { MangaHomeFeatured.collect(featuredSections, featuredRows) }
     val groups = remember(uniqueSections) {
         mangaEditorialGroups(uniqueSections.filter { it.editorialRole != SourceHomeSectionRole.FEATURED })
     }
@@ -216,7 +224,7 @@ internal fun MangaHomeContent(
                     bottom =
                     24.dp + eu.kanade.tachiyomi.ui.home.LocalFloatingNavigationInset.current,
                 ),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 if (sourceChoices.size > 1 && !state.offline) {
                     item("sources", contentType = "sources") {
@@ -250,20 +258,26 @@ internal fun MangaHomeContent(
                                     itemKey = { it.key },
                                     title = { it.manga.title },
                                     metadata = {
-                                        (it.presentation?.badges.orEmpty() + it.presentation?.details.orEmpty()).take(3)
-                                            .joinToString(" · ")
+                                        featuredCaption(
+                                            badges = it.presentation?.badges.orEmpty(),
+                                            genres = it.manga.genre.orEmpty(),
+                                            details = it.presentation?.details.orEmpty(),
+                                        )
                                     },
                                     artworkData = { it.manga.copy(favorite = false) },
                                     privacyModifier = { Modifier.nsfwPrivacy(it.manga) },
                                     heading = heading,
                                     autoplay = rotateFeatured,
                                     onOpen = { onManga(it.manga) },
+                                    secondaryAction = { libraryAction(it.manga) },
+                                    synopsis = { it.manga.description },
                                     primaryAction = { item ->
                                         item.presentation?.chapters?.firstOrNull()?.let { chapter ->
                                             EditorialHomeAction(
                                                 if (state.opening == chapter.url) openingLabel else chapter.label,
                                                 { onChapter(item, chapter) },
                                                 enabled = state.opening == null,
+                                                icon = Icons.AutoMirrored.Filled.MenuBook,
                                             )
                                         }
                                     },
@@ -275,6 +289,22 @@ internal fun MangaHomeContent(
                                         }
                                     },
                                     actions = { item ->
+                                        expandable.singleOrNull()?.let { section ->
+                                            IconButton(
+                                                onClick = { onMore(section) },
+                                                enabled = featuredRows[section.id]?.loading != true,
+                                                colors = IconButtonDefaults.iconButtonColors(
+                                                    containerColor = Color.Black.copy(alpha = .56f),
+                                                    contentColor = Color.White,
+                                                ),
+                                            ) {
+                                                Icon(
+                                                    Icons.Outlined.GridView,
+                                                    androidStringResource(R.string.home_show_section, section.title),
+                                                    Modifier.size(20.dp),
+                                                )
+                                            }
+                                        }
                                         MangaSourceAction(
                                             item,
                                             onOpen = onManga,
@@ -286,13 +316,15 @@ internal fun MangaHomeContent(
                                 }
                             }
                             if (!awaitingFeatured) {
-                                expandable.forEach { section ->
-                                    TextButton(
-                                        onClick = { onMore(section) },
-                                        modifier = Modifier.padding(horizontal = 20.dp),
-                                        enabled = featuredRows[section.id]?.loading != true,
-                                    ) {
-                                        Text(androidStringResource(R.string.home_show_section, section.title))
+                                if (expandable.size > 1 || featured.items.isEmpty()) {
+                                    expandable.forEach { section ->
+                                        TextButton(
+                                            onClick = { onMore(section) },
+                                            modifier = Modifier.padding(horizontal = 20.dp),
+                                            enabled = featuredRows[section.id]?.loading != true,
+                                        ) {
+                                            Text(androidStringResource(R.string.home_show_section, section.title))
+                                        }
                                     }
                                 }
                                 if (featured.items.isEmpty()) {
@@ -304,6 +336,10 @@ internal fun MangaHomeContent(
                             }
                         }
                     }
+                }
+                mangaLocalHomeRows(state.history, state.updates, viewportWidth, onResume, onUpdates, onUpdate)
+                if (!state.offline) {
+                    item("suggestions", contentType = "home_suggestions") { suggestions() }
                 }
                 if (home != null && !state.offline) {
                     item("explore", contentType = "explore") {
@@ -374,7 +410,6 @@ internal fun MangaHomeContent(
                         }
                     }
                 }
-                mangaLocalHomeRows(state.history, state.updates, viewportWidth, onResume, onUpdates, onUpdate)
                 if (state.offline) {
                     item("offline", contentType = "notice") {
                         Text(
@@ -394,19 +429,26 @@ internal fun MangaHomeContent(
                         item("heading:" + group.key, contentType = "heading") {
                             LaunchedEffect(section.id) { onEnsureSection(section.id) }
                             Column {
-                                SectionHeader(group.title, more = if ((hasArchive || hasMore) && row?.loading != true) {
-                                    { onMore(section) }
-                                } else {
-                                    null
-                                })
+                                SectionHeader(
+                                    group.title,
+                                    more = if ((hasArchive || hasMore) && row?.loading != true) {
+                                        { onMore(section) }
+                                    } else {
+                                        null
+                                    },
+                                )
                                 if (group.variants.size > 1) {
                                     LazyRow(
                                         contentPadding = PaddingValues(horizontal = 20.dp),
                                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     ) {
                                         items(group.variants, key = { it.id }) { variant ->
-                                            HomeSelectionChip(variant.group?.tab ?: variant.title, variant.id == section.id) {
-                                                selectedSections = HashMap(selectedSections).apply { put(group.key, variant.id) }
+                                            HomeSelectionChip(
+                                                variant.group?.tab ?: variant.title,
+                                                variant.id == section.id,
+                                            ) {
+                                                selectedSections =
+                                                    HashMap(selectedSections).apply { put(group.key, variant.id) }
                                             }
                                         }
                                     }
@@ -485,7 +527,6 @@ internal fun MangaHomeContent(
                                         MangaEditorialShelfCard(
                                             entry,
                                             onManga,
-                                            modifier = Modifier.width(144.dp),
                                             ranking = section.editorialRole == SourceHomeSectionRole.RANKING,
                                             sourceLabel = sourceLabels[entry.manga.source].orEmpty(),
                                         )
@@ -497,11 +538,11 @@ internal fun MangaHomeContent(
                             item("next:" + section.id, contentType = "pagination") {
                                 TextButton(
                                     onClick = { onMore(section) },
-                                    enabled = row?.loading != true,
+                                    enabled = !row.loading,
                                     modifier = Modifier.fillMaxWidth(),
                                 ) {
                                     Text(
-                                        if (row?.loading == true) {
+                                        if (row.loading) {
                                             androidStringResource(
                                                 R.string.home_loading,
                                             )

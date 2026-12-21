@@ -17,6 +17,9 @@
 
 ## What you can do
 
+- **Home.** Swipe sideways through featured titles or open the full-screen preview and swipe vertically. Save a title or resume an episode from its card. [Home guide](docs/nyanime-ui.md)
+- **Recommendations.** Tap a reason under **For you** to see how a suggestion was chosen. In **More → Interests and recommendations** you can adjust, pause or reset your local profile. [How recommendations work](docs/interests.md)
+- **Settings search.** Find a setting by keyword or download the optional EmbeddingGemma 2 model for on-device semantic search on 64-bit devices. Recommendations work without the download. [Privacy](docs/privacy.md)
 - **Library.** Organize anime, manga, and novels, resume where you left off, and follow new episodes and chapters. [Library guide](docs/library-and-details.md)
 - **Interface.** Switch between light and dark themes, with glass navigation or the classic layout. [Appearance guide](docs/nyanime-ui.md)
 - **Video player.** Choose audio and subtitle tracks, use picture-in-picture, or enable Anime4K in the mpv-based player. [Anime4K guide](docs/anime4k-smart.md)
@@ -41,4 +44,4 @@ Extension developers can start with the public guide and examples for video, man
 
 Nyanime builds on Animetail and the work of AniYomi, Mihon, and Tachiyomi, with fixes carried forward from AnimeNY. [Credits](docs/credits.md)
 
-Original Nyanime contributions are licensed under Apache 2.0. Nyanime distributes the APK as a combined work under GPL 3.0, with third-party terms and attributions retained. [License](LICENSE) · [NOTICE](NOTICE) · [Licensing details](docs/licensing.md)
+Original Nyanime contributions are licensed under Apache 2.0. Nyanime distributes the APK as a combined work under GPL-3.0-only, with third-party terms and attributions retained. Read license texts offline under **More → About → Open-source licenses**. [License](LICENSE) · [NOTICE](NOTICE) · [Licensing details](docs/licensing.md)

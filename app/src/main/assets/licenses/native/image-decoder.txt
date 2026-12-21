@@ -1,5 +1,5 @@
 Image decoder and static image codecs
-https://github.com/tachiyomiorg/image-decoder
+https://github.com/mihonapp/image-decoder
 
 --- image-decoder/decoder/LICENSE ---
 Mozilla Public License Version 2.0

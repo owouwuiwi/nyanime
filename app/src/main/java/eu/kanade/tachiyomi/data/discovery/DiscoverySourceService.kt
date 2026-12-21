@@ -17,6 +17,7 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import nyanime.extension.internal.layerFilters
 import nyanime.extension.internal.layerLatest
 import nyanime.extension.internal.layerPopular
@@ -150,10 +151,13 @@ class DiscoverySourceService(
         val source = manager.get(sourceId)?.takeIf(::isEnabled) ?: error("Fonte non disponibile")
         if (latest && !source.layerSupportsLatest()) return@withContext emptyList()
         semaphore.withPermit {
-            withTimeout(20_000) {
+            withTimeoutOrNull(20_000) {
                 val page = if (latest) source.layerLatest(1) else source.layerPopular(1)
-                page.animes.take(20).map { toLocal.await(it.toDomainAnime(source.id)) }
-            }
+                page.animes.take(20)
+                    .distinctBy { it.url }
+                    .map { toLocal.await(it.toDomainAnime(source.id)) }
+                    .distinctBy { it.id }
+            } ?: error("La fonte non ha risposto in tempo. Riprova.")
         }
     }
 }

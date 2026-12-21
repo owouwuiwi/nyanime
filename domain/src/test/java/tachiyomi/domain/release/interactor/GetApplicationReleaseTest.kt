@@ -60,6 +60,16 @@ class GetApplicationReleaseTest {
     }
 
     @Test
+    fun `A future check timestamp after clock correction cannot suppress an update`() = runTest {
+        every { preference.get() } returns Instant.now().plusSeconds(86_400).toEpochMilli()
+        every { preference.set(any()) }.answers { }
+        val release = Release("v0.87.1.0", "info", "https://example.test/notes", "https://example.test/app.apk")
+        coEvery { releaseService.latest(any()) } returns release
+        val arguments = GetApplicationRelease.Arguments(false, 0, "1.0.0.0", "test")
+        getApplicationRelease.await(arguments) shouldBe GetApplicationRelease.Result.NewUpdate(release)
+    }
+
+    @Test
     fun `When has update expect new update`() = runTest {
         every { preference.get() } returns 0
         every { preference.set(any()) }.answers { }

@@ -1,7 +1,5 @@
 package eu.kanade.tachiyomi.data.discovery
 
-import nyanime.extension.internal.layerFilters
-
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.source.manga.interactor.GetMangaIncognitoState
 import eu.kanade.domain.source.service.SourcePreferences
@@ -15,6 +13,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import nyanime.extension.internal.layerFilters
 import tachiyomi.domain.discovery.SourceHomeAccess
 import tachiyomi.domain.discovery.SourceHomeBrowseSource
 import tachiyomi.domain.discovery.SourceHomeGroupAccess
@@ -88,25 +87,33 @@ class MangaHomeRegistry(
                     val overlay = layers?.homes(source).orEmpty()
                     if (native.isEmpty() && overlay.isEmpty()) return@flatMap emptyList()
                     val filters = source.layerFilters()
-                    val declarations = overlay.filter { MangaHomeFilters.sections(it, filters).isNotEmpty() }.ifEmpty { native }
+                    val declarations = overlay.filter {
+                        MangaHomeFilters.sections(it, filters).isNotEmpty()
+                    }.ifEmpty { native }
                     val layerRevision = layers?.homeRevision(source).orEmpty()
                     declarations.map { manifest ->
                         val revision = "$baseRevision:${manifest.hashCode()}:$layerRevision"
-                    SourceHomeSource(
-                        id = source.id,
+                        SourceHomeSource(
+                            id = source.id,
                             revision = revision,
-                        sections = MangaHomeFilters.sections(manifest, filters),
-                        categories = MangaHomeFilters.categories(manifest, filters),
-                        key = "${extension.pkgName}:${manifest.id}:${source.id}",
-                        title = manifest.title,
-                        sourceName = source.name,
-                        language = source.lang,
-                        search = MangaHomeFilters.search(manifest, filters),
-                        homeId = manifest.id,
-                        primary = manifest.primary,
-                        browseFilters = MangaHomeFilters.browseFilters(manifest, filters),
-                            branding = extensionHomeBranding(extension.pkgName, baseRevision, manifest, native, revision),
-                    )
+                            sections = MangaHomeFilters.sections(manifest, filters),
+                            categories = MangaHomeFilters.categories(manifest, filters),
+                            key = "${extension.pkgName}:${manifest.id}:${source.id}",
+                            title = manifest.title,
+                            sourceName = source.name,
+                            language = source.lang,
+                            search = MangaHomeFilters.search(manifest, filters),
+                            homeId = manifest.id,
+                            primary = manifest.primary,
+                            browseFilters = MangaHomeFilters.browseFilters(manifest, filters),
+                            branding = extensionHomeBranding(
+                                extension.pkgName,
+                                baseRevision,
+                                manifest,
+                                native,
+                                revision,
+                            ),
+                        )
                     }
                 }
             } catch (e: CancellationException) {
@@ -123,9 +130,12 @@ class MangaHomeRegistry(
         val browseSources = installed.flatMap { extension ->
             val branding = extensionHomeBranding(extension.pkgName, "${extension.versionCode}:${extension.versionName}")
             extension.sources.filterIsInstance<CatalogueSource>().mapNotNull { source ->
-                if (source.id in declared || manager.get(source.id) !== source ||
+                if (source.id in declared ||
+                    manager.get(source.id) !== source ||
                     !isEnabled(source.id, source.lang, extension)
-                ) return@mapNotNull null
+                ) {
+                    return@mapNotNull null
+                }
                 SourceHomeBrowseSource(source.id, source.name, source.lang, branding)
             }
         }.distinctBy { it.id }.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
@@ -151,11 +161,11 @@ class MangaHomeRegistry(
 
     private fun isEnabled(id: Long, language: String, extension: MangaExtension.Installed): Boolean =
         id.toString() !in preferences.disabledMangaSources().get() &&
-            (language == "it" || uiPreferences.showMangaInOtherLanguages().get()) &&
-            (
-                language in preferences.enabledLanguages().get() ||
-                    (uiPreferences.showMangaInOtherLanguages().get() && language != "it")
-                ) &&
+            mangaHomeLanguageVisible(
+                language,
+                preferences.enabledLanguages().get(),
+                uiPreferences.showMangaInOtherLanguages().get(),
+            ) &&
             (preferences.showNsfwSource().get() || !extension.isNsfw)
 
     fun access(key: String): SourceHomeAccess {
@@ -183,3 +193,7 @@ class MangaHomeRegistry(
         )
     }
 }
+
+/** Keep the visible source list and the on-device interest projection on the same language policy. */
+internal fun mangaHomeLanguageVisible(language: String, enabled: Set<String>, showOtherLanguages: Boolean): Boolean =
+    if (language == "it") language in enabled else showOtherLanguages

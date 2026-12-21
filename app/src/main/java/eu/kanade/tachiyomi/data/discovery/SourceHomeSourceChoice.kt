@@ -17,6 +17,7 @@ object SourceHomeSourceChoice {
 
     fun preferredAnimeId(context: Context, anime: Anime): Long {
         val choices = anime.homePresentation?.choices.orEmpty()
+        if (choices.size < 2) return anime.id
         val preferences = context.getSharedPreferences("source_home_choices", Context.MODE_PRIVATE)
         val source = keys(anime).firstNotNullOfOrNull { key ->
             preferences.getLong(key, -1).takeIf { it >= 0 }

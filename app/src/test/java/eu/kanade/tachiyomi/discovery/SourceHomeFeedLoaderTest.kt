@@ -20,6 +20,36 @@ import tachiyomi.domain.discovery.SourceHomeRequest
 import tachiyomi.domain.entries.anime.model.Anime
 
 class SourceHomeFeedLoaderTest {
+    @Test fun changingModeClearsCardsAndReloadsOnlyTheVisitedRowsOnResume() = runBlocking {
+        var access = SourceHomeGroupAccess(group = SourceHomeGroup("test", "Home", emptyList()))
+        val requests = mutableListOf<SourceHomeRequest>()
+        val repository = object : SourceHomeGroupRepository {
+            override fun observe(access: SourceHomeGroupAccess, request: SourceHomeRequest, refresh: Boolean) = flow {
+                requests += request
+                emit(SectionState(SourceHomePage(emptyList(), false, "Page ${requests.size}"), loading = false))
+            }
+        }
+        val loader =
+            SourceHomeFeedLoader(CoroutineScope(coroutineContext + Dispatchers.Unconfined), repository) { access }
+        val dated = SourceHomeRequest("schedule", date = "2026-09-12")
+        loader.load(dated)
+        loader.pause()
+        loader.reset(keepVisited = true)
+        access = access.copy(offline = true)
+        loader.resume()
+        assertTrue(loader.sections.value.isEmpty())
+        assertEquals(listOf(dated), requests)
+        loader.pause()
+        loader.reset(keepVisited = true)
+        access = access.copy(offline = false)
+        loader.resume()
+        assertEquals(listOf(dated, dated), requests)
+        assertEquals("Page 2", loader.sections.value["schedule"]?.data?.title)
+        loader.reset()
+        loader.resume()
+        assertEquals(2, requests.size)
+    }
+
     @Test fun returningAndRefreshingCannotReplaceSavedCardsWithIntermediateProviderSubsets() = runBlocking {
         val access = SourceHomeGroupAccess(group = SourceHomeGroup("test", "Home", emptyList()))
         val first = Anime.create().copy(source = 42, url = "/series/one", thumbnailUrl = "old.jpg")

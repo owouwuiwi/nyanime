@@ -13,6 +13,43 @@ automaticamente le note o il record locale.
 
 La libreria, la cronologia, i punti di ripresa, le impostazioni, i file scaricati e i dati delle estensioni restano nell'archivio dell'app sul dispositivo. Puoi creare backup manuali o programmare copie automatiche. Il backup completo `.nyabk` può includere credenziali e token delle impostazioni selezionate. Conservalo in privato perché il file è in chiaro. I video e le pagine scaricati restano nella posizione di download. Disinstallare l'app o cancellarne i dati può eliminare le informazioni nella memoria dell'app. I file esportati separatamente seguono le regole della posizione in cui li salvi.
 
+Quando esporti la cronologia senza includere tutti gli episodi o capitoli,
+Nyanime conserva i riferimenti necessari per ritrovare le singole voci, tra
+cui indirizzo, nome, numero e ordine. Questa scelta lascia fuori progressi,
+note, segnalibri e anteprime delle singole parti. Il ripristino delle
+impostazioni conserva le fonti che avevi già protetto in Incognito e aggiunge
+quelle protette nel backup.
+
+Se passi dal vecchio pacchetto Android a quello attuale, la migrazione tra
+le due installazioni usa una copia cifrata sullo stesso dispositivo. Può
+trasferire anche file privati della vecchia installazione esclusi dal formato
+`.nyabk`. La versione precedente verifica il pacchetto e la firma dell'app
+destinataria. Gli aggiornamenti ordinari dello stesso pacchetto mantengono
+i dati già presenti senza questo passaggio.
+
+## Interessi e ricerca locale
+
+In **Altro → Interessi e consigli** puoi esaminare,
+correggere, disattivare o azzerare la personalizzazione. La funzione è attiva
+all'inizio e usa la libreria e la cronologia già registrate. Le preferenze manuali
+e i limiti temporali per dimenticare un interesse sono in un file privato escluso
+dai backup `.nyabk`. I punteggi vengono ricalcolati sul dispositivo. Un ripristino di
+libreria e cronologia su una nuova installazione può quindi produrre consigli.
+
+Il profilo non viene inviato alle fonti. Le normali richieste di copertine possono
+rendere visibile al servizio di immagini quale risorsa viene caricata.
+In Incognito la personalizzazione è sospesa. I titoli aggiunti volontariamente
+alla libreria restano salvati dopo l'uscita e possono contribuire ai consigli.
+Vedi [come funziona il calcolo](interests.md).
+
+La ricerca nelle impostazioni usa il testo per impostazione iniziale. Solo se
+confermi il download, Nyanime contatta Hugging Face e il relativo servizio
+di distribuzione per ottenere [EmbeddingGemma 2](licensing.md#ricerca-nelle-impostazioni).
+La frase di ricerca viene confrontata sul dispositivo con il catalogo delle
+impostazioni. Il modello e l'indice di quel catalogo sono esclusi dai backup `.nyabk`.
+Il download è indipendente dai consigli e si può rimuovere dalla schermata
+**Ricerca nelle impostazioni**.
+
 ## Connessioni facoltative
 
 Nyanime contatta servizi esterni quando usi le relative funzioni: cataloghi e tracker configurati, fonti delle estensioni installate, immagini e contenuti multimediali, ricevitore Cast o TV companion e GitHub per controllare gli aggiornamenti. Tali servizi possono vedere i dati tecnici della richiesta, incluso l'indirizzo IP, secondo le proprie informative. Le estensioni sono componenti separati e possono avere cookie e comportamenti propri.

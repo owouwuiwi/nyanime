@@ -1,7 +1,5 @@
 package eu.kanade.tachiyomi.ui.search
 
-import eu.kanade.presentation.navigation.StateScreenModel
-import eu.kanade.presentation.navigation.screenModelScope
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.entries.anime.model.toDomainAnime
 import eu.kanade.domain.entries.manga.model.toDomainManga
@@ -10,7 +8,8 @@ import eu.kanade.domain.source.manga.interactor.GetMangaIncognitoState
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.discovery.HomeCategories
-import it.lorelore.nyanime.presentation.main.HomeCategory
+import eu.kanade.presentation.navigation.StateScreenModel
+import eu.kanade.presentation.navigation.screenModelScope
 import eu.kanade.presentation.util.ioCoroutineScope
 import eu.kanade.tachiyomi.data.discovery.DiscoverySourceService
 import eu.kanade.tachiyomi.data.discovery.ExtensionHomeRegistry
@@ -20,18 +19,23 @@ import eu.kanade.tachiyomi.data.discovery.MangaHomeItem
 import eu.kanade.tachiyomi.data.discovery.MangaHomePresentation
 import eu.kanade.tachiyomi.data.discovery.MangaHomeRegistry
 import eu.kanade.tachiyomi.data.discovery.MangaHomeService
+import eu.kanade.tachiyomi.data.search.SearchCandidateScope
+import eu.kanade.tachiyomi.data.search.SmartTitleSearch
 import eu.kanade.tachiyomi.data.track.SourceTrackingHints
 import eu.kanade.tachiyomi.extension.anime.AnimeExtensionManager
 import eu.kanade.tachiyomi.extension.manga.MangaExtensionManager
+import eu.kanade.tachiyomi.source.CatalogueSource
 import eu.kanade.tachiyomi.ui.browse.SourceSearchRunner
 import eu.kanade.tachiyomi.ui.discovery.DiscoveryTab
 import it.lorelore.nyanime.novel.source.NovelSearchPager
 import it.lorelore.nyanime.novel.source.NovelSources
+import it.lorelore.nyanime.presentation.main.HomeCategory
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -42,7 +46,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import nyanime.extension.internal.layerFilters
 import nyanime.extension.internal.layerSearch
-import tachiyomi.domain.discovery.SourceHomeRequest
 import tachiyomi.domain.entries.anime.interactor.NetworkToLocalAnime
 import tachiyomi.domain.entries.manga.interactor.NetworkToLocalManga
 import tachiyomi.domain.search.ExtensionSearchAdapter
@@ -53,7 +56,6 @@ import tachiyomi.domain.search.SearchPage
 import tachiyomi.domain.search.SearchRequestBudget
 import tachiyomi.domain.search.SearchResultRanker
 import tachiyomi.domain.search.SearchSession
-import tachiyomi.domain.search.TitleSearch
 import tachiyomi.domain.search.mergeSearchAliases
 import tachiyomi.domain.search.runtimeSearchTitle
 import tachiyomi.domain.search.searchAliases
@@ -62,6 +64,7 @@ import tachiyomi.domain.source.anime.service.AnimeSourceManager
 import tachiyomi.domain.source.manga.service.MangaSourceManager
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
+import uy.kohesive.injekt.injectLazy
 import java.io.IOException
 
 data class UnifiedSearchProgress(
@@ -116,7 +119,7 @@ data class UnifiedSearchState(
         get() = (open && (initializing || preparing)) || progress.values.any { it.loading }
 
     val more
-        get() = progress.values.any { it.more }
+        get() = !exploring && progress.values.any { it.more && it.error == null }
 
     val failures
         get() = progress.values.count { it.error != null }
@@ -186,11 +189,17 @@ internal data class SearchFilterState(
     val genres: List<UnifiedSearchGenre>,
     val selectedGenres: Set<String>,
     val extensionCount: Int,
+    val extensionName: String?,
 )
 
 internal fun UnifiedSearchState.paneState() = SearchPaneState(scrollRevision, removedFilters, panel)
 
-internal fun UnifiedSearchState.filterState() = SearchFilterState(genres, selectedGenres, selectedExtensions.size)
+internal fun UnifiedSearchState.filterState() = SearchFilterState(
+    genres,
+    selectedGenres,
+    selectedExtensions.size,
+    selectedExtensions.singleOrNull()?.let { key -> extensions.firstOrNull { it.key == key }?.name },
+)
 
 /** One presentation session, distinct media engines and one shared external allowance. */
 class UnifiedSearchScreenModel : StateScreenModel<UnifiedSearchState>(UnifiedSearchState()) {
@@ -199,7 +208,11 @@ class UnifiedSearchScreenModel : StateScreenModel<UnifiedSearchState>(UnifiedSea
     internal val searchFilters = state.map { it.filterState() }.distinctUntilChanged()
 
     internal val renderedResults = state.map(UnifiedSearchState::presentResults)
-        .stateIn(screenModelScope, SharingStarted.WhileSubscribed(replayExpirationMillis = 0), SearchResultsPresentation())
+        .stateIn(
+            screenModelScope,
+            SharingStarted.WhileSubscribed(replayExpirationMillis = 0),
+            SearchResultsPresentation(),
+        )
 
     private val videoRegistry: ExtensionHomeRegistry = Injekt.get()
     private val mangaRegistry: MangaHomeRegistry = Injekt.get()
@@ -217,7 +230,7 @@ class UnifiedSearchScreenModel : StateScreenModel<UnifiedSearchState>(UnifiedSea
     private val mangaPrivacy: GetMangaIncognitoState = Injekt.get()
     private val toVideo: NetworkToLocalAnime = Injekt.get()
     private val toManga: NetworkToLocalManga = Injekt.get()
-    private val engine: TitleSearch = Injekt.get()
+    private val engine: SmartTitleSearch by injectLazy()
     private val novels: NovelSources = Injekt.get()
     private val novelPagers = java.util.concurrent.ConcurrentHashMap<String, NovelSearchPager>()
     private val sharedRequests = kotlinx.coroutines.sync.Semaphore(5)
@@ -234,8 +247,11 @@ class UnifiedSearchScreenModel : StateScreenModel<UnifiedSearchState>(UnifiedSea
         )
     private var debounce: Job? = null
     private var logicalQuery: String? = null
+    private var logicalQueryPrivate = false
+    private var restorePending = false
     private var budget = SearchRequestBudget(3)
-    private val sessions = mutableMapOf<Triple<SearchMedium, Boolean, Long?>, SearchSession>()
+    private val sessions = mutableMapOf<Pair<SearchMedium, Boolean>, SearchSession>()
+    private var sessionScopes = emptyMap<SearchMedium, SearchCandidateScope>()
     private val assistanceJobs = mutableListOf<Job>()
     private val received = linkedMapOf<String, List<UnifiedSearchEntry>>()
     private val ranker = SearchResultRanker()
@@ -244,39 +260,59 @@ class UnifiedSearchScreenModel : StateScreenModel<UnifiedSearchState>(UnifiedSea
     private var revision = 0
     private var preparation: Job? = null
     private var preparedRequests: SearchRequests? = null
+    private var initialFocusPending = false
+    private var routesJob: Job? = null
 
-    override fun onDispose() {
+    private fun cancelRequests(): Int {
         revision++
         preparation?.cancel()
+        preparation = null
         preparedRequests = null
         debounce?.cancel()
+        debounce = null
         ranking?.cancel()
+        ranking = null
         runner.reset()
         novelPagers.clear()
         tvJobs.values.forEach { it.cancel() }
         tvJobs.clear()
         assistanceJobs.forEach { it.cancel() }
+        assistanceJobs.clear()
+        return revision
+    }
+
+    override fun onDispose() {
+        routesJob?.cancel()
+        cancelRequests()
         super.onDispose()
     }
 
+    // Home owns this model before the first search. Keep the route index alive across
+    // title navigation, and release it when Search actually closes.
+    private fun observeRoutes() = screenModelScope.launch {
+        merge(
+            videoRegistry.observe().map { Unit },
+            animeExtensions.installedExtensionsFlow.map { Unit },
+            tv.registry.state.map { Unit },
+            tv.initialized.map { Unit },
+            tv.personal.changes.map { Unit },
+            mangaRegistry.observe().map { Unit },
+            mangaExtensions.installedExtensionsFlow.map { Unit },
+            novels.observe().map { Unit },
+            uiPreferences.homeCategoryOrder().changes().map { Unit },
+            base.downloadedOnly().changes().map { Unit },
+            // Native fallback sources can change visibility without changing any Home listing.
+            preferences.disabledAnimeSources().changes().map { Unit },
+            preferences.disabledMangaSources().changes().map { Unit },
+            preferences.enabledLanguages().changes().map { Unit },
+            preferences.showNsfwSource().changes().map { Unit },
+            uiPreferences.showMangaInOtherLanguages().changes().map { Unit },
+            preferences.pinnedAnimeSources().changes().map { Unit },
+            preferences.pinnedMangaSources().changes().map { Unit },
+        ).conflate().collectLatest { rebuildRoutes() }
+    }
+
     init {
-        screenModelScope.launch {
-            merge(
-                videoRegistry.observe().map { Unit },
-                animeExtensions.installedExtensionsFlow.map { Unit },
-                tv.registry.state.map { Unit },
-                tv.initialized.map { Unit },
-                tv.personal.changes.map { Unit },
-                mangaRegistry.observe().map { Unit },
-                mangaExtensions.installedExtensionsFlow.map { Unit },
-                novels.observe().map { Unit },
-                uiPreferences.homeCategoryOrder().changes().map { Unit },
-                base.downloadedOnly().changes().map { Unit },
-                preferences.pinnedAnimeSources().changes().map { Unit },
-                preferences.pinnedMangaSources().changes().map { Unit },
-            )
-                .collectLatest { rebuildRoutes() }
-        }
         screenModelScope.launch {
             merge(
                 preferences.tolerantSearch().changes().map { Unit },
@@ -287,11 +323,13 @@ class UnifiedSearchScreenModel : StateScreenModel<UnifiedSearchState>(UnifiedSea
             )
                 .collectLatest {
                     sessions.clear()
-                    if (state.value.open) submit()
+                    refreshCommittedSearch()
                 }
         }
         screenModelScope.launch {
-            UnifiedSearchExploreCache.snapshots.collect { if (state.value.exploring) showExplore() }
+            UnifiedSearchExploreCache.snapshots.collect {
+                if (state.value.exploring) showExplore(refreshLive = false)
+            }
         }
         screenModelScope.launch {
             merge(
@@ -299,9 +337,22 @@ class UnifiedSearchScreenModel : StateScreenModel<UnifiedSearchState>(UnifiedSea
                 preferences.hideInMangaLibraryItems().changes().map { Unit },
             )
                 .collect {
-                    if (state.value.exploring) showExplore() else publishCards()
+                    if (state.value.exploring) showExplore(refreshLive = false) else publishCards()
                 }
         }
+    }
+
+    private fun isMangaEnabled(source: CatalogueSource): Boolean {
+        if (source.id.toString() in preferences.disabledMangaSources().get()) return false
+        if (source.lang == "it") {
+            if (source.lang !in preferences.enabledLanguages().get()) return false
+        } else if (!uiPreferences.showMangaInOtherLanguages().get()) {
+            return false
+        }
+        return preferences.showNsfwSource().get() ||
+            mangaExtensions.installedExtensionsFlow.value.none { extension ->
+                extension.isNsfw && extension.sources.any { it.id == source.id }
+            }
     }
 
     private suspend fun rebuildRoutes() {
@@ -310,21 +361,7 @@ class UnifiedSearchScreenModel : StateScreenModel<UnifiedSearchState>(UnifiedSea
                 videoRegistry.current() to mangaRegistry.current()
             }
         val videoSources = videos.getAll().filter(visibility::isEnabled)
-        val mangaSources =
-            mangas.getCatalogueSources().filter { source ->
-                source.id.toString() !in preferences.disabledMangaSources().get() &&
-                    (
-                        source.lang in preferences.enabledLanguages().get() ||
-                            (uiPreferences.showMangaInOtherLanguages().get() && source.lang != "it")
-                        ) &&
-                    (uiPreferences.showMangaInOtherLanguages().get() || source.lang == "it") &&
-                    (
-                        preferences.showNsfwSource().get() ||
-                            mangaExtensions.installedExtensionsFlow.value.none { extension ->
-                                extension.isNsfw && extension.sources.any { it.id == source.id }
-                            }
-                        )
-            }
+        val mangaSources = mangas.getCatalogueSources().filter(::isMangaEnabled)
         val videoRoutes =
             videoListing.homes
                 .filter { it.search != null }
@@ -460,11 +497,15 @@ class UnifiedSearchScreenModel : StateScreenModel<UnifiedSearchState>(UnifiedSea
         val extensionsBySource = buildMap {
             for (extension in animeExtensions.installedExtensionsFlow.value) {
                 val option = UnifiedSearchExtension("video:${extension.pkgName}", extension.name, SearchMedium.VIDEO)
-                extension.sources.filter { it.id in visibleVideoIds }.forEach { put(SearchMedium.VIDEO to it.id, option) }
+                extension.sources.filter {
+                    it.id in visibleVideoIds
+                }.forEach { put(SearchMedium.VIDEO to it.id, option) }
             }
             for (extension in mangaExtensions.installedExtensionsFlow.value) {
                 val option = UnifiedSearchExtension("manga:${extension.pkgName}", extension.name, SearchMedium.MANGA)
-                extension.sources.filter { it.id in visibleMangaIds }.forEach { put(SearchMedium.MANGA to it.id, option) }
+                extension.sources.filter {
+                    it.id in visibleMangaIds
+                }.forEach { put(SearchMedium.MANGA to it.id, option) }
             }
         }
         val discoveredRoutes =
@@ -520,6 +561,12 @@ class UnifiedSearchScreenModel : StateScreenModel<UnifiedSearchState>(UnifiedSea
                 state.value.category != selection.category ||
                 state.value.selectedExtensions != selectedExtensions ||
                 state.value.selectedGenres != selection.selected
+        val scopeLost = !initializing &&
+            state.value.lostSearchScope(
+                selection.category,
+                selectedExtensions,
+                selection.selected,
+            )
         mutableState.update {
             it.copy(
                 initializing = initializing,
@@ -535,59 +582,95 @@ class UnifiedSearchScreenModel : StateScreenModel<UnifiedSearchState>(UnifiedSea
                 it.removedFilters + (it.selectedGenres.size - selection.selected.size),
             )
         }
-        if (state.value.open && changed) {
-            submit()
+        if (scopeLost) {
+            cancelRequests()
+            sessions.clear()
+            received.clear()
+            mutableState.update {
+                it.copy(
+                    query = "",
+                    resultSet = UnifiedSearchResultSet.Empty,
+                    progress = emptyMap(),
+                    assistance = emptyMap(),
+                    preparing = false,
+                    panel = null,
+                    scrollRevision = it.scrollRevision + 1,
+                )
+            }
+        } else if (changed) {
+            if (routes !== previousRoutes) sessions.clear()
+            refreshCommittedSearch()
         } else if (state.value.exploring) {
             showExplore()
         }
     }
 
-    fun open() {
-        logicalQuery = null
-        val remember = preferences.rememberUnifiedSearch().get() && !base.incognitoMode().get()
-        val input = if (remember) preferences.lastUnifiedSearchQuery().get() else ""
+    private fun refreshCommittedSearch() {
         val current = state.value
-        val selection =
-            UnifiedSearchSelection.resolve(
-                if (remember) preferences.lastUnifiedSearchCategory().get() else null,
-                if (remember) preferences.lastUnifiedSearchGenres().get() else emptySet(),
-                current.categories.map { it.id }.toSet(),
-                current.routes,
-                current.initializing,
-                ::genresForCategory,
-            )
-        submit(
-            current.copy(
-                open = true,
-                input = input,
-                query = "",
-                category = selection.category,
-                selectedExtensions = emptySet(),
-                selectedGenres = selection.selected,
-                genres = selection.genres,
-                exact = false,
-                panel = null,
-            ),
-        )
+        if (!current.open) return
+        if (restorePending) {
+            if (current.initializing) return
+            val restored = if (preferences.rememberUnifiedSearch().get() && !base.incognitoMode().get()) {
+                current.restoreRememberedSearch(
+                    preferences.lastUnifiedSearchQuery().get(),
+                    preferences.lastUnifiedSearchCategory().get(),
+                    preferences.lastUnifiedSearchGenres().get(),
+                    ::genresForCategory,
+                    ::isPrivate,
+                )
+            } else {
+                null
+            }
+            submit(restored ?: current)
+            return
+        }
+        if (current.input.trim() == current.query) {
+            submit(current)
+            return
+        }
+        // Editing already cancelled the prior requests. A registry or privacy change must
+        // discard stale results without submitting unfinished text or bypassing the debounce.
+        ranking?.cancel()
+        received.clear()
+        mutableState.update { it.copy(resultSet = UnifiedSearchResultSet.Empty, progress = emptyMap()) }
+    }
+
+    fun open() {
+        if (state.value.open) return
+        initialFocusPending = true
+        logicalQuery = null
+        logicalQueryPrivate = false
+        restorePending = preferences.rememberUnifiedSearch().get() && !base.incognitoMode().get()
+        mutableState.update { it.copy(open = true) }
+        routesJob = observeRoutes()
+    }
+
+    internal fun takeInitialFocus(): Boolean {
+        val request = initialFocusPending
+        initialFocusPending = false
+        return request
     }
 
     fun close() {
-        revision++
-        preparation?.cancel()
-        preparedRequests = null
-        ranking?.cancel()
-        debounce?.cancel()
-        runner.reset()
-        novelPagers.clear()
-        tvJobs.values.forEach { it.cancel() }
-        tvJobs.clear()
-        assistanceJobs.forEach { it.cancel() }
+        if (!state.value.open) return
+        routesJob?.cancel()
+        routesJob = null
+        cancelRequests()
+        logicalQuery = null
+        sessions.clear()
+        sessionScopes = emptyMap()
+        received.clear()
+        tvCursors.clear()
+        genresByCategory = emptyMap()
+        initialFocusPending = false
+        restorePending = false
         if (
             preferences.rememberUnifiedSearch().get() &&
             !base.incognitoMode().get() &&
-            state.value.scopedRoutes.none { !it.tv && isPrivate(it.medium, it.source) }
+            !logicalQueryPrivate &&
+            state.value.canRememberQuery(::isPrivate)
         ) {
-            preferences.lastUnifiedSearchQuery().set(state.value.input)
+            preferences.lastUnifiedSearchQuery().set(state.value.query)
             preferences.lastUnifiedSearchCategory().set(state.value.category.orEmpty())
             preferences.lastUnifiedSearchGenres().set(state.value.selectedGenres)
         } else {
@@ -596,37 +679,22 @@ class UnifiedSearchScreenModel : StateScreenModel<UnifiedSearchState>(UnifiedSea
             preferences.lastUnifiedSearchGenres().delete()
         }
         mutableState.update {
-            it.copy(
-                open = false,
-                preparing = false,
-                panel = null,
-                progress =
-                it.progress.mapValues {
-                        (
-                            _,
-                            p,
-                        ),
-                    ->
-                    p.copy(loading = false)
-                },
-            )
+            UnifiedSearchState(scrollRevision = it.scrollRevision, removedFilters = it.removedFilters)
         }
     }
 
     fun edit(value: String) {
-        revision++
-        preparation?.cancel()
-        preparedRequests = null
-        ranking?.cancel()
-        assistanceJobs.forEach { it.cancel() }
-        mutableState.update { it.copy(input = value.take(256)) }
-        debounce?.cancel()
-        runner.reset()
-        novelPagers.clear()
-        tvJobs.values.forEach { it.cancel() }
-        tvJobs.clear()
+        val input = value.take(256)
+        val current = state.value
+        if (!current.open || input == current.input) return
+        restorePending = false
+        if (input.trim() == current.input.trim()) {
+            mutableState.update { it.copy(input = input) }
+            return
+        }
+        cancelRequests()
         mutableState.update {
-            it.copy(preparing = false, progress = it.progress.mapValues { (_, p) -> p.copy(loading = false) })
+            it.copy(input = input, preparing = false, progress = emptyMap(), assistance = emptyMap())
         }
         if (preferences.liveUnifiedSearch().get()) {
             debounce = screenModelScope.launch {
@@ -638,6 +706,7 @@ class UnifiedSearchScreenModel : StateScreenModel<UnifiedSearchState>(UnifiedSea
 
     fun selectCategory(category: String?) {
         val valid = category?.takeIf { key -> state.value.categories.any { it.id == key } }
+        if (valid == state.value.category && state.value.input.trim() == state.value.query) return
         val genres = genresForCategory(valid)
         val kept = state.value.selectedGenres.intersect(genres.map { it.key }.toSet())
         mutableState.update {
@@ -673,13 +742,25 @@ class UnifiedSearchScreenModel : StateScreenModel<UnifiedSearchState>(UnifiedSea
         submit()
     }
 
-    fun toggleExtension(key: String) {
-        if (state.value.extensions.none { it.key == key }) return
-        mutableState.update {
-            val selected = it.selectedExtensions
-            it.copy(selectedExtensions = if (key in selected) selected - key else selected + key)
+    /** A filter sheet submits a single request set, even after several selections. */
+    internal fun applyFilters(genres: Set<String>, extensions: Set<String>) {
+        val current = state.value
+        if (
+            !current.open ||
+            genres.any { key -> current.genres.none { it.key == key } } ||
+            extensions.any { key -> current.extensions.none { it.key == key } }
+        ) {
+            return
         }
-        submit()
+        if (
+            genres == current.selectedGenres &&
+            extensions == current.selectedExtensions &&
+            current.input.trim() == current.query
+        ) {
+            showPanel(null)
+            return
+        }
+        submit(current.copy(selectedGenres = genres, selectedExtensions = extensions, panel = null))
     }
 
     fun clearExtensions() {
@@ -721,27 +802,23 @@ class UnifiedSearchScreenModel : StateScreenModel<UnifiedSearchState>(UnifiedSea
     fun submit() = submit(state.value)
 
     private fun submit(snapshot: UnifiedSearchState) {
-        val ticket = ++revision
-        preparation?.cancel()
-        preparedRequests = null
-        debounce?.cancel()
-        ranking?.cancel()
-        runner.reset()
-        novelPagers.clear()
-        tvJobs.values.forEach { it.cancel() }
-        tvJobs.clear()
-        assistanceJobs.forEach { it.cancel() }
-        assistanceJobs.clear()
+        if (!snapshot.open) return
+        restorePending = false
+        val ticket = cancelRequests()
         val query = snapshot.input.trim()
         if (logicalQuery != query) {
             logicalQuery = query
+            logicalQueryPrivate = false
             budget = SearchRequestBudget(3)
             sessions.clear()
         }
+        // A privacy or filter change must not send a previously private query to optional assistance.
+        logicalQueryPrivate = logicalQueryPrivate || base.incognitoMode().get()
         received.clear()
         val current = snapshot.copy(
             query = query,
-            preparing = !snapshot.initializing && !snapshot.offline &&
+            preparing = !snapshot.initializing &&
+                !snapshot.offline &&
                 (query.isNotBlank() || snapshot.selectedGenres.isNotEmpty()),
             resultSet = UnifiedSearchResultSet.Empty,
             includeOtherResults = false,
@@ -755,9 +832,13 @@ class UnifiedSearchScreenModel : StateScreenModel<UnifiedSearchState>(UnifiedSea
             return
         }
         if (current.initializing) return
+        val previouslyPrivate = logicalQueryPrivate
         preparation = screenModelScope.launch {
-            val requests = withContext(Dispatchers.Default) { SearchRequests.prepare(current, ::isPrivate) }
+            val requests = withContext(Dispatchers.Default) {
+                SearchRequests.prepare(current, previouslyPrivate, ::isPrivate)
+            }
             if (ticket != revision || !state.value.open) return@launch
+            logicalQueryPrivate = requests.privateQuery
             preparedRequests = requests
             startSearch(current, requests, ticket)
         }
@@ -766,17 +847,14 @@ class UnifiedSearchScreenModel : StateScreenModel<UnifiedSearchState>(UnifiedSea
     private fun startSearch(current: UnifiedSearchState, requests: SearchRequests, assistanceTicket: Int) {
         val query = current.query
         val eligible = requests.routes
-        requests.privateSources.forEach { (medium, privateSource) ->
-            val session =
-                sessions.getOrPut(Triple(medium, current.exact, privateSource)) {
-                    engine.session(
-                        query,
-                        medium,
-                        current.exact,
-                        sourceId = privateSource,
-                        catalogBudget = budget,
-                    )
-                }
+        if (sessionScopes != requests.scopes) {
+            sessions.clear()
+            sessionScopes = requests.scopes
+        }
+        requests.scopes.forEach { (medium, scope) ->
+            val session = sessions.getOrPut(medium to current.exact) {
+                engine.scopedSession(query, current.exact, budget, scope)
+            }
             assistanceJobs += screenModelScope.launch {
                 session.assistance.collect { assistance ->
                     if (
@@ -805,95 +883,29 @@ class UnifiedSearchScreenModel : StateScreenModel<UnifiedSearchState>(UnifiedSea
         fetchTv(current, eligible.filter { it.tv }, append = false)
     }
 
-    fun loadMore() {
-        val requests = preparedRequests ?: return
-        val current = state.value
-        if (
-            !current.initializing &&
-            !current.offline &&
-            !current.exploring &&
-            current.input.trim() == current.query
-        ) {
-            val live =
-                requests.routes.filter {
-                    it.tv &&
-                        current.progress[it.key]?.let { p ->
-                            p.more && !p.loading && p.error == null
-                        } == true
-                }
-            if (live.isNotEmpty()) {
-                mutableState.update {
-                    it.copy(
-                        progress =
-                        it.progress.mapValues { (key, p) ->
-                            if (
-                                live.any {
-                                    it.key == key
-                                }
-                            ) {
-                                p.copy(loading = true)
-                            } else {
-                                p
-                            }
-                        },
-                    )
-                }
-                fetchTv(current, live, append = true)
-            }
-        }
-        if (
-            current.initializing ||
-            current.offline ||
-            current.exploring ||
-            current.input.trim() != current.query
-        ) {
-            return
-        }
-        requests.routes
-            .filterNot { it.tv }
-            .forEach { route ->
-                val progress = current.progress[route.key] ?: return@forEach
-                if (progress.more && !progress.loading && progress.error == null) {
-                    mutableState.update {
-                        it.copy(
-                            progress = it.progress + (route.key to progress.copy(loading = true)),
-                        )
-                    }
-                    fetch(route, progress.nextPage, current, requests)
-                }
-            }
-    }
+    fun loadMore() = continueSearch(retry = false)
 
-    fun retryFailures() {
+    fun retryFailures() = continueSearch(retry = true)
+
+    private fun continueSearch(retry: Boolean) {
         val current = state.value
         val requests = preparedRequests
-        fetchTv(
-            current,
-            (requests?.routes ?: current.scopedRoutes).filter { it.tv && current.progress[it.key]?.error != null },
-            append = true,
-        )
-        if (requests == null) return
-        requests.routes
-            .filterNot { it.tv }
-            .forEach { route ->
-                val progress = current.progress[route.key] ?: return@forEach
-                if (progress.error != null && !progress.loading) {
-                    mutableState.update {
-                        it.copy(
-                            progress =
-                            it.progress +
-                                (
-                                    route.key to
-                                        progress.copy(
-                                            loading = true,
-                                            error = null,
-                                        )
-                                    ),
-                        )
-                    }
-                    fetch(route, progress.nextPage, current, requests)
-                }
+        val routes = current.followUpRoutes(requests?.routes, retry)
+        if (routes.isEmpty()) return
+        val keys = routes.mapTo(hashSetOf(), UnifiedSearchRoute::key)
+        mutableState.update { state ->
+            state.copy(
+                progress = state.progress.mapValues { (key, progress) ->
+                    if (key in keys) progress.copy(loading = true, error = null) else progress
+                },
+            )
+        }
+        fetchTv(current, routes.filter(UnifiedSearchRoute::tv), append = true)
+        if (requests != null) {
+            routes.filterNot(UnifiedSearchRoute::tv).forEach { route ->
+                fetch(route, current.progress.getValue(route.key).nextPage, current, requests)
             }
+        }
     }
 
     private fun fetchTv(
@@ -975,7 +987,7 @@ class UnifiedSearchScreenModel : StateScreenModel<UnifiedSearchState>(UnifiedSea
 
     private fun showExplore(refreshLive: Boolean = true) {
         val current = state.value
-        if (!current.open) return
+        if (!current.open || restorePending || current.input.trim() != current.query) return
         if (!current.exploring || current.offline) {
             if (current.offline) {
                 ranking?.cancel()
@@ -987,6 +999,11 @@ class UnifiedSearchScreenModel : StateScreenModel<UnifiedSearchState>(UnifiedSea
         }
         val ticket = revision
         val policy = exploreVisibility()
+        if (policy.incognito) {
+            ranking?.cancel()
+            mutableState.update { it.copy(resultSet = UnifiedSearchResultSet.Empty, progress = emptyMap()) }
+            return
+        }
         val installedAnime = animeExtensions.installedExtensionsFlow.value
         val installedManga = mangaExtensions.installedExtensionsFlow.value
         val cached = UnifiedSearchExploreCache.snapshots.value
@@ -995,32 +1012,32 @@ class UnifiedSearchScreenModel : StateScreenModel<UnifiedSearchState>(UnifiedSea
         ranking?.cancel()
         ranking = screenModelScope.launch {
             val resultSet = withContext(Dispatchers.Default) {
-                val sources = if (policy.incognito) {
-                    emptySet()
-                } else {
-                    current.extensionRoutes.asSequence().filterNot(UnifiedSearchRoute::tv)
-                        .filter { route ->
-                            when (route.medium) {
-                                SearchMedium.VIDEO -> installedAnime.firstOrNull { extension ->
-                                    extension.sources.any { it.id == route.source }
-                                }?.let { policy.allowsSource(route.medium, it.pkgName, it.isNsfw) } == true
-                                SearchMedium.MANGA -> installedManga.firstOrNull { extension ->
-                                    extension.sources.any { it.id == route.source }
-                                }?.let { policy.allowsSource(route.medium, it.pkgName, it.isNsfw) } == true
-                                SearchMedium.NOVEL -> true
-                            }
+                val sources = current.scopedRoutes.asSequence().filterNot(UnifiedSearchRoute::tv)
+                    .filter { route ->
+                        when (route.medium) {
+                            SearchMedium.VIDEO -> installedAnime.firstOrNull { extension ->
+                                extension.sources.any { it.id == route.source }
+                            }?.let { policy.allowsSource(route.medium, it.pkgName, it.isNsfw) } == true
+                            SearchMedium.MANGA -> installedManga.firstOrNull { extension ->
+                                extension.sources.any { it.id == route.source }
+                            }?.let { policy.allowsSource(route.medium, it.pkgName, it.isNsfw) } == true
+                            SearchMedium.NOVEL -> true
                         }
-                        .map { it.medium to it.source }
-                        .toSet()
-                }
+                    }
+                    .map { it.medium to it.source }
+                    .toSet()
                 val public = publicExploreEntries(cached, sources, current.category, policy::allows)
                 val live = liveEntries.filter { policy.showAdult || it.tvChannel?.adult != true }
                 val cards = UnifiedSearchCards.merge(public + live, if (refreshLive) emptyList() else current.cards)
                 UnifiedSearchResultSet.prepare(cards, current.resultSet)
             }
             val latest = state.value
-            if (ticket == revision && latest.open && latest.exploring && !latest.offline &&
-                !base.downloadedOnly().get() && policy == exploreVisibility() &&
+            if (ticket == revision &&
+                latest.open &&
+                latest.exploring &&
+                !latest.offline &&
+                !base.downloadedOnly().get() &&
+                policy == exploreVisibility() &&
                 installedAnime === animeExtensions.installedExtensionsFlow.value &&
                 installedManga === mangaExtensions.installedExtensionsFlow.value
             ) {
@@ -1033,6 +1050,7 @@ class UnifiedSearchScreenModel : StateScreenModel<UnifiedSearchState>(UnifiedSea
     }
 
     private fun publishCards() {
+        val requests = preparedRequests ?: return
         ranking?.cancel()
         val ticket = revision
         val snapshot = state.value
@@ -1049,12 +1067,7 @@ class UnifiedSearchScreenModel : StateScreenModel<UnifiedSearchState>(UnifiedSea
                             SearchMedium.NOVEL -> true
                         }
                     }
-                    val filtered = if (snapshot.selectedExtensions.isEmpty()) {
-                        entries
-                    } else {
-                        val sources = snapshot.extensionRoutes.map { it.medium to it.source }.toSet()
-                        entries.map { it.restrictTargets(sources) }
-                    }
+                    val filtered = entries.mapNotNull(requests::restrictToScope)
                     val cards = UnifiedSearchCards.ranked(
                         snapshot.query,
                         UnifiedSearchCards.merge(filtered, snapshot.cards),
@@ -1076,20 +1089,11 @@ class UnifiedSearchScreenModel : StateScreenModel<UnifiedSearchState>(UnifiedSea
         requests: SearchRequests,
     ) {
         val ticket = revision
-        val request = requests.byRoute.getValue(route.key)
-        val session =
-            sessions.getValue(
-                Triple(
-                    route.medium,
-                    snapshot.exact,
-                    requests.privateSources[route.medium],
-                ),
-            )
+        val session = sessions.getValue(route.medium to snapshot.exact)
         runner.submit(
             route.key,
             fetch = {
-                val adapter =
-                    adapter(route, request, requests.controls)
+                val adapter = adapter(route, requests)
                 if (snapshot.query.isBlank()) {
                     adapter.fetch(page, "")
                 } else {
@@ -1141,11 +1145,11 @@ class UnifiedSearchScreenModel : StateScreenModel<UnifiedSearchState>(UnifiedSea
 
     private fun adapter(
         route: UnifiedSearchRoute,
-        request: SourceHomeRequest,
-        controls: String,
+        requests: SearchRequests,
     ) =
         object : ExtensionSearchAdapter<UnifiedSearchEntry> {
-            override val key = route.key + ":" + controls + ":" + route.home?.revision.orEmpty()
+            private val request = requests.byRoute.getValue(route.key)
+            override val key = route.key + ":" + requests.controls + ":" + route.home?.revision.orEmpty()
 
             override fun identity(item: UnifiedSearchEntry) = item.key
 
@@ -1160,6 +1164,7 @@ class UnifiedSearchScreenModel : StateScreenModel<UnifiedSearchState>(UnifiedSea
 
             override suspend fun fetch(page: Int, query: String): SearchPage<UnifiedSearchEntry> {
                 val response = fetchSource(page, query)
+                if (requests.privateQuery) return response
                 val titles = engine.withKnownAliases(response.items.map(::title))
                 return response.copy(
                     items =
@@ -1235,6 +1240,7 @@ class UnifiedSearchScreenModel : StateScreenModel<UnifiedSearchState>(UnifiedSea
                 }
                 if (route.medium == SearchMedium.VIDEO) {
                     val source = videos.get(route.source) ?: throw IOException("Source unavailable")
+                    if (!visibility.isEnabled(source)) throw IOException("Source unavailable")
                     val response = source.layerSearch(page, query, source.layerFilters())
                     return SearchPage(
                         response.animes.map { remote ->
@@ -1262,8 +1268,9 @@ class UnifiedSearchScreenModel : StateScreenModel<UnifiedSearchState>(UnifiedSea
                     )
                 }
                 val source =
-                    mangas.get(route.source) as? eu.kanade.tachiyomi.source.CatalogueSource
+                    mangas.get(route.source) as? CatalogueSource
                         ?: throw IOException("Source unavailable")
+                if (!isMangaEnabled(source)) throw IOException("Source unavailable")
                 val response = source.layerSearch(page, query, source.layerFilters())
                 return SearchPage(
                     response.mangas.map { remote ->

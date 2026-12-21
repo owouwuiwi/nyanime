@@ -26,6 +26,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.icerock.moko.resources.StringResource
 import eu.kanade.presentation.components.AppBar
+import eu.kanade.presentation.more.settings.screen.SettingsSearchTarget
 import eu.kanade.presentation.navigation.LocalNavigator
 import eu.kanade.presentation.navigation.Screen
 import eu.kanade.presentation.navigation.currentOrThrow
@@ -54,7 +55,9 @@ internal fun SettingsDirectory(
     val back = checkNotNull(LocalBackPress.current)
     val selectedIndex = if (twoPane) {
         // Search replaces itself with its result, leaving the previously open pane below it.
-        val destination = navigator.items.lastOrNull { route -> items.any { it.screen::class == route::class } }
+        val destination = navigator.items
+            .map { (it as? SettingsSearchTarget)?.destination ?: it }
+            .lastOrNull { route -> items.any { it.screen::class == route::class } }
         items.indexOfFirst { it.screen.javaClass == destination?.javaClass }
     } else {
         -1

@@ -2,6 +2,8 @@
 package tachiyomi.data.entries.anime
 
 import aniyomi.domain.anime.SeasonAnime
+import app.cash.sqldelight.async.coroutines.awaitAsOne
+import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import kotlinx.coroutines.flow.Flow
 import logcat.LogPriority
 import tachiyomi.core.common.util.system.logcat
@@ -11,6 +13,7 @@ import tachiyomi.domain.entries.anime.model.AnimeUpdate
 import tachiyomi.domain.entries.anime.repository.AnimeRepository
 import tachiyomi.domain.library.anime.LibraryAnime
 import tachiyomi.domain.source.anime.model.DeletableAnime
+import tachiyomi.mi.data.AnimeDatabase
 import java.time.LocalDate
 import java.time.ZoneId
 
@@ -26,24 +29,24 @@ class AnimeRepositoryImpl(
         return handler.subscribeToOne { animesQueries.getAnimeById(id, AnimeMapper::mapAnime) }
     }
 
+    private fun AnimeDatabase.bySourceUrl(url: String, sourceId: Long) =
+        animesQueries.getAnimeByUrlAndSource(url, sourceId, AnimeMapper::mapAnime)
+
     override suspend fun getAnimeByUrlAndSourceId(url: String, sourceId: Long): Anime? {
-        return handler.awaitOneOrNull {
-            animesQueries.getAnimeByUrlAndSource(
-                url,
-                sourceId,
-                AnimeMapper::mapAnime,
-            )
+        return handler.awaitOneOrNull { bySourceUrl(url, sourceId) }
+    }
+
+    override suspend fun getOrInsertAnime(anime: Anime): Anime {
+        getAnimeByUrlAndSourceId(anime.url, anime.source)?.let { return it }
+        // Keep cache hits read-only. Another feed may have inserted the work before this write.
+        return handler.await(inTransaction = true) {
+            bySourceUrl(anime.url, anime.source).awaitAsOneOrNull()
+                ?: anime.copy(id = insertRow(anime))
         }
     }
 
     override fun getAnimeByUrlAndSourceIdAsFlow(url: String, sourceId: Long): Flow<Anime?> {
-        return handler.subscribeToOneOrNull {
-            animesQueries.getAnimeByUrlAndSource(
-                url,
-                sourceId,
-                AnimeMapper::mapAnime,
-            )
-        }
+        return handler.subscribeToOneOrNull { bySourceUrl(url, sourceId) }
     }
 
     override suspend fun getAnimeFavorites(): List<Anime> {
@@ -99,39 +102,41 @@ class AnimeRepositoryImpl(
     }
 
     override suspend fun insertAnime(anime: Anime): Long? {
-        return handler.awaitOneOrNullExecutable(inTransaction = true) {
-            animesQueries.insert(
-                source = anime.source,
-                url = anime.url,
-                artist = anime.artist,
-                author = anime.author,
-                description = anime.description,
-                genre = anime.genre,
-                title = anime.title,
-                status = anime.status,
-                thumbnailUrl = anime.thumbnailUrl,
-                backgroundUrl = anime.backgroundUrl,
-                favorite = anime.favorite,
-                lastUpdate = anime.lastUpdate,
-                nextUpdate = anime.nextUpdate,
-                calculateInterval = anime.fetchInterval.toLong(),
-                initialized = anime.initialized,
-                viewerFlags = anime.viewerFlags,
-                episodeFlags = anime.episodeFlags,
-                coverLastModified = anime.coverLastModified,
-                backgroundLastModified = anime.backgroundLastModified,
-                dateAdded = anime.dateAdded,
-                updateStrategy = anime.updateStrategy,
-                version = anime.version,
-                fetchType = anime.fetchType,
-                parentId = anime.parentId,
-                seasonFlags = anime.seasonFlags,
-                seasonNumber = anime.seasonNumber,
-                seasonSourceOrder = anime.seasonSourceOrder,
-                memo = anime.memo,
-            )
-            animesQueries.selectLastInsertedRowId()
-        }
+        return handler.await(inTransaction = true) { insertRow(anime) }
+    }
+
+    private suspend fun AnimeDatabase.insertRow(anime: Anime): Long {
+        animesQueries.insert(
+            source = anime.source,
+            url = anime.url,
+            artist = anime.artist,
+            author = anime.author,
+            description = anime.description,
+            genre = anime.genre,
+            title = anime.title,
+            status = anime.status,
+            thumbnailUrl = anime.thumbnailUrl,
+            backgroundUrl = anime.backgroundUrl,
+            favorite = anime.favorite,
+            lastUpdate = anime.lastUpdate,
+            nextUpdate = anime.nextUpdate,
+            calculateInterval = anime.fetchInterval.toLong(),
+            initialized = anime.initialized,
+            viewerFlags = anime.viewerFlags,
+            episodeFlags = anime.episodeFlags,
+            coverLastModified = anime.coverLastModified,
+            backgroundLastModified = anime.backgroundLastModified,
+            dateAdded = anime.dateAdded,
+            updateStrategy = anime.updateStrategy,
+            version = anime.version,
+            fetchType = anime.fetchType,
+            parentId = anime.parentId,
+            seasonFlags = anime.seasonFlags,
+            seasonNumber = anime.seasonNumber,
+            seasonSourceOrder = anime.seasonSourceOrder,
+            memo = anime.memo,
+        )
+        return animesQueries.selectLastInsertedRowId().awaitAsOne()
     }
 
     override suspend fun updateAnime(update: AnimeUpdate): Boolean {

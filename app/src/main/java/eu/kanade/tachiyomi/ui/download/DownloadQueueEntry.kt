@@ -14,6 +14,7 @@ internal sealed interface DownloadQueueEntry {
     val part: String
     val source: String
     val cover: Any
+    val contentLabels: List<String>?
     val date: Long
     val number: Double
     val runtime: TransferRuntime
@@ -26,6 +27,7 @@ internal sealed interface DownloadQueueEntry {
         override val part get() = download.episode.name
         override val source get() = download.source.name
         override val cover get() = download.anime
+        override val contentLabels get() = download.anime.genre
         override val date get() = download.episode.dateUpload
         override val number get() = download.episode.episodeNumber
         override val runtime get() = download.transfer
@@ -39,6 +41,7 @@ internal sealed interface DownloadQueueEntry {
         override val part get() = download.chapter.name
         override val source get() = download.source.name
         override val cover get() = download.manga
+        override val contentLabels get() = download.manga.genre
         override val date get() = download.chapter.dateUpload
         override val number get() = download.chapter.chapterNumber
         override val runtime get() = download.transfer

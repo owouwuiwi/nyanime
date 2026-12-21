@@ -24,8 +24,9 @@ di Nyanime.
    candidato sopra l'ultima versione supportata con dati di prova. Verifica stato e
    preferenze di libreria, APK installati e importati, backup, player e lettore.
 4. Registra la revisione Animetail effettivamente integrata e aggiorna le
-   attribuzioni dei componenti aggiunti. Segui la [verifica di rilascio](../AGENTS.md)
-   per il commit che verrà distribuito.
+   attribuzioni dei componenti aggiunti. Sul commit destinato alla distribuzione
+   esegui le [verifiche della modifica](../CONTRIBUTING.md#verificare-una-modifica)
+   e controlla i [requisiti di pubblicazione e compatibilità OTA](versioning.md#publication-and-permanent-compatibility).
 
 ## Provenienza di AnimeNY
 

@@ -39,7 +39,7 @@ fun HomeContinuityHeader(
             state.backdrop,
             topInset = logoInset,
             sharedTransitionOverlay = true,
-            atmosphereColor = Color(0xFF402228),
+            atmosphereColor = Color(0xFF1E1D25),
             content = content,
         )
     } else {

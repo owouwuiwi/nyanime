@@ -77,10 +77,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
@@ -103,6 +103,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import dev.chrisbanes.haze.HazeState
 import eu.kanade.presentation.discovery.SourceHomeArtwork
 import eu.kanade.presentation.motion.ModernMotion
 import eu.kanade.presentation.motion.PosterDestinationContent
@@ -112,15 +113,14 @@ import eu.kanade.presentation.motion.animateModernContentSize
 import eu.kanade.presentation.motion.modernMotionEnabled
 import eu.kanade.presentation.motion.posterDetailPreview
 import eu.kanade.presentation.motion.posterForeground
-import eu.kanade.presentation.theme.NyanimeFloatingSurface
-import dev.chrisbanes.haze.HazeState
 import eu.kanade.presentation.theme.LocalLiquidGlass
+import eu.kanade.presentation.theme.NyanimeFloatingSurface
 import eu.kanade.presentation.theme.NyanimeGlassHeader
 import eu.kanade.presentation.theme.NyanimeHeader
-import eu.kanade.presentation.theme.nyanimeBackdropSource
-import eu.kanade.presentation.theme.nyanimePinnedBackdrop
 import eu.kanade.presentation.theme.nyanimeArtworkScrim
+import eu.kanade.presentation.theme.nyanimeBackdropSource
 import eu.kanade.presentation.theme.nyanimeBrandColors
+import eu.kanade.presentation.theme.nyanimePinnedBackdrop
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.ui.watch.WatchTogetherActivity
 import it.lorelore.nyanime.presentation.entries.PersonalTrackingSummary
@@ -181,6 +181,7 @@ internal fun TitleDetailsScreen(
     filterKey: Any = 0L,
     refreshing: Boolean = false,
     loading: Boolean = false,
+    primaryEnabled: Boolean = currentId != null,
     primaryLoading: Boolean = false,
     noticeLoading: Boolean = false,
     nextRelease: String? = null,
@@ -216,6 +217,7 @@ internal fun TitleDetailsScreen(
     var query by rememberSaveable(entryId) { mutableStateOf("") }
     var indexOpen by rememberSaveable(entryId) { mutableStateOf(false) }
     var highlightedId by remember { mutableStateOf<Long?>(null) }
+    var pendingJumpId by remember(entryId) { mutableStateOf<Long?>(null) }
     var tabsHeight by remember { mutableStateOf(0) }
     var extrasHeight by remember { mutableIntStateOf(0) }
     var fullCatalogue by rememberSaveable(entryId, manga) { mutableStateOf(false) }
@@ -231,18 +233,21 @@ internal fun TitleDetailsScreen(
     var expandedSections by rememberSaveable(entryId) { mutableStateOf(arrayListOf<String>()) }
     var collapsedSearchSections by rememberSaveable(entryId, query) { mutableStateOf(arrayListOf<String>()) }
     var sectionsInitialized by rememberSaveable(entryId) { mutableStateOf(false) }
-    LaunchedEffect(episodeSections, currentId, primaryLoading) {
-        if (!sectionsInitialized && episodeSections.isNotEmpty() && !primaryLoading) {
+    LaunchedEffect(episodeSections, currentId, primaryLoading, initialEpisodeSection) {
+        // Loading a native season depends on its section being opened first.
+        if (!sectionsInitialized && episodeSections.isNotEmpty() && (!primaryLoading || countEpisodeSections)) {
             DetailEpisodeSections.initial(episodeSections, currentId, initialEpisodeSection)?.let { key ->
                 expandedSections = arrayListOf(key)
-                onExpandEpisodeSection(key, false)
             }
             sectionsInitialized = true
         }
     }
-    // Restoring an expanded section must also restore its subscription after process recreation.
-    LaunchedEffect(expandedSections, episodeSections.map { it.key }) {
-        expandedSections.forEach { onExpandEpisodeSection(it, false) }
+    // Keep the new resume season available when a previous season finishes in the player.
+    // Loading its episodes must not reopen sections the user deliberately collapsed.
+    LaunchedEffect(expandedSections, episodeSections.map { it.key }, initialEpisodeSection) {
+        val subscriptions = expandedSections.toMutableSet()
+        initialEpisodeSection?.let { subscriptions.add(it) }
+        subscriptions.forEach { onExpandEpisodeSection(it, false) }
     }
     val sectionRows = remember(episodeSections, expandedSections, collapsedSearchSections, query) {
         DetailEpisodeSections.rows(episodeSections, expandedSections.toSet(), query, collapsedSearchSections.toSet())
@@ -266,7 +271,16 @@ internal fun TitleDetailsScreen(
     val libraryIcon = if (favorite) TitleDetailsIcons.BookmarkCheck else TitleDetailsIcons.Bookmark
     val libraryLabel = stringResource(if (favorite) R.string.detail_in_library else R.string.detail_add_library)
     val freshLabel = stringResource(if (manga) R.string.detail_new_read else R.string.detail_new_watch)
-    val canResume = parts.any { it.id == currentId }
+    val currentPart = remember(parts, currentId) { parts.firstOrNull { it.id == currentId } }
+    val canResume = currentPart != null && !primaryLoading
+    val canOpen = !loading && primaryEnabled && !primaryLoading
+    val offerFilters = !primaryEnabled && !loading && !primaryLoading && hasFilters
+    val collapsed by remember(listState) {
+        derivedStateOf { listState.firstVisibleItemIndex > DetailListSection.HERO.ordinal }
+    }
+    val showQuickResume by remember(listState) {
+        derivedStateOf { listState.firstVisibleItemIndex > DetailListSection.PROGRESS.ordinal }
+    }
     val scope = rememberCoroutineScope()
     val focus = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
@@ -285,7 +299,7 @@ internal fun TitleDetailsScreen(
         if (query != lastQuery || filterKey != lastFilters) {
             lastQuery = query
             lastFilters = filterKey
-            if (!detailsTab && !loading) partsState.scrollToItem(DetailListLayout.TABS)
+            if (!detailsTab && !loading && pendingJumpId == null) partsState.scrollToItem(DetailListLayout.TABS)
         }
     }
     LaunchedEffect(highlightedId) {
@@ -300,7 +314,15 @@ internal fun TitleDetailsScreen(
     val sectionModifier = Modifier.widthIn(max = 700.dp).fillMaxWidth().padding(horizontal = 20.dp)
         .graphicsLayer { alpha = sectionAlpha.value }
     val changeTab: (Int) -> Unit = { target ->
-        if (target != selectedSection) {
+        if (target == selectedSection) {
+            scope.launch {
+                if (motion) {
+                    listState.animateScrollToItem(DetailListLayout.TABS)
+                } else {
+                    listState.scrollToItem(DetailListLayout.TABS)
+                }
+            }
+        } else {
             tabJob?.cancel()
             tabJob = scope.launch {
                 focus.clearFocus()
@@ -313,12 +335,12 @@ internal fun TitleDetailsScreen(
                 }
                 // The other tab may not have a layout yet. Schedule its position; waiting for
                 // scrollToItem here would prevent that tab from ever becoming active.
-                if (listState.firstVisibleItemIndex < DetailListLayout.TABS) {
-                    targetState.requestScrollToItem(
-                        listState.firstVisibleItemIndex,
-                        listState.firstVisibleItemScrollOffset,
-                    )
-                } else if (target == 1 && !visitedDetails || target == 2 && !visitedPersonal) {
+                if (targetState.firstVisibleItemIndex < DetailListLayout.TABS ||
+                    target == 1 &&
+                    !visitedDetails ||
+                    target == 2 &&
+                    !visitedPersonal
+                ) {
                     targetState.requestScrollToItem(DetailListLayout.TABS)
                 }
                 if (target == 1) visitedDetails = true
@@ -332,40 +354,38 @@ internal fun TitleDetailsScreen(
         }
     }
     val jumpTo: (Long) -> Unit = { id ->
-        scope.launch {
-            val section = episodeSections.firstOrNull { it.parts.any { part -> part.id == id } }
-            if (section != null && section.key !in expandedSections) {
-                expandedSections = ArrayList(expandedSections + section.key)
-                onExpandEpisodeSection(section.key, false)
-                withFrameNanos { }
+        parts.firstOrNull { it.id == id }?.let { part ->
+            focus.clearFocus()
+            keyboard?.hide()
+            val section = episodeSections.firstOrNull { it.parts.any { item -> item.id == id } }
+            query = DetailEpisodeSections.queryForJump(query, part, section)
+            if (section != null) {
+                if (section.key !in expandedSections) expandedSections = ArrayList(expandedSections + section.key)
+                collapsedSearchSections = ArrayList(collapsedSearchSections - section.key)
             }
-            if (section != null) collapsedSearchSections = ArrayList(collapsedSearchSections - section.key)
-            val destination = if (episodeSections.isEmpty()) {
-                DetailListLayout.rowIndex(visibleParts, id, columns)
-            } else {
-                DetailEpisodeSections.index(
-                    DetailEpisodeSections.rows(
-                        episodeSections,
-                        expandedSections.toSet(),
-                        query,
-                        collapsedSearchSections.toSet(),
-                    ),
-                    id,
-                )
-            }
+            pendingJumpId = id
+        }
+    }
+    // Resolve against the recomposed rows, after opening a collapsed season or resetting search.
+    LaunchedEffect(pendingJumpId) {
+        val id = pendingJumpId ?: return@LaunchedEffect
+        val destination = if (episodeSections.isEmpty()) {
+            DetailListLayout.rowIndex(visibleParts, id, columns)
+        } else {
+            DetailEpisodeSections.index(sectionRows, id)
+        }
+        try {
             if (destination != null) {
-                focus.clearFocus()
-                keyboard?.hide()
+                withFrameNanos { }
                 if (motion) {
-                    partsState.animateScrollToItem(
-                        destination,
-                        -tabsHeight,
-                    )
+                    partsState.animateScrollToItem(destination, -tabsHeight)
                 } else {
                     partsState.scrollToItem(destination, -tabsHeight)
                 }
                 highlightedId = id
             }
+        } finally {
+            if (pendingJumpId == id) pendingJumpId = null
         }
     }
     val glassBackdrop = if (LocalLiquidGlass.current) remember { HazeState() } else null
@@ -374,7 +394,16 @@ internal fun TitleDetailsScreen(
         containerColor = Color.Transparent,
         topBar = {
             val content: @Composable () -> Unit = {
-                DetailTopBar(title, manga, onBack, onShare.takeIf { enabled }, { menu = actions }, enabled)
+                DetailTopBar(
+                    title = title.takeIf { collapsed }.orEmpty(),
+                    manga = manga,
+                    onBack = onBack,
+                    onShare = onShare.takeIf { enabled },
+                    onMenu = { menu = actions },
+                    enabled = enabled,
+                    playLabel = primaryText,
+                    onPlay = onContinue.takeIf { showQuickResume && canOpen && currentPart != null },
+                )
             }
             if (glassBackdrop != null) {
                 NyanimeGlassHeader(glassBackdrop, content = content)
@@ -430,84 +459,64 @@ internal fun TitleDetailsScreen(
                     detailsPrefix { section ->
                         when (section) {
                             DetailListSection.HERO -> {
-                                Column(Modifier.widthIn(max = 700.dp).fillMaxWidth()) {
-                                    DetailHero(title, kicker, subtitle, artwork, backgroundArtwork, onCover, loading)
-                                    Surface(
-                                        onClick = { onSource?.invoke() },
-                                        enabled = enabled && onSource != null,
-                                        color = Color.Transparent,
-                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-                                    ) {
-                                        Row(
-                                            Modifier.padding(vertical = 12.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                        ) {
-                                            Icon(
-                                                TitleDetailsIcons.Globe,
-                                                null,
-                                                Modifier.size(18.dp),
-                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            )
-                                            Text(
-                                                subtitle,
-                                                Modifier.weight(1f),
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            )
-                                            if (onSource != null) {
-                                                Icon(
-                                                    TitleDetailsIcons.Next,
-                                                    stringResource(R.string.title_details_source_open),
-                                                    Modifier.size(18.dp),
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
+                                DetailHero(
+                                    title = title,
+                                    kicker = kicker,
+                                    subtitle = subtitle,
+                                    artwork = artwork,
+                                    background = backgroundArtwork,
+                                    onCover = onCover,
+                                    onSource = onSource,
+                                    loading = loading,
+                                )
                             }
                             DetailListSection.PROGRESS -> {
                                 Column(Modifier.widthIn(max = 700.dp).fillMaxWidth().padding(horizontal = 20.dp)) {
-                                    Spacer(Modifier.height(16.dp))
+                                    Spacer(Modifier.height(12.dp))
                                     DetailPrimary(
-                                        primaryText,
-                                        primaryInformation,
-                                        manga,
-                                        enabled && currentId != null && !primaryLoading,
-                                        onContinue,
-                                        loading || primaryLoading,
+                                        label = if (offerFilters) {
+                                            stringResource(
+                                                R.string.detail_filters,
+                                            )
+                                        } else {
+                                            primaryText
+                                        },
+                                        information = if (offerFilters) {
+                                            stringResource(R.string.detail_empty_filtered)
+                                        } else {
+                                            primaryInformation
+                                        },
+                                        icon = when {
+                                            offerFilters -> TitleDetailsIcons.Filter
+                                            manga -> TitleDetailsIcons.Book
+                                            else -> TitleDetailsIcons.Play
+                                        },
+                                        enabled = canOpen || offerFilters,
+                                        onClick = if (offerFilters) onFilter else onContinue,
+                                        loading = loading || primaryLoading,
+                                        progress = currentPart?.progress ?: 0f,
                                     )
                                     Spacer(Modifier.height(9.dp))
-                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                                        DetailQuickAction(
-                                            libraryLabel,
-
-                                            libraryIcon,
-                                            onLibrary,
-                                            onEditCategories,
-                                            active = favorite,
-                                            enabled = enabled,
-                                        )
-                                        onTracking?.let { track ->
-                                            DetailQuickAction(
-                                                stringResource(R.string.detail_tracking),
-                                                TitleDetailsIcons.Checks,
-                                                track,
-                                                enabled = enabled,
-                                            )
-                                        }
-                                        if (showInformationAction && enabled) {
-                                            DetailQuickAction(
-                                                stringResource(R.string.entry_information),
-                                                TitleDetailsIcons.Info,
-                                                onClick = { changeTab(1) },
-                                                active = true,
-                                            )
-                                        }
-                                        follow()
+                                    DetailQuickActions(
+                                        libraryLabel = libraryLabel,
+                                        libraryIcon = libraryIcon,
+                                        favorite = favorite,
+                                        enabled = enabled,
+                                        onLibrary = onLibrary,
+                                        onEditCategories = onEditCategories,
+                                        onTracking = onTracking,
+                                        onInformation = if (showInformationAction && enabled) {
+                                            { changeTab(1) }
+                                        } else {
+                                            null
+                                        },
+                                        informationSelected = selectedSection == 1,
+                                        follow = follow,
+                                    )
+                                    if (totalCount > 1 && completedCount > 0) {
+                                        Spacer(Modifier.height(8.dp))
+                                        DetailProgress(manga, completedCount, totalCount, loading, countEpisodeSections)
                                     }
-                                    Spacer(Modifier.height(14.dp))
-                                    DetailProgress(manga, completedCount, totalCount, loading)
                                     if (!showInformationAction && onTracking != null) {
                                         Spacer(Modifier.height(12.dp))
                                         DetailLoadingSlot(
@@ -601,7 +610,7 @@ internal fun TitleDetailsScreen(
                                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                                     if (!detailsTab) {
                                         Box(
-                                            Modifier.fillMaxWidth().padding(top = 12.dp)
+                                            Modifier.fillMaxWidth().padding(top = 4.dp)
                                                 .graphicsLayer { alpha = sectionAlpha.value },
                                         ) {
                                             DetailLoadingSlot(loading, placeholder = {
@@ -647,8 +656,11 @@ internal fun TitleDetailsScreen(
                                                     onResume = { currentId?.let(jumpTo) },
                                                     enabled = enabled,
                                                     onManage = {
+                                                        focus.clearFocus()
+                                                        keyboard?.hide()
                                                         managerFilter = DetailFilter.INDEX
-                                                        managerQuery = query
+                                                        managerQuery =
+                                                            query.takeIf { searchedParts.isNotEmpty() }.orEmpty()
                                                         manager = true
                                                     },
                                                     partControls = partControls,
@@ -692,11 +704,19 @@ internal fun TitleDetailsScreen(
                                         onTracking?.let {
                                             PersonalTrackingSummary(personal, manga, it, expanded = true)
                                         }
-                                        Text(
-                                            stringResource(R.string.title_details_available_progress),
-                                            style = MaterialTheme.typography.labelLarge,
-                                        )
-                                        DetailProgress(manga, completedCount, totalCount, false)
+                                        if (totalCount > 0) {
+                                            Text(
+                                                stringResource(R.string.title_details_available_progress),
+                                                style = MaterialTheme.typography.labelLarge,
+                                            )
+                                            DetailProgress(
+                                                manga,
+                                                completedCount,
+                                                totalCount,
+                                                false,
+                                                countEpisodeSections,
+                                            )
+                                        }
                                         DetailNotice(
                                             stringResource(R.string.detail_offline),
                                             parts.count { it.offline }.toString(),
@@ -824,7 +844,11 @@ internal fun TitleDetailsScreen(
                                                     keyboard?.hide()
                                                     initialSelection = row.part.id
                                                     managerFilter = DetailFilter.INDEX
-                                                    managerQuery = query
+                                                    managerQuery = DetailEpisodeSections.queryForJump(
+                                                        query,
+                                                        row.part,
+                                                        null,
+                                                    )
                                                     manager = true
                                                 },
                                                 trailing = { download(row.part.id) },
@@ -838,13 +862,24 @@ internal fun TitleDetailsScreen(
                                 Column(rowModifier(DetailListLayout.EMPTY_ROW).padding(vertical = 24.dp)) {
                                     Text(
                                         when {
-                                            parts.isNotEmpty() -> stringResource(R.string.detail_empty)
                                             refreshing -> sharedStringResource(MR.strings.loading)
+                                            query.isNotBlank() -> stringResource(R.string.detail_empty)
+                                            hasFilters -> stringResource(R.string.detail_empty_filtered)
                                             else -> stringResource(R.string.detail_empty_parts)
                                         },
                                     )
-                                    if (query.isNotBlank()) {
-                                        Text(stringResource(R.string.detail_empty_help), fontSize = 12.sp)
+                                    if (!refreshing) {
+                                        when {
+                                            query.isNotBlank() -> TextButton(onClick = { query = "" }) {
+                                                Text(stringResource(R.string.detail_clear_search))
+                                            }
+                                            hasFilters -> TextButton(onClick = onFilter) {
+                                                Text(stringResource(R.string.detail_filters))
+                                            }
+                                            sourceAvailable -> TextButton(onClick = onRefresh) {
+                                                Text(stringResource(R.string.detail_retry_catalogue))
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -920,10 +955,15 @@ internal fun TitleDetailsScreen(
                     style = MaterialTheme.typography.titleLarge,
                 )
                 LazyColumn(Modifier.navigationBarsPadding()) {
-                    items(episodeSections, key = { it.key }) { section ->
+                    items(sectionRows.filterIsInstance<DetailEpisodeRow.Header>(), key = { it.key }) { header ->
+                        val section = header.section
                         DetailEpisodeSectionHeader(
                             section,
-                            section.key in expandedSections,
+                            if (query.isBlank()) {
+                                section.key in expandedSections
+                            } else {
+                                section.key !in collapsedSearchSections
+                            },
                             onToggle = {
                                 indexOpen = false
                                 expandedSections = ArrayList((expandedSections + section.key).distinct())
@@ -1012,478 +1052,6 @@ private fun Modifier.detailPinnedSurface(listState: LazyListState, viewportWidth
     return drawBehind { drawRect(background, alpha = opacity.value) }
 }
 
-@Composable
-private fun DetailTopBar(
-    title: String,
-    manga: Boolean,
-    onBack: () -> Unit,
-    onShare: (() -> Unit)?,
-    onMenu: () -> Unit,
-    enabled: Boolean,
-) {
-    Row(
-        Modifier.fillMaxWidth()
-            .statusBarsPadding()
-            .heightIn(min = 62.dp)
-            .padding(horizontal = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        DetailIcon(TitleDetailsIcons.Back, stringResource(R.string.detail_back), onBack)
-        Column(Modifier.weight(1f).padding(horizontal = 6.dp)) {
-            Text(
-                title,
-                fontSize = 13.sp,
-                lineHeight = 16.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                stringResource(if (manga) R.string.detail_your_read else R.string.detail_your_watch),
-                fontSize = 11.sp,
-                lineHeight = 15.sp,
-            )
-        }
-        DetailIcon(
-            TitleDetailsIcons.Share,
-            stringResource(R.string.detail_share),
-            { onShare?.invoke() },
-            enabled = onShare != null,
-        )
-        DetailIcon(TitleDetailsIcons.More, stringResource(R.string.detail_actions), onMenu, enabled)
-    }
-}
-
-@Composable
-private fun DetailHero(
-    title: String,
-    kicker: String,
-    subtitle: String,
-    artwork: Any?,
-    background: Boolean,
-    onCover: () -> Unit,
-    loading: Boolean,
-) = PosterDestinationContent {
-    DetailHeroContent(title, kicker, subtitle, artwork, background, onCover, loading)
-}
-
-@Composable
-private fun DetailHeroContent(
-    title: String,
-    kicker: String,
-    subtitle: String,
-    artwork: Any?,
-    background: Boolean,
-    onCover: () -> Unit,
-    loading: Boolean,
-) {
-    BoxWithConstraints(Modifier.widthIn(max = 700.dp).fillMaxWidth()) {
-        val compact = maxWidth < 360.dp || LocalDensity.current.fontScale > 1.3f
-        val coverWidth = if (compact) 88.dp else 104.dp
-        Box(Modifier.fillMaxWidth()) {
-            if (artwork != null && eu.kanade.presentation.motion.posterRequestsEnabled()) {
-                Box(Modifier.matchParentSize().clip(RoundedCornerShape(24.dp))) {
-                    SourceHomeArtwork(
-                        artwork,
-                        Modifier.matchParentSize().blur(24.dp).alpha(.13f),
-                        background = background,
-                    )
-                }
-            }
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(18.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(
-                    Modifier.width(coverWidth).height(coverWidth * 1.5f).clip(RoundedCornerShape(15.dp))
-                        .combinedClickable(
-                            onClickLabel = stringResource(R.string.detail_cover),
-                            role = Role.Button,
-                            onClick = onCover,
-                        ),
-                ) {
-                    PosterDetailArtwork(artwork, Modifier.matchParentSize(), sourceArtwork = true)
-                }
-                Column(Modifier.weight(1f).posterForeground(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        kicker.uppercase(),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
-                    if (loading) Skeleton(Modifier.fillMaxWidth(.65f).height(13.dp))
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun DetailProgress(
-    manga: Boolean,
-    completed: Int,
-    total: Int,
-    loading: Boolean,
-) {
-    val fraction = if (total > 0) completed.toFloat() / total else 0f
-    val progress by animateFloatAsState(
-        fraction,
-        tween(if (modernMotionEnabled()) ModernMotion.RESIZE_MILLIS else 0),
-        label = "detail_progress",
-    )
-    Row(
-        Modifier.fillMaxWidth().heightIn(
-            min = with(LocalDensity.current) {
-                15.sp.toDp()
-            },
-        ),
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        DetailLoadingSlot(loading, placeholder = { Skeleton(Modifier.width(100.dp).height(13.dp)) }) {
-            Text(
-                stringResource(
-                    if (manga) R.string.detail_progress_read else R.string.detail_progress_watch,
-                    completed,
-                    total,
-                ),
-                fontSize = 11.sp,
-                lineHeight = 15.sp,
-                fontWeight = FontWeight.SemiBold,
-            )
-        }
-        DetailLoadingSlot(loading, placeholder = { Skeleton(Modifier.width(24.dp).height(13.dp)) }) {
-            Text(
-                "${(fraction * 100).toInt()}%",
-                fontSize = 11.sp,
-                lineHeight = 15.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-    Spacer(Modifier.height(8.dp))
-    Box(
-        Modifier.fillMaxWidth()
-            .height(3.dp)
-            .clip(RoundedCornerShape(2.dp))
-            .background(MaterialTheme.colorScheme.outlineVariant),
-    ) {
-        Spacer(
-            Modifier.fillMaxWidth(
-                progress.coerceIn(
-                    0f,
-                    1f,
-                ),
-            )
-                .height(3.dp)
-                .background(MaterialTheme.colorScheme.primary),
-        )
-    }
-}
-
-@Composable
-private fun DetailPrimary(
-    label: String,
-    information: String,
-    manga: Boolean,
-    enabled: Boolean,
-    onClick: () -> Unit,
-    loading: Boolean,
-) {
-    val brand = nyanimeBrandColors
-    val density = LocalDensity.current
-    val reservedHeight = maxOf(57.dp, 18.dp + with(density) { 18.9.sp.toDp() + 14.85.sp.toDp() })
-    Surface(
-        onClick = onClick,
-        enabled = enabled,
-        shape = RoundedCornerShape(20.dp),
-        color = brand.actionBackground,
-        contentColor = brand.actionText,
-        modifier = Modifier.fillMaxWidth().heightIn(min = reservedHeight),
-    ) {
-        Row(
-            Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Icon(if (manga) TitleDetailsIcons.Book else TitleDetailsIcons.Play, null, Modifier.size(21.dp))
-            Column(Modifier.weight(1f)) {
-                DetailLoadingSlot(loading, placeholder = { Skeleton(Modifier.fillMaxWidth(0.7f).height(17.dp)) }) {
-                    Text(
-                        label,
-                        fontSize = 16.sp,
-                        lineHeight = 22.sp,
-                        fontWeight = FontWeight.Bold,
-                        minLines = 1,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                DetailLoadingSlot(loading, placeholder = {}) {
-                    Text(
-                        information,
-                        fontSize = 11.sp,
-                        lineHeight = 15.sp,
-                        minLines = 1,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        color = LocalContentColor.current.copy(alpha = 0.65f),
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-internal fun RowScope.DetailQuickAction(
-    label: String,
-    icon: ImageVector,
-    onClick: () -> Unit,
-    onLongClick: (() -> Unit)? = null,
-    active: Boolean = false,
-    enabled: Boolean = true,
-) {
-    val colors = MaterialTheme.colorScheme
-    val duration = if (modernMotionEnabled()) ModernMotion.EXIT_MILLIS else 0
-    val fill by animateColorAsState(
-        if (active) colors.surfaceContainerHigh else colors.surfaceContainerLow,
-        tween(duration),
-        label = "detail-action-fill",
-    )
-    val outline by animateColorAsState(
-        if (active) colors.primary.copy(alpha = .5f) else colors.outlineVariant.copy(alpha = .5f),
-        tween(duration),
-        label = "detail-action-outline",
-    )
-    val shape = RoundedCornerShape(14.dp)
-    Column(
-        Modifier.weight(1f).padding(horizontal = 3.dp).heightIn(min = 62.dp).clip(shape)
-            .background(fill)
-            .border(1.dp, outline, shape)
-            .combinedClickable(
-                enabled = enabled,
-                role = Role.Button,
-                onClick = onClick,
-                onLongClick = onLongClick,
-            )
-            .padding(vertical = 10.dp, horizontal = 3.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Icon(
-            icon,
-            null,
-            Modifier.size(21.dp),
-            tint = (if (active) colors.primary else colors.onSurface).copy(alpha = if (enabled) 1f else .38f),
-        )
-        Text(
-            label,
-            fontSize = 12.sp,
-            lineHeight = 16.sp,
-            color = (if (active) colors.primary else colors.onSurface).copy(alpha = if (enabled) 1f else .38f),
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-        )
-    }
-}
-
-@Composable
-private fun DetailNotice(
-    title: String,
-    subtitle: String,
-    icon: ImageVector,
-    onClick: (() -> Unit)? = null,
-) {
-    NyanimeFloatingSurface(
-        shape = RoundedCornerShape(13.dp),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Row(Modifier.padding(horizontal = 14.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, null, Modifier.size(19.dp), tint = MaterialTheme.colorScheme.primary)
-            Column(Modifier.weight(1f).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(title, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                Text(subtitle, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            if (onClick != null) {
-                TextButton(onClick = onClick, contentPadding = PaddingValues(0.dp)) {
-                    Text(stringResource(R.string.detail_view), fontSize = 12.sp)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun DetailTab(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    Column(
-        Modifier.heightIn(min = 48.dp)
-            .selectable(selected = selected, role = Role.Tab, onClick = onClick),
-        verticalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Text(
-            label,
-            Modifier.padding(
-                top = 15.dp,
-                bottom = 12.dp,
-            ),
-            fontSize = 13.sp,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-            color = if (selected) LocalContentColor.current else MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Box(
-            Modifier.width(44.dp)
-                .height(3.dp)
-                .background(
-                    if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
-                    RoundedCornerShape(2.dp),
-                ),
-        )
-    }
-}
-
-@Composable
-private fun DetailPartRow(
-    part: DetailPart,
-    current: Boolean,
-    selection: Boolean,
-    selected: Boolean,
-    onClick: () -> Unit,
-    onLongClick: () -> Unit,
-    trailing: @Composable () -> Unit,
-) {
-    Column(
-        Modifier.fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .background(if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent),
-    ) {
-        Row(
-            Modifier.fillMaxWidth()
-                .heightIn(min = DetailRowMinHeight)
-                .combinedClickable(
-                    onClick = onClick,
-                    onLongClick = onLongClick,
-                )
-                .padding(vertical = 10.dp),
-
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Box(
-                Modifier.widthIn(min = 42.dp).height(49.dp)
-                    .background(
-                        if (current) {
-                            MaterialTheme.colorScheme.primaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.surfaceContainerHigh
-                        },
-                        RoundedCornerShape(10.dp),
-                    )
-                    .padding(horizontal = 6.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                when {
-                    selection -> Icon(
-                        if (selected) TitleDetailsIcons.SquareCheck else TitleDetailsIcons.Square,
-                        null,
-                        Modifier.size(20.dp),
-                    )
-                    part.completed -> Icon(
-                        TitleDetailsIcons.Check,
-                        null,
-                        Modifier.size(20.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    else -> Text(part.number, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                }
-            }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                part.preview?.takeIf { it.isNotBlank() }?.let { preview ->
-                    SourceHomeArtwork(preview, Modifier.fillMaxWidth().height(96.dp).clip(RoundedCornerShape(8.dp)))
-                }
-                part.summary?.takeIf { it.isNotBlank() }?.let { summary ->
-                    Text(
-                        summary,
-                        fontSize = 12.sp,
-                        lineHeight = 17.sp,
-                        maxLines = 3,
-                        overflow = TextOverflow.Ellipsis,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-
-                if (part.fresh && !part.completed) {
-                    Text(
-                        stringResource(R.string.detail_new),
-                        fontSize = 10.sp,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
-                Text(
-                    part.title,
-                    fontSize = 13.sp,
-                    lineHeight = 17.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text(
-                        part.information,
-                        modifier = Modifier.weight(1f),
-                        fontSize = 11.sp,
-                        lineHeight = 15.sp,
-                        minLines = 2,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    part.badge?.invoke()
-                }
-                if (current && part.progress > 0f) {
-                    Box(
-                        Modifier.fillMaxWidth()
-                            .height(3.dp)
-                            .background(
-                                MaterialTheme.colorScheme.outlineVariant,
-                                RoundedCornerShape(2.dp),
-                            ),
-                    ) {
-                        Spacer(
-                            Modifier.fillMaxWidth(
-                                part.progress.coerceIn(
-                                    0f,
-                                    1f,
-                                ),
-                            )
-                                .height(3.dp)
-                                .background(MaterialTheme.colorScheme.primary),
-                        )
-                    }
-                }
-            }
-            if (part.bookmarked) {
-                Icon(
-                    TitleDetailsIcons.Bookmark,
-                    stringResource(R.string.detail_bookmark),
-                    Modifier.size(14.dp),
-                    tint = MaterialTheme.colorScheme.primary,
-                )
-            }
-            if (!selection) trailing()
-        }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 0.5.dp)
-    }
-}
-
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun DetailManager(
@@ -1515,10 +1083,12 @@ private fun DetailManager(
     var selection by rememberSaveable(entryId) {
         mutableStateOf(initialSelection?.let { longArrayOf(it) } ?: longArrayOf())
     }
-    var anchor by rememberSaveable(entryId) { mutableStateOf<Long?>(null) }
+    var anchor by rememberSaveable(entryId) { mutableStateOf(initialSelection) }
     var menu by remember { mutableStateOf<List<DetailAction>?>(null) }
+    var menuPartId by remember { mutableStateOf<Long?>(null) }
     var groups by remember { mutableStateOf(false) }
-    val selected = selection.toSet()
+    val availableIds = remember(parts) { parts.mapTo(HashSet()) { it.id } }
+    val selected = remember(selection, availableIds) { selection.filterTo(linkedSetOf()) { it in availableIds } }
     val visible = remember(
         parts,
         filter,
@@ -1539,8 +1109,10 @@ private fun DetailManager(
         selecting = false
         anchor = null
     }
-    LaunchedEffect(parts.map { it.id }) {
-        selection = selection.filter { id -> parts.any { it.id == id } }.toLongArray()
+    LaunchedEffect(availableIds) {
+        if (selected.size != selection.size) selection = selected.toLongArray()
+        anchor = anchor?.takeIf { it in availableIds }
+        menuPartId = menuPartId?.takeIf { it in availableIds }
         group = group.coerceIn(0, DetailParts.groupCount(parts.size) - 1)
     }
     ModalBottomSheet(
@@ -1554,7 +1126,7 @@ private fun DetailManager(
         val focus = LocalFocusManager.current
         val keyboard = LocalSoftwareKeyboardController.current
         BackHandler(enabled = selecting) { clear() }
-        val compact = LocalConfiguration.current.screenHeightDp < 520
+        val compact = LocalConfiguration.current.screenHeightDp < 620 || LocalDensity.current.fontScale > 1.2f
         Column(
             Modifier.fillMaxWidth()
                 .fillMaxSize(0.92f)
@@ -1567,11 +1139,11 @@ private fun DetailManager(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(plural, Modifier.weight(1f), fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                DetailIcon(TitleDetailsIcons.Filter, stringResource(R.string.detail_manage), onFilter)
+                DetailIcon(TitleDetailsIcons.Filter, stringResource(R.string.detail_filters), onFilter)
                 DetailIcon(TitleDetailsIcons.Close, stringResource(android.R.string.cancel), onDismiss)
             }
-            partControls?.invoke()
             val controls: @Composable () -> Unit = {
+                partControls?.invoke()
                 Row(Modifier.fillMaxWidth().padding(bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         title,
@@ -1726,13 +1298,21 @@ private fun DetailManager(
                 }
 
                 if (selecting) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                        TextButton(onClick = { selection = parts.map { it.id }.toLongArray() }) {
+                    val candidates = DetailParts.selectionCandidates(parts, visible, filter, query)
+                    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        TextButton(
+                            onClick = { selection = candidates.map { it.id }.toLongArray() },
+                            enabled = candidates.isNotEmpty(),
+                        ) {
                             Text(stringResource(R.string.detail_select_all), fontSize = 11.sp)
                         }
-                        TextButton(onClick = {
-                            selection = parts.filterNot { it.id in selected }.map { it.id }.toLongArray()
-                        }) {
+                        TextButton(
+                            onClick = {
+                                selection =
+                                    candidates.filterNot { it.id in selected }.map { it.id }.toLongArray()
+                            },
+                            enabled = candidates.isNotEmpty(),
+                        ) {
                             Text(stringResource(R.string.detail_invert_selection), fontSize = 11.sp)
                         }
                     }
@@ -1776,7 +1356,6 @@ private fun DetailManager(
                     }
                 } else {
                     items(visible, key = { it.id }) { part ->
-                        val oneActions = actions(setOf(part.id), {})
                         val content: @Composable () -> Unit = {
                             DetailPartRow(
                                 part,
@@ -1809,15 +1388,11 @@ private fun DetailManager(
                                 trailing = {
                                     Row {
                                         download(part.id)
-                                        DetailIcon(TitleDetailsIcons.More, stringResource(R.string.detail_actions), {
-                                            menu = listOf(
-                                                DetailAction(part.title, TitleDetailsIcons.Play) {
-                                                    onDismiss()
-                                                    onOpen(part.id)
-                                                },
-                                            ) +
-                                                oneActions
-                                        })
+                                        DetailIcon(
+                                            TitleDetailsIcons.More,
+                                            stringResource(R.string.detail_actions),
+                                            { menuPartId = part.id },
+                                        )
                                     }
                                 },
                             )
@@ -1847,7 +1422,7 @@ private fun DetailManager(
                         )
                     }
                 }
-                val bulk = actions(selected, clear)
+                val bulk = if (selected.isEmpty()) emptyList() else actions(selected, clear)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     bulk.take(3).forEach { action ->
                         Column(
@@ -1925,6 +1500,16 @@ private fun DetailManager(
             groups = false
         }) { groups = false }
     }
+    // Building an action list scans the catalogue. Do this only for the open menu.
+    menuPartId?.let { id ->
+        parts.firstOrNull { it.id == id }?.let { part ->
+            val open = DetailAction(part.title, TitleDetailsIcons.Play) {
+                onDismiss()
+                onOpen(id)
+            }
+            DetailActionSheet(listOf(open) + actions(setOf(id), {})) { menuPartId = null }
+        }
+    }
     menu?.let { DetailActionSheet(it) { menu = null } }
 }
 
@@ -1938,7 +1523,7 @@ internal fun DetailIcon(
     IconButton(
         onClick = onClick,
         enabled = enabled,
-        modifier = Modifier.size(44.dp),
+        modifier = Modifier.size(48.dp),
     ) {
         Icon(
             icon,
@@ -2055,7 +1640,7 @@ private fun DetailGroupSheet(
 }
 
 @Composable
-private fun Skeleton(
+internal fun Skeleton(
     modifier: Modifier,
     radius: Int = 8,
 ) {
@@ -2070,7 +1655,7 @@ private fun Skeleton(
 
 /** Both layers share one measured slot. Read opacity in drawing, not per-frame composition. */
 @Composable
-private fun DetailLoadingSlot(
+internal fun DetailLoadingSlot(
     loading: Boolean,
     placeholder: @Composable BoxScope.() -> Unit,
     content: @Composable () -> Unit,

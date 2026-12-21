@@ -11,17 +11,20 @@ di installare applicazioni. Un aggiornamento deve avere lo stesso package e
 certificato della copia installata. Le build di sviluppo e quelle distribuite
 possono essere distinte o avere firme diverse.
 
-Le versioni nuove usano quattro numeri, per esempio `0.19.0.0`. Al primo avvio
-scegli gli aggiornamenti **Consigliati** oppure **Anche le anteprime**; puoi cambiare
-in seguito da **Impostazioni → Aggiornamenti**, dove trovi anche **Controlla aggiornamenti**
-e la scelta di scaricare e installare nell'app. Le vecchie `rNNNN` possono ancora
-aggiornarsi direttamente all'ultima versione compatibile, senza installare quelle intermedie.
-Il nome del file da solo non prova che l'APK sia compatibile o che abbia la stessa firma.
+Le versioni nuove usano quattro numeri. Al primo avvio scegli gli aggiornamenti
+**Consigliati** oppure **Anche le anteprime**. Puoi cambiare il canale in
+**Altro → Impostazioni → Aggiornamenti**. Per controllare manualmente apri
+**Altro → Info → Controlla aggiornamenti**. Installa la versione proposta e,
+se parti da una versione molto vecchia, ripeti il controllo alla riapertura.
+La [guida agli aggiornamenti](update-history.md) descrive anche il passaggio
+dalla 1.0.0.0. Se cambia il nome del pacchetto Android, segui la
+[guida al trasferimento](identity-transfer.md).
 
 Prima di cambiare variante, crea un backup da **Impostazioni > Dati e archiviazione**.
-I backup non includono i file multimediali scaricati. Gli APK di questa
-distribuzione sono pubblicati nelle [release Nyanime](https://github.com/owouwuiwi/nyanime/releases);
-l'app controlla gli aggiornamenti lì e puoi anche aggiornare manualmente.
+I backup non includono i file multimediali scaricati. Il collegamento
+[Scarica APK](https://github.com/owouwuiwi/nyanime/releases/latest) porta
+all'ultimo installer completo consigliato. Nell'app puoi trovare patch più
+recenti. Nyanime ricostruisce e controlla il pacchetto prima dell'installazione.
 
 ## Preparare la libreria
 
@@ -43,7 +46,8 @@ Una Home dedicata compare solo con un'estensione compatibile e utilizzabile.
 | Sfondo lettore manga | **Impostazioni > Lettore**. Lo sfondo di lettura resta indipendente dall’aspetto generale. |
 | Avvio automatico di Smart | **Impostazioni > Lettore interno > Anime4K**. Attivo di default; disattivarlo lascia disponibile l'attivazione manuale SM. |
 | AniSkip | Nelle impostazioni del lettore interno, sezione salto dell'introduzione. Richiede l'associazione del titolo tramite un tracker supportato. |
-| Fiducia automatica nelle estensioni | **Impostazioni > Avanzate**. Attiva di default; disattivala e riavvia per tornare ai consensi espliciti. Le estensioni eseguono codice nell'app. |
+| Estensioni da approvare | In **Altro → Store → Le mie estensioni** controlla la provenienza delle estensioni in attesa. Approva solo quelle di cui ti fidi. Le estensioni eseguono codice nell'app. |
+| Interessi e consigli | In **Altro → Interessi e consigli** puoi regolare o azzerare le proposte, separatamente dalla cronologia. [Guida agli interessi](interests.md) |
 | Timer di sospensione | Nel menu **Altro** del player. Durata rapida o personalizzata, oppure fine episodio. |
 | Ordine degli episodi | Nei dettagli del titolo, apri i controlli dell'elenco **Episodi** e scegli ordine e filtri. |
 | Solo scaricati e incognito | Dal menu **Altro** dell'app; influiscono anche sui contenuti mostrati nelle Home. |
@@ -82,9 +86,12 @@ Anime4K non viene trasmesso. La [guida Cast](casting.md) descrive gli altri limi
 
 ### Perché una categoria o una Home non compare?
 
-Le categorie delle fonti dipendono dalle capacità dichiarate dall'estensione.
-Controlla installazione, fiducia, abilitazione e lingua. Non tutte le estensioni
-espongono una Home. Senza Home manga compatibile rimane la biblioteca legacy.
+Le categorie dipendono dalle capacità dichiarate dall'estensione. Verifica
+in **Altro → Store → Le mie estensioni** che sia attiva e approvata. Controlla
+anche la lingua della fonte e se l'hai nascosta. Cambiare lingua all'app
+conserva le lingue già attivate automaticamente. Le scelte manuali hanno la
+precedenza. Alcune estensioni offrono solo il proprio catalogo. I titoli
+salvati restano accessibili dalla Libreria.
 
 ### Perché mancano copertine o sezioni?
 
@@ -106,6 +113,21 @@ Apri **Impostazioni > Aspetto** e scegli **Scuro**, **Chiaro** o **Segui il sist
 Il tema chiaro usa Arancio solare, quello scuro mantiene il rosso. La scelta
 iniziale viene richiesta una sola volta dopo la conferma; cambiare tema conserva
 librerie, cronologia e progressi e non richiede reinstallazione.
+
+### Perché l’animazione di avvio è scomparsa?
+
+In **Altro → Impostazioni → Aspetto** trovi **Mostra sempre l’animazione di avvio**.
+Il comando è disattivato per impostazione predefinita. L’introduzione si ferma
+dopo 19 visualizzazioni. Anche un’introduzione saltata con un tocco viene
+conteggiata. Con il movimento ridotto l’animazione viene omessa. Le notifiche
+e i collegamenti diretti portano subito alla loro destinazione.
+
+### Come posso eliminare i consigli senza perdere i progressi?
+
+Apri **Altro → Interessi e consigli** e tocca **Azzera gli interessi**.
+Per interrompere anche i consigli futuri disattiva **Personalizza la Home**.
+La [guida agli interessi](interests.md) descrive le scelte per singolo
+genere e fonte, la modalità incognito e i dati conservati sul dispositivo.
 
 ### Disattivare l'avvio di Smart disattiva Anime4K per sempre?
 

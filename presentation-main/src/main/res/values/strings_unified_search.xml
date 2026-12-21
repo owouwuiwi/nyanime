@@ -17,6 +17,7 @@
     <string name="unified_search_begin">Start with a title or choose a genre.</string>
     <string name="unified_search_confirm">Press Search to see results.</string>
     <string name="unified_search_empty">No titles found with these choices.</string>
+    <string name="unified_search_sources_failed">Some sources didn’t respond.</string>
     <string name="unified_search_clear_filters">Clear genre filters</string>
     <string name="unified_search_retry_sources">Retry %1$d unavailable sources</string>
     <string name="unified_search_more">Load more results</string>

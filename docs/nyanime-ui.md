@@ -1,108 +1,121 @@
 # Interfaccia Nyanime
 
-Nyanime introduce una presentazione da catalogo video: fondo nero, superfici neutre,
-accenti rossi, copertine grandi e pulsanti di riproduzione ben visibili. La Home
-mantiene tutti i dati dichiarati dalle estensioni, ricerca, filtri, calendario,
-paginazione, cronologia e aggiornamenti. Le schede compatte consentono di aprire
-le informazioni complete. La ripresa conserva avanzamento, apertura della scheda,
-elementi nascosti e ripristino.
+Nella versione 0.89.0.0 puoi scegliere separatamente l'aspetto dell'app, lo
+stile dei controlli e la disposizione della Home. La barra di navigazione
+predefinita raccoglie **Home**, **Libreria**, **Cerca**, **Uscite** e **Altro**.
 
-Il nome e l'icona cambiano; identificativo Android, firma, archivi e integrazioni
-rimangono compatibili. Il player e la sessione Cast mantengono i controlli esistenti.
+## Scegliere l'aspetto
+
+Al secondo passo della [guida di benvenuto](welcome.md) scegli il tema e lo
+stile. Il tema cambia subito. Tocca **Continua** per confermare lo stile.
+Se aggiorni un'installazione in cui manca ancora questa scelta, una finestra
+ti permette di confermare **Usa Flat** o **Usa Liquid Glass**.
+
+Puoi cambiare le tre scelte da **Altro → Impostazioni → Aspetto**.
+
+| Controllo | Effetto |
+| --- | --- |
+| Tema | Segue il sistema oppure usa l'aspetto chiaro o scuro. AMOLED si applica al tema scuro. Il lettore conserva le proprie opzioni per lo sfondo. |
+| Liquid Glass | Il comando è spento sulle nuove installazioni. Con Flat la barra di navigazione ha lo stile classico. Attivandolo estendi i controlli traslucidi della Home Cinema al resto dell'app, compresa la barra inferiore. |
+| Home classica | Ripristina la disposizione precedente dei contenuti della Home. Puoi usarla con entrambi gli stili, senza modificare la libreria e i progressi. |
+
+La Home Cinema è la disposizione iniziale. Mantiene alcuni controlli traslucidi
+anche quando scegli Flat. L'opzione **Mostra sempre l'animazione di avvio**
+è disattivata all'inizio. L'animazione si ferma dopo 19 visualizzazioni su
+quell'installazione. La riduzione del movimento ha la precedenza.
+
+## Esplorare la Home
+
+Apri **Altro → Store** per gestire le estensioni. Le fonti compatibili
+dichiarano le categorie, i nomi, le sezioni, i filtri e le azioni disponibili.
+Puoi trovare più fonti per la stessa categoria. Una classifica conserva le
+posizioni dichiarate e un calendario conserva le date della fonte.
+
+- Scorri i titoli in evidenza in orizzontale o apri l'anteprima e scorri
+  in verticale a schermo intero. I comandi per aprire i dettagli, aggiungere alla libreria, riprodurre,
+  riprendere o leggere dipendono dal titolo e dai dati disponibili.
+- Tocca una copertina per aprire il titolo. Dove è disponibile la scheda
+  informativa, tieni premuta la copertina per leggere i metadati e la descrizione.
+  **Dettagli** apre la scheda completa.
+- Le righe **Continua a guardare** e **Continua a leggere** usano i progressi
+  locali. Per i manga una fonte compatibile può anche indicare il capitolo
+  preciso da aprire. La **Libreria** resta accessibile senza una Home della fonte.
+- In **Solo scaricati** la Home dà accesso ai contenuti sul dispositivo.
+  In incognito la ripresa personale e i consigli sono nascosti.
+
+### Personalizzare i consigli
+
+Quando ci sono proposte disponibili, la riga **Per te** mostra perché è
+stato scelto un titolo. Puoi anche partire da una copertina idonea della Home
+senza aspettare che compaia la riga. Tienila premuta, cerca **Modifica interessi**
+e tocca un genere o una fonte. Per i manga contano anche le varianti idonee.
+Scegli se vedere più o meno proposte simili o se escluderle dai consigli.
+Le righe originali della fonte restano consultabili.
+
+In **Altro → Interessi e consigli** trovi le scelte
+per Video e Manga. Puoi cercare un interesse, dimenticarlo, azzerare le
+preferenze o sospendere la personalizzazione. La [guida agli interessi](interests.md)
+spiega quali attività contano, come opera l'incognito e cosa resta sul dispositivo.
+
+## Ritrovare un titolo
+
+| Sezione | Cosa puoi fare |
+| --- | --- |
+| Libreria | Vedi insieme i titoli salvati o passa a una singola raccolta. Cerca tra i titoli locali e usa i filtri rapidi per trovare cosa continuare o le novità. |
+| Cerca | Scegli l'ambito e le estensioni, poi conferma i filtri con **Applica**. Puoi ritentare una fonte che ha dato errore e tornare dai dettagli senza perdere i risultati già caricati. |
+| Uscite | Consulta il calendario e scegli il giorno da esaminare. Una data di uscita e la disponibilità effettiva nella fonte possono differire. |
+| Altro | Accedi a Store, cronologia, aggiornamenti, interessi, download e impostazioni. Nella coda puoi distinguere i trasferimenti in corso e gli elementi in pausa. |
+
+La ricerca nella **Libreria** usa i dati locali. Con **Cerca**, le ricerche
+avviate nelle estensioni raggiungono le fonti scelte anche in incognito.
+Per trovare un comando dell'app usa invece la ricerca in **Impostazioni**.
+La [guida alle funzionalità](features.md) descrive anche l'opzione di ricerca
+locale per significato e la consultazione delle licenze offline.
+
+## Copertine e accesso alla rete
+
+La Home può mostrare un segnaposto quando la fonte omette un'immagine.
+Nelle sezioni video abilitate al recupero, per una copertina visibile mancante
+o non più valida l'app può richiedere i dettagli alla stessa estensione.
+Le richieste usano una cache limitata e si interrompono quando la schermata
+si ferma. Il recupero manuale può ignorare un risultato scaduto.
+
+La riga **Per te** e la scheda informativa usano i metadati disponibili senza
+richiedere altri dettagli per completare una copertina. Caricare un'immagine
+dal suo indirizzo o aprire il titolo può comunque contattare la fonte.
+Il calcolo dei consigli avviene sul dispositivo, senza inviare il profilo alle
+estensioni.
 
 ## Struttura della presentazione
 
-`:presentation-design` contiene palette Compose e XML, risorse del marchio,
-tipografia, superfici e navigazione fluttuante. Riceve colori, stato visivo,
-slot e azioni tramite i composable pubblici. Le preferenze dell'app e
-le transizioni di Voyager vengono collegate da `TachiyomiTheme`, `AppGlassHeader`
-e `HomeScreen` nel modulo `:app`.
+- `:presentation-design` raccoglie palette Compose e XML, tipografia, superfici
+  e componenti di navigazione.
+- `:presentation-core` offre i componenti condivisi e `MainScaffold`.
+  `:presentation-main` contiene, tra gli altri, i componenti dei risultati di
+  ricerca. `:presentation-player` contiene la presentazione del player.
+- In `:app`, `MainActivity` gestisce il ciclo di vita e passa gli intent a
+  `MainIntentNavigator`. `MainNavigation` collega lo stato a `MainScaffold`.
+  `HomeScreen` gestisce le destinazioni, il ritorno dalla ricerca e l'applicazione
+  dello stile alla scheda attiva.
 
-`:presentation-core` contiene i componenti generici e il layout della schermata
-principale. `MainNavigation` legge lo stato dell'app e collega banner, transizioni
-e controlli di riproduzione a `MainScaffold`. `MainActivity` gestisce il ciclo di
-vita Android e consegna gli intent a `MainIntentNavigator`. Il codice del player
-ha già un renderer in `:presentation-player`.
-
-Per sostituire una parte della UI, mantieni il contratto di stato e azioni del
-renderer. Per esempio, le schede della barra fluttuante ricevono icona,
-etichetta, selezione e callback mentre `HomeScreen` decide quale destinazione
-aprire. L'agenda passa al calendario e al widget gli stessi dati tipizzati.
-Entrambi traducono le etichette usando le risorse della lingua attiva.
-
-La separazione segue l'impostazione di
-[Now in Android](https://github.com/android/nowinandroid/blob/main/docs/ModularizationLearningJourney.md)
-e la [guida Android all'architettura](https://developer.android.com/topic/architecture).
-
-## ModernUI e interfaccia legacy
-
-In **Impostazioni > Aspetto > ModernUI** è possibile scegliere l'interfaccia.
-ModernUI è attiva per default. Disattivandola vengono ripristinati la Home con
-i selettori compatti, le schede e i caroselli precedenti, l'intestazione dei dettagli,
-la navigazione Material e la presentazione precedente del telecomando Cast.
-La scelta sopravvive al riavvio. Ogni modalità mantiene il proprio tema; il tema
-legacy parte da quello conservato prima del restyling. Nessuna libreria o cronologia
-viene migrata o cancellata cambiando modalità.
-
-La modalità moderna anima l'ingresso delle Home, gli indicatori e la pressione
-sulle locandine. La copertina accompagna l'apertura e il ritorno dai dettagli;
-sfondi, ombre, testi e pannelli hanno transizioni coordinate. Il banner cambia
-profondità durante lo scorrimento. Non sono
-presenti animazioni decorative permanenti; le animazioni temporizzate Compose
-rispettano la scala di animazione del sistema.
-
-Le categorie della Home sono centrate quando entrano nella larghezza disponibile
-e restano scorrevoli con testo grande o schermi stretti. Il refresh fluttuante
-delle schermate anime compare solo trascinando per aggiornare, senza comparire
-durante le aperture o gli aggiornamenti automatici. L'icona usa la N rossa
-originale, anche nelle build preview e nella variante monocromatica Android.
-
-## Copertine e lavoro in background
-
-Le Home possono ricevere titoli privi di copertina. Per le schede visibili, quando
-un'immagine manca o il suo indirizzo non è più valido, l'app richiede i dettagli
-alla stessa estensione installata. Non ricava indirizzi dal titolo e non contiene
-parser di siti. Il recupero usa al massimo due richieste simultanee, riutilizza
-i risultati per lo stesso titolo e si interrompe quando la schermata si ferma.
-La cache è limitata e il recupero manuale permette di ignorare un risultato scaduto.
-
-Anche i caricamenti delle sezioni si interrompono uscendo dalla Home, mantenendo
-schede e date selezionate per la ripresa. I dati locali di “Continua a guardare”
-restano indipendenti dalle richieste remote. I log del player distinguono le
-transizioni di buffering dalle animazioni; la causa di uno stallo specifico
-richiede una verifica sul dispositivo.
-
-## Manga
-
-L'aggiornamento conserva il tema precedente per libreria, dettagli, esplorazione
-e lettore manga. La preferenza dedicata in Aspetto permette di modificarlo.
-La migrazione viene applicata una sola volta e preserva le scelte successive,
-la modalità chiara/scura e l'impostazione AMOLED.
-
-Con un'estensione manga che dichiara una Home compatibile, la scheda Manga offre
-Home e Biblioteca. Sezioni, classifiche, date e azioni dei capitoli provengono
-dall'estensione; Continua a leggere usa la cronologia locale. Senza questa capacità
-si apre la biblioteca esistente. Il [contratto manga](manga-home-api.md) descrive
-le regole, mantenendo tema, lettore e avanzamento indipendenti.
-
-## Riferimento visivo
-
-Il progetto di riferimento è [flutter_netflix](https://github.com/angjelkom/flutter_netflix)
-di Jack (licenza MIT). La presentazione è implementata in Kotlin e Compose e usa
-le immagini del catalogo o delle estensioni. Il marchio e l'icona dell'app sono Nyanime.
+Quando sostituisci un componente, conserva il contratto di stato e azioni.
+Per esempio, una voce di navigazione riceve icona, etichetta, selezione e
+azione. La destinazione da aprire viene decisa da chi ospita la barra.
+Vedi i [contratti delle Home video](extension-home-api.md) e
+[delle Home manga](manga-home-api.md), i [crediti](credits.md) e le
+[licenze](licensing.md).
 
 ## Verifica locale delle anteprime
 
-Le anteprime usano il renderer Compose sul computer, senza avviare emulatori:
+Per aggiornare le immagini di riferimento Compose sul computer puoi usare
+il comando seguente.
 
 ```sh
 ./gradlew :app:updateDebugScreenshotTest
 ```
 
-La variabile opzionale `NYANIME_PREVIEW_ARTWORK` può indicare una cartella locale
-con `poster-0.jpg`, `poster-1.jpg` e `poster-2.jpg`. Le immagini vengono usate solo
-dal codice di anteprima. In assenza di questi file vengono renderizzate copertine
-colorate. I render locali non sono inclusi nell'app o nel repository.
-
-I test `NyanimeThemeMigrationTest` verificano la conservazione delle preferenze
-durante aggiornamento e successiva ricreazione dell'applicazione.
+La variabile facoltativa `NYANIME_PREVIEW_ARTWORK` può indicare una cartella
+locale con immagini come `poster-0.jpg`, `poster-1.jpg`, `poster-2.jpg` e
+`backdrop.jpg`. Le immagini sono destinate alle anteprime. Controlla anche il
+layout con testo grande, schermo stretto e movimento ridotto. I test
+`NyanimeThemeMigrationTest` coprono la conservazione delle preferenze di tema.

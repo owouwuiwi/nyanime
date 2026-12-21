@@ -30,10 +30,9 @@ import eu.kanade.tachiyomi.data.backup.restore.restorers.PreferenceRestorer
 import eu.kanade.tachiyomi.data.track.repeat.RepeatSessions
 import eu.kanade.tachiyomi.util.system.createFileInCacheDir
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.launch
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.PreferenceStore
@@ -110,36 +109,17 @@ class BackupRestorer(
         val backupMangaMaps = backup.backupSources
         mangaSourceMapping = backupMangaMaps.associate { it.sourceId to it.name }
 
-        if (options.libraryEntries) {
-            restoreAmount += backup.backupManga.size + backup.backupAnime.size
-        }
-        if (options.categories) {
-            restoreAmount += 2 // +2 for anime and manga categories
-        }
-        if (options.appSettings) {
-            restoreAmount += 1
-        }
-        if (options.extensionStores) {
-            restoreAmount +=
-                backup.backupAnimeExtensionStores.size + backup.backupMangaExtensionRepo.size
-        }
-        if (options.customButtons) {
-            restoreAmount += 1
-        }
-        if (options.sourceSettings) {
-            restoreAmount += 1
-        }
-        if (options.extensions) {
-            restoreAmount += 1
-        }
+        restoreAmount = options.workUnits(backup)
+        restoreProgress = 0
+        errors.clear()
 
         coroutineScope {
+            ensureActive()
             if (options.categories) {
                 restoreCategories(
                     backupAnimeCategories = backup.backupAnimeCategories,
                     backupMangaCategories = backup.backupCategories,
                 )
-                    .join()
             }
             if (options.appSettings) {
                 restoreAppPreferences(
@@ -147,7 +127,6 @@ class BackupRestorer(
                     backup.backupAnimeCategories.takeIf { options.categories },
                     backup.backupCategories.takeIf { options.categories },
                 )
-                    .join()
                 backup.newsState?.let {
                     eu.kanade.tachiyomi.data.news.NewsStore(context).restore(it)
                     if (!emergency) {
@@ -156,7 +135,7 @@ class BackupRestorer(
                 }
             }
             if (options.sourceSettings) {
-                restoreSourcePreferences(backup.backupSourcePreferences).join()
+                restoreSourcePreferences(backup.backupSourcePreferences)
             }
             if (options.libraryEntries || options.appSettings) {
                 backup.novelMetadata?.let { metadata ->
@@ -168,12 +147,10 @@ class BackupRestorer(
                     backup.backupAnime,
                     if (options.categories) backup.backupAnimeCategories else emptyList(),
                 )
-                    .join()
                 restoreManga(
                     backup.backupManga,
                     if (options.categories) backup.backupCategories else emptyList(),
                 )
-                    .join()
                 if (backup.repeatSessions.isNotEmpty()) {
                     val entries = repeatEntries(backup.backupAnime, backup.backupManga)
                     Injekt.get<RepeatSessions>().restore(backup.repeatSessions.filter { it.entry in entries })
@@ -261,13 +238,12 @@ class BackupRestorer(
                     backup.backupAnimeExtensionStores,
                     backup.backupMangaExtensionRepo,
                 )
-                    .join()
             }
             if (options.customButtons) {
-                restoreCustomButtons(backup.backupCustomButton).join()
+                restoreCustomButtons(backup.backupCustomButton)
             }
             if (options.extensions) {
-                restoreExtensions(backup.backupExtensions).join()
+                restoreExtensions(backup.backupExtensions)
             }
 
             // TODO: optionally trigger online library + tracker update
@@ -298,27 +274,21 @@ class BackupRestorer(
             .set(ids.toSet())
     }
 
-    private fun CoroutineScope.restoreCategories(
+    private suspend fun restoreCategories(
         backupAnimeCategories: List<BackupCategory>,
         backupMangaCategories: List<BackupCategory>,
-    ) = launch {
-        ensureActive()
+    ) {
+        currentCoroutineContext().ensureActive()
         animeCategoriesRestorer(backupAnimeCategories)
         mangaCategoriesRestorer(backupMangaCategories)
 
-        restoreProgress += 1
-        reportProgress(
-            context.stringResource(MR.strings.categories),
-            restoreProgress,
-            restoreAmount,
-            isSync,
-        )
+        reportProgress(context.stringResource(MR.strings.categories))
     }
 
-    private fun CoroutineScope.restoreAnime(
+    private suspend fun restoreAnime(
         backupAnimes: List<BackupAnime>,
         backupAnimeCategories: List<BackupCategory>,
-    ) = launch {
+    ) {
         val idsInBackup = backupAnimes.mapNotNull { it.id }.toSet()
         val seasonsByParent =
             backupAnimes.filter { it.parentId in idsInBackup }.groupBy { it.parentId }
@@ -335,16 +305,15 @@ class BackupRestorer(
                 errors.add(Date() to "${entry.title} [$sourceName]: ${error.message}")
             },
             onBatchComplete = { chunk ->
-                restoreProgress += chunk.sumOf { 1 + seasonsByParent[it.id].orEmpty().size }
-                reportProgress(chunk.last().title, restoreProgress, restoreAmount, isSync)
+                reportProgress(chunk.last().title, chunk.sumOf { 1 + seasonsByParent[it.id].orEmpty().size })
             },
         )
     }
 
-    private fun CoroutineScope.restoreManga(
+    private suspend fun restoreManga(
         backupMangas: List<BackupManga>,
         backupMangaCategories: List<BackupCategory>,
-    ) = launch {
+    ) {
         restoreInBatches(
             entries = mangaRestorer.sortByNew(backupMangas),
             restoreBatch = { mangaRestorer.restoreBatch(it, backupMangaCategories) },
@@ -354,18 +323,17 @@ class BackupRestorer(
                 errors.add(Date() to "${entry.title} [$sourceName]: ${error.message}")
             },
             onBatchComplete = { chunk ->
-                restoreProgress += chunk.size
-                reportProgress(chunk.last().title, restoreProgress, restoreAmount, isSync)
+                reportProgress(chunk.last().title, chunk.size)
             },
         )
     }
 
-    private fun CoroutineScope.restoreAppPreferences(
+    private suspend fun restoreAppPreferences(
         preferences: List<BackupPreference>,
         animeCategories: List<BackupCategory>?,
         mangaCategories: List<BackupCategory>?,
-    ) = launch {
-        ensureActive()
+    ) {
+        currentCoroutineContext().ensureActive()
         preferenceRestorer
             .restoreApp(
                 preferences,
@@ -374,105 +342,74 @@ class BackupRestorer(
             )
             .forEach { key -> errors.add(Date() to "App setting: $key") }
 
-        restoreProgress += 1
-        reportProgress(
-            context.stringResource(MR.strings.app_settings),
-            restoreProgress,
-            restoreAmount,
-            isSync,
-        )
+        reportProgress(context.stringResource(MR.strings.app_settings))
     }
 
-    private fun CoroutineScope.restoreSourcePreferences(
+    private suspend fun restoreSourcePreferences(
         preferences: List<BackupSourcePreferences>,
-    ) = launch {
-        ensureActive()
+    ) {
+        currentCoroutineContext().ensureActive()
         preferenceRestorer.restoreSource(preferences).forEach { key ->
             errors.add(Date() to "Source setting: $key")
         }
 
-        restoreProgress += 1
-        reportProgress(
-            context.stringResource(MR.strings.source_settings),
-            restoreProgress,
-            restoreAmount,
-            isSync,
-        )
+        reportProgress(context.stringResource(MR.strings.source_settings))
     }
 
-    private fun CoroutineScope.restoreExtensionStores(
+    private suspend fun restoreExtensionStores(
         backupAnimeExtensionStores: List<BackupExtensionStore>,
         backupMangaExtensionRepo: List<BackupExtensionRepos>,
-    ) = launch {
+    ) {
         backupAnimeExtensionStores.forEach {
-            ensureActive()
+            currentCoroutineContext().ensureActive()
 
             try {
                 animeExtensionStoreRestorer(it)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 errors.add(Date() to "Error Adding Anime Repo: ${it.name} : ${e.message}")
             }
 
-            restoreProgress += 1
-            reportProgress(
-                context.stringResource(MR.strings.extensionStores),
-                restoreProgress,
-                restoreAmount,
-                isSync,
-            )
+            reportProgress(context.stringResource(MR.strings.extensionStores))
         }
 
         backupMangaExtensionRepo.forEach {
-            ensureActive()
+            currentCoroutineContext().ensureActive()
 
             try {
                 mangaExtensionRepoRestorer(it)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 errors.add(Date() to "Error Adding Manga Repo: ${it.name} : ${e.message}")
             }
 
-            restoreProgress += 1
-            reportProgress(
-                context.stringResource(MR.strings.extensionRepo_settings),
-                restoreProgress,
-                restoreAmount,
-                isSync,
-            )
+            reportProgress(context.stringResource(MR.strings.extensionRepo_settings))
         }
     }
 
-    private fun CoroutineScope.restoreCustomButtons(customButtons: List<BackupCustomButtons>) =
-        launch {
-            ensureActive()
-            customButtonRestorer(customButtons)
+    private suspend fun restoreCustomButtons(customButtons: List<BackupCustomButtons>) {
+        currentCoroutineContext().ensureActive()
+        customButtonRestorer(customButtons)
 
-            restoreProgress += 1
-            reportProgress(
-                context.stringResource(AYMR.strings.custom_button_settings),
-                restoreProgress,
-                restoreAmount,
-                isSync,
-            )
-        }
+        reportProgress(context.stringResource(AYMR.strings.custom_button_settings))
+    }
 
-    private fun CoroutineScope.restoreExtensions(extensions: List<BackupExtension>) = launch {
-        ensureActive()
+    private suspend fun restoreExtensions(extensions: List<BackupExtension>) {
+        currentCoroutineContext().ensureActive()
         extensionsRestorer.restoreExtensions(extensions).forEach {
             errors.add(Date() to "Extension: $it")
         }
 
-        restoreProgress += 1
-        reportProgress(
-            context.stringResource(MR.strings.source_settings),
-            restoreProgress,
-            restoreAmount,
-            isSync,
-        )
+        reportProgress(context.stringResource(MR.strings.label_extensions))
     }
 
-    private suspend fun reportProgress(content: String, progress: Int, total: Int, sync: Boolean) {
-        onProgress(progress, total)
-        if (!emergency) notifier.showRestoreProgress(content, progress, total, sync)
+    private suspend fun reportProgress(content: String, completed: Int = 1) {
+        currentCoroutineContext().ensureActive()
+        restoreProgress += completed
+        onProgress(restoreProgress, restoreAmount)
+        if (!emergency) notifier.showRestoreProgress(content, restoreProgress, restoreAmount, isSync)
     }
 
     private fun writeErrorLog(): File {

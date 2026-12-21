@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="licenses_catalog_search">Cerca componenti e licenze</string>
+    <string name="licenses_clear_search">Cancella ricerca</string>
+    <string name="licenses_bundled">Componenti inclusi (%1$d)</string>
+    <string name="licenses_dependencies">Dipendenze (%1$d)</string>
+    <string name="licenses_read_warning">Non è stato possibile caricare alcuni avvisi offline.</string>
+    <string name="licenses_find">Cerca nel testo</string>
+    <string name="licenses_previous">Sezione precedente con risultati</string>
+    <string name="licenses_next">Sezione successiva con risultati</string>
+    <string name="licenses_found">Sezione con risultati %1$d di %2$d</string>
+</resources>

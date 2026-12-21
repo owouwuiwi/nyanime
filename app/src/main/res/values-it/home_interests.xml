@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="interests_title">Interessi e consigli</string>
+    <string name="interests_subtitle">Vedi cosa influenza i consigli, regola i tuoi gusti o azzera gli interessi.</string>
+    <string name="interests_toggle">Personalizza la Home</string>
+    <string name="interests_explanation">I consigli usano i preferiti, le visioni e le letture sul dispositivo. Il profilo resta qui. Non viene inviato alle fonti né incluso nei backup.</string>
+    <string name="interests_videos">Video</string>
+    <string name="interests_reading">Manga</string>
+    <string name="interests_genres">Generi</string>
+    <string name="interests_sources">Fonti</string>
+    <string name="interests_from_source">Da %1$s</string>
+    <string name="interests_source_label">Fonte</string>
+    <string name="interests_foryou">Per te</string>
+    <string name="interests_explain">Perché questo titolo?</string>
+    <string name="interests_why_genre">Per il tuo interesse per %1$s.</string>
+    <string name="interests_why_source">Hai un interesse per i titoli di %1$s.</string>
+    <string name="interests_counts_video">Preferiti %1$d  ·  Visti %2$d</string>
+    <string name="interests_counts_manga">Preferiti %1$d  ·  Letti %2$d</string>
+    <string name="interests_choice_auto">Automatico</string>
+    <string name="interests_choice_more">Suggerisci più spesso</string>
+    <string name="interests_choice_less">Suggerisci meno spesso</string>
+    <string name="interests_choice_exclude">Escludi dai consigli</string>
+    <string name="interests_forget_one">Dimentica questo interesse</string>
+    <string name="interests_forget_one_note">Il titolo resterà disponibile nella fonte. Le modifiche riguardano solo i consigli.</string>
+    <string name="interests_clear">Azzera gli interessi</string>
+    <string name="interests_clear_title">Azzerare tutti gli interessi?</string>
+    <string name="interests_clear_message">Cancellerai le preferenze per generi e fonti. I consigli ripartiranno dalle prossime attività. Libreria, cronologia e progressi resteranno intatti.</string>
+    <string name="interests_reset">Azzera</string>
+    <string name="interests_cancel">Annulla</string>
+    <string name="interests_close">Chiudi</string>
+    <string name="interests_back">Indietro</string>
+    <string name="interests_empty">Tieni premuta una copertina nella Home e scegli un genere o una fonte. Anche i preferiti, le visioni e le letture aiutano a trovare titoli per te.</string>
+    <string name="interests_off">Personalizzazione disattivata. Quando la riattivi, la Home riparte dalle nuove attività e dalle tue scelte manuali.</string>
+    <string name="interests_private">In incognito gli interessi sono nascosti e i consigli sono sospesi. I titoli aggiunti alla libreria restano salvati e contano quando torni in modalità normale.</string>
+    <string name="interests_error">Impossibile leggere gli interessi. I consigli sono sospesi.</string>
+    <string name="interests_save_error">Modifica non salvata. Riprova.</string>
+    <string name="interests_cleared">Interessi azzerati</string>
+    <string name="interests_saved">Consigli aggiornati</string>
+    <string name="interests_search">Cerca tra gli interessi</string>
+    <string name="interests_no_matches">Nessun interesse trovato</string>
+    <string name="interests_first_choice">Scegli come usare questo interesse nei consigli.</string>
+    <string name="interests_manual">Scelta manuale</string>
+    <string name="interests_confidence">Interesse relativo %1$d%%</string>
+    <string name="interests_edit">Modifica interessi</string>
+</resources>

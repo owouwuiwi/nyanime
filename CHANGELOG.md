@@ -9,6 +9,38 @@ Le vecchie revisioni `rNNNN` restano riconosciute dal sistema OTA. Gli hash qui 
 identificano modifiche nel repository, non garantiscono che ogni commit sia stato
 distribuito come APK.
 
+## 21 dicembre 2026 — 0.89.0.0
+
+### Novità
+
+- Nella Home Cinema scorri i titoli in evidenza in orizzontale o apri l’anteprima a schermo intero e scorri in verticale. Puoi salvare un titolo in libreria, aprirne i dettagli e, quando è disponibile un episodio o un capitolo preciso, riprodurlo o leggerlo.
+- La riga «Per te» propone video e manga dai cataloghi che stai consultando. Tocca il motivo del consiglio o tieni premuta una copertina per dare più o meno spazio a un genere o a una fonte.
+- In «Altro» trovi «Interessi e consigli». Puoi consultare e modificare le preferenze, escludere un interesse o azzerare tutto senza perdere libreria e progressi. Il profilo rimane sul dispositivo. In incognito i consigli sono sospesi.
+- Cerca nelle impostazioni e apri direttamente la voce trovata. Sui dispositivi a 64 bit puoi anche scaricare EmbeddingGemma per cercare con parole tue. Il modello è facoltativo e funziona offline.
+
+### Interfaccia
+
+- La Home mette a portata di mano le categorie delle fonti. Quando hai più episodi in sospeso, «Continua a guardare» mostra anteprime con il tempo rimanente, se noto. Dal menu puoi nascondere una voce e annullare la rimozione.
+- In «Altro» trovi scorciatoie per Store, novità e cronologia. Al primo avvio puoi scegliere il tema e i controlli Liquid Glass nello stesso passaggio.
+- In Libreria puoi distinguere una ricerca senza risultati da una raccolta nascosta dai filtri. In «Informazioni» puoi cercare nelle licenze anche senza connessione.
+
+### Correzioni
+
+- Quando una parte della Home non risponde puoi riprovare solo le sezioni interessate. Ricerca e Store distinguono una fonte in errore da un elenco vuoto.
+- Riaprendo l’app potevano sparire alcune categorie della Home. La barra e la pagina ora usano lo stesso elenco. Se cambi lingua, le lingue delle fonti già attive restano disponibili e le selezioni manuali hanno la precedenza.
+- Se due sezioni caricavano lo stesso titolo insieme, «Riprendi» poteva diventare «Riproduci» e un titolo già visto poteva ricomparire tra le proposte. La Home riconosce le copie della stessa edizione e conserva i progressi.
+- In «Continua a guardare» il titolo appena interrotto rimane visibile per intero se sei all’inizio della riga. Ripristinando i titoli nascosti si chiude anche il messaggio di rimozione.
+- La schermata iniziale poteva restare sul logo dopo un cambio di lingua. Senza video di apertura la Home può comparire appena è pronta.
+- Alla prima apertura su Android 13 e successivi viene mantenuta la lingua scelta nelle impostazioni di Android. Su una nuova installazione, se la cartella esterna non è accessibile, la configurazione può proseguire nello spazio privato dell’app.
+- Alcune fonti mostravano «Sorgente non supportata» all’avvio di un video. Il player ora apre anche i video forniti direttamente e permette di scegliere la qualità quando disponibile. Nella scheda video le azioni di download compaiono solo se supportate.
+- Tornare nell’app dopo aver ridotto il video al mini player poteva bloccare i comandi. Il player mantiene la sessione durante il cambio di finestra. Se esci mentre il video si apre, il tempo in background non interrompe il caricamento.
+- Il ripristino recupera anche la sola cronologia su una nuova installazione e conserva i progressi locali più recenti. I backup continuano a usare il formato senza immagini.
+- Il calendario mantiene gli eventi visibili durante l’aggiornamento. La coda chiede conferma anche prima di annullare un singolo download. Nel lettore l’anteprima del colore segue la scheda attiva.
+
+### Compatibilità
+
+- Le librerie native a 64 bit sono state aggiornate per i dispositivi Android con pagine di memoria da 16 KB.
+
 ## 20 dicembre 2026 — 0.87.2.0
 
 ### Interfaccia
@@ -2004,7 +2036,7 @@ Versione preparata nel codice, non ancora pubblicata.
   vengono più rimandati all’infinito come semplici attese di rete.
 
 Accesso, archivio privato, invio confermato ed esportazione verificati su Android.
-Le prove e i limiti di verifica sono descritti nella [Guida Cloud](docs/telegram-cloud.md).
+Le prove e i limiti di verifica sono descritti nella [Guida Cloud della 0.31.0.3](https://github.com/owouwuiwi/nyanime/blob/v0.31.0.3/docs/telegram-cloud.md).
 
 ## 7 ottobre 2026 — 0.30.0.0: Animazioni coordinate e controlli più fluidi
 

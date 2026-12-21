@@ -73,8 +73,15 @@ class SourceHomeScreenModel(
                 if (requestedKey != access.selectedProviderKey && providerChoice.get() == requestedKey) {
                     providerChoice.delete()
                 }
-                if (state.value.access != access) {
-                    feeds.reset()
+                val previous = state.value.access
+                if (previous != access) {
+                    // A change of mode restarts the lifecycle, but unchanged rows may remain
+                    // composed. Discard all cards and retry just their requests on resume.
+                    feeds.reset(
+                        keepVisited = access.group != null &&
+                            previous.group == access.group &&
+                            previous.selectedProviderKey == access.selectedProviderKey,
+                    )
                     mutableState.value = State(access = access, availableProviders = available)
                     effectiveAccess.value = access
                 } else {

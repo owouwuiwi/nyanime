@@ -8,7 +8,6 @@
     <string name="app_update_choice_description">Scegli quelli consigliati o prova anche le novità in anteprima.</string>
     <string name="app_update_version_chip">Versioni più chiare · %1$s</string>
     <string name="app_update_recommended">Consigliati</string>
-    <string name="app_update_recommended_badge">Consigliato</string>
     <string name="app_update_recommended_description">Novità e correzioni dopo le verifiche. Per usare Nyanime ogni giorno.</string>
     <string name="app_update_previews">Anche le anteprime</string>
     <string name="app_update_preview_description">Tutte le versioni consigliate e le novità in prova. Aggiornamenti più frequenti, con possibili problemi.</string>

@@ -68,6 +68,10 @@
         android:theme="@style/Theme.Tachiyomi">
 
         <meta-data android:name="nyanime.recovery.backup_format" android:value="1" />
+        <service
+            android:name="it.lorelore.nyanime.settings.meaning.GemmaSearchService"
+            android:exported="false"
+            android:process=":settings_embeddings" />
         <provider android:name=".data.migration.MigrationBridgeProvider" android:authorities="${applicationId}.migration" android:exported="true" android:process=":migration" />
         <provider android:name=".data.migration.MigrationSnapshotProvider" android:authorities="${applicationId}.migration.snapshot" android:exported="false" android:process=":migration_snapshot" />
         <provider android:name=".data.migration.MigrationVerifyProvider" android:authorities="${applicationId}.migration.verify" android:exported="false" android:process=":migration_verify" />

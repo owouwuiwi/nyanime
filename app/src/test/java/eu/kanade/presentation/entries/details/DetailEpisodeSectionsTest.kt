@@ -9,6 +9,16 @@ import org.junit.jupiter.api.Test
 import tachiyomi.domain.items.episode.model.EpisodeGroup
 
 class DetailEpisodeSectionsTest {
+    @Test
+    fun `a jump to a hidden resume point resets only a conflicting query`() {
+        val item = part(200)
+        val section = DetailEpisodeSection("native:1", "Winter", listOf(item))
+        assertEquals("", DetailEpisodeSections.queryForJump("no results", item, section))
+        assertEquals("", DetailEpisodeSections.queryForJump("no results", item, null))
+        assertEquals("Wint", DetailEpisodeSections.queryForJump("Wint", item, section))
+        assertEquals("200", DetailEpisodeSections.queryForJump("200", item, null))
+    }
+
     private val first = EpisodeGroup("first", "First collection", 0)
     private val second = EpisodeGroup("second", "Second collection", 1)
     private fun part(id: Long, group: EpisodeGroup? = null, done: Boolean = false) =

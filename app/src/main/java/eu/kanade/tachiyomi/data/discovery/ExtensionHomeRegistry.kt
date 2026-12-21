@@ -3,6 +3,8 @@ package eu.kanade.tachiyomi.data.discovery
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.source.anime.interactor.GetAnimeIncognitoState
 import eu.kanade.domain.source.service.SourcePreferences
+import eu.kanade.tachiyomi.animesource.AnimeSource
+import eu.kanade.tachiyomi.data.layer.MangaLayerRegistry
 import eu.kanade.tachiyomi.extension.anime.AnimeExtensionManager
 import eu.kanade.tachiyomi.extension.anime.model.AnimeExtension
 import kotlinx.coroutines.CancellationException
@@ -30,9 +32,18 @@ class ExtensionHomeRegistry(
     private val base: BasePreferences,
     private val incognito: GetAnimeIncognitoState,
     private val manifests: ExtensionHomeManifestReader,
-    private val layers: eu.kanade.tachiyomi.data.layer.MangaLayerRegistry? = null,
+    private val layers: MangaLayerRegistry? = null,
 ) {
     private val cached = IdentityHashMap<AnimeExtension.Installed, List<ExtensionHomeManifest>>()
+    private val projections = IdentityHashMap<AnimeSource, Projection>()
+    private class Projection(
+        val extension: AnimeExtension.Installed,
+        val packageName: String,
+        val revision: String,
+        val layers: MangaLayerRegistry.HomeSnapshot?,
+        val homes: List<SourceHomeSource>,
+        val createdAt: Long = System.nanoTime(),
+    )
 
     private fun changes() = combine(
         combine(
@@ -74,12 +85,27 @@ class ExtensionHomeRegistry(
         val bridgeHomes = layers?.animeHomes(expected.values)
         if (layers != null && bridgeHomes == null) return SourceHomeListing()
         cached.keys.removeAll { previous -> installed.none { it === previous } }
+        projections.keys.removeAll { expected[it.id] !== it }
         val homes = installed.flatMap { extension ->
-            val baseRevision = "${extension.versionCode}:${extension.versionName}"
+            val baseRevision = extension.homeRevision()
             extension.sources.groupBy { it.id }.values.mapNotNull { it.singleOrNull() }.flatMap { source ->
                 readSourceData sourceHomes@{
                     if (registered[source.id] !== source || !visibility.isEnabled(source, extension.isNsfw)) {
+                        projections.remove(source)
                         return@sourceHomes emptyList()
+                    }
+                    // A row checks access repeatedly before and after each network, disk and
+                    // presentation step. Reuse only its declarations, never permission decisions
+                    // or mutable filters. Some sources change options without a registry event.
+                    val projection = projections[source]
+                    if (projection != null &&
+                        projection.extension === extension &&
+                        projection.packageName == extension.pkgName &&
+                        projection.revision == baseRevision &&
+                        projection.layers === bridgeHomes &&
+                        System.nanoTime() - projection.createdAt < PROJECTION_NS
+                    ) {
+                        return@sourceHomes projection.homes
                     }
                     val native = cached.getOrPut(extension) { manifests.read(extension) }.filter {
                         it.source.name == source.name && it.source.lang == source.lang
@@ -92,7 +118,7 @@ class ExtensionHomeRegistry(
                         ExtensionHomeFilters.sections(it, filters).isNotEmpty()
                     }.ifEmpty { native }
                     val layerRevision = layerHome?.revision.orEmpty()
-                    declarations.map { manifest ->
+                    val declarationsForSource = declarations.map { manifest ->
                         val revision = "$baseRevision:${manifest.hashCode()}:$layerRevision"
                         SourceHomeSource(
                             id = source.id,
@@ -118,13 +144,21 @@ class ExtensionHomeRegistry(
                             ),
                         )
                     }
+                    projections[source] = Projection(
+                        extension,
+                        extension.pkgName,
+                        baseRevision,
+                        bridgeHomes,
+                        declarationsForSource,
+                    )
+                    declarationsForSource
                 }.orEmpty()
             }
         }
         val orderedHomes = homes.distinctBy { it.key }.sortedWith(compareBy({ it.title }, { it.key }))
         val declared = homes.map { it.id }.toSet()
         val browseSources = installed.flatMap { extension ->
-            val branding = extensionHomeBranding(extension.pkgName, "${extension.versionCode}:${extension.versionName}")
+            val branding = extensionHomeBranding(extension.pkgName, extension.homeRevision())
             extension.sources.mapNotNull { source ->
                 readSourceData browseSource@{
                     if (source.id in declared || registered[source.id] !== source) return@browseSource null
@@ -139,6 +173,13 @@ class ExtensionHomeRegistry(
             nativeFallback = homes.none { it.primary } && browseSources.isNotEmpty(),
             browseSources = browseSources,
         )
+    }
+
+    private fun AnimeExtension.Installed.homeRevision() =
+        "$versionCode:$versionName" + contentRevision?.let { ":$it" }.orEmpty()
+
+    private companion object {
+        const val PROJECTION_NS = 5_000_000_000L
     }
 
     private inline fun <T> readSourceData(read: () -> T): T? = try {

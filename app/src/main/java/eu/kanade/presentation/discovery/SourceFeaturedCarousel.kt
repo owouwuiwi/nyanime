@@ -46,7 +46,8 @@ fun SourceFeaturedCarousel(
     onSources: ((Anime) -> Unit)? = null,
     autoplay: Boolean = false,
     editorial: Boolean = false,
-    primaryAction: (Anime) -> EditorialHomeAction? = { null },
+    primaryAction: @Composable (Anime) -> EditorialHomeAction? = { null },
+    secondaryAction: @Composable (Anime) -> EditorialHomeAction? = { null },
     onClick: (Anime) -> Unit,
 ) {
     if (!LocalNyanimeStyle.current) {
@@ -55,14 +56,23 @@ fun SourceFeaturedCarousel(
     if (items.isEmpty()) return
     // Keep the visible cards during a refresh of this feed; callers key the composition by feed and source scope.
     var preparedCards by remember { mutableStateOf<List<FeaturedSourceCard>?>(null) }
-    LaunchedEffect(items) {
+    LaunchedEffect(items, editorial) {
         preparedCards = withContext(Dispatchers.Default) {
             FeaturedHomeCards.items(items).map { anime ->
                 val presentation = anime.homePresentation
                 FeaturedSourceCard(
                     anime,
                     FeaturedHomeCards.key(anime),
-                    (presentation?.badges.orEmpty() + presentation?.details.orEmpty()).joinToString(" · "),
+                    if (editorial) {
+                        featuredCaption(
+                            year = presentation?.releaseYear,
+                            badges = presentation?.badges.orEmpty(),
+                            genres = anime.genre.orEmpty(),
+                            details = presentation?.details.orEmpty(),
+                        )
+                    } else {
+                        (presentation?.badges.orEmpty() + presentation?.details.orEmpty()).joinToString(" · ")
+                    },
                     presentation?.choices.orEmpty().size > 1,
                 )
             }
@@ -110,6 +120,8 @@ fun SourceFeaturedCarousel(
             onOpen = { onClick(it.anime) },
             actions = actions,
             primaryAction = { primaryAction(it.anime) },
+            secondaryAction = { secondaryAction(it.anime) },
+            synopsis = { it.anime.description },
             artwork = artwork,
         )
     } else {

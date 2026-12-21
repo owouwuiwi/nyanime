@@ -2,6 +2,7 @@ package tachiyomi.data.discovery
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
@@ -37,7 +38,10 @@ class MergedSourceHomeRepository(
 
     private fun observeSnapshot(access: SourceHomeGroupAccess, request: SourceHomeRequest, refresh: Boolean) = run {
         val group = access.group
-        if (group == null || access.offline || access != currentAccess(group.id).forProvider(access.selectedProviderKey)) {
+        if (group == null ||
+            access.offline ||
+            access != currentAccess(group.id).forProvider(access.selectedProviderKey)
+        ) {
             return@run flowOf(SectionState<SourceHomePage>(loading = false, error = "Home non disponibile"))
         }
         val eligible = access.providers.sortedByDescending { it.source?.primary == true }.filter { provider ->
@@ -87,7 +91,16 @@ class MergedSourceHomeRepository(
             if (finished) {
                 flowOf(SectionState(SourceHomePage(emptyList(), false), loading = false))
             } else {
-                repositoryFor(source).observe(provider, request, refresh).map { state ->
+                // Include provider construction in the failure boundary. An extension removed
+                // during collection can also end silently, even after a loading preview.
+                flow {
+                    var pending = true
+                    repositoryFor(source).observe(provider, request, refresh).collect { state ->
+                        pending = state.loading
+                        emit(state)
+                    }
+                    if (pending) emit(SectionState(loading = false, error = "sezione non disponibile"))
+                }.map { state ->
                     if (state.data != null &&
                         !state.loading &&
                         state.error == null &&
@@ -101,7 +114,8 @@ class MergedSourceHomeRepository(
                     }
                     state.copy(error = state.error?.let { "${source.sourceName}: $it" })
                 }.catch { error ->
-                    if (error is CancellationException) throw error
+                    if (error is CancellationException && error !is TimeoutCancellationException) throw error
+                    if (error !is Exception && error !is LinkageError) throw error
                     emit(SectionState(loading = false, error = "${source.sourceName}: impossibile caricare la sezione"))
                 }.onStart { emit(SectionState()) }
             }

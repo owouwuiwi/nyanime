@@ -5,169 +5,143 @@ import eu.kanade.tachiyomi.animesource.AnimeSource
 import eu.kanade.tachiyomi.animesource.model.Hoster
 import eu.kanade.tachiyomi.animesource.model.Video
 import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
+import eu.kanade.tachiyomi.source.sourceValueOrNull
 import eu.kanade.tachiyomi.ui.player.controls.components.sheets.HosterState
 import eu.kanade.tachiyomi.ui.player.controls.components.sheets.getChangedAt
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import nyanime.extension.internal.layerInitializedCopy
 import nyanime.extension.internal.layerResolveVideo
-import kotlin.coroutines.cancellation.CancellationException
+
+internal data class PlaybackChoice(
+    val states: List<HosterState>,
+    val selected: Pair<Int, Int>,
+    val video: Video,
+)
 
 class HosterLoader {
     companion object {
-        /**
-         * Check for the best video from the current hosterState.
-         *
-         * The first video with the `preferred` attribute is selected, however
-         * if no such video is selected the first video with a non-empty url is selected.
-         * If there are no viable videos at all, an error is thrown.
-         *
-         * @return the indices of the hoster & video
-         */
+        /** Preserve source order within each priority, skipping failed or in-flight videos. */
         fun selectBestVideo(hosterState: List<HosterState>): Pair<Int, Int> {
-            val availableHosters = hosterState.withIndex()
-                .filter { (_, state) -> state is HosterState.Ready }
-
-            // Check for first preferred
-            val isPreferred: (Pair<Video, Video.State>) -> Boolean = { (v, s) ->
-                v.preferred && (s == Video.State.READY || s == Video.State.QUEUE)
-            }
-            val prefHosterIdx = availableHosters.indexOfFirst {
-                (it.value as HosterState.Ready).let { hoster ->
-                    hoster.videoList zip hoster.videoState
-                }.any(isPreferred)
-            }
-            if (prefHosterIdx != -1) {
-                val videoList = (availableHosters[prefHosterIdx].value as HosterState.Ready).let { hoster ->
-                    hoster.videoList zip hoster.videoState
+            var first: Pair<Int, Int>? = null
+            var unresolved: Pair<Int, Int>? = null
+            hosterState.forEachIndexed { hosterIndex, hoster ->
+                if (hoster !is HosterState.Ready) return@forEachIndexed
+                for ((index, video) in hoster.videoList.withIndex()) {
+                    val state = hoster.videoState.getOrNull(index)
+                    if (state != Video.State.QUEUE && state != Video.State.READY) continue
+                    if (!video.hasPlaybackUrl() && video.initialized) continue
+                    if (video.preferred) return hosterIndex to index
+                    if (video.hasPlaybackUrl()) {
+                        if (first == null) first = hosterIndex to index
+                    } else if (unresolved == null) {
+                        unresolved = hosterIndex to index
+                    }
                 }
-                val prefVideoIdx = videoList.indexOfFirst(isPreferred)
-                return availableHosters[prefHosterIdx].index to prefVideoIdx
             }
-
-            // Check for first video with non-empty url
-            val firstValid: (Pair<Video, Video.State>) -> Boolean = { (v, s) ->
-                v.videoUrl.isNotEmpty() && (s == Video.State.READY || s == Video.State.QUEUE)
-            }
-            val firstAvailableHosterIdx = availableHosters.indexOfFirst {
-                (it.value as HosterState.Ready).let { hoster ->
-                    hoster.videoList zip hoster.videoState
-                }.any(firstValid)
-            }
-            if (firstAvailableHosterIdx != -1) {
-                val videoList = (availableHosters[firstAvailableHosterIdx].value as HosterState.Ready).let { hoster ->
-                    hoster.videoList zip hoster.videoState
-                }
-                val firstVideoIdx = videoList.indexOfFirst(firstValid)
-                return availableHosters[firstAvailableHosterIdx].index to firstVideoIdx
-            }
-
-            // No success
-            return Pair(-1, -1)
+            return first ?: unresolved ?: (-1 to -1)
         }
 
-        class EarlyReturnException(val video: Video) : Exception()
+        suspend fun getBestVideo(source: AnimeSource, hosterList: List<Hoster>): Video? =
+            withContext(Dispatchers.IO) { prepare(source, hosterList)?.video }
 
         /**
-         * Return the first loaded and valid "best" video, based on the criteria in the function `selectBestVideo` above.
-         *
-         * @param source The source for the episode
-         * @param hosterList the list of hosters
-         * @return the video, or null if no valid video was found
+         * Collect ready hosters in one coroutine. Both players share resolution and cancellation
+         * semantics. Deferred hosters are only opened on selection or when no earlier video worked.
          */
-        suspend fun getBestVideo(source: AnimeSource, hosterList: List<Hoster>): Video? {
-            val hosterStates = MutableList<HosterState>(hosterList.size) { HosterState.Idle("") }
+        internal suspend fun prepare(
+            source: AnimeSource,
+            hosters: List<Hoster>,
+            hostIndex: Int = -1,
+            videoIndex: Int = -1,
+        ): PlaybackChoice? = coroutineScope {
+            val states = hosters.map<Hoster, HosterState> { HosterState.Idle(it.hosterName) }.toMutableList()
+            val requested = hostIndex.takeIf { it in hosters.indices && videoIndex >= 0 }
+            suspend fun resolve(index: Pair<Int, Int>): PlaybackChoice? {
+                val state = states.getOrNull(index.first) as? HosterState.Ready ?: return null
+                val video = state.videoList.getOrNull(index.second) ?: return null
+                val resolved = getResolvedVideo(source, video)
+                currentCoroutineContext().ensureActive()
+                states[index.first] = state.getChangedAt(
+                    index.second,
+                    resolved ?: video,
+                    if (resolved == null) Video.State.ERROR else Video.State.READY,
+                )
+                return resolved?.let { PlaybackChoice(states.toList(), index, it) }
+            }
 
-            return try {
-                withContext(Dispatchers.IO) {
-                    hosterList.mapIndexed { hosterIdx, hoster ->
-                        async {
-                            val hosterState = EpisodeLoader.loadHosterVideos(source, hoster)
-                            hosterStates[hosterIdx] = hosterState
-
-                            if (hosterState is HosterState.Ready) {
-                                val prefIndex = hosterState.videoList.indexOfFirst { it.preferred && !it.initialized }
-                                if (prefIndex != -1) {
-                                    val video = hosterState.videoList[prefIndex]
-                                    hosterStates[hosterIdx] =
-                                        (hosterStates[hosterIdx] as HosterState.Ready).getChangedAt(
-                                            prefIndex,
-                                            video,
-                                            Video.State.LOAD_VIDEO,
-                                        )
-
-                                    val resolvedVideo = getResolvedVideo(source, video)
-                                    if (resolvedVideo?.videoUrl?.isNotEmpty() == true) {
-                                        coroutineContext.cancelChildren()
-                                        throw EarlyReturnException(resolvedVideo)
-                                    }
-
-                                    hosterStates[hosterIdx] =
-                                        (hosterStates[hosterIdx] as HosterState.Ready).getChangedAt(
-                                            prefIndex,
-                                            video,
-                                            Video.State.ERROR,
-                                        )
-                                }
-                            }
-                        }
-                    }.awaitAll()
-
-                    var (hosterIdx, videoIdx) = selectBestVideo(hosterStates)
-                    while (hosterIdx != -1) {
-                        val hosterState = hosterStates[hosterIdx] as HosterState.Ready
-                        val video = hosterState.videoList[videoIdx]
-                        hosterStates[hosterIdx] =
-                            (hosterStates[hosterIdx] as HosterState.Ready).getChangedAt(
-                                videoIdx,
-                                video,
-                                Video.State.LOAD_VIDEO,
-                            )
-
-                        val resolvedVideo = getResolvedVideo(source, video)
-                        if (resolvedVideo?.videoUrl?.isNotEmpty() == true) {
-                            coroutineContext.cancelChildren()
-                            return@withContext resolvedVideo
-                        }
-
-                        hosterStates[hosterIdx] =
-                            (hosterStates[hosterIdx] as HosterState.Ready).getChangedAt(
-                                videoIdx,
-                                video,
-                                Video.State.ERROR,
-                            )
-                        val newResult = selectBestVideo(hosterStates)
-                        hosterIdx = newResult.first
-                        videoIdx = newResult.second
-                    }
-
-                    coroutineContext.cancelChildren()
-                    return@withContext null
+            suspend fun nextAvailable(): PlaybackChoice? {
+                while (true) {
+                    val candidate = selectBestVideo(states)
+                    if (candidate.first < 0) return null
+                    resolve(candidate)?.let { return it }
                 }
-            } catch (e: EarlyReturnException) {
-                e.video
+            }
+
+            // An explicit choice often carries a previously prepared video. Try it before
+            // starting other hosters so a handoff does not repeat the extraction.
+            if (requested != null) {
+                val state = EpisodeLoader.loadHosterVideos(source, hosters[requested], force = true)
+                states[requested] = state
+                if (state is HosterState.Ready && videoIndex in state.videoList.indices) {
+                    resolve(requested to videoIndex)?.let { return@coroutineScope it }
+                }
+                nextAvailable()?.let { return@coroutineScope it }
+            }
+
+            val immediate = hosters.indices.filter { !hosters[it].lazy && it != requested }
+            val updates = Channel<Pair<Int, HosterState>>(immediate.size)
+            val jobs = immediate.map { index ->
+                launch {
+                    try {
+                        val state = EpisodeLoader.loadHosterVideos(source, hosters[index], force = true)
+                        updates.trySend(index to state)
+                    } catch (cancelled: CancellationException) {
+                        // A source can cancel its own operation while the caller remains active.
+                        updates.cancel(cancelled)
+                        throw cancelled
+                    }
+                }
+            }
+            try {
+                repeat(immediate.size) {
+                    val (index, state) = updates.receive()
+                    states[index] = state
+                    if (state !is HosterState.Ready) return@repeat
+                    val preferred = state.videoList.indexOfFirst { it.preferred }
+                    if (preferred in state.videoList.indices) {
+                        resolve(index to preferred)?.let { return@coroutineScope it }
+                    }
+                }
+                nextAvailable()?.let { return@coroutineScope it }
+                for ((index, hoster) in hosters.withIndex()) {
+                    if (states[index] !is HosterState.Idle) continue
+                    currentCoroutineContext().ensureActive()
+                    states[index] = EpisodeLoader.loadHosterVideos(source, hoster, force = true)
+                    nextAvailable()?.let { return@coroutineScope it }
+                }
+                null
+            } finally {
+                jobs.forEach { it.cancel() }
+                updates.cancel()
             }
         }
 
-        suspend fun getResolvedVideo(source: AnimeSource?, video: Video): Video? {
-            val resolvedVideo = if (source is AnimeHttpSource && !video.initialized) {
-                try {
-                    source.layerResolveVideo(video)
-                } catch (e: Exception) {
-                    if (e is CancellationException) {
-                        throw e
-                    }
-
-                    null
-                }
+        suspend fun getResolvedVideo(source: AnimeSource?, video: Video): Video? = sourceValueOrNull {
+            val resolved = if (source is AnimeHttpSource && !video.initialized) {
+                source.layerResolveVideo(video)
             } else {
                 video
             }
-
-            return resolvedVideo?.layerInitializedCopy()
+            resolved?.takeIf {
+                it.hasPlaybackUrl() && (source is AnimeHttpSource || !it.usesHttpServer())
+            }?.layerInitializedCopy()
         }
     }
 }

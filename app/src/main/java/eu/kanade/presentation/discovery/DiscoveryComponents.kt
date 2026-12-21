@@ -4,6 +4,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -29,6 +30,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.VisibilityOff
@@ -54,7 +56,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -71,6 +72,7 @@ import eu.kanade.presentation.motion.posterSourcePlaceholder
 import eu.kanade.presentation.motion.rememberPosterSource
 import eu.kanade.presentation.privacy.nsfwPrivacy
 import eu.kanade.presentation.privacy.privacyRegion
+import eu.kanade.presentation.theme.LocalCinemaGlass
 import eu.kanade.presentation.theme.LocalNyanimeStyle
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.discovery.LocalHomeItem
@@ -82,6 +84,7 @@ import tachiyomi.domain.discovery.SectionState
 import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.entries.anime.model.AnimeCover
 import tachiyomi.domain.entries.anime.model.asAnimeCover
+import tachiyomi.domain.entries.manga.model.Manga
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -126,6 +129,10 @@ fun metadataLabel(value: String?): String? = when (value) {
 @Composable
 fun SectionHeader(title: String, more: (() -> Unit)? = null) {
     if (!LocalNyanimeStyle.current) return eu.kanade.presentation.discovery.legacy.SectionHeader(title, more)
+    if (LocalCinemaGlass.current) {
+        CinemaSectionHeader(title, more)
+        return
+    }
     Row(
         Modifier.fillMaxWidth().heightIn(min = homeSectionHeaderHeight())
             .padding(start = 20.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
@@ -149,6 +156,40 @@ fun SectionHeader(title: String, more: (() -> Unit)? = null) {
                     Modifier.size(18.dp),
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun CinemaSectionHeader(title: String, more: (() -> Unit)?) {
+    val clickable = if (more == null) {
+        Modifier
+    } else {
+        Modifier.clickable(
+            role = Role.Button,
+            onClickLabel = androidStringResource(R.string.home_show_section, title),
+            onClick = more,
+        )
+    }
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).then(clickable).padding(horizontal = 16.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            title,
+            Modifier.weight(1f, fill = false).semantics { heading() },
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (more != null) {
+            Icon(
+                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                null,
+                Modifier.size(24.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
@@ -191,6 +232,8 @@ fun PosterCard(
     subtitleMaxLines: Int = 3,
     artworkRefreshKey: Int = 0,
     animateAppearance: Boolean = LocalSourceHomeArtworkMotion.current,
+    onEpisode: (() -> Unit)? = null,
+    mangaVariants: List<Manga> = emptyList(),
 ) {
     if (!LocalNyanimeStyle.current) {
         return eu.kanade.presentation.discovery.legacy.PosterCard(
@@ -205,6 +248,7 @@ fun PosterCard(
             animateAppearance,
         )
     }
+    val cinema = LocalCinemaGlass.current
     var information by rememberSaveable(title) { mutableStateOf(false) }
     val poster = rememberPosterSource(cover)
     val openDetails = posterOpen(poster, title, onClick)
@@ -213,26 +257,36 @@ fun PosterCard(
     val motion = modernMotionEnabled()
     val pressAlpha = animateFloatAsState(if (motion && pressed) 0.9f else 1f, tween(100), label = "posterPress")
     if (information) {
-        TitleInformationSheet(title, badges.joinToString(" · "), subtitle, { information = false }, onClick)
+        TitleInformationSheet(
+            title,
+            badges.joinToString(" · "),
+            subtitle,
+            { information = false },
+            onClick,
+            cover,
+            mangaVariants,
+        )
     }
     Column(
-        modifier.nsfwPrivacy(cover, badges).width(HomeLayout.posterWidth(LocalDensity.current.fontScale))
+        modifier.nsfwPrivacy(cover, badges).width(HomeLayout.currentPosterWidth())
             .graphicsLayer {
                 alpha = pressAlpha.value
             }
-            .clickable(
+            .combinedClickable(
                 interactionSource = interaction,
+                onLongClick = { information = true },
+                onLongClickLabel = androidStringResource(R.string.home_title_information, title),
                 indication = null,
                 role = Role.Button,
                 onClickLabel = androidStringResource(R.string.home_open_named_title, title),
                 onClick = openDetails,
-            ).padding(bottom = 8.dp),
+            ).padding(bottom = if (cinema) 0.dp else 8.dp),
     ) {
         Box(
             Modifier.fillMaxWidth().aspectRatio(2f / 3f)
                 .clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh),
         ) {
-            if (cover is AnimeCover || cover is Anime) {
+            if (cover is AnimeCover || cover is Anime || cover is Manga) {
                 SourceHomeArtwork(
                     cover,
                     Modifier.fillMaxSize().posterSource(poster),
@@ -257,14 +311,41 @@ fun PosterCard(
                     badges.joinToString(" · "),
                     Modifier.align(Alignment.BottomStart).fillMaxWidth()
                         .posterForeground(poster)
-                        .background(Color.Black.copy(alpha = 0.84f)).padding(horizontal = 6.dp, vertical = 5.dp),
+                        .background(
+                            Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .92f))),
+                        )
+                        .padding(
+                            start = 7.dp,
+                            top = 16.dp,
+                            end = if (onEpisode ==
+                                null
+                            ) {
+                                7.dp
+                            } else {
+                                44.dp
+                            },
+                            bottom = 7.dp,
+                        ),
                     style = MaterialTheme.typography.labelSmall,
                     color = Color.White,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            if (!subtitle.isNullOrBlank() || badges.isNotEmpty()) {
+            if (onEpisode != null) {
+                IconButton(
+                    onClick = onEpisode,
+                    modifier = Modifier.align(Alignment.BottomEnd).posterForeground(poster),
+                ) {
+                    Icon(
+                        Icons.Filled.PlayArrow,
+                        androidStringResource(R.string.source_home_editorial_play_episode_title, title),
+                        Modifier.size(32.dp).background(Color.White, CircleShape).padding(5.dp),
+                        tint = Color.Black,
+                    )
+                }
+            }
+            if (!cinema && (!subtitle.isNullOrBlank() || badges.isNotEmpty())) {
                 IconButton(onClick = {
                     information = true
                 }, modifier = Modifier.align(Alignment.TopEnd).posterForeground(poster)) {
@@ -281,20 +362,23 @@ fun PosterCard(
             title,
             Modifier.posterForeground(poster).padding(top = 8.dp),
             maxLines = 2,
-            minLines = 2,
+            minLines = if (cinema && subtitle.isNullOrBlank()) 1 else 2,
             overflow = TextOverflow.Ellipsis,
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.SemiBold,
         )
-        Text(
-            subtitle.orEmpty(),
-            modifier = Modifier.posterForeground(poster),
-            maxLines = subtitleMaxLines.coerceIn(1, 2),
-            minLines = subtitleMaxLines.coerceIn(1, 2),
-            overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        if (!cinema || !subtitle.isNullOrBlank()) {
+            val lines = if (cinema) 1 else subtitleMaxLines.coerceIn(1, 2)
+            Text(
+                subtitle.orEmpty().lineSequence().firstOrNull().orEmpty().takeIf { cinema } ?: subtitle.orEmpty(),
+                modifier = Modifier.posterForeground(poster),
+                maxLines = lines,
+                minLines = lines,
+                overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 
@@ -326,18 +410,23 @@ fun FeaturedCarousel(
     onClick: (CatalogAnime) -> Unit,
     autoplay: Boolean = false,
     editorial: Boolean = true,
+    secondaryAction: @Composable (CatalogAnime) -> EditorialHomeAction? = { null },
 ) {
     if (!LocalNyanimeStyle.current) return eu.kanade.presentation.discovery.legacy.FeaturedCarousel(items, onClick)
     val cards = remember(items) { items.distinctBy { it.id }.take(8) }
     val itemKey: (CatalogAnime) -> String = { "${it.id.provider}:${it.id.value}" }
     val metadata: (CatalogAnime) -> String = { anime ->
-        listOfNotNull(anime.score?.let { "★ $it/100" }, anime.genres.joinToString(" · "))
-            .filter { it.isNotBlank() }.joinToString(" · ")
+        if (editorial) {
+            featuredCaption(anime.year, listOfNotNull(anime.score?.let { "★ $it/100" }), anime.genres)
+        } else {
+            listOfNotNull(anime.score?.let { "★ $it/100" }, anime.genres.joinToString(" · "))
+                .filter { it.isNotBlank() }.joinToString(" · ")
+        }
     }
-    val artworkData: (CatalogAnime) -> String = { it.cover.orEmpty() }
+    val artworkData: (CatalogAnime) -> String = { it.cover?.takeIf(String::isNotBlank) ?: it.banner.orEmpty() }
     val artwork: @Composable (CatalogAnime, Modifier, PosterSource) -> Unit = { item, modifier, poster ->
         AsyncImage(
-            model = item.cover,
+            model = item.cover?.takeIf { it.isNotBlank() } ?: item.banner,
             contentDescription = if (editorial) null else item.title,
             modifier = modifier.posterSource(poster),
             placeholder = posterSourcePlaceholder(poster),
@@ -349,12 +438,19 @@ fun FeaturedCarousel(
     if (editorial) {
         EditorialHomeHero(
             cards, itemKey, CatalogAnime::title, metadata, artworkData,
-            autoplay = autoplay, onOpen = onClick, artwork = artwork,
+            autoplay = autoplay, onOpen = onClick, secondaryAction = secondaryAction,
+            synopsis = CatalogAnime::synopsis, artwork = artwork,
         )
     } else {
         FeaturedCoverCarousel(
-            cards, itemKey, CatalogAnime::title, metadata, artworkData,
-            autoplay = autoplay, onOpen = onClick, artwork = artwork,
+            cards,
+            itemKey,
+            CatalogAnime::title,
+            metadata,
+            artworkData,
+            autoplay = autoplay,
+            onOpen = onClick,
+            artwork = artwork,
         )
     }
 }

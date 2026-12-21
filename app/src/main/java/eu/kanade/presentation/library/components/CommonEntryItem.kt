@@ -36,6 +36,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -92,13 +94,19 @@ fun EntryCompactGridItem(
     coverBadgeEnd: @Composable (RowScope.() -> Unit)? = null,
     contentLabels: List<String>? = null,
     libraryStyle: Boolean = false,
+    coverOnlyTitle: String? = null,
 ) {
     val modernLibrary = libraryStyle && LocalNyanimeStyle.current
     val poster = rememberEntryPosterSource(coverData)
-    val openDetails = if (poster != null) posterOpen(poster, title.orEmpty(), onClick) else onClick
+    val openDetails = if (poster != null) posterOpen(poster, title ?: coverOnlyTitle.orEmpty(), onClick) else onClick
+    val label = if (title == null && !coverOnlyTitle.isNullOrBlank()) {
+        Modifier.semantics { contentDescription = coverOnlyTitle }
+    } else {
+        Modifier
+    }
 
     GridItemSelectable(
-        modifier = Modifier.nsfwPrivacy(coverData, contentLabels),
+        modifier = Modifier.nsfwPrivacy(coverData, contentLabels).then(label),
         isSelected = isSelected,
         onClick = openDetails,
         onLongClick = onLongClick,
@@ -361,7 +369,7 @@ private fun GridItemSelectable(
                 color = MaterialTheme.colorScheme.secondary,
                 radius = if (modernLibrary) 16.dp else 0.dp,
             )
-            .padding(if (modernLibrary) 3.dp else 4.dp),
+            .padding(if (modernLibrary) 1.dp else 4.dp),
     ) {
         val contentColor = if (isSelected) {
             MaterialTheme.colorScheme.onSecondary

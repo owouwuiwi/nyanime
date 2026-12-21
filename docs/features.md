@@ -1,38 +1,37 @@
 # Tutte le funzionalità di Nyanime
 
-Questo catalogo comprende le aggiunte di Nyanime e le funzioni ereditate dai
-progetti upstream.
-Descrive funzionalità utilizzabili e relative condizioni, non sviluppi futuri.
-I nomi dei comandi possono variare con la lingua scelta.
+Questa guida descrive Nyanime 0.89.0.0, comprese le funzioni ereditate dai
+progetti di origine. I nomi dei comandi seguono la traduzione italiana.
+Le funzioni disponibili dipendono anche dalle estensioni installate.
 
 ## Interfaccia e navigazione
 
-**ModernUI** offre un aspetto scuro con accenti rossi e uno chiaro con accenti
-Arancio solare, oppure segue il sistema. Il marchio e l’icona Android seguono
-la scelta, mentre i loghi delle fonti mantengono i colori originali. Banner,
-caroselli e locandine presentano i titoli. La copertina accompagna l'apertura e il ritorno
-dai dettagli; ombre, testi, pannelli e controlli hanno transizioni coordinate.
-Le immagini usano segnaposto e comparsa graduale, conservando i contenuti disponibili
-durante gli aggiornamenti.
+La [guida di benvenuto](welcome.md) prepara lo spazio per i file. Al secondo
+passaggio scegli il tema e lo stile, poi tocca **Continua**. Seguono i permessi
+facoltativi, il canale di aggiornamento e l'eventuale ripristino di un backup.
+Puoi rivedere la guida in **Altro → Impostazioni → Avanzate → Guida di benvenuto**.
 
-Il selettore delle categorie è centrato quando c'è spazio e scorre sui display
-stretti. Griglie, testi e pannelli si adattano all'orientamento e ai caratteri grandi.
-L'indicatore del gesto di aggiornamento appare durante il trascinamento; i caricamenti
-automatici delle Home video non lo fanno comparire durante la navigazione.
+In **Altro → Impostazioni → Aspetto** puoi cambiare separatamente le tre scelte
+che determinano l'[aspetto di Nyanime](nyanime-ui.md).
 
-Il primo avvio dopo l’introduzione del tema chiaro presenta una scelta dedicata:
-**Scuro, Chiaro o Segui il sistema**. Dopo la conferma non viene riproposta negli
-aggiornamenti successivi; puoi cambiare tema in **Impostazioni > Aspetto**.
-La modalità AMOLED si applica soltanto all’aspetto scuro. Lo sfondo del lettore
-manga resta configurabile separatamente. Le animazioni temporizzate rispettano la scala di sistema; il player
-offre anche la riduzione del movimento.
+- **Tema** permette di seguire il sistema o scegliere Chiaro o Scuro.
+  L'opzione AMOLED si applica al tema scuro.
+- **Liquid Glass** estende i controlli traslucidi della Home Cinema al resto
+  dell'app e alla barra di navigazione. Sulle nuove installazioni il comando è
+  spento e lo stile è Flat.
+- **Home classica** ripristina la disposizione precedente dei contenuti della
+  Home. La disposizione iniziale è Cinema.
 
+La barra predefinita comprende **Home**, **Libreria**, **Cerca**, **Uscite** e
+**Altro**. In **Altro** trovi anche lo **Store** per gestire le estensioni.
+L'animazione di avvio scompare dopo 19 visualizzazioni, salvo scelta esplicita
+di mostrarla sempre. La riduzione del movimento ha la precedenza.
 
 ## Notizie facoltative
 
-Le estensioni Notizie si abilitano in **Altro → Sfoglia → Notizie**. La categoria
-compare nella Home solo dopo averne abilitata una; ogni APK richiede la conferma
-locale della firma. Non vengono installate fonti automaticamente.
+Puoi gestire le estensioni Notizie da **Altro → Store → Notizie**.
+La categoria compare nella Home quando abiliti un'estensione compatibile.
+L'installazione richiede la tua conferma.
 
 **Ultime**, **Per te** e **Salvati** offrono articoli compatti, filtri e un lettore
 nativo con dimensione del testo, immagini ingrandibili e collegamento all'originale.
@@ -60,7 +59,7 @@ riutilizzano i motori dell’app. Cataloghi e regole rimangono nelle estensioni.
 | Calendario | Uscite nel fuso orario locale, selezione delle date e navigazione dei giorni. La messa in onda non garantisce disponibilità nella fonte. |
 | Cataloghi | AniList come catalogo principale; Kitsu per i feed supportati quando il principale non è disponibile. Il calendario dettagliato non ha un equivalente Kitsu. |
 | Apertura | Ricerca di titolo e stagione nelle estensioni abilitate, riutilizzo delle associazioni valide, verifica degli episodi e possibilità di cambiare versione. |
-| Ricerca globale | Anime e manga, richieste concorrenti limitate, annullamento delle ricerche superate, errori e tentativi per singola fonte. |
+| Ricerca unificata | Categorie, generi e fonti compatibili, risultati progressivi e nuovi tentativi per le sole fonti che hanno dato errore. |
 | Continuità | Cache dei feed video, contenuti mantenuti durante il refresh, paginazione e nuovi tentativi per sezione. |
 
 L'associazione automatica non installa estensioni né aggiunge tracker. Quando le
@@ -84,28 +83,61 @@ IMDb sono mostrati soltanto per identificatori verificati. [Guida e attribuzioni
 
 ## Home delle estensioni
 
-L'estensione decide i dati, i nomi e l'ordine delle sezioni, le categorie e i filtri.
-L'app interpreta un contratto generico: non include parser di siti o cataloghi privati.
-La Home compare solo quando l'estensione è installata, attendibile, abilitata,
-inizializzata e dichiara la capacità necessaria.
+Le estensioni compatibili dichiarano le categorie, i nomi, le sezioni, i filtri
+e le azioni. L'app interpreta il [contratto della Home](extension-home-api.md).
+La disponibilità dipende dalle estensioni installate, abilitate e attendibili
+e dalle capacità che dichiarano. Quando più fonti condividono una categoria,
+puoi scegliere quale consultare.
+
+In Home Cinema, **In primo piano** permette di sfogliare i titoli anche a
+schermo intero. I comandi per aprire i dettagli, aggiungere alla libreria,
+riprodurre, leggere o riprendere dipendono dai dati del titolo. Le classifiche
+e le sezioni con date rispettano le indicazioni della fonte.
 
 | Anime e video | Manga |
 | --- | --- |
 | Banner, locandine, aggiornamenti, classifiche e calendario secondo i dati forniti. | Novità, titoli in evidenza, classifiche, ultimi capitoli e aggiornamenti. |
-| Categorie come anime, film, cartoni o serie, se dichiarate. | Badge, dettagli, posizioni in classifica, date e più azioni capitolo. |
+| Categorie e nomi dichiarati dalle estensioni abilitate. | Badge, dettagli, posizioni in classifica, date e più azioni capitolo. |
 | Ricerca, filtri, archivi, sezioni complete e paginazione. | Ricerca, filtri e collegamenti all'archivio attraverso il catalogo della fonte. |
 | Ripresa locale indipendente dal caricamento dei feed. | Apertura del capitolo esatto, sincronizzando l'elenco completo se necessario. |
 | Recupero delle copertine visibili tramite l'estensione. | Distinzione tra evento della Home, titolo in libreria e avanzamento. |
 
-La scheda Manga offre **Home** e **Biblioteca** quando una Home compatibile è
-disponibile; altrimenti apre la biblioteca esistente. Non cambia il lettore né
-sostituisce copertine personalizzate e progressi della libreria.
+Le [Home manga](manga-home-api.md) possono indicare anche più capitoli per
+titolo. I manga salvati restano disponibili dalla **Libreria** anche senza
+una Home compatibile.
+
+## Interessi e consigli
+
+La riga **Per te** propone titoli tra quelli già caricati dalle fonti e
+indica il motivo della scelta. Compare quando ci sono candidati idonei.
+Video e Manga hanno interessi separati. Il calcolo usa preferiti, visioni,
+letture e le scelte esplicite dell'utente.
+
+1. Tieni premuta una copertina idonea nella Home. Puoi farlo anche prima
+   che compaia la riga **Per te**.
+2. In **Modifica interessi**, scegli uno dei generi o una delle fonti proposte.
+   Per i manga possono contribuire anche le varianti disponibili.
+3. Scegli **Suggerisci più spesso**, **Suggerisci meno spesso** o
+   **Escludi dai consigli**. **Automatico** lascia la scelta alle attività
+   recenti. Le esclusioni riguardano i consigli e lasciano accessibili le
+   sezioni della fonte.
+
+Da **Altro → Impostazioni → Aspetto → Interessi e consigli** puoi cercare
+un interesse, dimenticarlo o azzerare le scelte di entrambe le raccolte.
+L'azzeramento conserva libreria, cronologia e progressi. **Personalizza la Home**
+è attivo all'inizio. Disattivandolo sospendi il calcolo. Quando lo riattivi,
+contano le tue scelte manuali e le attività successive.
+
+In incognito i consigli sono sospesi e il profilo resta nascosto. Un preferito
+che aggiungi esplicitamente resta in libreria e può contribuire in modalità
+normale. Le fonti private e quelle dichiarate per adulti sono escluse dal calcolo.
+La [guida agli interessi](interests.md) descrive i filtri e i loro limiti.
 
 ## Continua a guardare e continua a leggere
 
-La ripresa usa la cronologia locale e l'ordine degli episodi o capitoli. La riga video
-è disponibile nelle Home Anime e Cartoni e non deve attendere il catalogo remoto.
-Nelle Home manga compatibili trovi la ripresa della lettura.
+La ripresa usa la cronologia locale e l'ordine degli episodi o dei capitoli.
+Le righe di ripresa delle Home compatibili possono mostrare i dati locali
+anche mentre il catalogo della fonte si sta caricando.
 
 Puoi nascondere un titolo da “Continua a guardare”, annullare la scelta o ripristinare
 tutti i titoli nascosti. Questo non cancella cronologia, segnalibri o episodi visti.
@@ -291,7 +323,8 @@ dell'account e una scala di voto locale facoltativa. Il formato predefinito segu
 l'account; i voti già salvati non vengono riscritti. La ricerca manuale nei tracker
 compatibili accetta anche identificativi con prefisso `id:`.
 
-La sezione manga conserva biblioteca, dettagli e lettore indipendenti dal restyling video.
+Dalla libreria o dalla scheda di un manga puoi aprire il lettore e regolare
+la presentazione delle pagine indipendentemente dallo stile della Home.
 
 - [Due pagine affiancate](two-page-reading.md), anche in verticale, con coppie paginate
   o scorrimento continuo. Offset per capitolo e predefinito per manga, anteprima degli
@@ -331,6 +364,18 @@ le cartelle e i metadati gestiti dalla fonte locale dell'app.
 | Offline | File locali e scaricati; Solo scaricati limita le Home e la ripresa ai dati disponibili. |
 | Estensioni | Repository, cataloghi, installazione, aggiornamenti, lingue, abilitazione e gestione della fiducia. |
 
+La **Libreria** può riunire i titoli salvati o mostrare una singola raccolta.
+I filtri rapidi distinguono i titoli da continuare e quelli con novità.
+La ricerca locale, le categorie e i filtri delimitano gli elementi visibili.
+Puoi rimuovere un filtro rapido senza cancellare la ricerca. Le azioni per
+selezionare tutto e invertire la selezione rispettano gli elementi visibili.
+
+In **Altro → Download** puoi controllare le code video e manga, riordinare gli
+elementi in attesa, mettere in pausa e riprendere i trasferimenti. Se apri una
+conferma di rimozione, i nuovi download aggiunti nel frattempo restano fuori
+dalla selezione. Le nuove partenze rispettano le preferenze di concorrenza
+e tengono conto dei trasferimenti già in corso.
+
 I video HTTP compatibili vengono divisi in blocchi con hash verificati e un
 validatore forte della risorsa. Le playlist HLS VOD compatibili vengono scaricate
 in parallelo e assemblate senza ricodifica, conservando audio e sottotitoli.
@@ -340,9 +385,9 @@ Il recupero dei link video scaduti passa dall'estensione e i tentativi sono limi
 
 Manga e video condividono un massimo di quattro trasferimenti per fonte e otto
 complessivi. I download interni si sospendono durante la visione, anche in PiP e
-nelle stanze, e riprendono all'uscita dal player; una pausa manuale rimane tale.
-Le schermate esistenti mostrano fase, byte, velocità e tempo restante quando
-disponibili. Il completamento avviene soltanto dopo il salvataggio verificato.
+nelle stanze, e riprendono all'uscita dal player. Una pausa manuale rimane tale.
+La coda mostra fase, byte, velocità e tempo restante quando disponibili.
+Il completamento avviene soltanto dopo il salvataggio verificato.
 
 Le impostazioni di libreria comprendono categorie predefinite, visualizzazione
 per categoria, aggiornamento dei metadati e delle stagioni, restrizioni dei lavori
@@ -353,12 +398,48 @@ e manga, limitati nel tempo e deduplicati per versione. Il refresh manuale resta
 disponibile. L'aggiornamento dell'app dipende dall'accessibilità del canale
 configurato; l'installazione manuale dell'APK resta utilizzabile.
 
+## Impostazioni e ricerca locale
+
+In **Altro → Impostazioni** puoi cercare un comando per nome, percorso o
+parole associate. I risultati indicano la sezione da aprire. La ricerca
+**Solo testo** è disponibile da subito.
+
+In **Altro → Impostazioni → Ricerca nelle impostazioni** puoi attivare la
+ricerca per significato se l'app è in esecuzione in un processo a 64 bit.
+**Scarica modello** richiede conferma per scaricare **EmbeddingGemma 2 Text 270M**
+da Hugging Face. Il file è di circa 165 MB e il download può usare dati mobili.
+L'app controlla dimensione e impronta SHA-256 prima di usare il modello.
+Una barra mostra l'avanzamento durante la preparazione dell'indice sul dispositivo.
+
+Quando la ricerca per testo non trova risultati e la richiesta contiene almeno
+quattro lettere o cifre, il modello può suggerire fino a due **Impostazioni
+correlate**. Confronta la frase con le sezioni e le descrizioni delle voci
+selezionate. Le azioni per cancellare la cache o eliminare automaticamente i
+download restano disponibili nella ricerca testuale. Il confronto avviene
+sul telefono. Il modello non accede alla libreria o al profilo degli interessi.
+Puoi scegliere
+**Solo testo** conservando il modello oppure usare **Rimuovi modello** per
+eliminare il file, l'indice locale e la cache di elaborazione.
+
+## Licenze offline
+
+Apri **Altro → Impostazioni → Info → Licenze open source**. La ricerca
+nell'elenco filtra componenti inclusi e dipendenze per nome, identificativo,
+versione o licenza. Apri una voce per consultare gli avvisi inclusi nell'app,
+anche senza connessione. I collegamenti esterni si aprono su richiesta.
+
+Nei testi lunghi **Cerca nel testo** evidenzia i risultati. Le frecce portano
+alla prima occorrenza della sezione precedente o successiva che contiene la
+parola. Il contatore si riferisce alle sezioni, ciascuna delle quali può
+contenere più occorrenze. Puoi selezionare e copiare un passaggio. Vedi anche
+i [crediti](credits.md) e le [licenze](licensing.md).
+
 ## Strumenti avanzati e risparmio dati
 
-- **Fiducia automatica nelle estensioni**, attiva di default e reversibile in
-  Impostazioni > Avanzate. Carica le estensioni installate senza la conferma
-  individuale; la modifica richiede il riavvio dell'app. Disattivandola tornano
-  applicabili i consensi espliciti e il comando di revoca della fiducia.
+- Le estensioni che richiedono un'approvazione sono elencate in
+  **Altro → Store → Le mie estensioni**. Controlla la provenienza prima di
+  scegliere **Approva e abilita**. La [guida alle distribuzioni](extension-distributions.md)
+  descrive le verifiche di provenienza e gli aggiornamenti manuali.
 - Installatore delle estensioni configurabile, inclusa l'integrazione Shizuku
   quando disponibile.
 - DNS-over-HTTPS selezionabile, user agent configurabile e ripristinabile,
@@ -371,8 +452,7 @@ configurato; l'installazione manuale dell'APK resta utilizzabile.
   configurabili presenti nell'app: qualità, formato, esclusione JPEG/GIF,
   applicazione ai download e opzioni specifiche del servizio.
 
-Le estensioni eseguono codice nell'app: la fiducia automatica è una preferenza di
-caricamento, non una verifica del loro contenuto. Il risparmio dati che usa un
+Le estensioni eseguono codice nell'app. Il risparmio dati che usa un
 servizio esterno invia a quel servizio le richieste necessarie per elaborare le immagini;
 disponibilità e compatibilità dipendono dal servizio scelto.
 
@@ -402,16 +482,22 @@ sono verificati prima della rotazione e gli errori vengono mostrati.
 In Esporta dati, **Backup completo** salva librerie anime e manga, progressi,
 cronologia, categorie, impostazioni, preferenze delle fonti e APK delle estensioni
 installate in un file `.nyabk`. I vecchi file `.tachibk` restano importabili.
-Il backup completo può contenere credenziali e token e non è cifrato: custodiscilo
-in privato. Su un altro dispositivo Android può essere necessario autorizzare
-di nuovo storage, servizi esterni e installazione delle estensioni.
-**Backup dei dati e download dei contenuti sono operazioni diverse**: video e
-pagine scaricati non vengono incorporati nel backup.
+Il backup completo può contenere credenziali e token ed è privo di cifratura.
+Conservalo in un luogo privato. Su un altro dispositivo Android può essere
+necessario autorizzare di nuovo l'accesso ai file, i servizi esterni e
+l'installazione delle estensioni.
+
+Il backup esclude le immagini di copertina, i video scaricati, le pagine
+scaricate, le regole del profilo degli interessi, il modello di ricerca delle
+impostazioni e il suo indice. Ripristinare preferiti e cronologia su una nuova
+installazione può generare nuovi consigli locali se la personalizzazione è attiva.
 
 La modalità incognito limita la registrazione dell'attività e nasconde la ripresa
 personale nelle Home. Sono disponibili blocco biometrico, blocco dopo inattività,
 protezione delle schermate e occultamento del contenuto delle notifiche.
-Incognito non nasconde l'indirizzo IP alle fonti o ai servizi usati.
+Le richieste alle fonti, comprese quelle per caricare le immagini, possono
+rivelare il tuo indirizzo IP anche in incognito. Il profilo degli interessi
+resta sul dispositivo. Vedi la [guida alla privacy](privacy.md).
 
 ## Verifiche e limiti
 
@@ -436,14 +522,35 @@ delle estensioni, senza indovinare un’alternativa. [Dettagli](content-sharing.
 
 ## Ricerca intelligente dei titoli
 
-Home, ricerca globale, singole fonti e libreria tollerano punteggiatura, parole
-unite, refusi e alias disponibili. I suggerimenti dei cataloghi pubblici sono
-facoltativi e distinti dai risultati realmente disponibili nelle estensioni.
-Il testo originale e i filtri restano applicati; la ricerca esatta è sempre
-accessibile. La libreria usa soltanto dati locali. Cache cancellabile, nessun
-catalogo precompilato e nessun cambiamento alle identità del tracking.
-[Funzionamento, impostazioni e limiti](smart-title-search.md).
+Apri **Cerca** per cercare un titolo o esplorare un genere. Le estensioni
+compatibili possono fornire risultati per video, manga, romanzi e canali TV.
+Puoi limitare l'ambito per categoria e per estensione. Le fonti che non
+supportano i generi scelti vengono escluse. Tocca **Applica** per confermare
+le modifiche ai filtri. Chiudendo il pannello senza conferma conservi la
+selezione precedente.
+
+I risultati appaiono man mano che arrivano. Puoi caricarne altri, riprovare
+le sole fonti che non hanno risposto e tornare dai dettagli all'elenco.
+Se hai disattivato la ricerca durante la digitazione, premi **Cerca** per
+inviare la richiesta. L'opzione per ricordare l'ultima ricerca può conservare
+il testo confermato, la categoria e i generi. La selezione delle estensioni
+è temporanea. Le ricerche che coinvolgono fonti private restano escluse
+dal ripristino.
+
+La ricerca intelligente gestisce punteggiatura, parole unite, refusi e alias
+disponibili. I suggerimenti dei cataloghi pubblici sono facoltativi. Per
+verificare la disponibilità effettiva di un titolo consulta i risultati delle
+estensioni. Puoi mantenere il testo originale e usare la ricerca esatta.
+
+In incognito l'assistenza facoltativa è sospesa e la ricerca non viene
+memorizzata. Le ricerche che avvii nelle estensioni raggiungono comunque le
+fonti scelte. In **Solo scaricati** la ricerca online è disabilitata.
+La ricerca interna alla **Libreria** usa i dati locali. Vedi le guide alla
+[ricerca unificata](unified-search.md) e alla [ricerca intelligente](smart-title-search.md).
 
 ## Addon opzionali
 
-Il catalogo in **Altro → Sfoglia → Addon** permette di installare modalità aggiuntive, autorizzarne la firma e gestirne gli aggiornamenti. Gli addon forniscono logo e gesto di apertura: con uno abilitato puoi tenere premuto il logo della Home; con più addon scegli quale aprire. Disabilitandoli, il logo torna unicamente decorativo. Il codice delle modalità rimane nei loro APK.
+In **Altro → Store → Addon** puoi installare modalità aggiuntive, autorizzarne
+la firma e gestirne gli aggiornamenti. Gli addon forniscono logo e gesto di
+apertura. Con un addon abilitato puoi tenere premuto il logo della Home. Con
+più addon scegli quale aprire. Il codice delle modalità rimane nei loro APK.

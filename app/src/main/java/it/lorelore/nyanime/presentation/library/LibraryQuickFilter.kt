@@ -1,7 +1,7 @@
 package it.lorelore.nyanime.presentation.library
 
 /** Presentation-only predicates: never fetch titles or change persistent native filters. */
-internal enum class LibraryQuickFilter {
+enum class LibraryQuickFilter {
     ALL,
     CONTINUE,
     NEWS,

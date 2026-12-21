@@ -33,6 +33,8 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Adjust
+import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -99,6 +101,7 @@ import eu.kanade.presentation.discovery.LocalHomeFixedHeader
 import eu.kanade.presentation.discovery.LocalHomeLogoInset
 import eu.kanade.presentation.discovery.LocalRetainedHomeContent
 import eu.kanade.presentation.discovery.SourceHomeWordmark
+import eu.kanade.presentation.discovery.cinemaBackground
 import eu.kanade.presentation.motion.ModernMotion
 import eu.kanade.presentation.motion.blockInactiveContent
 import eu.kanade.presentation.motion.modernMotionEnabled
@@ -110,6 +113,7 @@ import eu.kanade.presentation.navigation.TabOptions
 import eu.kanade.presentation.navigation.currentOrThrow
 import eu.kanade.presentation.navigation.rememberScreenModel
 import eu.kanade.presentation.privacy.baseActivity
+import eu.kanade.presentation.theme.LocalCinemaGlass
 import eu.kanade.presentation.theme.LocalLiquidGlass
 import eu.kanade.presentation.theme.LocalNyanimeStyle
 import eu.kanade.presentation.theme.MangaSectionTheme
@@ -336,7 +340,7 @@ object HomeScreen : Screen() {
                         sampleBackdrop &&
                         Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
                     ) {
-                        val background = if (cinemaVisible) Color(0xFF101012) else MaterialTheme.colorScheme.background
+                        val background = if (cinemaVisible) cinemaBackground else MaterialTheme.colorScheme.background
                         rememberLayerBackdrop {
                             drawRect(background)
                             drawContent()
@@ -683,6 +687,7 @@ object HomeScreen : Screen() {
         translucent: Boolean = false,
     ) {
         val state by host.state.collectAsState()
+        val cinema = LocalCinemaGlass.current
         Row(
             modifier
                 .fillMaxWidth()
@@ -734,14 +739,22 @@ object HomeScreen : Screen() {
                     Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
                         if (state.hasUpdates) {
                             IconButton(onClick = { host.onUpdates?.invoke() }) {
-                                Icon(Icons.Outlined.Adjust, stringResource(R.string.home_updates))
+                                Icon(
+                                    if (cinema) Icons.Outlined.NotificationsActive else Icons.Outlined.Adjust,
+                                    stringResource(R.string.home_updates),
+                                )
+                            }
+                        } else if (cinema) {
+                            val navigator = LocalNavigator.currentOrThrow
+                            IconButton(onClick = { navigator.push(DownloadsTab) }) {
+                                Icon(Icons.Outlined.Download, stringResource(R.string.download_hub_title))
                             }
                         }
                     }
                 }
             }
             eu.kanade.tachiyomi.ui.watch.WatchTogetherButton()
-            NotificationAccessWarningButton()
+            NotificationAccessWarningButton(compact = cinema && !searching)
         }
     }
 

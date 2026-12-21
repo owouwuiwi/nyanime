@@ -11,6 +11,19 @@ class DetailPartsTest {
     private val entries = (1L..47L).map { part(it) }
 
     @Test
+    fun `bulk selection spans pages without touching titles hidden by a filter or query`() {
+        val page = DetailParts.visible(entries, DetailFilter.INDEX, "", 1, null)
+        assertEquals(entries, DetailParts.selectionCandidates(entries, page, DetailFilter.INDEX, ""))
+        val matches = DetailParts.search(entries, "47")
+        assertEquals(matches, DetailParts.selectionCandidates(entries, matches, DetailFilter.INDEX, "47"))
+        assertEquals(
+            emptyList<DetailPart>(),
+            DetailParts.selectionCandidates(entries, emptyList(), DetailFilter.NEW, ""),
+        )
+        assertEquals(page, DetailParts.selectionCandidates(entries, page, DetailFilter.OFFLINE, ""))
+    }
+
+    @Test
     fun `index keeps every ID including specials and duplicate numbers`() {
         val parts = entries + part(501, "2.5") + part(502, "—") + part(503, "2.5")
         val pages = (0 until DetailParts.groupCount(parts.size)).flatMap {

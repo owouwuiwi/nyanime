@@ -22,7 +22,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
@@ -109,13 +109,16 @@ fun GlassHeader(
     atmosphereColor: Color = nyanimeBrandColors.atmosphere,
     content: @Composable () -> Unit,
 ) {
-    SubcomposeLayout(modifier.fillMaxWidth()) { constraints ->
-        val header = subcompose("controls") {
+    // Only the size of the glass depends on the header. Compose both children together.
+    Layout(
+        modifier = modifier.fillMaxWidth(),
+        content = {
             Column(Modifier.fillMaxWidth().then(controlsOverlay).padding(top = topInset)) { content() }
-        }.single().measure(constraints.copy(minHeight = 0))
-        val glass = subcompose("glass") {
             NyanimeGlass(state, backdropOverlay, backdropOpacity, backgroundColor, atmosphereColor)
-        }.single().measure(
+        },
+    ) { children, constraints ->
+        val header = children[0].measure(constraints.copy(minHeight = 0))
+        val glass = children[1].measure(
             Constraints.fixed(header.width, header.height + 44.dp.roundToPx()),
         )
         layout(header.width, header.height) {
@@ -136,7 +139,7 @@ private fun NyanimeGlass(
 ) {
     val dark = LocalDarkTheme.current
     val supportedBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-    val tint = remember(background, atmosphere) {
+    val tint = remember(background, atmosphere, dark) {
         val warm = lerp(background, atmosphere, if (dark) 0.09f else 0.13f)
         if (!supportedBlur) {
             Brush.verticalGradient(

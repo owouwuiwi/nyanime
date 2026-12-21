@@ -38,7 +38,9 @@ import eu.kanade.tachiyomi.ui.browse.BrowseTab
 import eu.kanade.tachiyomi.ui.browse.manga.source.browse.BrowseMangaSourceScreen
 import eu.kanade.tachiyomi.ui.discovery.DiscoveryHomePage
 import eu.kanade.tachiyomi.ui.discovery.DiscoveryTab
+import eu.kanade.tachiyomi.ui.discovery.rememberFeaturedLibraryActions
 import eu.kanade.tachiyomi.ui.entries.manga.MangaScreen
+import eu.kanade.tachiyomi.ui.interests.MangaSuggestions
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import eu.kanade.tachiyomi.ui.updates.AcknowledgeUpdateNoticeWhenVisible
 import eu.kanade.tachiyomi.ui.updates.MangaUpdatesScreen
@@ -61,6 +63,7 @@ internal fun MangaHomeTabContent(
     val state by model.state.collectAsState()
     val navigator = LocalNavigator.currentOrThrow
     val homeKey = if (state.mixed) "" else state.selected?.key.orEmpty()
+    val library = rememberFeaturedLibraryActions(active)
     val seenNotices = remember { Injekt.get<UiPreferences>().lastSeenMangaUpdateNotice() }
     val lastSeenAt by remember(seenNotices) { seenNotices.changes() }.collectAsState(initial = seenNotices.get())
     val autoAcknowledge = remember { Injekt.get<UiPreferences>().autoAcknowledgeHomeUpdates() }
@@ -72,12 +75,15 @@ internal fun MangaHomeTabContent(
     DiscoveryTab.HandleHomeReselect(listState, onCycleCategory, active)
     val updateKeys = remember(state.updates) { state.updates.map { it.inboxKey() }.toSet() }
     val hasNewUpdates = hasNewLibraryUpdateNotice(updateKeys, lastSeenAt)
-    val updatesIndex =
-        (if (state.selected != null && !state.offline) 1 else 0) +
-            (if (!classic && state.hasFeaturedFeed) 1 else 0) +
-            (if (state.homes.size > 1 && !state.offline) 1 else 0) +
-            (if (state.history.isNotEmpty()) 1 else 0) +
-            (if (!state.initializing && state.homes.isEmpty() && !state.offline) 1 else 0)
+    // The cinema layout keeps the personal rows immediately below the source picker and hero.
+    val hasHero = if (classic) state.selected != null && !state.offline else state.hasFeaturedFeed
+    val hasMissingNotice = classic && !state.initializing && state.homes.isEmpty() && !state.offline
+    val updatesIndex = listOf(
+        hasHero,
+        state.homes.size > 1 && !state.offline,
+        state.history.isNotEmpty(),
+        hasMissingNotice,
+    ).count { it }
     DiscoveryTab.HandleHomeUpdateRequest(listState, page.key, updatesIndex, active)
     AcknowledgeUpdateNoticeWhenVisible(
         listState,
@@ -165,6 +171,10 @@ internal fun MangaHomeTabContent(
                 onSelectHome = model::selectHome,
                 onSelectAll = model::selectAll,
                 onManga = { navigator.push(MangaScreen(it.id, fromSource = true)) },
+                libraryAction = { library.manga(it) },
+                suggestions = {
+                    MangaSuggestions(model, active) { navigator.push(MangaScreen(it.id, fromSource = true)) }
+                },
                 onChapter = model::openChapter,
                 onResume = model::resume,
                 onExplore = { state.archiveDestination(page.homeId)?.let(navigator::push) },

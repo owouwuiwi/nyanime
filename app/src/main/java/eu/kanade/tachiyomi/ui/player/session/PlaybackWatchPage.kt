@@ -148,7 +148,7 @@ private fun LiveCompactPlaybackControls(session: PlayerSession, onReduce: () -> 
             position = { 0L },
             modifier = Modifier.padding(bottom = if (rewind && controls) 40.dp else 0.dp),
         )
-        if (rewind && controls && rewindStart != null && rewindEnd != null) {
+        if (rewind && controls) {
             androidx.compose.material3.Slider(
                 value = (seeking ?: native.position?.toFloat() ?: rewindEnd.toFloat()).coerceIn(
                     rewindStart.toFloat(),

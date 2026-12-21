@@ -28,6 +28,14 @@ internal sealed interface DetailEpisodeRow {
 }
 
 internal object DetailEpisodeSections {
+    /** A jump may leave inline search, never the entry's download, group or visibility filters. */
+    fun queryForJump(query: String, part: DetailPart, section: DetailEpisodeSection?): String = when {
+        query.isBlank() -> query
+        section?.title?.contains(query.trim(), ignoreCase = true) == true -> query
+        DetailParts.search(listOf(part), query).isNotEmpty() -> query
+        else -> ""
+    }
+
     fun fromParts(
         parts: List<DetailPart>,
         otherTitle: String,

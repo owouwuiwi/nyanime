@@ -41,7 +41,8 @@ data class BackupOptions(
         appSettings ||
         extensionStores ||
         customButton ||
-        sourceSettings
+        sourceSettings ||
+        extensions
 
     companion object {
         fun complete() = BackupOptions(privateSettings = true, extensions = true)

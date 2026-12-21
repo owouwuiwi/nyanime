@@ -30,7 +30,7 @@ class BackupAnimeViewerFlagsTest {
             Anime.create().copy(id = index.toLong(), url = "/$index", viewerFlags = flags or airingCache)
         }
         val options = BackupOptions(categories = false, chapters = false, tracking = false, history = false)
-        val creator = AnimeBackupCreator(mockk(), mockk(), mockk(), mockk())
+        val creator = AnimeBackupCreator(mockk(), mockk(), mockk())
 
         for ((expected, archived) in settings.zip(creator(entries, options))) {
             val bytes = ProtoBuf.encodeToByteArray(BackupAnime.serializer(), archived)

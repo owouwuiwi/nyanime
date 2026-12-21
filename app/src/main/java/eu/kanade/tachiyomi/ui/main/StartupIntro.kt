@@ -27,8 +27,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.structuralEqualityPolicy
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
@@ -64,8 +64,6 @@ import eu.kanade.presentation.motion.appMotionEnabled
 import eu.kanade.presentation.theme.LocalDarkTheme
 import eu.kanade.tachiyomi.R
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withTimeoutOrNull
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
@@ -75,7 +73,6 @@ internal val LocalIntroVisible = compositionLocalOf { false }
 @Composable
 internal fun StartupIntroHost(
     show: Boolean,
-    splashRemoved: Boolean,
     onFinished: () -> Unit,
     content: @Composable () -> Unit,
 ) {
@@ -89,11 +86,9 @@ internal fun StartupIntroHost(
         if (visible) {
             val skip = remember { CompletableDeferred<Unit>() }
             val finish by rememberUpdatedState(onFinished)
-            val ready by rememberUpdatedState(splashRemoved)
             LaunchedEffect(Unit) {
-                // A few OEMs omit the exit callback when Android never displayed a system splash.
-                // A late callback must not restart a sequence already running via the fallback.
-                if (!ready) withTimeoutOrNull(1000) { snapshotFlow { ready }.first { it } }
+                // Wait for the first Compose frame without taking ownership of the system splash.
+                withFrameNanos { }
                 // Count only an intro presented to the user, including one they tap to skip.
                 Injekt.get<UiPreferences>().recordStartupIntro()
                 playStartupIntro(skip) { frame.value = it }
