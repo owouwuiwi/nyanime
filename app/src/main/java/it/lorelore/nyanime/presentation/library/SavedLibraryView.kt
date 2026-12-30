@@ -55,6 +55,14 @@ internal object SavedLibraryViews {
     fun save(values: Set<String>, view: SavedLibraryView): Set<String> =
         values + json.encodeToString(SavedLibraryView.serializer(), view)
 
+    fun replace(values: Set<String>, original: SavedLibraryView, replacement: SavedLibraryView): Set<String> {
+        val views = decode(values)
+        if (original !in views || views.any { it != original && it.name.equals(replacement.name, ignoreCase = true) }) {
+            return values
+        }
+        return save(remove(values, original), replacement)
+    }
+
     fun remove(values: Set<String>, view: SavedLibraryView): Set<String> = values.filterNotTo(mutableSetOf()) {
         runCatching { json.decodeFromString<SavedLibraryView>(it) }.getOrNull() == view
     }

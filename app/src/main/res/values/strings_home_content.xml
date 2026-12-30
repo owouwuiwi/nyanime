@@ -23,4 +23,14 @@
     <string name="home_week_catch_up">Catch up</string>
     <string name="home_week_episode">Episode %1$s</string>
     <string name="home_week_release_time">%1$s · %2$s</string>
+    <plurals name="home_week_episode_count">
+        <item quantity="one">%d episode to catch up on</item>
+        <item quantity="other">%d episodes to catch up on</item>
+    </plurals>
+    <plurals name="home_week_chapter_count">
+        <item quantity="one">%d chapter to catch up on</item>
+        <item quantity="other">%d chapters to catch up on</item>
+    </plurals>
+    <string name="home_week_watch_time">About %1$s to watch</string>
+    <string name="home_week_partial_watch_time">About %1$s (%2$d of %3$d with known durations)</string>
 </resources>

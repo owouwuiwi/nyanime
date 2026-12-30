@@ -22,6 +22,7 @@ data class ReleaseAgendaItem(
     val relatedEntryIds: Set<Long> = emptySet(),
     val agendaKeys: Set<String> = emptySet(),
     val plannedAgendaKeys: Set<String> = emptySet(),
+    val remainingPlaybackMillis: Long? = null,
 ) {
     val date: LocalDate get() = Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).toLocalDate()
 }

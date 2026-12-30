@@ -58,6 +58,11 @@
     <string name="library_view_name_exists">Esiste già una vista con questo nome.</string>
     <string name="library_view_save_current">Salva vista attuale</string>
     <string name="library_view_remove">Rimuovi la vista %1$s</string>
+    <string name="library_view_actions">Azioni per %1$s</string>
+    <string name="library_view_rename">Rinomina vista</string>
+    <string name="library_view_save_name">Salva nome</string>
+    <string name="library_view_update_current">Usa filtri e ordine attuali</string>
+    <string name="library_view_updated">Vista %1$s aggiornata</string>
     <string name="library_view_apply_failed">Impossibile aprire la vista salvata.</string>
     <string name="library_view_category_missing">La categoria salvata non è più disponibile.</string>
     <string name="library_view_sort_auto">Ordine automatico</string>

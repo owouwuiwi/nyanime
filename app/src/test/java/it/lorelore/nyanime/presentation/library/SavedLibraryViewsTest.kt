@@ -47,6 +47,36 @@ class SavedLibraryViewsTest {
     }
 
     @Test
+    fun `renaming keeps settings while updating replaces them under the same name`() {
+        val settings = LibraryViewSettings(LibraryQuickFilter.CONTINUE, UnifiedLibraryOrder.TITLE.name)
+        val original = SavedLibraryView("In corso", settings)
+        val renamed = original.copy(name = "Da continuare")
+        val updated = renamed.copy(settings = settings.copy(order = UnifiedLibraryOrder.MOST_UNVIEWED.name))
+        val records = SavedLibraryViews.save(setOf("unrecognized"), original)
+
+        val afterRename = SavedLibraryViews.replace(records, original, renamed)
+        assertEquals(listOf(renamed), SavedLibraryViews.decode(afterRename))
+        val afterUpdate = SavedLibraryViews.replace(afterRename, renamed, updated)
+        assertEquals(SavedLibraryViews.save(setOf("unrecognized"), updated), afterUpdate)
+        assertEquals(afterUpdate, SavedLibraryViews.replace(afterUpdate, renamed, original))
+    }
+
+    @Test
+    fun `rename rejects case insensitive collisions without dropping either view`() {
+        val settings = LibraryViewSettings(LibraryQuickFilter.CONTINUE, UnifiedLibraryOrder.TITLE.name)
+        val first = SavedLibraryView("In corso", settings)
+        val second = first.copy(name = "Novità")
+        val records = SavedLibraryViews.save(SavedLibraryViews.save(emptySet(), first), second)
+
+        assertEquals(records, SavedLibraryViews.replace(records, first, first.copy(name = "novità")))
+        val renamed = first.copy(name = "In Corso")
+        assertEquals(
+            listOf(renamed, second),
+            SavedLibraryViews.decode(SavedLibraryViews.replace(records, first, renamed)),
+        )
+    }
+
+    @Test
     fun `category paths survive database ID changes and distinguish equal child names`() {
         val original = listOf(category(1, "Seguiti"), category(2, "Azioni", parent = 1))
         val restored = listOf(

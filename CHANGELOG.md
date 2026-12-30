@@ -9,6 +9,13 @@ Le vecchie revisioni `rNNNN` restano riconosciute dal sistema OTA. Gli hash qui 
 identificano modifiche nel repository, non garantiscono che ogni commit sia stato
 distribuito come APK.
 
+## 30 dicembre 2026 — 0.91.1.0
+
+### Novità
+
+- Dal menu di una vista salvata in Libreria puoi rinominarla o aggiornarla con i filtri e l’ordine attuali.
+- In Home, «Da recuperare» mostra quanti episodi o capitoli sono in attesa per ciascun titolo. Per gli episodi con una durata nota usa i progressi salvati per stimare il tempo rimanente e indica quanti episodi copre la stima parziale.
+
 ## 30 dicembre 2026 — 0.91.0.0
 
 ### Novità

@@ -24,8 +24,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -39,6 +41,7 @@ import eu.kanade.domain.base.BasePreferences
 import eu.kanade.presentation.components.releases.ReleaseCalendarScreen
 import eu.kanade.presentation.navigation.LocalNavigator
 import eu.kanade.presentation.util.formatChapterNumber
+import eu.kanade.presentation.util.toDurationString
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.releases.ReleaseAgendaItem
 import eu.kanade.tachiyomi.data.releases.ReleaseMedium
@@ -47,6 +50,7 @@ import eu.kanade.tachiyomi.ui.discovery.homeWeekAgenda
 import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreen
 import eu.kanade.tachiyomi.ui.entries.manga.MangaScreen
 import eu.kanade.tachiyomi.ui.player.PlayerActivity
+import eu.kanade.tachiyomi.ui.player.settings.PlayerPreferences
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -98,7 +102,7 @@ internal fun LazyListScope.homeWeekItem(week: HomeWeek, rememberPosition: () -> 
 private fun HomeWeekSection(week: HomeWeek, rememberPosition: () -> Unit) {
     val context = LocalContext.current
     val navigator = LocalNavigator.current ?: return
-    val entryPoint = (week.upcoming.firstOrNull() ?: week.catchUp.first()).medium
+    val entryPoint = (week.upcoming.firstOrNull() ?: week.catchUp.first().next).medium
     Column {
         SectionHeader(stringResource(R.string.home_week_heading)) {
             navigator.push(ReleaseCalendarScreen(entryPoint))
@@ -110,20 +114,45 @@ private fun HomeWeekSection(week: HomeWeek, rememberPosition: () -> Unit) {
             color = MaterialTheme.colorScheme.surfaceContainer,
         ) {
             Column(Modifier.padding(vertical = 8.dp)) {
-                HomeWeekGroup(R.string.home_week_upcoming, week.upcoming, planned = true) { item ->
-                    when (item.medium) {
-                        ReleaseMedium.ANIME -> navigator.push(AnimeScreen(item.entryId))
-                        ReleaseMedium.MANGA -> navigator.push(MangaScreen(item.entryId))
+                if (week.upcoming.isNotEmpty()) {
+                    HomeWeekHeading(R.string.home_week_upcoming)
+                    val locale = LocalConfiguration.current.locales[0]
+                    val date = remember(locale) {
+                        DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT).withLocale(locale)
                     }
-                    rememberPosition()
+                    week.upcoming.forEach { item ->
+                        val details = stringResource(
+                            R.string.home_week_release_time,
+                            HomeWeekItemLabel(item),
+                            date.format(Instant.ofEpochMilli(item.at).atZone(ZoneId.systemDefault())),
+                        )
+                        HomeWeekRow(item, details, Icons.Outlined.Event) {
+                            when (item.medium) {
+                                ReleaseMedium.ANIME -> navigator.push(AnimeScreen(item.entryId))
+                                ReleaseMedium.MANGA -> navigator.push(MangaScreen(item.entryId))
+                            }
+                            rememberPosition()
+                        }
+                    }
                 }
-                HomeWeekGroup(R.string.home_week_catch_up, week.catchUp, planned = false) { item ->
-                    val id = item.itemId ?: return@HomeWeekGroup
-                    val intent = when (item.medium) {
-                        ReleaseMedium.ANIME -> PlayerActivity.newIntent(context, item.entryId, id)
-                        ReleaseMedium.MANGA -> ReaderActivity.newIntent(context, item.entryId, id)
+                if (week.catchUp.isNotEmpty()) {
+                    HomeWeekHeading(R.string.home_week_catch_up)
+                    val preferences = remember { Injekt.get<PlayerPreferences>() }
+                    val speed by remember(preferences) { preferences.playerSpeed() }.collectAsState()
+                    val external by remember(preferences) { preferences.alwaysUseExternalPlayer() }.collectAsState()
+                    week.catchUp.forEach { release ->
+                        val item = release.next
+                        val id = item.itemId ?: return@forEach
+                        val anime = item.medium == ReleaseMedium.ANIME
+                        val icon = if (anime) Icons.Outlined.PlayCircleOutline else Icons.AutoMirrored.Outlined.MenuBook
+                        HomeWeekRow(item, HomeWeekCatchUpLabel(release, if (external) 1f else speed), icon) {
+                            val intent = when (item.medium) {
+                                ReleaseMedium.ANIME -> PlayerActivity.newIntent(context, item.entryId, id)
+                                ReleaseMedium.MANGA -> ReaderActivity.newIntent(context, item.entryId, id)
+                            }
+                            context.startActivity(intent)
+                        }
                     }
-                    context.startActivity(intent)
                 }
             }
         }
@@ -131,64 +160,78 @@ private fun HomeWeekSection(week: HomeWeek, rememberPosition: () -> Unit) {
 }
 
 @Composable
-private fun HomeWeekGroup(
-    title: Int,
-    items: List<ReleaseAgendaItem>,
-    planned: Boolean,
-    onItem: (ReleaseAgendaItem) -> Unit,
-) {
-    if (items.isEmpty()) return
-    val locale = LocalConfiguration.current.locales[0]
-    val date = remember(locale) { DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT).withLocale(locale) }
+private fun HomeWeekHeading(title: Int) {
     Text(
         stringResource(title),
         Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 3.dp).semantics { heading() },
         style = MaterialTheme.typography.labelLarge,
         color = MaterialTheme.colorScheme.primary,
     )
-    items.forEach { item ->
-        val anime = item.medium == ReleaseMedium.ANIME
-        val text = item.number?.takeIf { it.isFinite() && it >= 0 }?.let {
+}
+
+@Composable
+private fun HomeWeekItemLabel(item: ReleaseAgendaItem): String {
+    val anime = item.medium == ReleaseMedium.ANIME
+    return item.number?.takeIf { it.isFinite() && it >= 0 }?.let {
+        stringResource(
+            if (anime) R.string.home_week_episode else R.string.home_content_read_chapter,
+            formatChapterNumber(it),
+        )
+    } ?: stringResource(if (anime) R.string.home_content_new_episode else R.string.home_content_new_chapter)
+}
+
+@Composable
+private fun HomeWeekCatchUpLabel(release: HomeWeek.CatchUp, speed: Float): String {
+    val item = HomeWeekItemLabel(release.next)
+    val media = if (release.next.medium == ReleaseMedium.ANIME) {
+        R.plurals.home_week_episode_count
+    } else {
+        R.plurals.home_week_chapter_count
+    }
+    val count = if (release.available > 1) pluralStringResource(media, release.available, release.available) else null
+    val watchTime = release.estimatedWatchTime(speed)?.toDurationString(LocalContext.current, fallback = "")
+    val estimate = when {
+        watchTime.isNullOrEmpty() -> null
+        release.timedEpisodes == release.available -> stringResource(R.string.home_week_watch_time, watchTime)
+        else -> {
             stringResource(
-                if (anime) R.string.home_week_episode else R.string.home_content_read_chapter,
-                formatChapterNumber(it),
+                R.string.home_week_partial_watch_time,
+                watchTime,
+                release.timedEpisodes,
+                release.available,
             )
-        } ?: stringResource(if (anime) R.string.home_content_new_episode else R.string.home_content_new_chapter)
-        val details = if (planned) {
-            stringResource(
-                R.string.home_week_release_time,
-                text,
-                date.format(Instant.ofEpochMilli(item.at).atZone(ZoneId.systemDefault())),
-            )
-        } else {
-            text
         }
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                .clickable(role = Role.Button) { onItem(item) }
-                .padding(horizontal = 16.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            val icon = when {
-                planned -> Icons.Outlined.Event
-                anime -> Icons.Outlined.PlayCircleOutline
-                else -> Icons.AutoMirrored.Outlined.MenuBook
-            }
-            Icon(icon, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            Column(Modifier.weight(1f)) {
-                Text(
-                    item.title,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                Text(
-                    details,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+    }
+    return listOfNotNull(item, count, estimate).joinToString(" · ")
+}
+
+@Composable
+private fun HomeWeekRow(
+    item: ReleaseAgendaItem,
+    details: String,
+    icon: ImageVector,
+    onClick: () -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(Modifier.weight(1f)) {
+            Text(
+                item.title,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Text(
+                details,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

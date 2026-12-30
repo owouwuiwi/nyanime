@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 import java.time.Instant
 import java.time.ZoneId
+import kotlin.time.Duration.Companion.minutes
 
 class HomeWeekTest {
     @Test
@@ -37,8 +38,35 @@ class HomeWeekTest {
 
         val week = HomeWeek.from(listOf(pending, latest, manga, pastAnnouncement, oldest), now, ZoneId.of("UTC"))
 
-        assertEquals(listOf(oldest, manga), week.catchUp)
+        assertEquals(listOf(oldest, manga), week.catchUp.map { it.next })
+        assertEquals(listOf(2, 1), week.catchUp.map { it.available })
+        assertNull(week.catchUp.last().estimatedWatchTime(1f))
         assertEquals(emptyList<ReleaseAgendaItem>(), week.upcoming)
+    }
+
+    @Test
+    fun `count and known time combine editions without double counting episodes`() {
+        val now = Instant.parse("2026-12-30T10:00:00Z")
+        val related = setOf(1L, 2L)
+        val first = available("first", "2026-12-28T10:00:00Z", ReleaseMedium.ANIME).copy(
+            number = 4.0,
+            remainingPlaybackMillis = 27.minutes.inWholeMilliseconds,
+            relatedEntryIds = related,
+        )
+        val duplicate = first.copy(key = "duplicate", entryId = 2L, at = first.at + 1)
+        val later = available("later", "2026-12-29T10:00:00Z", ReleaseMedium.ANIME).copy(
+            entryId = 2L,
+            number = 5.0,
+            relatedEntryIds = related,
+        )
+
+        val item = HomeWeek.from(listOf(duplicate, later, first), now, ZoneId.of("UTC")).catchUp.single()
+
+        assertEquals(first, item.next)
+        assertEquals(2, item.available)
+        assertEquals(1, item.timedEpisodes)
+        assertEquals(14.minutes, item.estimatedWatchTime(2f))
+        assertEquals(27.minutes, item.estimatedWatchTime(Float.NaN))
     }
 
     @Test

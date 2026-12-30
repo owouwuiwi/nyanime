@@ -2,6 +2,7 @@ package it.lorelore.nyanime.presentation.library
 
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,7 +14,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Sort
 import androidx.compose.material.icons.outlined.BookmarkBorder
-import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.DropdownMenu
@@ -25,6 +26,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -59,9 +61,9 @@ internal fun SavedLibraryViewsBar(
     val scope = rememberCoroutineScope()
     var managing by rememberSaveable { mutableStateOf(false) }
     var name by rememberSaveable { mutableStateOf("") }
+    var renameTarget by rememberSaveable { mutableStateOf<String?>(null) }
+    var renameText by rememberSaveable { mutableStateOf("") }
     var applying by remember { mutableStateOf(false) }
-    val trimmed = name.trim()
-    val duplicate = views.any { it.name.equals(trimmed, ignoreCase = true) }
 
     Row(
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),
@@ -100,14 +102,33 @@ internal fun SavedLibraryViewsBar(
         }
     }
     if (managing) {
+        val renaming = views.firstOrNull { it.name == renameTarget }
+        val trimmed = (if (renaming == null) name else renameText).trim()
+        val duplicate = views.any { it != renaming && it.name.equals(trimmed, ignoreCase = true) }
+        val dismiss = {
+            if (renaming == null) managing = false
+            renameTarget = null
+        }
         AlertDialog(
-            onDismissRequest = { managing = false },
-            title = { Text(stringResource(R.string.library_saved_views)) },
+            onDismissRequest = dismiss,
+            title = {
+                Text(
+                    stringResource(
+                        if (renaming ==
+                            null
+                        ) {
+                            R.string.library_saved_views
+                        } else {
+                            R.string.library_view_rename
+                        },
+                    ),
+                )
+            },
             text = {
                 Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
                     OutlinedTextField(
-                        value = name,
-                        onValueChange = { name = it },
+                        value = if (renaming == null) name else renameText,
+                        onValueChange = { if (renaming == null) name = it else renameText = it },
                         label = { Text(stringResource(R.string.library_view_name)) },
                         isError = duplicate,
                         supportingText = if (duplicate) {
@@ -118,13 +139,28 @@ internal fun SavedLibraryViewsBar(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    views.forEach { view ->
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text(view.name, Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            IconButton(onClick = { preference.set(SavedLibraryViews.remove(preference.get(), view)) }) {
-                                Icon(
-                                    Icons.Outlined.Delete,
-                                    stringResource(R.string.library_view_remove, view.name),
+                    if (renaming == null) {
+                        views.forEach { view ->
+                            key(view.name, view.settings) {
+                                SavedLibraryViewActions(
+                                    view.name,
+                                    onRename = {
+                                        renameText = view.name
+                                        renameTarget = view.name
+                                    },
+                                    onUpdate = {
+                                        val current = preference.get()
+                                        val updated = SavedLibraryViews.replace(
+                                            current,
+                                            view,
+                                            view.copy(settings = capture()),
+                                        )
+                                        if (updated != current) {
+                                            preference.set(updated)
+                                            context.toast(context.getString(R.string.library_view_updated, view.name))
+                                        }
+                                    },
+                                    onRemove = { preference.set(SavedLibraryViews.remove(preference.get(), view)) },
                                 )
                             }
                         }
@@ -135,14 +171,29 @@ internal fun SavedLibraryViewsBar(
                 TextButton(
                     enabled = trimmed.isNotEmpty() && !duplicate,
                     onClick = {
-                        preference.set(SavedLibraryViews.save(preference.get(), SavedLibraryView(trimmed, capture())))
-                        name = ""
-                        managing = false
+                        val current = preference.get()
+                        if (renaming == null) {
+                            preference.set(SavedLibraryViews.save(current, SavedLibraryView(trimmed, capture())))
+                            name = ""
+                            managing = false
+                        } else {
+                            preference.set(SavedLibraryViews.replace(current, renaming, renaming.copy(name = trimmed)))
+                            renameTarget = null
+                        }
                     },
-                ) { Text(stringResource(R.string.library_view_save_current)) }
+                ) {
+                    val action = if (renaming ==
+                        null
+                    ) {
+                        R.string.library_view_save_current
+                    } else {
+                        R.string.library_view_save_name
+                    }
+                    Text(stringResource(action))
+                }
             },
             dismissButton = {
-                TextButton(onClick = { managing = false }) {
+                TextButton(onClick = dismiss) {
                     Text(stringResource(android.R.string.cancel))
                 }
             },
@@ -151,9 +202,45 @@ internal fun SavedLibraryViewsBar(
 }
 
 @Composable
+private fun SavedLibraryViewActions(name: String, onRename: () -> Unit, onUpdate: () -> Unit, onRemove: () -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(name, Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Box {
+            IconButton(onClick = { expanded = true }) {
+                Icon(Icons.Outlined.MoreVert, stringResource(R.string.library_view_actions, name))
+            }
+            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.library_view_rename)) },
+                    onClick = {
+                        expanded = false
+                        onRename()
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.library_view_update_current)) },
+                    onClick = {
+                        expanded = false
+                        onUpdate()
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.library_view_remove, name)) },
+                    onClick = {
+                        expanded = false
+                        onRemove()
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
 internal fun UnifiedLibraryOrderChip(order: UnifiedLibraryOrder, onSelect: (UnifiedLibraryOrder) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
-    androidx.compose.foundation.layout.Box {
+    Box {
         AssistChip(
             onClick = { expanded = true },
             label = { Text(stringResource(order.label)) },

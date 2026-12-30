@@ -170,6 +170,9 @@ internal class ReleaseAgendaRepository {
                                 item.url,
                             ),
                         ),
+                        remainingPlaybackMillis = item.totalSeconds.takeIf { it > 0 }?.let { duration ->
+                            duration - item.lastSecondSeen.coerceIn(0, duration)
+                        },
                     )
                 }
             }

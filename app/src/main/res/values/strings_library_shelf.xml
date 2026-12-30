@@ -58,6 +58,11 @@
     <string name="library_view_name_exists">A view with this name already exists.</string>
     <string name="library_view_save_current">Save current view</string>
     <string name="library_view_remove">Remove view %1$s</string>
+    <string name="library_view_actions">Actions for %1$s</string>
+    <string name="library_view_rename">Rename view</string>
+    <string name="library_view_save_name">Save name</string>
+    <string name="library_view_update_current">Use current filters and sort</string>
+    <string name="library_view_updated">Updated %1$s</string>
     <string name="library_view_apply_failed">Could not open the saved view.</string>
     <string name="library_view_category_missing">The saved category is no longer available.</string>
     <string name="library_view_sort_auto">Automatic order</string>
