@@ -29,6 +29,7 @@ import androidx.compose.material.icons.outlined.CollectionsBookmark
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Shuffle
 import androidx.compose.material.icons.outlined.ViewModule
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -52,6 +53,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -72,6 +74,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.category.visualName
+import eu.kanade.presentation.discovery.LocalHomeContentActive
 import eu.kanade.presentation.library.components.DownloadsBadge
 import eu.kanade.presentation.library.components.EntryComfortableGridItem
 import eu.kanade.presentation.library.components.EntryCompactGridItem
@@ -100,8 +103,10 @@ import eu.kanade.tachiyomi.ui.player.settings.PlayerPreferences
 import eu.kanade.tachiyomi.ui.privacy.PrivacyArea
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import it.lorelore.nyanime.novel.NovelLibrary
+import it.lorelore.nyanime.novel.NovelStore
 import it.lorelore.nyanime.novel.ui.NovelReaderActivity
 import it.lorelore.nyanime.novel.ui.NovelRemoveDialog
+import it.lorelore.nyanime.novel.ui.NovelShelfQuery
 import it.lorelore.nyanime.novel.ui.NovelShelfSnapshot
 import it.lorelore.nyanime.novel.ui.rememberNovelShelf
 import it.lorelore.nyanime.presentation.design.components.ActivityIndicator
@@ -116,6 +121,7 @@ import it.lorelore.nyanime.presentation.library.UnifiedLibraryOrder
 import it.lorelore.nyanime.presentation.library.UnifiedLibraryOrderChip
 import it.lorelore.nyanime.presentation.library.collectionReferences
 import it.lorelore.nyanime.presentation.library.libraryRecovery
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -134,8 +140,15 @@ import tachiyomi.source.local.entries.anime.isLocal
 import tachiyomi.source.local.entries.manga.isLocal
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
+import kotlin.random.Random
 import androidx.compose.foundation.lazy.grid.items as gridItems
 import tachiyomi.presentation.core.i18n.stringResource as translated
+
+private data class LibraryDrawScope(
+    val collection: String?,
+    val quickFilter: LibraryQuickFilter,
+    val novels: NovelShelfQuery,
+)
 
 @Composable
 internal fun rememberAllLibrariesContent(
@@ -151,14 +164,13 @@ internal fun rememberAllLibrariesContent(
     val novelLibrary = remember { Injekt.get<NovelLibrary>() }
     var novelRequested by rememberSaveable(query, collection, quickFilter) { mutableIntStateOf(40) }
     var novelRetry by remember { mutableIntStateOf(0) }
+    val novelsEnabled = (collection == null || collection == "novel") && quickFilter != LibraryQuickFilter.NEWS
     val novelShelf =
         rememberNovelShelf(
             query.orEmpty(),
             novelRequested,
             novelRetry,
-            enabled =
-            (collection == null || collection == "novel") &&
-                quickFilter != LibraryQuickFilter.NEWS,
+            enabled = novelsEnabled,
             inProgressOnly = quickFilter == LibraryQuickFilter.CONTINUE,
         )
     val collections =
@@ -230,6 +242,93 @@ internal fun rememberAllLibrariesContent(
         val displayPreference = remember { Injekt.get<LibraryPreferences>().allDisplayMode() }
         val displayMode by displayPreference.collectAsState()
         val viewedNotices = remember { Injekt.get<UiPreferences>().viewedLibraryShelfNotices() }
+        val drawScope = LibraryDrawScope(selectedCollection, selectedQuickFilter, novelShelf.request)
+        val visible = active && LocalHomeContentActive.current
+        val currentDrawScope by rememberUpdatedState(drawScope.takeIf { visible })
+        var picking by remember { mutableStateOf(false) }
+        val canDraw = visible &&
+            !picking &&
+            preparedEntries != null &&
+            !animeState.isLoading &&
+            !mangaState.isLoading &&
+            !novelShelf.loading &&
+            !novelShelf.error &&
+            (searchQuery.isBlank() || aliasesReady) &&
+            (filteredEntries.isNotEmpty() || novelShelf.total > 0)
+
+        fun openNovel(id: String) {
+            context.startActivity(NovelReaderActivity.intent(context, id))
+        }
+
+        fun openEntry(entry: UnifiedLibraryEntry) {
+            acknowledgeShelfNotices(viewedNotices, entry.status)
+            when (entry) {
+                is UnifiedLibraryEntry.Anime -> navigator.push(
+                    entry.linkedGroup?.toGroupScreen() ?: AnimeScreen(entry.item.libraryAnime.id),
+                )
+                is UnifiedLibraryEntry.Manga -> navigator.push(
+                    entry.linkedGroup?.toGroupScreen() ?: MangaScreen(entry.item.libraryManga.id),
+                )
+                is UnifiedLibraryEntry.Novel -> openNovel(entry.shelf.id)
+            }
+        }
+
+        fun drawEntry() {
+            if (!canDraw || picking) return
+            val route = navigator.lastItem
+            picking = true
+            scope.launch {
+                try {
+                    val entries = withContext(Dispatchers.Default) {
+                        val candidates = prepareAllLibraryCatalogue(animeLibrary, mangaLibrary, drawScope.collection)
+                        prepareAllLibraryEntries(
+                            candidates,
+                            emptyList(),
+                            drawScope.novels.query,
+                            drawScope.quickFilter,
+                            UnifiedLibraryOrder.TITLE,
+                        ).distinctBy { it.linkedGroup?.id ?: it.key }
+                    }
+                    val novel = if (novelsEnabled) {
+                        withContext(Dispatchers.IO) {
+                            if (context.getDatabasePath(NovelStore.DATABASE_NAME).isFile) {
+                                val request = drawScope.novels
+                                novelLibrary.store.drawFromShelf(
+                                    request.query,
+                                    request.inProgressOnly,
+                                    request.localFilesOnly,
+                                )
+                            } else {
+                                null
+                            }
+                        }
+                    } else {
+                        null
+                    }
+                    if (currentDrawScope != drawScope || navigator.lastItem != route) return@launch
+                    val count = entries.size.toLong() + (novel?.total ?: 0)
+                    if (count == 0L) {
+                        snackbar.showSnackbar(context.getString(R.string.library_random_empty))
+                    } else {
+                        val index = Random.nextLong(count)
+                        if (index < entries.size) {
+                            openEntry(entries[index.toInt()])
+                        } else {
+                            openNovel(requireNotNull(novel).bookId)
+                        }
+                    }
+                } catch (cancel: CancellationException) {
+                    throw cancel
+                } catch (_: Exception) {
+                    if (currentDrawScope == drawScope && navigator.lastItem == route) {
+                        snackbar.showSnackbar(context.getString(R.string.library_random_failed))
+                    }
+                } finally {
+                    picking = false
+                }
+            }
+        }
+
         val savedViews: @Composable () -> Unit = {
             SavedLibraryViewsBar(
                 medium = "all",
@@ -246,7 +345,12 @@ internal fun rememberAllLibrariesContent(
                         snackbar.showSnackbar(context.getString(R.string.library_view_category_missing))
                     }
                 },
-                order = { UnifiedLibraryOrderChip(order) { order = it } },
+                order = {
+                    IconButton(onClick = ::drawEntry, enabled = canDraw) {
+                        Icon(Icons.Outlined.Shuffle, translated(MR.strings.action_open_random_manga))
+                    }
+                    UnifiedLibraryOrderChip(order) { order = it }
+                },
             )
         }
 
@@ -364,25 +468,7 @@ internal fun rememberAllLibrariesContent(
                                     eu.kanade.tachiyomi.ui.home.LocalFloatingNavigationInset
                                         .current,
                             ),
-                            onOpen = { entry ->
-                                acknowledgeShelfNotices(viewedNotices, entry.status)
-                                when (entry) {
-                                    is UnifiedLibraryEntry.Anime ->
-                                        navigator.push(
-                                            entry.linkedGroup?.toGroupScreen()
-                                                ?: AnimeScreen(entry.item.libraryAnime.id),
-                                        )
-                                    is UnifiedLibraryEntry.Manga ->
-                                        navigator.push(
-                                            entry.linkedGroup?.toGroupScreen()
-                                                ?: MangaScreen(entry.item.libraryManga.id),
-                                        )
-                                    is UnifiedLibraryEntry.Novel ->
-                                        context.startActivity(
-                                            NovelReaderActivity.intent(context, entry.shelf.id),
-                                        )
-                                }
-                            },
+                            onOpen = ::openEntry,
                             onContinue = { entry ->
                                 acknowledgeShelfNotices(viewedNotices, entry.status)
                                 when (entry) {

@@ -54,6 +54,8 @@
     <string name="library_updates_action">Updates</string>
     <string name="library_shelf_remove">Remove from library</string>
     <string name="library_saved_views">Saved views</string>
+    <string name="library_random_empty">No titles match the current view.</string>
+    <string name="library_random_failed">Could not pick a title.</string>
     <string name="library_view_name">View name</string>
     <string name="library_view_name_exists">A view with this name already exists.</string>
     <string name="library_view_save_current">Save current view</string>

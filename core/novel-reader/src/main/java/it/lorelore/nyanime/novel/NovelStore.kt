@@ -40,6 +40,8 @@ class NovelStore(context: Context, databaseName: String = DATABASE_NAME) : AutoC
 
     data class ShelfPage(val items: List<ShelfItem>, val next: Cursor?, val total: Int)
 
+    data class ShelfDraw(val bookId: String, val total: Int)
+
     private val helper = Database(context.applicationContext, databaseName)
     private val writes = Mutex()
     private val revision = MutableStateFlow(0L)
@@ -76,39 +78,23 @@ class NovelStore(context: Context, databaseName: String = DATABASE_NAME) : AutoC
     ): ShelfPage =
         withContext(Dispatchers.IO) {
             require(size in 1..200)
-            val terms = mutableListOf("favorite=1")
-            val arguments = mutableListOf<String>()
-            if (localFilesOnly) {
-                terms +=
-                    "EXISTS (SELECT 1 FROM documents d WHERE d.book_id=books.id " +
-                    "AND d.content_version=books.content_version AND d.offline_ready=1)"
-            }
-            if (inProgressOnly) {
-                terms +=
-                    "EXISTS (SELECT 1 FROM positions p WHERE p.book_id=books.id " +
-                    "AND p.content_version=books.content_version AND " +
-                    "(p.progression IS NULL OR p.progression<1.0))"
-            }
-            if (query.isNotBlank()) {
-                terms += "books.sort_title LIKE ? ESCAPE '\\'"
-                arguments +=
-                    "%${sortTitle(query).replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")}%"
-            }
-            val countWhere = terms.joinToString(" AND ")
+            val (where, arguments) = shelfSelection(query, inProgressOnly, localFilesOnly)
             val total =
                 helper.readableDatabase
                     .rawQuery(
-                        "SELECT COUNT(*) FROM books WHERE $countWhere",
+                        "SELECT COUNT(*) FROM books WHERE $where",
                         arguments.toTypedArray(),
                     )
                     .use {
                         it.moveToFirst()
                         it.getInt(0)
                     }
-            if (after != null) {
-                terms += "(books.sort_title > ? OR (books.sort_title = ? AND books.id > ?))"
-                arguments += listOf(after.title, after.title, after.id)
+            val pageWhere = if (after == null) {
+                where
+            } else {
+                "$where AND (books.sort_title > ? OR (books.sort_title = ? AND books.id > ?))"
             }
+            val pageArguments = if (after == null) arguments else arguments + listOf(after.title, after.title, after.id)
             val records = mutableListOf<Pair<Cursor, ShelfItem>>()
             helper.readableDatabase
                 .rawQuery(
@@ -116,10 +102,9 @@ class NovelStore(context: Context, databaseName: String = DATABASE_NAME) : AutoC
                         "LEFT JOIN positions ON positions.book_id=books.id " +
                         "AND positions.content_version=books.content_version " +
                         "LEFT JOIN documents ON documents.book_id=books.id " +
-                        "AND documents.content_version=books.content_version WHERE " +
-                        terms.joinToString(" AND ") +
+                        "AND documents.content_version=books.content_version WHERE $pageWhere" +
                         " ORDER BY books.sort_title ASC,books.id ASC LIMIT ?",
-                    (arguments + (size + 1).toString()).toTypedArray(),
+                    (pageArguments + (size + 1).toString()).toTypedArray(),
                 )
                 .use { cursor ->
                     while (cursor.moveToNext()) {
@@ -147,6 +132,41 @@ class NovelStore(context: Context, databaseName: String = DATABASE_NAME) : AutoC
                 total,
             )
         }
+
+    /** Sample the complete shelf without loading book documents or reader metadata. */
+    suspend fun drawFromShelf(query: String, inProgressOnly: Boolean, localFilesOnly: Boolean): ShelfDraw? =
+        withContext(Dispatchers.IO) {
+            val (where, arguments) = shelfSelection(query, inProgressOnly, localFilesOnly)
+            helper.readableDatabase.rawQuery(
+                "WITH shelf AS (SELECT books.id FROM books WHERE $where) " +
+                    "SELECT id, (SELECT COUNT(*) FROM shelf) FROM shelf ORDER BY RANDOM() LIMIT 1",
+                arguments.toTypedArray(),
+            ).use { cursor ->
+                if (cursor.moveToFirst()) ShelfDraw(cursor.getString(0), cursor.getInt(1)) else null
+            }
+        }
+
+    private fun shelfSelection(
+        query: String,
+        inProgressOnly: Boolean,
+        localFilesOnly: Boolean,
+    ): Pair<String, List<String>> {
+        val terms = mutableListOf("favorite=1")
+        val arguments = mutableListOf<String>()
+        if (localFilesOnly) {
+            terms += "EXISTS (SELECT 1 FROM documents d WHERE d.book_id=books.id " +
+                "AND d.content_version=books.content_version AND d.offline_ready=1)"
+        }
+        if (inProgressOnly) {
+            terms += "EXISTS (SELECT 1 FROM positions p WHERE p.book_id=books.id " +
+                "AND p.content_version=books.content_version AND (p.progression IS NULL OR p.progression<1.0))"
+        }
+        if (query.isNotBlank()) {
+            terms += "books.sort_title LIKE ? ESCAPE '\\'"
+            arguments += "%${sortTitle(query).replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")}%"
+        }
+        return terms.joinToString(" AND ") to arguments
+    }
 
     suspend fun put(book: NovelBook) = mutate { db -> writeBook(db, book) }
 

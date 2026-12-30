@@ -54,6 +54,8 @@
     <string name="library_updates_action">Novità</string>
     <string name="library_shelf_remove">Rimuovi dalla libreria</string>
     <string name="library_saved_views">Viste salvate</string>
+    <string name="library_random_empty">Nessun titolo corrisponde alla vista attuale.</string>
+    <string name="library_random_failed">Impossibile scegliere un titolo.</string>
     <string name="library_view_name">Nome della vista</string>
     <string name="library_view_name_exists">Esiste già una vista con questo nome.</string>
     <string name="library_view_save_current">Salva vista attuale</string>

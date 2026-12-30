@@ -9,6 +9,12 @@ Le vecchie revisioni `rNNNN` restano riconosciute dal sistema OTA. Gli hash qui 
 identificano modifiche nel repository, non garantiscono che ogni commit sia stato
 distribuito come APK.
 
+## 30 dicembre 2026 — 0.91.2.0
+
+### Novità
+
+- In Libreria → Tutti puoi aprire un titolo a caso. Il pulsante rispetta la categoria, la ricerca e i filtri attivi e può scegliere anche un romanzo che trovi nelle pagine successive.
+
 ## 30 dicembre 2026 — 0.91.1.0
 
 ### Novità

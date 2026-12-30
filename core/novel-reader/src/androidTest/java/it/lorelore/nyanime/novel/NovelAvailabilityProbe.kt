@@ -131,6 +131,39 @@ internal object NovelAvailabilityProbe {
             check(migrated.readingPage(localFilesOnly = true).items.single().book.id == book.id)
             check(migrated.get(onlineId)?.publicationFile == online.publicationFile)
             check(migrated.position(book.id) == position)
+
+            val titles = (1..45).map { index ->
+                val version = index.toString(16).padStart(64, '0')
+                val id = NovelIdentity.local(version)
+                book.copy(
+                    id = id,
+                    title = "Draw %_ ${index.toString().padStart(2, '0')}",
+                    contentVersion = version,
+                    originalFile = null,
+                    publicationFile = "books/$id/$version/text.epub".takeIf { index == 45 },
+                    coverFile = null,
+                )
+            }
+            titles.forEach { migrated.put(it) }
+            val unrelatedVersion = "0".repeat(64)
+            migrated.put(
+                titles.first().copy(
+                    id = NovelIdentity.local(unrelatedVersion),
+                    title = "Draw AX unrelated",
+                    contentVersion = unrelatedVersion,
+                ),
+            )
+            val last = titles.last()
+            migrated.savePosition(
+                position.copy(bookId = last.id, contentVersion = last.contentVersion, totalProgression = 0.5),
+            )
+            val draw = requireNotNull(migrated.drawFromShelf("Draw %_", inProgressOnly = false, localFilesOnly = false))
+            check(draw.total == titles.size && titles.any { it.id == draw.bookId })
+            check(migrated.page(query = "Draw %_").items.none { it.book.id == last.id })
+            check(
+                migrated.drawFromShelf("Draw %_", inProgressOnly = true, localFilesOnly = true) ==
+                    NovelStore.ShelfDraw(last.id, 1),
+            )
         }
         context.deleteDatabase(name)
         val root = File(context.cacheDir, "novel-online-index-probe")
@@ -160,6 +193,7 @@ internal object NovelAvailabilityProbe {
             "source_metadata_refresh_preserves_library_intent_and_does_not_journal_private_paths",
             "online_chapter_index_replacement_is_atomic_on_android",
             "durable_offline_availability_is_local_survives_metadata_refresh_and_updates_without_spurious_revisions",
+            "shelf_draw_uses_literal_search_and_filters_across_all_pages",
         )
     }
 }
