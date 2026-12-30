@@ -298,7 +298,7 @@ fun HomeContentSwitch(
                                                     if (cinema &&
                                                         !isSelected
                                                     ) {
-                                                        Modifier.categoryOutline(
+                                                        Modifier.categorySurface(
                                                             inset,
                                                             colors.surface,
                                                             colors.onSurface,
@@ -351,15 +351,15 @@ fun HomeContentSwitch(
     }
 }
 
-private fun Modifier.categoryOutline(inset: Float, fill: Color, outline: Color): Modifier = drawBehind {
+private fun Modifier.categorySurface(inset: Float, fill: Color, outline: Color): Modifier = drawBehind {
     val rim = 1.dp.toPx()
     val height = size.height - 2 * inset - rim
     if (height <= 0f) return@drawBehind
     val origin = Offset(rim / 2, inset + rim / 2)
     val dimensions = Size((size.width - rim).coerceAtLeast(0f), height)
     val radius = CornerRadius(height / 2)
-    drawRoundRect(fill.copy(alpha = .14f), origin, dimensions, radius)
-    drawRoundRect(outline.copy(alpha = .4f), origin, dimensions, radius, style = Stroke(rim))
+    drawRoundRect(fill.copy(alpha = .86f), origin, dimensions, radius)
+    drawRoundRect(outline.copy(alpha = .12f), origin, dimensions, radius, style = Stroke(rim))
 }
 
 @Stable

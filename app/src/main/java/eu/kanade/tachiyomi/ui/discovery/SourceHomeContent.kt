@@ -504,7 +504,7 @@ private fun SourceHomeSectionRow(
                 loading = value.awaitingContent,
                 placeholder = {
                     when {
-                        posterRail -> HomePosterRowSkeleton()
+                        posterRail -> HomePosterRowSkeleton(wide = editorialRole == SourceHomeSectionRole.RECENT)
                         section.layout == "featured" -> FeaturedCoverSkeleton()
                         else -> HomePosterRowSkeleton()
                     }
@@ -549,6 +549,7 @@ private fun SourceHomeSectionRow(
                                     onSources = { onChoice(anime, false) },
                                     onEpisode = if (episode) ({ onOpen(anime, true) }) else null,
                                     rank = rank,
+                                    landscape = editorialRole == SourceHomeSectionRole.RECENT,
                                 )
                             } else if (section.layout == "ranking") {
                                 val position = index + 1

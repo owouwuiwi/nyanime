@@ -1,5 +1,6 @@
 package eu.kanade.presentation.discovery
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -8,6 +9,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.theme.LocalCinemaGlass
 import eu.kanade.presentation.theme.LocalDarkTheme
 
@@ -77,6 +79,12 @@ private val cinemaLight = lightColorScheme(
 )
 
 internal fun homeCinemaColors(dark: Boolean): ColorScheme = if (dark) cinemaDark else cinemaLight
+
+internal val ColorScheme.homePanel: Color
+    get() = if (background == cinemaWhite) surfaceContainerLowest else surfaceContainerLow
+
+internal val ColorScheme.homeHairline: BorderStroke
+    get() = BorderStroke(1.dp, onSurface.copy(alpha = .085f))
 
 @Composable
 internal fun HomeCinemaTheme(enabled: Boolean, content: @Composable () -> Unit) {

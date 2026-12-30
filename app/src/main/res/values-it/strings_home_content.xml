@@ -33,4 +33,9 @@
     </plurals>
     <string name="home_week_watch_time">Circa %1$s da vedere</string>
     <string name="home_week_partial_watch_time">Circa %1$s (%2$d su %3$d con durata nota)</string>
+    <string name="home_recent_less">Mostra meno</string>
+    <plurals name="home_recent_more">
+        <item quantity="one">Mostra un altro titolo</item>
+        <item quantity="other">Mostra altri %d titoli</item>
+    </plurals>
 </resources>

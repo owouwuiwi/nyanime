@@ -3,6 +3,7 @@ package eu.kanade.presentation.discovery.manga
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,7 +14,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -25,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -32,6 +33,8 @@ import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.discovery.PosterCard
 import eu.kanade.presentation.discovery.RankedHomePoster
 import eu.kanade.presentation.discovery.TitleInformationSheet
+import eu.kanade.presentation.discovery.homeHairline
+import eu.kanade.presentation.discovery.homePanel
 import eu.kanade.presentation.privacy.nsfwPrivacy
 import eu.kanade.presentation.theme.LocalCinemaGlass
 import eu.kanade.tachiyomi.R
@@ -58,6 +61,12 @@ internal fun mangaEditorialGroups(sections: List<SourceHomeSection>): List<Manga
         MangaEditorialGroup(key, sections)
     }.sortedBy { it.role.ordinal }
 
+/** Limit only the inline preview. A row is always complete, even on a wide screen. */
+internal fun recentTitleCount(count: Int, columns: Int, expanded: Boolean): Int {
+    val preview = if (columns == 1) 3 else columns * 2
+    return if (expanded) count else minOf(count, preview)
+}
+
 @Composable
 internal fun MangaEditorialUpdateCard(
     item: MangaHomeItem,
@@ -71,8 +80,9 @@ internal fun MangaEditorialUpdateCard(
     val colors = MaterialTheme.colorScheme
     Surface(
         modifier = modifier.fillMaxWidth().nsfwPrivacy(item.manga),
-        shape = RoundedCornerShape(24.dp),
-        color = colors.surfaceContainerLow,
+        shape = RoundedCornerShape(18.dp),
+        color = colors.homePanel,
+        border = colors.homeHairline,
     ) {
         Column(Modifier.padding(10.dp)) {
             val openTitle = { onTitle(item.manga) }
@@ -95,8 +105,8 @@ internal fun MangaEditorialUpdateCard(
                     onLongClick = { information = true },
                     onLongClickLabel = androidStringResource(R.string.home_title_information, item.manga.title),
                 ),
-                shape = RoundedCornerShape(16.dp),
-                color = colors.surfaceContainerLow,
+                shape = RoundedCornerShape(12.dp),
+                color = colors.homePanel,
             ) {
                 Row(
                     Modifier.fillMaxWidth().padding(4.dp),
@@ -104,7 +114,7 @@ internal fun MangaEditorialUpdateCard(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     val artwork = remember(item.manga) { item.manga.copy(favorite = false) }
-                    Artwork(artwork, null, Modifier.width(64.dp), animated = false)
+                    Artwork(artwork, null, Modifier.width(52.dp), animated = false)
                     Column(
                         Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -145,28 +155,48 @@ internal fun MangaEditorialUpdateCard(
             }
             val chapters = item.presentation?.chapters
             val visibleChapters = remember(chapters) { chapters.orEmpty().distinctBy { it.url }.take(3) }
-            visibleChapters.forEach { chapter ->
-                HorizontalDivider(Modifier.padding(horizontal = 8.dp), color = colors.outlineVariant)
-                MangaEditorialChapter(chapter, opening, onClick = { onChapter(chapter) })
+            if (visibleChapters.isNotEmpty()) {
+                BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+                    val cellWidth = 136.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
+                    if (visibleChapters.size > 1 && maxWidth >= cellWidth * visibleChapters.size) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            visibleChapters.forEach { chapter ->
+                                MangaEditorialChapter(chapter, opening, Modifier.weight(1f)) { onChapter(chapter) }
+                            }
+                        }
+                    } else {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            visibleChapters.forEach { chapter ->
+                                MangaEditorialChapter(chapter, opening, Modifier.fillMaxWidth()) { onChapter(chapter) }
+                            }
+                        }
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun MangaEditorialChapter(chapter: MangaHomeChapter, opening: String?, onClick: () -> Unit) {
+private fun MangaEditorialChapter(
+    chapter: MangaHomeChapter,
+    opening: String?,
+    modifier: Modifier,
+    onClick: () -> Unit,
+) {
     val pending = opening == chapter.url
     val colors = MaterialTheme.colorScheme
     Surface(
         onClick = onClick,
         enabled = opening == null,
         shape = RoundedCornerShape(12.dp),
-        color = colors.surfaceContainerLow,
-        modifier = Modifier.fillMaxWidth(),
+        color = if (chapter.isNew) colors.primaryContainer.copy(alpha = .65f) else colors.surfaceContainer,
+        contentColor = colors.onSurface,
+        modifier = modifier,
     ) {
         Row(
-            Modifier.heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 7.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            Modifier.heightIn(min = 48.dp).padding(horizontal = 10.dp, vertical = 7.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -189,8 +219,8 @@ private fun MangaEditorialChapter(chapter: MangaHomeChapter, opening: String?, o
                     Text(
                         detail,
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (chapter.isNew && !pending) colors.primary else colors.onSurfaceVariant,
-                        maxLines = 1,
+                        color = if (chapter.isNew && !pending) colors.onPrimaryContainer else colors.onSurfaceVariant,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }

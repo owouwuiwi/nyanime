@@ -3,6 +3,7 @@ package eu.kanade.presentation.discovery
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.unit.dp
+import eu.kanade.presentation.discovery.manga.recentTitleCount
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -33,6 +34,30 @@ class CinemaHomeLayoutTest {
         assertSame(current, backdrop.current)
         backdrop.visible(current, false)
         assertNull(backdrop.current)
+    }
+
+    @Test
+    fun personalUpdateWidthsRetainMarginsAndPreviewTheNextTitleOnlyWhenThereIsRoom() {
+        assertEquals(380.dp, HomeLayout.updateWidth(412.dp, 1, 1f))
+        assertEquals(336.dp, HomeLayout.updateWidth(412.dp, 2, 1f))
+        assertEquals(380.dp, HomeLayout.updateWidth(412.dp, 8, 1.5f))
+        assertEquals(288.dp, HomeLayout.updateWidth(320.dp, 2, 1f))
+        assertEquals(388.dp, HomeLayout.updateWidth(1024.dp, 12, 1f))
+    }
+
+    @Test
+    fun recentMangaPreviewNeverCutsARowOrLosesTitlesWhenExpanded() {
+        for (columns in 1..3) {
+            for (count in 0..30) {
+                val visible = recentTitleCount(count, columns, expanded = false)
+                assertTrue(visible in 0..count)
+                if (visible < count) assertEquals(0, visible % columns)
+                assertEquals(count, recentTitleCount(count, columns, expanded = true))
+            }
+        }
+        assertEquals(3, recentTitleCount(10, 1, false))
+        assertEquals(4, recentTitleCount(10, 2, false))
+        assertEquals(6, recentTitleCount(10, 3, false))
     }
 
     @Test

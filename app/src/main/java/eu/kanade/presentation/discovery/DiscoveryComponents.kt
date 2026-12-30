@@ -56,12 +56,15 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import eu.kanade.presentation.motion.PosterSource
 import eu.kanade.presentation.motion.modernMotionEnabled
@@ -177,18 +180,19 @@ private fun CinemaSectionHeader(title: String, more: (() -> Unit)?) {
     ) {
         Text(
             title,
-            Modifier.weight(1f, fill = false).semantics { heading() },
-            style = MaterialTheme.typography.titleLarge,
+            Modifier.weight(1f).semantics { heading() },
+            style = MaterialTheme.typography.titleLarge.copy(letterSpacing = (-.5).sp),
             fontWeight = FontWeight.Bold,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
         if (more != null) {
+            val colors = MaterialTheme.colorScheme
             Icon(
                 Icons.AutoMirrored.Filled.KeyboardArrowRight,
                 null,
-                Modifier.size(24.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                Modifier.size(28.dp).background(colors.onSurface.copy(alpha = .07f), CircleShape).padding(4.dp),
+                tint = colors.onSurface,
             )
         }
     }
@@ -234,6 +238,7 @@ fun PosterCard(
     animateAppearance: Boolean = LocalSourceHomeArtworkMotion.current,
     onEpisode: (() -> Unit)? = null,
     mangaVariants: List<Manga> = emptyList(),
+    landscape: Boolean = false,
 ) {
     if (!LocalNyanimeStyle.current) {
         return eu.kanade.presentation.discovery.legacy.PosterCard(
@@ -249,6 +254,12 @@ fun PosterCard(
         )
     }
     val cinema = LocalCinemaGlass.current
+    val wide = cinema && landscape
+    val cardWidth = if (wide) {
+        WatchResumeLayout.landscapeWidth(LocalConfiguration.current.screenWidthDp.dp, LocalDensity.current.fontScale)
+    } else {
+        HomeLayout.currentPosterWidth()
+    }
     var information by rememberSaveable(title) { mutableStateOf(false) }
     val poster = rememberPosterSource(cover)
     val openDetails = posterOpen(poster, title, onClick)
@@ -268,7 +279,7 @@ fun PosterCard(
         )
     }
     Column(
-        modifier.nsfwPrivacy(cover, badges).width(HomeLayout.currentPosterWidth())
+        modifier.nsfwPrivacy(cover, badges).width(cardWidth)
             .graphicsLayer {
                 alpha = pressAlpha.value
             }
@@ -283,13 +294,14 @@ fun PosterCard(
             ).padding(bottom = if (cinema) 0.dp else 8.dp),
     ) {
         Box(
-            Modifier.fillMaxWidth().aspectRatio(2f / 3f)
+            Modifier.fillMaxWidth().aspectRatio(if (wide) 16f / 9f else 2f / 3f)
                 .clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh),
         ) {
             if (cover is AnimeCover || cover is Anime || cover is Manga) {
                 SourceHomeArtwork(
                     cover,
                     Modifier.fillMaxSize().posterSource(poster),
+                    background = wide && cover is Anime && !cover.backgroundUrl.isNullOrBlank(),
                     refreshKey = artworkRefreshKey,
                     initialPainter = posterSourcePlaceholder(poster),
                     animateAppearance = animateAppearance,
@@ -315,18 +327,12 @@ fun PosterCard(
                             Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .92f))),
                         )
                         .padding(
-                            start = 7.dp,
-                            top = 16.dp,
-                            end = if (onEpisode ==
-                                null
-                            ) {
-                                7.dp
-                            } else {
-                                44.dp
-                            },
-                            bottom = 7.dp,
+                            start = if (wide) 12.dp else 7.dp,
+                            top = if (wide) 24.dp else 16.dp,
+                            end = if (onEpisode == null) 7.dp else 48.dp,
+                            bottom = if (wide) 12.dp else 7.dp,
                         ),
-                    style = MaterialTheme.typography.labelSmall,
+                    style = if (wide) MaterialTheme.typography.labelLarge else MaterialTheme.typography.labelSmall,
                     color = Color.White,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -362,10 +368,10 @@ fun PosterCard(
             title,
             Modifier.posterForeground(poster).padding(top = 8.dp),
             maxLines = 2,
-            minLines = if (cinema && subtitle.isNullOrBlank()) 1 else 2,
+            minLines = if (cinema) 1 else 2,
             overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.SemiBold,
+            style = if (wide) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall,
+            fontWeight = if (cinema) FontWeight.Bold else FontWeight.SemiBold,
         )
         if (!cinema || !subtitle.isNullOrBlank()) {
             val lines = if (cinema) 1 else subtitleMaxLines.coerceIn(1, 2)

@@ -24,9 +24,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -51,8 +54,10 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.Extras
@@ -66,6 +71,7 @@ import eu.kanade.presentation.discovery.EditorialHomeHeroSkeleton
 import eu.kanade.presentation.discovery.EditorialHomeSource
 import eu.kanade.presentation.discovery.EditorialHomeSourcePicker
 import eu.kanade.presentation.discovery.FadingAsyncImage
+import eu.kanade.presentation.discovery.HomeLayout
 import eu.kanade.presentation.discovery.HomeLoadingTransition
 import eu.kanade.presentation.discovery.HomePosterRowSkeleton
 import eu.kanade.presentation.discovery.HomeResumeCard
@@ -84,6 +90,7 @@ import eu.kanade.presentation.motion.posterSource
 import eu.kanade.presentation.motion.posterSourcePlaceholder
 import eu.kanade.presentation.privacy.nsfwPrivacy
 import eu.kanade.presentation.privacy.privacyRegion
+import eu.kanade.presentation.theme.LocalCinemaGlass
 import eu.kanade.presentation.util.formatChapterNumber
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.coil.MangaCoverFetcher
@@ -175,6 +182,7 @@ internal fun MangaHomeContent(
     }
     val currentSourceKey = if (state.mixed) null else home?.key
     var selectedSections by rememberSaveable(currentSourceKey) { mutableStateOf(HashMap<String, String>()) }
+    var expandedSections by rememberSaveable(currentSourceKey) { mutableStateOf(ArrayList<String>()) }
     val categories = remember(providers, home, state.mixed) {
         val searchable = providers.filter { it.search != null }
         val available = if (state.mixed && searchable.isNotEmpty()) searchable else listOfNotNull(home)
@@ -352,14 +360,15 @@ internal fun MangaHomeContent(
                         Column {
                             if (state.hasBrowseSources) {
                                 Row(
-                                    Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                                    Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                                 ) {
                                     Text(
                                         androidStringResource(R.string.manga_editorial_explore),
                                         Modifier.weight(1f).semantics { heading() },
-                                        style = MaterialTheme.typography.titleMedium,
+                                        style = MaterialTheme.typography.titleLarge,
+                                        fontWeight = FontWeight.Bold,
                                     )
                                     TextButton(onClick = onBrowseSources) {
                                         Text(androidStringResource(R.string.manga_editorial_browse_sources))
@@ -380,7 +389,7 @@ internal fun MangaHomeContent(
                 }
                 if (!state.initializing && state.homes.isEmpty() && !state.offline) {
                     item("missing-source", contentType = "notice") {
-                        Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             val browseAvailable = state.hasBrowseSources
                             Text(
                                 androidStringResource(
@@ -445,7 +454,7 @@ internal fun MangaHomeContent(
                                 )
                                 if (group.variants.size > 1) {
                                     LazyRow(
-                                        contentPadding = PaddingValues(horizontal = 20.dp),
+                                        contentPadding = PaddingValues(horizontal = 16.dp),
                                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     ) {
                                         items(group.variants, key = { it.id }) { variant ->
@@ -475,20 +484,22 @@ internal fun MangaHomeContent(
                             item("empty:" + section.id, contentType = "notice") {
                                 Text(
                                     androidStringResource(R.string.home_section_empty),
-                                    Modifier.padding(horizontal = 20.dp),
+                                    Modifier.padding(horizontal = 16.dp),
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                         }
                         val showChapters = section.editorialRole == SourceHomeSectionRole.RECENT
+                        val expanded = section.id in expandedSections
+                        val visibleCount = recentTitleCount(entries.size, columns, expanded)
                         if (showChapters) {
                             items(
-                                count = (entries.size + columns - 1) / columns,
+                                count = (visibleCount + columns - 1) / columns,
                                 key = { section.id + ":" + entries[it * columns].key },
                                 contentType = { "manga_editorial_updates" },
                             ) { rowIndex ->
                                 val first = rowIndex * columns
-                                val end = minOf(first + columns, entries.size)
+                                val end = minOf(first + columns, visibleCount)
                                 if (columns == 1) {
                                     val entry = entries[first]
                                     MangaEditorialUpdateCard(
@@ -498,11 +509,11 @@ internal fun MangaHomeContent(
                                         opening,
                                         onManga,
                                         onChapter = { onChapter(entry, it) },
-                                        modifier = Modifier.padding(horizontal = 20.dp),
+                                        modifier = Modifier.padding(horizontal = 16.dp),
                                     )
                                 } else {
                                     Row(
-                                        Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                                        Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                                     ) {
                                         for (index in first until end) {
@@ -523,10 +534,43 @@ internal fun MangaHomeContent(
                                     }
                                 }
                             }
+                            val hiddenCount = entries.size - recentTitleCount(entries.size, columns, false)
+                            if (hiddenCount > 0) {
+                                item("expand:" + section.id, contentType = "recent_toggle") {
+                                    TextButton(
+                                        onClick = {
+                                            expandedSections = ArrayList(expandedSections).apply {
+                                                if (expanded) remove(section.id) else add(section.id)
+                                            }
+                                        },
+                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                                        colors = ButtonDefaults.textButtonColors(
+                                            contentColor = MaterialTheme.colorScheme.onSurface,
+                                        ),
+                                    ) {
+                                        Text(
+                                            if (expanded) {
+                                                androidStringResource(R.string.home_recent_less)
+                                            } else {
+                                                pluralStringResource(
+                                                    R.plurals.home_recent_more,
+                                                    hiddenCount,
+                                                    hiddenCount,
+                                                )
+                                            },
+                                        )
+                                        Icon(
+                                            if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                                            null,
+                                            Modifier.padding(start = 4.dp).size(18.dp),
+                                        )
+                                    }
+                                }
+                            }
                         } else if (entries.isNotEmpty()) {
                             item("shelf:" + section.id, contentType = "manga_editorial_shelf") {
                                 LazyRow(
-                                    contentPadding = PaddingValues(horizontal = 20.dp),
+                                    contentPadding = PaddingValues(horizontal = 16.dp),
                                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                                 ) {
                                     items(entries, key = { it.key }, contentType = { "manga_poster" }) { entry ->
@@ -540,7 +584,7 @@ internal fun MangaHomeContent(
                                 }
                             }
                         }
-                        if (hasMore && entries.isNotEmpty()) {
+                        if (hasMore && entries.isNotEmpty() && (!showChapters || visibleCount == entries.size)) {
                             item("next:" + section.id, contentType = "pagination") {
                                 TextButton(
                                     onClick = { onMore(section) },
@@ -578,10 +622,11 @@ internal fun LazyListScope.mangaLocalHomeRows(
         item("continue", contentType = "resume") {
             Column(Modifier.privacyRegion(PrivacyArea.RESUME)) {
                 SectionHeader(androidStringResource(R.string.home_continue_reading))
-                val pageWidth = (viewportWidth - 40.dp).coerceAtLeast(0.dp)
+                val inset = if (LocalCinemaGlass.current) 16.dp else 20.dp
+                val pageWidth = (viewportWidth - inset * 2).coerceAtLeast(0.dp)
                 val pages = remember(history) { history.chunked(3) }
                 LazyRow(
-                    contentPadding = PaddingValues(horizontal = 20.dp),
+                    contentPadding = PaddingValues(horizontal = inset),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     items(pages, key = { it.first().mangaId }, contentType = { "resume_page" }) { group ->
@@ -605,7 +650,7 @@ internal fun LazyListScope.mangaLocalHomeRows(
                                         modifier = Modifier.nsfwPrivacy(history.coverData),
                                         manga = true,
                                     ) { imageModifier ->
-                                        Artwork(history.coverData, history.title, imageModifier, animated = false)
+                                        Artwork(history.coverData, null, imageModifier, animated = false)
                                     }
                                 }
                             }
@@ -619,11 +664,15 @@ internal fun LazyListScope.mangaLocalHomeRows(
         item("personal-updates", contentType = "personal_updates") {
             Column {
                 SectionHeader(androidStringResource(R.string.home_your_updates), onUpdates)
-                val cardWidth = ((viewportWidth - 52.dp) / 2).coerceAtLeast(
-                    150.dp * LocalDensity.current.fontScale.coerceAtMost(1.4f),
-                )
+                val cinema = LocalCinemaGlass.current
+                val scale = LocalDensity.current.fontScale
+                val cardWidth = if (cinema) {
+                    HomeLayout.updateWidth(viewportWidth, updates.size, scale)
+                } else {
+                    ((viewportWidth - 52.dp) / 2).coerceAtLeast(150.dp * scale.coerceAtMost(1.4f))
+                }
                 LazyRow(
-                    contentPadding = PaddingValues(horizontal = 20.dp),
+                    contentPadding = PaddingValues(horizontal = if (cinema) 16.dp else 20.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     items(updates, key = {
@@ -636,7 +685,7 @@ internal fun LazyListScope.mangaLocalHomeRows(
                             modifier = Modifier.width(cardWidth).nsfwPrivacy(update.coverData),
                             manga = true,
                         ) { imageModifier ->
-                            Artwork(update.coverData, update.mangaTitle, imageModifier, animated = false)
+                            Artwork(update.coverData, null, imageModifier, animated = false)
                         }
                     }
                 }
@@ -673,12 +722,14 @@ internal fun Artwork(
             .clip(RoundedCornerShape(12.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerHigh),
     ) {
-        Icon(
-            Icons.AutoMirrored.Outlined.MenuBook,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .25f),
-            modifier = Modifier.align(Alignment.Center).size(32.dp),
-        )
+        if (fillFrame || !failed) {
+            Icon(
+                Icons.AutoMirrored.Outlined.MenuBook,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .25f),
+                modifier = Modifier.align(Alignment.Center).size(32.dp),
+            )
+        }
         val imageLoader = SingletonImageLoader.get(context)
         if (animated) {
             var previous by remember { mutableStateOf<Painter?>(null) }

@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.privacy.nsfwPrivacy
+import eu.kanade.presentation.theme.LocalCinemaGlass
 import eu.kanade.tachiyomi.R
 import tachiyomi.domain.discovery.homePresentation
 import tachiyomi.domain.entries.anime.model.Anime
@@ -46,6 +47,7 @@ fun SourceHomePosterCard(
     onSources: (() -> Unit)? = null,
     onEpisode: (() -> Unit)? = null,
     rank: Int? = null,
+    landscape: Boolean = false,
 ) {
     val presentation = anime.homePresentation
     val sourceCount = presentation?.choices.orEmpty().size
@@ -59,6 +61,7 @@ fun SourceHomePosterCard(
             subtitleMaxLines = 12,
             artworkRefreshKey = refreshKey,
             onEpisode = onEpisode,
+            landscape = landscape && rank == null,
         )
         if (onSources != null && sourceCount > 1) {
             val label = stringResource(R.string.home_source_count, sourceCount)
@@ -108,8 +111,10 @@ private fun HomeRankNumber(rank: Int, indent: Dp, width: Dp) {
         }
     }
     val bounds = remember { Rect() }
-    val outline = MaterialTheme.colorScheme.onSurface.copy(alpha = .88f)
-    val fill = MaterialTheme.colorScheme.background
+    val colors = MaterialTheme.colorScheme
+    val first = rank == 1 && LocalCinemaGlass.current
+    val outline = if (first) colors.primary else colors.onSurface.copy(alpha = .88f)
+    val fill = if (first) colors.primary else colors.background
     Canvas(
         Modifier.width(indent + width * .12f).height(width * 1.5f)
             .semantics { contentDescription = label },

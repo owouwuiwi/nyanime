@@ -47,6 +47,15 @@ internal object HomeLayout {
         }
     }
 
+    // One update uses the available line. With more, leave a glimpse of the next cover.
+    fun updateWidth(viewport: Dp, count: Int, fontScale: Float): Dp {
+        val available = (viewport - 32.dp).coerceAtLeast(1.dp)
+        val maxWidth = 388.dp * fontScale.coerceIn(1f, 1.25f)
+        if (count <= 1) return available.coerceAtMost(maxWidth)
+        val peek = if (fontScale <= 1.2f && available >= 320.dp) 44.dp else 0.dp
+        return (available - peek).coerceAtMost(maxWidth)
+    }
+
     fun resumeWidth(fontScale: Float, viewport: Dp): Dp = (228 * fontScale.coerceIn(1f, 1.4f)).dp
         .coerceAtMost((viewport - 32.dp).coerceAtLeast(160.dp))
 }

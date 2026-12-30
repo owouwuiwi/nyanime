@@ -1,0 +1,50 @@
+{
+  "schema": 4,
+  "versionName": "0.91.3.0",
+  "versionCode": 395,
+  "channel": "preview",
+  "applicationId": "it.owouwuiwi.nyanime",
+  "assetPrefix": "Nyanime-Production",
+  "certificateSha256": "7DD368792C4D94D1186CC4B0E2AD6C2F34FCE5DD37F19C6A1BAB45106FFC136B",
+  "sha256": {
+    "Nyanime-Production-0.91.3.0-arm64-v8a.apk": "839ff1f33a674ba2595c0bd8ab398905e6542dd9cf4f9de54641b0eb5ee41426",
+    "Nyanime-Production-0.91.3.0-armeabi-v7a.apk": "7531d3b395c6f95f2655e68f33b72249ac5e4f78a0eefeebf9ccda1b058bc8f0",
+    "Nyanime-Production-0.91.3.0-universal.apk": "da33f840de3c5e284cbfdcffab5f7d3337e239c663cd5b867250ca050e5ba3c5",
+    "Nyanime-Production-0.91.3.0-x86.apk": "2f7ea4d1573e5feee95f75b3b2b34e62347534fbe22ddda854da954a42561ccd",
+    "Nyanime-Production-0.91.3.0-x86_64.apk": "c2cbd3759c6bd16fe590d7daa56bfda1d397d3c77d98153053e264f17a2a780e"
+  },
+  "sourceRevision": "6d8eb967434cca4dddb48efdc20156c33ff1fecf",
+  "sourceSha256": {
+    "Nyanime-Source-0.91.3.0.zip": "b2c500199e5b7d87e8f6ebd28af3a44a783eeade4667fcce9ab0bf001b185f7c",
+    "Nyanime-Native-Manifest-0.91.3.0.json": "2f4ba33763770c8b39e245371e71583d0f5d3d8a6ffc1c1ef181ac43ec0533b4",
+    "Nyanime-Native-0.42.0.2-player.tar.gz": "ab16c22de3da24595a38a8e94f05ea3a5c112f63e63d4a0df12b46625737cd3b",
+    "Nyanime-Native-0.82.0.0-supplemental.tar.gz": "222f1cdfc569c04e5b456acc5a6efdb692868830612925c8a458cfe4b8f6454a",
+    "Nyanime-Native-0.47.0.2-webrtc.tar.gz": "1b3cb47f9c287b8b7b88eda45bb733c2f8c829410b146a25f42d80bd19900139",
+    "Nyanime-Native-0.49.0.0-camera-inference.tar.gz": "6c84f9c3cf5aa6e0f2ce434404f04520d51f606dfe1075fadb66b87cb195d3da",
+    "Nyanime-Native-0.55.0.0-reader-quality.tar.gz": "88364dbb888846bd238f44a210e14695421af77b0c5338fba2f4abdd486919bc",
+    "Nyanime-Native-0.83.0.2-hls.tar.gz": "2dcf605ff1e2aa16b0865ba459b2d57fb6b4c603f83eb8598430dc256a2958e1",
+    "Nyanime-Native-0.83.0.3-player-clock.tar.gz": "9b131b7f49d48133828fff60d78f3f6d050356fac0097960914854768bb22ab9",
+    "Nyanime-Native-0.84.0.0-sqlite.tar.gz": "607a91192ac1c8644c973bab7cc42e08489b920d1439e556f3cc40a26ceba450",
+    "Nyanime-Native-0.89.0.0-litert-lm.tar.gz": "544bfb52262004010568106005882c2b0d64d3477099503a9f5d4808ccaf61c8",
+    "Nyanime-Native-0.89.0.0-page16-libraries.tar.gz": "6f312edfb0f7360e346333dadf39958601872fe9a049889570bf5b966688d1fc",
+    "Nyanime-Native-0.89.0.0-torrserver-16k.tar.gz": "1f8e62e6e7d2d2da55852dbed4feffde04316ef4748f18fd1f1a4ecd688d9eaf",
+    "Nyanime-Native-0.89.0.0-conscrypt.tar.gz": "ac244d53cbe52df201370a797168305424ba4baaf70d6a122605551831b3b12c"
+  },
+  "nativeManifest": "Nyanime-Native-Manifest-0.91.3.0.json",
+  "deltaSha256": {
+    "Nyanime-Delta-d3aeaaf4b598d9be-0.91.3.0-arm64-v8a.vcdiff": "5b6555d43f500ffb618bb9f306c08151b07f5c03d456cfe7cdc5ee3eec9d324a",
+    "Nyanime-Delta-b30aedb2400ebaf0-0.91.3.0-armeabi-v7a.vcdiff": "9d6ff0fcbdd953132e3b5358dcbb37259bcb2b4c311ecbf752f9507c8ffc9e47",
+    "Nyanime-Delta-dd57230c339c4620-0.91.3.0-universal.vcdiff": "2f35e63922398062ef0ef21443ee001fb44c65f2969e7bc9cf52a49e64f0228a",
+    "Nyanime-Delta-39601ff6a586aef5-0.91.3.0-x86.vcdiff": "e5da99b0f896d48094d8a65233aee89009ec46a481e32ad1bf1bd1c0df6981e7",
+    "Nyanime-Delta-88c6a515a045374c-0.91.3.0-x86_64.vcdiff": "3249cc531cab7105dc20b7fde59b24f1f7e4c2cbf1019269f9f8d269d7f10099",
+    "Nyanime-Delta-ad441d5fbbe15ee9-0.91.3.0-arm64-v8a.vcdiff": "31991ccde074df9f89199be2db9cedc4b56f703aa85fd5e1d36b52de3f9013ab",
+    "Nyanime-Delta-11e3bd082bbccad0-0.91.3.0-armeabi-v7a.vcdiff": "942eaad38802ca7eb00b5aa5da67589dc4337da7c1ecf74142c237a58aba6af3",
+    "Nyanime-Delta-2b1a5c21d6412d3f-0.91.3.0-universal.vcdiff": "7a7bfd26f8cccd01e7e3e084b69efb2779376f32ce53ebf21a1aa40af1b21d02",
+    "Nyanime-Delta-43096fa26115fa41-0.91.3.0-x86.vcdiff": "cbf069b2efcc84efb807c291c2b24498856ec6e6ce441d1e3d5f0c51910e8315",
+    "Nyanime-Delta-09377dea2f25c95d-0.91.3.0-x86_64.vcdiff": "235749b9f1a4bdcaf1df253a041b8c9f2a5a5e2db507213098436afb4a99dfe0"
+  },
+  "delivery": "patches",
+  "graphSha256": {
+    "Nyanime-Release-v3.json": "c5854057c42e6517f7a1eba7ef5b1075120bd7d864c8783cbb893e54f821785d"
+  }
+}

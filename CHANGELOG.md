@@ -9,6 +9,15 @@ Le vecchie revisioni `rNNNN` restano riconosciute dal sistema OTA. Gli hash qui 
 identificano modifiche nel repository, non garantiscono che ogni commit sia stato
 distribuito come APK.
 
+## 30 dicembre 2026 — 0.91.3.0
+
+### Interfaccia
+
+- In Home, i nuovi episodi hanno anteprime panoramiche. Quando la fonte indica un episodio, il pulsante di riproduzione lo apre direttamente. In classifica il primo posto è evidenziato in rosso.
+- In Home, «Le tue novità» affianca la copertina al titolo e al nuovo episodio o capitolo. Tocca la scheda per guardare o leggere. Per gli anime puoi aprire i dettagli con il pulsante informazioni.
+- In «Questa settimana» le prossime uscite mostrano giorno e ora. In «Da recuperare» ritrovi le copertine e puoi avviare il lettore o la riproduzione dalla riga del titolo.
+- Nella Home Manga, «Nuovi capitoli» mostra prima una selezione compatta. Puoi espandere l’elenco e richiuderlo senza uscire dalla Home. Quando c’è spazio, i capitoli dello stesso manga sono affiancati.
+
 ## 30 dicembre 2026 — 0.91.2.0
 
 ### Novità

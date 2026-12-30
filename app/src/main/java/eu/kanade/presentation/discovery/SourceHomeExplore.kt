@@ -16,9 +16,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
@@ -27,9 +29,11 @@ import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -45,6 +49,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
@@ -53,6 +58,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.motion.ModernMotion
 import eu.kanade.presentation.motion.modernMotionEnabled
+import eu.kanade.presentation.theme.LocalCinemaGlass
 import eu.kanade.tachiyomi.R
 import tachiyomi.domain.discovery.SourceHomeFilter
 import tachiyomi.domain.discovery.SourceHomeGroup
@@ -104,19 +110,22 @@ fun SourceHomeExploreBar(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         item {
-            AssistChip(
-                onClick = onBrowse,
-                label = { Text(browseLabel) },
-                leadingIcon = { Icon(if (onFilters == null) Icons.Outlined.Tune else Icons.Outlined.Search, null) },
+            HomeExploreChip(
+                browseLabel,
+                if (onFilters ==
+                    null
+                ) {
+                    Icons.Outlined.Tune
+                } else {
+                    Icons.Outlined.Search
+                },
+                true,
+                onBrowse,
             )
         }
         if (onFilters != null) {
             item {
-                AssistChip(
-                    onClick = onFilters,
-                    label = { Text(stringResource(MR.strings.action_filter)) },
-                    leadingIcon = { Icon(Icons.Outlined.Tune, null) },
-                )
+                HomeExploreChip(stringResource(MR.strings.action_filter), Icons.Outlined.Tune, false, onFilters)
             }
         }
         if (categories.size > 8) {
@@ -132,15 +141,53 @@ fun SourceHomeExploreBar(
 
 @Composable
 fun HomeGenreChip(title: String, onClick: () -> Unit) {
+    HomeExploreChip(title, null, false, onClick)
+}
+
+@Composable
+private fun HomeExploreChip(title: String, icon: ImageVector?, primary: Boolean, onClick: () -> Unit) {
+    val cinema = LocalCinemaGlass.current
+    val colors = MaterialTheme.colorScheme
+    val ink = if (primary) colors.surface else colors.onSurface
     AssistChip(
         onClick = onClick,
         label = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        leadingIcon = if (icon == null) {
+            null
+        } else {
+            { Icon(icon, null, Modifier.size(18.dp)) }
+        },
+        shape = if (cinema) CircleShape else AssistChipDefaults.shape,
+        border = if (cinema) null else AssistChipDefaults.assistChipBorder(enabled = true),
+        colors = if (cinema) {
+            AssistChipDefaults.assistChipColors(
+                containerColor = if (primary) colors.onSurface else colors.surfaceContainer,
+                labelColor = ink,
+                leadingIconContentColor = ink,
+            )
+        } else {
+            AssistChipDefaults.assistChipColors()
+        },
     )
 }
 
 @Composable
 fun HomeSelectionChip(title: String, selected: Boolean, onClick: () -> Unit) {
+    val cinema = LocalCinemaGlass.current
+    val colors = MaterialTheme.colorScheme
     FilterChip(
+        shape = if (cinema) CircleShape else FilterChipDefaults.shape,
+        border = if (cinema) null else FilterChipDefaults.filterChipBorder(enabled = true, selected = selected),
+        colors = if (cinema) {
+            FilterChipDefaults.filterChipColors(
+                containerColor = colors.surfaceContainer,
+                labelColor = colors.onSurface,
+                selectedContainerColor = colors.onSurface,
+                selectedLabelColor = colors.surface,
+            )
+        } else {
+            FilterChipDefaults.filterChipColors()
+        },
         selected = selected,
         onClick = onClick,
         modifier = Modifier.semantics {

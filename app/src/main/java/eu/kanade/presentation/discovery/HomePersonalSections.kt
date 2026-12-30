@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
@@ -43,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -53,6 +55,7 @@ import eu.kanade.presentation.motion.posterSourcePlaceholder
 import eu.kanade.presentation.motion.rememberPosterSource
 import eu.kanade.presentation.privacy.nsfwPrivacy
 import eu.kanade.presentation.privacy.privacyRegion
+import eu.kanade.presentation.theme.LocalCinemaGlass
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.discovery.LocalHomeItem
 import eu.kanade.tachiyomi.ui.privacy.PrivacyArea
@@ -78,12 +81,15 @@ internal fun HomeResumeCard(
     menu: (@Composable (() -> Unit) -> Unit)? = null,
     artwork: @Composable (Modifier) -> Unit,
 ) {
+    val cinema = LocalCinemaGlass.current
+    val colors = MaterialTheme.colorScheme
     var expanded by remember { mutableStateOf(false) }
     Surface(
         onClick = onResume,
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        color = if (cinema) colors.homePanel else colors.surfaceContainerLow,
+        border = if (cinema) colors.homeHairline else null,
     ) {
         Row(
             Modifier.heightIn(min = homeResumeCardHeight())
@@ -110,7 +116,7 @@ internal fun HomeResumeCard(
                     LinearProgressIndicator(
                         progress = { it.coerceIn(0f, 1f) },
                         modifier = Modifier.fillMaxWidth().padding(top = 3.dp).height(3.dp),
-                        color = homeContentAccent(manga),
+                        color = if (cinema) colors.primary else homeContentAccent(manga),
                         trackColor = MaterialTheme.colorScheme.outlineVariant,
                         gapSize = 0.dp,
                         drawStopIndicator = {},
@@ -118,29 +124,25 @@ internal fun HomeResumeCard(
                 }
             }
             Box {
-                IconButton(onClick = { if (menu == null) onResume() else expanded = true }) {
-                    Icon(
-                        if (menu !=
-                            null
-                        ) {
-                            Icons.Outlined.MoreHoriz
-                        } else if (manga) {
-                            Icons.AutoMirrored.Outlined.MenuBook
-                        } else {
-                            Icons.Filled.PlayArrow
-                        },
-                        if (menu !=
-                            null
-                        ) {
-                            androidStringResource(R.string.home_content_options, title)
-                        } else {
-                            androidStringResource(R.string.home_resume_action)
-                        },
-                    )
+                if (cinema && menu == null) {
+                    HomeMediaAction(manga)
+                } else {
+                    IconButton(onClick = { if (menu == null) onResume() else expanded = true }) {
+                        Icon(
+                            when {
+                                menu != null -> Icons.Outlined.MoreHoriz
+                                manga -> Icons.AutoMirrored.Outlined.MenuBook
+                                else -> Icons.Filled.PlayArrow
+                            },
+                            if (menu != null) {
+                                androidStringResource(R.string.home_content_options, title)
+                            } else {
+                                androidStringResource(R.string.home_resume_action)
+                            },
+                        )
+                    }
                 }
-                if (menu !=
-                    null
-                ) {
+                if (menu != null) {
                     DropdownMenu(expanded, onDismissRequest = { expanded = false }) { menu { expanded = false } }
                 }
             }
@@ -158,6 +160,10 @@ internal fun HomeUpdateCard(
     onDetails: (() -> Unit)? = null,
     artwork: @Composable (Modifier) -> Unit,
 ) {
+    if (LocalCinemaGlass.current) {
+        CinemaUpdateCard(title, subtitle, onOpen, modifier, manga, onDetails, artwork)
+        return
+    }
     val accent = homeContentAccent(manga)
     Surface(
         onClick = onOpen,
@@ -207,6 +213,89 @@ internal fun HomeUpdateCard(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
+        }
+    }
+}
+
+@Composable
+internal fun HomeMediaAction(manga: Boolean) {
+    val colors = MaterialTheme.colorScheme
+    Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+        Icon(
+            if (manga) Icons.AutoMirrored.Outlined.MenuBook else Icons.Filled.PlayArrow,
+            contentDescription = null,
+            modifier = Modifier.size(36.dp).background(colors.onSurface, CircleShape)
+                .padding(if (manga) 9.dp else 6.dp),
+            tint = colors.surface,
+        )
+    }
+}
+
+@Composable
+private fun CinemaUpdateCard(
+    title: String,
+    subtitle: String,
+    onOpen: () -> Unit,
+    modifier: Modifier,
+    manga: Boolean,
+    onDetails: (() -> Unit)?,
+    artwork: @Composable (Modifier) -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val action = androidStringResource(if (manga) R.string.home_featured_read else R.string.home_featured_play)
+    Surface(
+        modifier = modifier,
+        color = colors.homePanel,
+        shape = RoundedCornerShape(18.dp),
+        border = colors.homeHairline,
+    ) {
+        Row(
+            Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = action, onClick = onOpen)
+                .padding(start = 10.dp, top = 10.dp, end = 6.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.size(62.dp, 88.dp).clip(RoundedCornerShape(10.dp))) { artwork(Modifier.fillMaxSize()) }
+            Column(
+                Modifier.weight(1f).padding(start = 12.dp, end = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Box(Modifier.size(6.dp).background(colors.primary, CircleShape))
+                    Text(
+                        androidStringResource(
+                            if (manga) R.string.home_content_new_chapter else R.string.home_content_new_episode,
+                        ),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.onSurfaceVariant,
+                    )
+                }
+                Text(
+                    title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (subtitle.isNotBlank()) {
+                    Text(
+                        subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            if (onDetails != null) {
+                IconButton(onClick = onDetails) {
+                    Icon(Icons.Outlined.Info, androidStringResource(R.string.home_named_details, title))
+                }
+            } else {
+                HomeMediaAction(manga)
+            }
         }
     }
 }
@@ -310,18 +399,22 @@ internal fun HomeAnimeRow(
             }
         } else {
             BoxWithConstraints(Modifier.fillMaxWidth().privacyRegion(PrivacyArea.RESUME)) {
-                val width = ((maxWidth - 52.dp) / 2).coerceAtLeast(
-                    150.dp * LocalDensity.current.fontScale.coerceAtMost(1.4f),
-                )
+                val cinema = LocalCinemaGlass.current
+                val scale = LocalDensity.current.fontScale
+                val width = if (cinema) {
+                    HomeLayout.updateWidth(maxWidth, entries.size, scale)
+                } else {
+                    ((maxWidth - 52.dp) / 2).coerceAtLeast(150.dp * scale.coerceAtMost(1.4f))
+                }
                 LazyRow(
-                    contentPadding = PaddingValues(horizontal = 20.dp),
+                    contentPadding = PaddingValues(horizontal = if (cinema) 16.dp else 20.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     items(entries, key = { it.episode.id }) { item ->
                         HomeUpdateCard(item.anime.title, item.episode.name, {
                             onPlay(item)
                         }, Modifier.width(width).nsfwPrivacy(item.anime), onDetails = { onOpen(item) }) {
-                            SourceHomeArtwork(item.anime, it, item.anime.title)
+                            SourceHomeArtwork(item.anime, it)
                         }
                     }
                 }
@@ -360,7 +453,7 @@ private fun homeResumeCardHeight() = with(LocalDensity.current) {
 
 @Composable
 internal fun HomeResumeSkeleton() {
-    HomeSkeleton(Modifier.padding(horizontal = 20.dp)) {
+    HomeSkeleton(Modifier.padding(horizontal = if (LocalCinemaGlass.current) 16.dp else 20.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             repeat(2) {
                 Row(
