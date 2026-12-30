@@ -20,6 +20,8 @@ import eu.kanade.domain.source.manga.interactor.GetMangaIncognitoState
 import eu.kanade.presentation.components.DownloadedOnlyBannerBackgroundColor
 import eu.kanade.presentation.components.IncognitoModeBannerBackgroundColor
 import eu.kanade.presentation.components.IndexingBannerBackgroundColor
+import eu.kanade.presentation.discovery.HomeWeekNavigation
+import eu.kanade.presentation.discovery.LocalHomeWeekNavigation
 import eu.kanade.presentation.main.MainBannerState
 import eu.kanade.presentation.main.MainScaffold
 import eu.kanade.presentation.navigation.Navigator
@@ -79,6 +81,7 @@ internal fun MainNavigation(
         Navigator(
             screen = HomeScreen,
         ) { navigator ->
+            val weekNavigation = remember(navigator) { HomeWeekNavigation() }
             LaunchedEffect(navigator) { onNavigatorReady(navigator) }
             LaunchedEffect(navigator.lastItem) {
                 val sourceId = (navigator.lastItem as? BrowseMangaSourceScreen)?.sourceId
@@ -102,7 +105,10 @@ internal fun MainNavigation(
                     }
                 },
             ) { modifier ->
-                CompositionLocalProvider(LocalMainSystemBars provides bars) {
+                CompositionLocalProvider(
+                    LocalMainSystemBars provides bars,
+                    LocalHomeWeekNavigation provides weekNavigation,
+                ) {
                     DefaultNavigatorScreenTransition(navigator, modifier)
                 }
             }

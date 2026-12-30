@@ -49,7 +49,9 @@ import eu.kanade.presentation.discovery.HomeLoadingTransition
 import eu.kanade.presentation.discovery.HomeMotion
 import eu.kanade.presentation.discovery.HomePosterRowSkeleton
 import eu.kanade.presentation.discovery.HomeSelectionChip
+import eu.kanade.presentation.discovery.LocalHomeWeek
 import eu.kanade.presentation.discovery.featuredCarouselAutoplay
+import eu.kanade.presentation.discovery.homeWeekItem
 import eu.kanade.presentation.motion.appMotionEnabled
 import eu.kanade.presentation.privacy.nsfwPrivacy
 import eu.kanade.tachiyomi.R
@@ -69,6 +71,7 @@ import androidx.compose.ui.res.stringResource as androidStringResource
 @Composable
 internal fun ClassicMangaHomeContent(
     state: MangaHomeState,
+    rememberWeekPosition: () -> Unit,
     onRefresh: () -> Unit,
     onSelectHome: (String) -> Unit,
     onSelectAll: () -> Unit,
@@ -89,6 +92,7 @@ internal fun ClassicMangaHomeContent(
 ) {
     val motionDuration = if (appMotionEnabled()) HomeMotion.CONTENT_MILLIS else 0
     val home = state.selected
+    val week = LocalHomeWeek.current
     val declarations = remember(state.mixed, state.homes, home) { state.activeProviders.flatMap { it.sections } }
     val sections = remember(declarations) { declarations.distinctBy { it.id } }
     val archiveSections = remember(declarations) {
@@ -108,10 +112,11 @@ internal fun ClassicMangaHomeContent(
     var sourceSheetOpen by remember { mutableStateOf(false) }
     val refreshing = remember(state.rows) { state.rows.values.any { it.loading } }
     val rotateFeatured = featuredCarouselAutoplay(listState, "hero") && !sourceSheetOpen && !refreshing
-    val awaitingFeatured = featuredItems.isEmpty() && heroSections.any { section ->
-        val row = heroRows[section.id]
-        row?.page == null && row?.error == null && row?.loading != false
-    }
+    val awaitingFeatured = featuredItems.isEmpty() &&
+        heroSections.any { section ->
+            val row = heroRows[section.id]
+            row?.page == null && row?.error == null && row?.loading != false
+        }
     var displayedSourceKey by rememberSaveable { mutableStateOf(home?.key) }
     LaunchedEffect(home?.key) {
         if (displayedSourceKey != home?.key) {
@@ -183,16 +188,22 @@ internal fun ClassicMangaHomeContent(
                             val browseAvailable = state.hasBrowseSources
                             Text(
                                 androidStringResource(
-                                    if (browseAvailable) R.string.manga_editorial_sources_hint
-                                    else R.string.home_no_extensions_summary,
+                                    if (browseAvailable) {
+                                        R.string.manga_editorial_sources_hint
+                                    } else {
+                                        R.string.home_no_extensions_summary
+                                    },
                                 ),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             TextButton(onClick = if (browseAvailable) onBrowseSources else onStore) {
                                 Text(
                                     androidStringResource(
-                                        if (browseAvailable) R.string.manga_editorial_browse_sources
-                                        else R.string.home_no_extensions_store,
+                                        if (browseAvailable) {
+                                            R.string.manga_editorial_browse_sources
+                                        } else {
+                                            R.string.home_no_extensions_store
+                                        },
                                     ),
                                 )
                             }
@@ -217,6 +228,7 @@ internal fun ClassicMangaHomeContent(
                     }
                 }
                 mangaLocalHomeRows(state.history, state.updates, viewportWidth, onResume, onUpdates, onUpdate)
+                homeWeekItem(week, rememberWeekPosition)
                 if (home != null && !state.offline) {
                     item("classic-archive", contentType = "archive") {
                         LazyRow(contentPadding = PaddingValues(horizontal = 20.dp)) {
@@ -331,8 +343,11 @@ internal fun ClassicMangaHomeContent(
                                                     fontWeight = FontWeight.SemiBold,
                                                 )
                                                 MangaKnownSourceAction(
-                                                    entry, sources[entry.manga.source].orEmpty(), sources.keys,
-                                                    compact = true, onOpen = onManga,
+                                                    entry,
+                                                    sources[entry.manga.source].orEmpty(),
+                                                    sources.keys,
+                                                    compact = true,
+                                                    onOpen = onManga,
                                                 )
                                                 entry.presentation?.chapters.orEmpty().forEach { chapter ->
                                                     ChapterButton(
@@ -472,7 +487,11 @@ private fun ClassicMangaUpdateCard(
                     overflow = TextOverflow.Ellipsis,
                 )
                 MangaKnownSourceAction(
-                    item, sources[item.manga.source].orEmpty(), sources.keys, compact = true, onOpen = onTitle,
+                    item,
+                    sources[item.manga.source].orEmpty(),
+                    sources.keys,
+                    compact = true,
+                    onOpen = onTitle,
                 )
                 item.presentation?.badges?.takeIf { it.isNotEmpty() }?.let {
                     Text(

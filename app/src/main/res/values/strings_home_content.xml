@@ -18,4 +18,9 @@
     <string name="home_content_new_chapter">New chapter</string>
     <string name="home_content_read_chapter">Chapter %1$s</string>
     <string name="home_content_watch_progress">%1$s / %2$s</string>
+    <string name="home_week_heading">This week</string>
+    <string name="home_week_upcoming">Upcoming releases</string>
+    <string name="home_week_catch_up">Catch up</string>
+    <string name="home_week_episode">Episode %1$s</string>
+    <string name="home_week_release_time">%1$s · %2$s</string>
 </resources>

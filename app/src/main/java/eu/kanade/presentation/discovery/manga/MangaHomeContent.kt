@@ -72,10 +72,12 @@ import eu.kanade.presentation.discovery.HomeResumeCard
 import eu.kanade.presentation.discovery.HomeSelectionChip
 import eu.kanade.presentation.discovery.HomeUpdateCard
 import eu.kanade.presentation.discovery.LoadNotice
+import eu.kanade.presentation.discovery.LocalHomeWeek
 import eu.kanade.presentation.discovery.SectionHeader
 import eu.kanade.presentation.discovery.SourceHomeExploreBar
 import eu.kanade.presentation.discovery.featuredCaption
 import eu.kanade.presentation.discovery.featuredCarouselAutoplay
+import eu.kanade.presentation.discovery.homeWeekItem
 import eu.kanade.presentation.motion.PosterSource
 import eu.kanade.presentation.motion.appMotionEnabled
 import eu.kanade.presentation.motion.posterSource
@@ -104,6 +106,7 @@ import androidx.compose.ui.res.stringResource as androidStringResource
 @Composable
 internal fun MangaHomeContent(
     state: MangaHomeState,
+    rememberWeekPosition: () -> Unit,
     onRefresh: () -> Unit,
     onSelectHome: (String) -> Unit,
     onSelectAll: () -> Unit,
@@ -129,6 +132,7 @@ internal fun MangaHomeContent(
     if (classic) {
         ClassicMangaHomeContent(
             state = state,
+            rememberWeekPosition = rememberWeekPosition,
             onRefresh = onRefresh,
             onSelectHome = onSelectHome,
             onSelectAll = onSelectAll,
@@ -150,6 +154,7 @@ internal fun MangaHomeContent(
         return
     }
     val home = state.selected
+    val week = LocalHomeWeek.current
     val providers = remember(state.mixed, state.homes, home) { state.activeProviders }
     val sections = remember(providers) { providers.flatMap { it.sections } }
     val uniqueSections = remember(sections) { sections.distinctBy { it.id } }
@@ -338,6 +343,7 @@ internal fun MangaHomeContent(
                     }
                 }
                 mangaLocalHomeRows(state.history, state.updates, viewportWidth, onResume, onUpdates, onUpdate)
+                homeWeekItem(week, rememberWeekPosition)
                 if (!state.offline) {
                     item("suggestions", contentType = "home_suggestions") { suggestions() }
                 }

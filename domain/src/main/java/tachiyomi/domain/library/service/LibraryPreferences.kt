@@ -30,6 +30,8 @@ class LibraryPreferences(
         LibraryDisplayMode.Serializer::deserialize,
     )
 
+    fun savedViews(medium: String) = preferenceStore.getStringSet("nyanime_saved_library_views_$medium", emptySet())
+
     fun modernLayoutIntroduced() = preferenceStore.getBoolean("nyanime_library_layout_introduced", false)
 
     fun mangaSortingMode() = preferenceStore.getObject(

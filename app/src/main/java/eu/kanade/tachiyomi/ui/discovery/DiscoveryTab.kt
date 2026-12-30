@@ -64,12 +64,16 @@ import eu.kanade.presentation.discovery.LocalHomeContentInset
 import eu.kanade.presentation.discovery.LocalHomeContinuity
 import eu.kanade.presentation.discovery.LocalHomeFixedHeader
 import eu.kanade.presentation.discovery.LocalHomeLogoInset
+import eu.kanade.presentation.discovery.LocalHomeWeek
 import eu.kanade.presentation.discovery.LocalSourceHomeArtworkMotion
 import eu.kanade.presentation.discovery.PosterCard
 import eu.kanade.presentation.discovery.SectionHeader
 import eu.kanade.presentation.discovery.awaitingContent
 import eu.kanade.presentation.discovery.displayTitle
 import eu.kanade.presentation.discovery.homeContinuitySource
+import eu.kanade.presentation.discovery.homeWeekItem
+import eu.kanade.presentation.discovery.rememberHomeWeek
+import eu.kanade.presentation.discovery.rememberWeekPosition
 import eu.kanade.presentation.discovery.settledEmpty
 import eu.kanade.presentation.motion.appMotionEnabled
 import eu.kanade.presentation.navigation.LocalNavigator
@@ -181,6 +185,9 @@ data object DiscoveryTab : Tab {
                 novel = selection.novel,
             )
         val header = page.headerState(navigation.homes)
+        val week = rememberHomeWeek(
+            page is DiscoveryHomePage.Catalog || page is DiscoveryHomePage.Source || page is DiscoveryHomePage.Manga,
+        )
         val navigator = LocalNavigator.currentOrThrow
         val continuousHeader = LocalHomeFixedHeader.current
         val glassContinuity = LocalHomeContinuity.current
@@ -238,7 +245,10 @@ data object DiscoveryTab : Tab {
                 } else {
                     padding
                 }
-            CompositionLocalProvider(LocalHomeContentInset provides topInset) {
+            CompositionLocalProvider(
+                LocalHomeContentInset provides topInset,
+                LocalHomeWeek provides week,
+            ) {
                 val pageBackdrop = if (glassContinuity !=
                     null
                 ) {
@@ -320,6 +330,7 @@ data object DiscoveryTab : Tab {
         val model = page.model
         val editorial = LocalNyanimeStyle.current && !classicHome
         val state by model.state.collectAsState()
+        val week = LocalHomeWeek.current
         val continueWatchingRefresher = remember { Injekt.get<ContinueWatchingRefresher>() }
         val scope = rememberCoroutineScope()
         LifecycleStartEffect(active, state.offline, state.sources.isNotEmpty()) {
@@ -342,6 +353,7 @@ data object DiscoveryTab : Tab {
         val updateKeys = state.updates.data.orEmpty().mapNotNull { it.updateKey }.toSet()
         val hasNewUpdates = hasNewLibraryUpdateNotice(updateKeys, lastSeenAt)
         val listState = rememberLazyListState()
+        val rememberWeek = rememberWeekPosition(page.key, listState, active)
         val viewing = rememberHomeViewingSignals(state.resume.data, editorial && active)
         KeepDiscoveryStartVisible(listState, viewing.resumeFirst)
         HandleHomeReselect(listState, onCycleCategory, active)
@@ -472,6 +484,7 @@ data object DiscoveryTab : Tab {
                             }
                         }
                     }
+                    homeWeekItem(week, rememberWeek)
                     if (!editorial || state.offline) {
                         item(key = "shortcuts") {
                             if (!editorial) {

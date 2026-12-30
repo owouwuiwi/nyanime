@@ -46,6 +46,7 @@ import eu.kanade.presentation.discovery.HomePosterRowSkeleton
 import eu.kanade.presentation.discovery.HomeSelectionChip
 import eu.kanade.presentation.discovery.LoadNotice
 import eu.kanade.presentation.discovery.LocalAnimeRow
+import eu.kanade.presentation.discovery.LocalHomeWeek
 import eu.kanade.presentation.discovery.LocalSourceHomeArtworkMotion
 import eu.kanade.presentation.discovery.SectionHeader
 import eu.kanade.presentation.discovery.SourceFeaturedCarousel
@@ -57,6 +58,8 @@ import eu.kanade.presentation.discovery.SourceHomePosterCard
 import eu.kanade.presentation.discovery.SourceHomeRankingCard
 import eu.kanade.presentation.discovery.awaitingContent
 import eu.kanade.presentation.discovery.featuredCarouselAutoplay
+import eu.kanade.presentation.discovery.homeWeekItem
+import eu.kanade.presentation.discovery.rememberWeekPosition
 import eu.kanade.presentation.discovery.settledEmpty
 import eu.kanade.presentation.navigation.LocalNavigator
 import eu.kanade.presentation.navigation.currentOrThrow
@@ -128,6 +131,7 @@ private fun DiscoveryTab.SourceHomeReadyContent(
 ) {
     val homeKey = page.homeKey
     val model = page.model
+    val week = LocalHomeWeek.current
     val navigator = LocalNavigator.currentOrThrow
     val context = LocalContext.current
     val dismissedUpdates = remember { Injekt.get<UiPreferences>().dismissedLibraryUpdates() }
@@ -139,6 +143,7 @@ private fun DiscoveryTab.SourceHomeReadyContent(
     val scope = rememberCoroutineScope()
     val providerKey = state.access.selectedProviderKey
     val listState = rememberSaveable(homeKey, providerKey, classicHome, saver = LazyListState.Saver) { LazyListState() }
+    val rememberWeek = rememberWeekPosition(page.key, listState, active)
     val access = state.access
     val source = access.group
     if (source == null) {
@@ -369,6 +374,7 @@ private fun DiscoveryTab.SourceHomeReadyContent(
                         }
                     }
                 }
+                homeWeekItem(week, rememberWeek)
                 if (showArchive && !archiveWithHistory) {
                     item(key = "archive:" + source.id, contentType = "source_home_archive") {
                         SectionHeader(archive, openArchive.takeIf { categories.isEmpty() })

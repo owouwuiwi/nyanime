@@ -31,6 +31,7 @@ import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.discovery.HomeLoadingTransition
 import eu.kanade.presentation.discovery.HomeMangaLoadingSkeleton
 import eu.kanade.presentation.discovery.manga.MangaHomeContent
+import eu.kanade.presentation.discovery.rememberWeekPosition
 import eu.kanade.presentation.navigation.LocalNavigator
 import eu.kanade.presentation.navigation.currentOrThrow
 import eu.kanade.tachiyomi.R
@@ -72,6 +73,7 @@ internal fun MangaHomeTabContent(
     val classicHome = remember { Injekt.get<UiPreferences>().classicHomeLayout() }
     val classic by remember(classicHome) { classicHome.changes() }.collectAsState(initial = classicHome.get())
     val listState = rememberSaveable(homeKey, classic, saver = LazyListState.Saver) { LazyListState() }
+    val rememberWeek = rememberWeekPosition(page.key, listState, active)
     DiscoveryTab.HandleHomeReselect(listState, onCycleCategory, active)
     val updateKeys = remember(state.updates) { state.updates.map { it.inboxKey() }.toSet() }
     val hasNewUpdates = hasNewLibraryUpdateNotice(updateKeys, lastSeenAt)
@@ -167,6 +169,7 @@ internal fun MangaHomeTabContent(
         ) {
             MangaHomeContent(
                 state = state,
+                rememberWeekPosition = rememberWeek,
                 onRefresh = model::refresh,
                 onSelectHome = model::selectHome,
                 onSelectAll = model::selectAll,

@@ -9,6 +9,13 @@ Le vecchie revisioni `rNNNN` restano riconosciute dal sistema OTA. Gli hash qui 
 identificano modifiche nel repository, non garantiscono che ogni commit sia stato
 distribuito come APK.
 
+## 30 dicembre 2026 — 0.91.0.0
+
+### Novità
+
+- In Libreria puoi dare un nome ai filtri e all’ordinamento attuali, quindi riaprire la vista con un tocco in Tutti, Anime o Manga.
+- In Home, «Questa settimana» raccoglie le prossime uscite dei titoli seguiti e gli episodi o capitoli disponibili da recuperare. Tocca un’uscita per aprire il titolo o una novità disponibile per riprodurla o leggerla.
+
 ## 30 dicembre 2026 — 0.90.0.2
 
 ### Correzioni

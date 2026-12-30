@@ -53,4 +53,14 @@
     <string name="library_more_actions">Altre azioni della libreria</string>
     <string name="library_updates_action">Novità</string>
     <string name="library_shelf_remove">Rimuovi dalla libreria</string>
+    <string name="library_saved_views">Viste salvate</string>
+    <string name="library_view_name">Nome della vista</string>
+    <string name="library_view_name_exists">Esiste già una vista con questo nome.</string>
+    <string name="library_view_save_current">Salva vista attuale</string>
+    <string name="library_view_remove">Rimuovi la vista %1$s</string>
+    <string name="library_view_apply_failed">Impossibile aprire la vista salvata.</string>
+    <string name="library_view_category_missing">La categoria salvata non è più disponibile.</string>
+    <string name="library_view_sort_auto">Ordine automatico</string>
+    <string name="library_view_sort_title">Titolo A–Z</string>
+    <string name="library_view_sort_unviewed">Più da recuperare</string>
 </resources>

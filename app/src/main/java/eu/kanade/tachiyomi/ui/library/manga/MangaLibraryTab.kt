@@ -52,6 +52,7 @@ import eu.kanade.tachiyomi.ui.home.HomeScreen
 import eu.kanade.tachiyomi.ui.privacy.PrivacyArea
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import eu.kanade.tachiyomi.ui.updates.MangaUpdatesScreen
+import it.lorelore.nyanime.presentation.library.SavedLibraryViewsBar
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.collectLatest
@@ -239,6 +240,24 @@ data object MangaLibraryTab : Tab {
                         selection = state.selection,
                         quickFilter = state.quickFilter,
                         onQuickFilter = screenModel::setQuickFilter,
+                        savedViews = {
+                            fun currentCategory() =
+                                screenModel.state.value.categories.getOrNull(screenModel.activeCategoryIndex)
+                            SavedLibraryViewsBar(
+                                medium = "manga",
+                                capture = {
+                                    settingsScreenModel.captureView(
+                                        currentCategory(),
+                                        screenModel.state.value.quickFilter,
+                                    )
+                                },
+                                apply = { view ->
+                                    settingsScreenModel.applyView(currentCategory(), view)
+                                    screenModel.search(null)
+                                    screenModel.setQuickFilter(view.quickFilter)
+                                },
+                            )
+                        },
                         contentPadding = contentPadding +
                             PaddingValues(
                                 bottom = eu.kanade.tachiyomi.ui.home.LocalFloatingNavigationInset.current,

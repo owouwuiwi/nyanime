@@ -52,6 +52,7 @@ import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.ui.player.settings.PlayerPreferences
 import eu.kanade.tachiyomi.ui.privacy.PrivacyArea
 import eu.kanade.tachiyomi.ui.updates.UpdatesTab
+import it.lorelore.nyanime.presentation.library.SavedLibraryViewsBar
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.collectLatest
@@ -226,6 +227,24 @@ data object AnimeLibraryTab : Tab {
                         selection = state.selection,
                         quickFilter = state.quickFilter,
                         onQuickFilter = screenModel::setQuickFilter,
+                        savedViews = {
+                            fun currentCategory() =
+                                screenModel.state.value.categories.getOrNull(screenModel.activeCategoryIndex)
+                            SavedLibraryViewsBar(
+                                medium = "anime",
+                                capture = {
+                                    settingsScreenModel.captureView(
+                                        currentCategory(),
+                                        screenModel.state.value.quickFilter,
+                                    )
+                                },
+                                apply = { view ->
+                                    settingsScreenModel.applyView(currentCategory(), view)
+                                    screenModel.search(null)
+                                    screenModel.setQuickFilter(view.quickFilter)
+                                },
+                            )
+                        },
                         contentPadding = contentPadding +
                             PaddingValues(
                                 bottom = eu.kanade.tachiyomi.ui.home.LocalFloatingNavigationInset.current,

@@ -7,6 +7,7 @@ import eu.kanade.tachiyomi.ui.library.manga.MangaLibraryMap
 import it.lorelore.nyanime.novel.NovelFormat
 import it.lorelore.nyanime.novel.ui.NovelShelfEntry
 import it.lorelore.nyanime.presentation.library.LibraryQuickFilter
+import it.lorelore.nyanime.presentation.library.UnifiedLibraryOrder
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import tachiyomi.domain.entries.anime.model.AnimeCover
@@ -48,6 +49,7 @@ internal suspend fun prepareAllLibraryEntries(
     novels: List<NovelShelfEntry>,
     searchQuery: String,
     quickFilter: LibraryQuickFilter,
+    order: UnifiedLibraryOrder = UnifiedLibraryOrder.AUTOMATIC,
 ): List<UnifiedLibraryEntry> {
     val context = currentCoroutineContext()
     val novelEntries = novels.map {
@@ -63,29 +65,36 @@ internal suspend fun prepareAllLibraryEntries(
                 is UnifiedLibraryEntry.Novel -> true
             }
     }
-    if (quickFilter == LibraryQuickFilter.ALL) return entries
-    val filtered = entries.filter {
-        context.ensureActive()
-        if (it is UnifiedLibraryEntry.Novel) {
-            when (quickFilter) {
-                LibraryQuickFilter.ALL -> true
-                LibraryQuickFilter.CONTINUE -> it.shelf.inProgress
-                LibraryQuickFilter.NEWS -> false
+    val filtered = if (quickFilter == LibraryQuickFilter.ALL) {
+        entries
+    } else {
+        entries.filter {
+            context.ensureActive()
+            if (it is UnifiedLibraryEntry.Novel) {
+                when (quickFilter) {
+                    LibraryQuickFilter.ALL -> true
+                    LibraryQuickFilter.CONTINUE -> it.shelf.inProgress
+                    LibraryQuickFilter.NEWS -> false
+                }
+            } else {
+                quickFilter.includes(
+                    it.unviewedCount,
+                    it.completedCount,
+                    it.lastAccess,
+                    it.status.newReleaseCount,
+                )
             }
-        } else {
-            quickFilter.includes(
-                it.unviewedCount,
-                it.completedCount,
-                it.lastAccess,
-                it.status.newReleaseCount,
-            )
         }
     }
-    // Continue is a cross-media resume queue. Ties keep the catalogue's stable title order.
-    return if (quickFilter == LibraryQuickFilter.CONTINUE) {
-        filtered.sortedByDescending(UnifiedLibraryEntry::lastAccess)
-    } else {
-        filtered
+    // Stable sorting keeps the existing title order when values tie.
+    return when (order) {
+        UnifiedLibraryOrder.AUTOMATIC -> if (quickFilter == LibraryQuickFilter.CONTINUE) {
+            filtered.sortedByDescending(UnifiedLibraryEntry::lastAccess)
+        } else {
+            filtered
+        }
+        UnifiedLibraryOrder.TITLE -> filtered
+        UnifiedLibraryOrder.MOST_UNVIEWED -> filtered.sortedByDescending(UnifiedLibraryEntry::unviewedCount)
     }
 }
 

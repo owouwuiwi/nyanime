@@ -26,9 +26,17 @@ internal class ReleaseAgendaRepository {
         val warnings: Map<ReleaseMedium, AiringIssue.Reason> = emptyMap(),
         val issues: List<AiringIssue> = emptyList(),
     )
-    fun snapshots(scope: ReleaseMedium? = null): Flow<Snapshot> {
+    fun snapshots(
+        scope: ReleaseMedium? = null,
+        includeIssues: Boolean = true,
+        sourceVisible: (ReleaseMedium, Long) -> Boolean = { _, _ -> true },
+    ): Flow<Snapshot> {
+        val anime = { anime(includeIssues) { sourceVisible(ReleaseMedium.ANIME, it) } }
+        val manga = { manga { sourceVisible(ReleaseMedium.MANGA, it) } }
         val snapshots = if (scope == null) {
-            combine(anime(), manga()) { a, m -> Snapshot(a.items + m.items, a.warnings + m.warnings, a.issues) }
+            combine(anime(), manga()) { a, m ->
+                Snapshot(a.items + m.items, a.warnings + m.warnings, a.issues)
+            }
         } else if (scope == ReleaseMedium.ANIME) {
             anime()
         } else {
@@ -52,7 +60,7 @@ internal class ReleaseAgendaRepository {
             )
         }
     }
-    private fun anime(): Flow<Snapshot> {
+    private fun anime(includeIssues: Boolean, sourceVisible: (Long) -> Boolean): Flow<Snapshot> {
         val repository = AiringRepository()
         return combine(
             repository.effectiveEvents(),
@@ -70,18 +78,21 @@ internal class ReleaseAgendaRepository {
             val groupedEvents = events.groupBy { it.entryId }
             val groupedNotices = notices.groupBy { it.entryId }
             for (id in ids) {
-                if (ReleaseEligibility.source(ReleaseMedium.ANIME, id) == null) continue
-                val cache = caches[id]
                 val entryEvents = groupedEvents[id].orEmpty()
                 val entryNotices = groupedNotices[id].orEmpty()
+                if (!includeIssues && entryEvents.isEmpty() && entryNotices.isEmpty()) continue
+                val source = ReleaseEligibility.source(ReleaseMedium.ANIME, id) ?: continue
+                if (!sourceVisible(source)) continue
                 val entry = anime.getAnimeById(id)
                 val presentation = entry.homePresentation ?: SourceHomePresentation()
                 val hints = SourceTrackingHints.from(entry)
                 val tracks = Injekt.get<AnimeTrackRepository>().getTracksByAnimeId(id)
-                val hasId = AiringCatalogReference.from(entry, tracks).hasId ||
-                    tracks.any { it.trackerId == TrackerManager.SIMKL && it.remoteId > 0 }
-                AiringIssue.reason(cache, hasId)?.let { reason ->
-                    issues += AiringIssue(id, entry.title, entry.asAnimeCover(), reason)
+                if (includeIssues) {
+                    val hasId = AiringCatalogReference.from(entry, tracks).hasId ||
+                        tracks.any { it.trackerId == TrackerManager.SIMKL && it.remoteId > 0 }
+                    AiringIssue.reason(caches[id], hasId)?.let { reason ->
+                        issues += AiringIssue(id, entry.title, entry.asAnimeCover(), reason)
+                    }
                 }
                 val trackIds = buildMap {
                     tracks.forEach { track ->
@@ -179,7 +190,7 @@ internal class ReleaseAgendaRepository {
         }
     }
 
-    private fun manga(): Flow<Snapshot> = combine(
+    private fun manga(sourceVisible: (Long) -> Boolean): Flow<Snapshot> = combine(
         ChapterScheduleRepository().events(),
         store.monitoredFlow(ReleaseMedium.MANGA),
         store.noticeFlow(ReleaseMedium.MANGA),
@@ -190,10 +201,11 @@ internal class ReleaseAgendaRepository {
         val groupedEvents = events.groupBy { it.entryId }
         val groupedNotices = notices.groupBy { it.entryId }
         for (id in ids) {
-            if (ReleaseEligibility.source(ReleaseMedium.MANGA, id) == null) continue
             val entryEvents = groupedEvents[id].orEmpty()
             val entryNotices = groupedNotices[id].orEmpty()
             if (entryEvents.isEmpty() && entryNotices.isEmpty()) continue
+            val source = ReleaseEligibility.source(ReleaseMedium.MANGA, id) ?: continue
+            if (!sourceVisible(source)) continue
             val entry = manga.getMangaById(id)
             val present = chapters.getChapterByMangaId(id)
             val numbers = present.map { it.chapterNumber }.toSet()

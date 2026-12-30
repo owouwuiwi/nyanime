@@ -67,6 +67,7 @@ fun AnimeLibraryContent(
     getNumberOfAnimeForCategory: (Category) -> Int?,
     getDisplayMode: (Int) -> PreferenceMutableState<LibraryDisplayMode>,
     getColumnsForOrientation: (Boolean) -> PreferenceMutableState<Int>,
+    savedViews: @Composable () -> Unit = {},
     getAnimeLibraryForPage: (Int) -> List<AnimeLibraryItem>,
 ) {
     val modern = LocalNyanimeStyle.current
@@ -117,8 +118,9 @@ fun AnimeLibraryContent(
             ) { scope.launch { pagerState.animateScrollToPage(it) } }
         }
 
-        val showQuickFilters = modern && selection.isEmpty()
+        val showQuickFilters = (modern || quickFilter != LibraryQuickFilter.ALL) && selection.isEmpty()
         if (showQuickFilters) LibraryQuickFilters(quickFilter, onQuickFilter)
+        if (selection.isEmpty()) savedViews()
         val filtering = quickFilter != LibraryQuickFilter.ALL
 
         val notSelectionMode = selection.isEmpty()

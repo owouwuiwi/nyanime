@@ -109,6 +109,12 @@ import it.lorelore.nyanime.presentation.library.LibraryFilterEmpty
 import it.lorelore.nyanime.presentation.library.LibraryQuickFilter
 import it.lorelore.nyanime.presentation.library.LibraryQuickFilters
 import it.lorelore.nyanime.presentation.library.LibraryRecovery
+import it.lorelore.nyanime.presentation.library.LibraryViewCollection
+import it.lorelore.nyanime.presentation.library.LibraryViewSettings
+import it.lorelore.nyanime.presentation.library.SavedLibraryViewsBar
+import it.lorelore.nyanime.presentation.library.UnifiedLibraryOrder
+import it.lorelore.nyanime.presentation.library.UnifiedLibraryOrderChip
+import it.lorelore.nyanime.presentation.library.collectionReferences
 import it.lorelore.nyanime.presentation.library.libraryRecovery
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -140,6 +146,7 @@ internal fun rememberAllLibrariesContent(
     val mangaState by mangaModel.state.collectAsState()
     var query by rememberSaveable { mutableStateOf<String?>(null) }
     var quickFilter by rememberSaveable { mutableStateOf(LibraryQuickFilter.ALL) }
+    var order by rememberSaveable { mutableStateOf(UnifiedLibraryOrder.AUTOMATIC) }
     var collection by rememberSaveable { mutableStateOf<String?>(null) }
     val novelLibrary = remember { Injekt.get<NovelLibrary>() }
     var novelRequested by rememberSaveable(query, collection, quickFilter) { mutableIntStateOf(40) }
@@ -158,7 +165,12 @@ internal fun rememberAllLibrariesContent(
         animeState.categories.map { "anime:${it.id}" to "Anime · ${it.visualName}" } +
             mangaState.categories.map { "manga:${it.id}" to "Manga · ${it.visualName}" } +
             listOf("novel" to stringResource(R.string.novel_library))
-    LaunchedEffect(animeState.isLoading, mangaState.isLoading, collections.map { it.first }) {
+    val portableCollections = remember(animeState.categories, mangaState.categories) {
+        collectionReferences("anime", animeState.categories) +
+            collectionReferences("manga", mangaState.categories) +
+            ("novel" to LibraryViewCollection("novel"))
+    }
+    LaunchedEffect(animeState.isLoading, mangaState.isLoading, collection, collections.map { it.first }) {
         if (!animeState.isLoading &&
             !mangaState.isLoading &&
             collection != null &&
@@ -198,10 +210,11 @@ internal fun rememberAllLibrariesContent(
             aliasesReady,
             novels,
             selectedQuickFilter,
+            order,
         ) {
             if (sortedCatalogue != null) {
                 value = withContext(Dispatchers.Default) {
-                    prepareAllLibraryEntries(sortedCatalogue, novels, searchQuery, selectedQuickFilter)
+                    prepareAllLibraryEntries(sortedCatalogue, novels, searchQuery, selectedQuickFilter, order)
                 }
             }
         }
@@ -217,6 +230,25 @@ internal fun rememberAllLibrariesContent(
         val displayPreference = remember { Injekt.get<LibraryPreferences>().allDisplayMode() }
         val displayMode by displayPreference.collectAsState()
         val viewedNotices = remember { Injekt.get<UiPreferences>().viewedLibraryShelfNotices() }
+        val savedViews: @Composable () -> Unit = {
+            SavedLibraryViewsBar(
+                medium = "all",
+                capture = { LibraryViewSettings(quickFilter, order.name, collection?.let(portableCollections::get)) },
+                apply = { view ->
+                    val target = view.collection?.let { reference ->
+                        portableCollections.entries.singleOrNull { it.value == reference }?.key
+                    }
+                    query = null
+                    quickFilter = view.quickFilter
+                    collection = target
+                    order = UnifiedLibraryOrder.restore(view.order)
+                    if (target == null && view.collection != null) {
+                        snackbar.showSnackbar(context.getString(R.string.library_view_category_missing))
+                    }
+                },
+                order = { UnifiedLibraryOrderChip(order) { order = it } },
+            )
+        }
 
         fun refreshAll() {
             val animeStarted = AnimeLibraryUpdateJob.startNow(context, null)
@@ -280,6 +312,7 @@ internal fun rememberAllLibrariesContent(
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        savedViews()
                     }
                 }
                 else -> {
@@ -299,6 +332,7 @@ internal fun rememberAllLibrariesContent(
                             onCollection = { collection = it },
                         )
                         LibraryQuickFilters(quickFilter) { quickFilter = it }
+                        savedViews()
                         if (filteredEntries.isEmpty() && (preparedEntries == null || novelShelf.loading)) {
                             Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
                                 ActivityIndicator(Modifier.size(24.dp))
@@ -321,7 +355,7 @@ internal fun rememberAllLibrariesContent(
                         }
                         AllLibraryShelf(
                             entries = filteredEntries,
-                            groupNews = quickFilter == LibraryQuickFilter.ALL,
+                            groupNews = quickFilter == LibraryQuickFilter.ALL && order == UnifiedLibraryOrder.AUTOMATIC,
                             displayMode = displayMode,
                             contentPadding =
                             PaddingValues(

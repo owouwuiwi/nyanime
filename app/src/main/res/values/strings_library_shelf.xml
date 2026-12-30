@@ -53,4 +53,14 @@
     <string name="library_more_actions">More library actions</string>
     <string name="library_updates_action">Updates</string>
     <string name="library_shelf_remove">Remove from library</string>
+    <string name="library_saved_views">Saved views</string>
+    <string name="library_view_name">View name</string>
+    <string name="library_view_name_exists">A view with this name already exists.</string>
+    <string name="library_view_save_current">Save current view</string>
+    <string name="library_view_remove">Remove view %1$s</string>
+    <string name="library_view_apply_failed">Could not open the saved view.</string>
+    <string name="library_view_category_missing">The saved category is no longer available.</string>
+    <string name="library_view_sort_auto">Automatic order</string>
+    <string name="library_view_sort_title">Title A–Z</string>
+    <string name="library_view_sort_unviewed">Most to catch up on</string>
 </resources>
