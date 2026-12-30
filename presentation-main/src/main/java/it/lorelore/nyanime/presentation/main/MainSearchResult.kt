@@ -29,6 +29,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import eu.kanade.presentation.theme.LocalCinemaGlass
+import eu.kanade.presentation.theme.cinemaHairline
+import eu.kanade.presentation.theme.cinemaPanel
 
 /** Exploration uses a readable list. After a search, keep the poster free of text and badges. */
 @Composable
@@ -42,7 +45,8 @@ internal fun MainSearchResult(
     val colors = MaterialTheme.colorScheme
     val live = card.kind == SearchArtworkKind.Live
     val largeText = LocalDensity.current.fontScale > 1.3f
-    val shape = RoundedCornerShape(10.dp)
+    val cinema = LocalCinemaGlass.current
+    val shape = RoundedCornerShape(if (cinema) 12.dp else 10.dp)
     val cover: @Composable (Modifier) -> Unit = { bounds ->
         Box(
             bounds.aspectRatio(if (live) 16f / 9f else 2f / 3f)
@@ -82,14 +86,31 @@ internal fun MainSearchResult(
             }
         }
     }
-    val target = modifier.fillMaxWidth().clip(shape).clickable(role = Role.Button, onClick = onOpen)
+    val framed = cinema && row
+    val bounds = if (framed) {
+        val frame = RoundedCornerShape(20.dp)
+        modifier.clip(frame).background(colors.cinemaPanel).border(colors.cinemaHairline, frame)
+    } else {
+        modifier.clip(shape)
+    }
+    val target = bounds.fillMaxWidth().clickable(role = Role.Button, onClick = onOpen)
     if (row) {
         Row(
-            target.padding(vertical = 2.dp),
+            if (framed) target.padding(10.dp) else target.padding(vertical = 2.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            cover(Modifier.width(if (largeText) 64.dp else 80.dp))
+            cover(
+                Modifier.width(
+                    if (largeText) {
+                        64.dp
+                    } else if (cinema) {
+                        72.dp
+                    } else {
+                        80.dp
+                    },
+                ),
+            )
             caption(Modifier.weight(1f))
             if (card.targetCount <= 1) {
                 Icon(

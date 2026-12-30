@@ -1,13 +1,9 @@
 package eu.kanade.tachiyomi.ui.search
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,7 +13,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -283,11 +278,11 @@ private fun UnifiedSearchContent(
             ) {
                 SourceHomeWordmark(null, Modifier.weight(1f))
                 WatchTogetherButton()
+                UnifiedSearchFilterButton(model)
                 IconButton(onClick = { model.showPanel(UnifiedSearchPanel.SETTINGS) }) {
                     Icon(Icons.Outlined.Tune, stringResource(R.string.unified_search_settings))
                 }
             }
-            UnifiedSearchGenreBar(model)
         }
         MainSearchResults(
             state = frame.view,
@@ -454,8 +449,15 @@ private fun UnifiedSearchPanelContent(
                     val draft = state.copy(selectedGenres = genres, selectedExtensions = extensions)
                     val eligible = draft.eligible.distinctBy { Triple(it.medium, it.source, it.tv) }
                     item {
-                        TextButton(onClick = { model.showPanel(UnifiedSearchPanel.EXTENSIONS) }) {
-                            Text(stringResource(R.string.unified_search_choose_extensions))
+                        val summary = draft.filterState()
+                        TextButton(
+                            onClick = { model.showPanel(UnifiedSearchPanel.EXTENSIONS) },
+                            modifier = Modifier.testTag("unified_search_extension_filter"),
+                        ) {
+                            val label = stringResource(R.string.unified_search_choose_extensions)
+                            val selection =
+                                summary.extensionName ?: summary.extensionCount.takeIf { it > 0 }?.toString()
+                            Text(if (selection == null) label else "$label · $selection")
                         }
                     }
                     item {
@@ -667,86 +669,6 @@ private fun UnifiedSearchCategoryRow(label: String, selected: Boolean, onClick: 
                     modifier = Modifier.size(20.dp),
                 )
             }
-        }
-    }
-}
-
-@Composable
-fun UnifiedSearchGenreBar(model: UnifiedSearchScreenModel) {
-    val state by model.searchFilters.collectAsState(initial = model.state.value.filterState())
-    LazyRow(
-        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-        contentPadding = PaddingValues(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        item {
-            UnifiedSearchGenrePill(
-                selected = state.selectedGenres.isNotEmpty(),
-                onClick = { model.showPanel(UnifiedSearchPanel.FILTERS) },
-                label = stringResource(R.string.unified_search_filters),
-                isFilter = true,
-                count = state.selectedGenres.size,
-            )
-        }
-        item(key = "extension-filter") {
-            UnifiedSearchGenrePill(
-                selected = state.extensionCount > 0,
-                onClick = { model.showPanel(UnifiedSearchPanel.EXTENSIONS) },
-                label = state.extensionName ?: stringResource(R.string.unified_search_extensions),
-                count = if (state.extensionName == null) state.extensionCount else 0,
-                modifier = Modifier.testTag("unified_search_extension_filter"),
-            )
-        }
-        items(state.genres, key = { it.key }) { genre ->
-            UnifiedSearchGenrePill(
-                selected = genre.key in state.selectedGenres,
-                onClick = { model.toggleGenre(genre.key) },
-                label = genre.label,
-            )
-        }
-    }
-}
-
-@Composable
-private fun UnifiedSearchGenrePill(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    isFilter: Boolean = false,
-    count: Int = 0,
-    modifier: Modifier = Modifier,
-) {
-    val motion = appMotionEnabled()
-    val colors = MaterialTheme.colorScheme
-    val color by
-        animateColorAsState(
-            targetValue = if (selected) colors.onSurface else colors.surfaceContainerLow.copy(alpha = .8f),
-            animationSpec = tween(if (motion) ModernMotion.RESIZE_MILLIS else 0),
-            label = "unifiedSearchGenreSelection",
-        )
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(50),
-        color = color,
-        contentColor = if (selected) colors.surface else colors.onSurface,
-        border = BorderStroke(1.dp, colors.onSurface.copy(alpha = .17f)),
-        modifier = modifier.heightIn(min = 48.dp).semantics { this.selected = selected },
-    ) {
-        Row(
-            Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (isFilter) Icon(Icons.Outlined.Tune, null, Modifier.size(18.dp))
-            Text(
-                label,
-                Modifier.widthIn(max = 220.dp),
-                style = MaterialTheme.typography.labelLarge,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (count > 0) Text(count.toString(), style = MaterialTheme.typography.labelLarge)
-            if (selected && !isFilter && count == 0) Icon(Icons.Outlined.Check, null, Modifier.size(16.dp))
         }
     }
 }

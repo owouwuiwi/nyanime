@@ -9,6 +9,16 @@ Le vecchie revisioni `rNNNN` restano riconosciute dal sistema OTA. Gli hash qui 
 identificano modifiche nel repository, non garantiscono che ogni commit sia stato
 distribuito come APK.
 
+## 30 dicembre 2026 — 0.91.4.0
+
+### Interfaccia
+
+- Con la nuova Home, Libreria, Cerca, Uscite, Altro e Impostazioni usano la stessa palette chiara o scura. Fuori dalla Home, la barra di navigazione e i selettori rispettano la scelta tra Flat e Liquid Glass.
+- In Libreria, le schede mostrano il pulsante circolare della Home per continuare a guardare o leggere.
+- In Cerca, i filtri non coprono più i risultati. Tocca il pulsante accanto alla lente per scegliere generi ed estensioni. Il numero sul pulsante indica quanti filtri sono attivi.
+- In Uscite, il selettore distingue la vista attiva tra Agenda e Calendario. Nell’agenda risaltano il giorno, il titolo e l’orario di ogni uscita.
+- Altro e Impostazioni condividono le icone circolari e i titoli di sezione. Aprendo una preferenza dalla ricerca, la voce corrispondente si evidenzia per alcuni secondi.
+
 ## 30 dicembre 2026 — 0.91.3.0
 
 ### Interfaccia

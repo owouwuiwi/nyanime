@@ -52,6 +52,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import eu.kanade.presentation.theme.LocalCinemaGlass
+import eu.kanade.presentation.theme.cinemaPanel
 import kotlinx.coroutines.flow.distinctUntilChanged
 
 @Composable
@@ -332,11 +334,12 @@ private fun SearchHeading(
 @Composable
 private fun SearchCategoryButton(label: String, modifier: Modifier, onCategory: () -> Unit) {
     val colors = MaterialTheme.colorScheme
+    val cinema = LocalCinemaGlass.current
     Surface(
         onClick = onCategory,
         shape = RoundedCornerShape(24.dp),
-        color = colors.surfaceContainerLow.copy(alpha = .8f),
-        border = BorderStroke(1.dp, colors.onSurface.copy(alpha = .17f)),
+        color = if (cinema) colors.cinemaPanel else colors.surfaceContainerLow.copy(alpha = .8f),
+        border = BorderStroke(1.dp, colors.onSurface.copy(alpha = if (cinema) .12f else .17f)),
         modifier = modifier.heightIn(min = 48.dp).testTag("unified_search_category"),
     ) {
         Row(

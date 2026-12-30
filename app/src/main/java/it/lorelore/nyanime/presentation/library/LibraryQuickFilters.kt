@@ -41,11 +41,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import eu.kanade.presentation.theme.LocalCinemaGlass
 import eu.kanade.tachiyomi.R
 
 /** Single-height rail keeps the shelf in reach on narrow screens and at large font scales. */
 @Composable
 internal fun LibraryQuickFilters(selected: LibraryQuickFilter, onSelect: (LibraryQuickFilter) -> Unit) {
+    val cinema = LocalCinemaGlass.current
     val colors = MaterialTheme.colorScheme
     val scroll = rememberScrollState()
     Row(
@@ -58,7 +60,18 @@ internal fun LibraryQuickFilters(selected: LibraryQuickFilter, onSelect: (Librar
             LaunchedEffect(active, scroll.maxValue) {
                 if (active && scroll.maxValue > 0) bringIntoView.bringIntoView()
             }
-            val color = if (active) colors.onPrimary else colors.onSurfaceVariant
+            val color = when {
+                cinema && active -> colors.surface
+                cinema -> colors.onSurface
+                active -> colors.onPrimary
+                else -> colors.onSurfaceVariant
+            }
+            val fill = when {
+                cinema && active -> colors.onSurface
+                cinema -> colors.surfaceContainer
+                active -> colors.primary
+                else -> colors.surfaceContainerHigh
+            }
             val (icon, label) = when (filter) {
                 LibraryQuickFilter.ALL -> Icons.Outlined.CollectionsBookmark to R.string.library_medium_all
                 LibraryQuickFilter.CONTINUE -> Icons.Outlined.History to R.string.library_filter_continue
@@ -72,7 +85,7 @@ internal fun LibraryQuickFilters(selected: LibraryQuickFilter, onSelect: (Librar
                 contentAlignment = Alignment.Center,
             ) {
                 Row(
-                    Modifier.background(if (active) colors.primary else colors.surfaceContainerHigh, CircleShape)
+                    Modifier.background(fill, CircleShape)
                         .padding(horizontal = 11.dp, vertical = 7.dp),
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
                     verticalAlignment = Alignment.CenterVertically,

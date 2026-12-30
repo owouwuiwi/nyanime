@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Sort
@@ -17,10 +18,12 @@ import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -38,6 +41,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import eu.kanade.presentation.theme.LocalCinemaGlass
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.CancellationException
@@ -71,14 +75,14 @@ internal fun SavedLibraryViewsBar(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         order()
-        AssistChip(
+        LibraryToolChip(
             onClick = { managing = true },
             label = { Text(stringResource(R.string.library_saved_views)) },
             leadingIcon = { Icon(Icons.Outlined.BookmarkBorder, null) },
             enabled = !applying,
         )
         views.forEach { view ->
-            AssistChip(
+            LibraryToolChip(
                 onClick = {
                     if (!applying) {
                         applying = true
@@ -238,10 +242,40 @@ private fun SavedLibraryViewActions(name: String, onRename: () -> Unit, onUpdate
 }
 
 @Composable
+private fun LibraryToolChip(
+    onClick: () -> Unit,
+    label: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    leadingIcon: (@Composable () -> Unit)? = null,
+    enabled: Boolean = true,
+) {
+    val cinema = LocalCinemaGlass.current
+    val colors = MaterialTheme.colorScheme
+    AssistChip(
+        onClick = onClick,
+        modifier = modifier,
+        label = label,
+        leadingIcon = leadingIcon,
+        enabled = enabled,
+        shape = if (cinema) CircleShape else AssistChipDefaults.shape,
+        border = if (cinema) null else AssistChipDefaults.assistChipBorder(enabled = enabled),
+        colors = if (cinema) {
+            AssistChipDefaults.assistChipColors(
+                containerColor = colors.surfaceContainer,
+                labelColor = colors.onSurface,
+                leadingIconContentColor = colors.onSurface,
+            )
+        } else {
+            AssistChipDefaults.assistChipColors()
+        },
+    )
+}
+
+@Composable
 internal fun UnifiedLibraryOrderChip(order: UnifiedLibraryOrder, onSelect: (UnifiedLibraryOrder) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     Box {
-        AssistChip(
+        LibraryToolChip(
             onClick = { expanded = true },
             label = { Text(stringResource(order.label)) },
             leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Sort, null) },

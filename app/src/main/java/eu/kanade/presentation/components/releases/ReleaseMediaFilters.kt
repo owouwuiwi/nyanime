@@ -31,13 +31,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.components.MediaSelector
-import it.lorelore.nyanime.presentation.main.MediaSelectorPalette
 import eu.kanade.presentation.motion.ModernMotion
 import eu.kanade.presentation.motion.appMotionEnabled
+import eu.kanade.presentation.theme.LocalCinemaGlass
 import eu.kanade.presentation.theme.LocalNyanimeStyle
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.releases.ReleaseMedium
 import it.lorelore.nyanime.navigation.FloatingNavigationItem
+import it.lorelore.nyanime.presentation.main.MediaSelectorPalette
 
 private val allReleaseMedia: List<ReleaseMedium?> = listOf(null) + ReleaseMedium.entries
 
@@ -45,15 +46,20 @@ private val allReleaseMedia: List<ReleaseMedium?> = listOf(null) + ReleaseMedium
 internal fun ReleaseMediaFilters(medium: ReleaseMedium?, allowAllMedia: Boolean, onMedium: (ReleaseMedium?) -> Unit) {
     val modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
     if (allowAllMedia && LocalNyanimeStyle.current) {
+        val cinema = LocalCinemaGlass.current
         MediaSelector(
             items = allReleaseMedia.map { value ->
                 FloatingNavigationItem(
                     label = stringResource(value.labelResource()),
                     testTag = "release_medium_${value?.name?.lowercase() ?: "all"}",
-                    tint = when (value) {
-                        null -> MediaSelectorPalette.all
-                        ReleaseMedium.ANIME -> MediaSelectorPalette.anime
-                        ReleaseMedium.MANGA -> MediaSelectorPalette.manga
+                    tint = if (cinema) {
+                        Color.Unspecified
+                    } else {
+                        when (value) {
+                            null -> MediaSelectorPalette.all
+                            ReleaseMedium.ANIME -> MediaSelectorPalette.anime
+                            ReleaseMedium.MANGA -> MediaSelectorPalette.manga
+                        }
                     },
                     onClick = { onMedium(value) },
                 )

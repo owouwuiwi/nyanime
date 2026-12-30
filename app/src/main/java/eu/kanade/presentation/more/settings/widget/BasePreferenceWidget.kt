@@ -28,10 +28,12 @@ import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import eu.kanade.presentation.more.settings.LocalPreferenceMinHeight
+import eu.kanade.presentation.theme.LocalCinemaGlass
 import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.seconds
 
@@ -83,6 +85,7 @@ internal fun BasePreferenceWidget(
                     maxLines = 2,
                     style = MaterialTheme.typography.titleLarge,
                     fontSize = TitleFontSize,
+                    fontWeight = if (LocalCinemaGlass.current) FontWeight.SemiBold else null,
                 )
             }
             subcomponent?.invoke(this)
@@ -107,7 +110,8 @@ internal fun Modifier.highlightBackground(highlighted: Boolean): Modifier = comp
     }
     val highlight by animateColorAsState(
         targetValue = if (highlightFlag) {
-            MaterialTheme.colorScheme.surfaceTint.copy(alpha = .12f)
+            val colors = MaterialTheme.colorScheme
+            if (LocalCinemaGlass.current) colors.primaryContainer else colors.surfaceTint.copy(alpha = .12f)
         } else {
             Color.Transparent
         },

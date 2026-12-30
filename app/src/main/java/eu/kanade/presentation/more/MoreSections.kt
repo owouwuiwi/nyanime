@@ -1,6 +1,7 @@
 package eu.kanade.presentation.more
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -9,9 +10,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -31,8 +34,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.more.settings.widget.PreferenceGroupHeader
 import eu.kanade.presentation.more.settings.widget.TextPreferenceWidget
+import eu.kanade.presentation.theme.LocalCinemaGlass
 import eu.kanade.presentation.theme.LocalNyanimeStyle
 import eu.kanade.presentation.theme.NyanimeWordmark
+import eu.kanade.presentation.theme.cinemaHairline
+import eu.kanade.presentation.theme.cinemaPanel
 import it.lorelore.nyanime.settings.SettingsSectionRow
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
@@ -58,8 +64,16 @@ internal fun MoreHeader(onSettings: () -> Unit) {
         NyanimeWordmark(Modifier.weight(1f))
         val label = stringResource(MR.strings.label_settings)
         val compact = LocalDensity.current.fontScale > 1.15f || LocalConfiguration.current.screenWidthDp < 350
+        val cinema = LocalCinemaGlass.current
+        val colors = MaterialTheme.colorScheme
+        val ink = if (cinema) colors.surface else colors.onSurface
         TextButton(
             onClick = onSettings,
+            colors = if (cinema) {
+                ButtonDefaults.textButtonColors(containerColor = colors.onSurface)
+            } else {
+                ButtonDefaults.textButtonColors()
+            },
             contentPadding = PaddingValues(horizontal = 10.dp),
             modifier = Modifier.heightIn(min = 48.dp),
         ) {
@@ -67,10 +81,10 @@ internal fun MoreHeader(onSettings: () -> Unit) {
                 Icons.Outlined.Settings,
                 contentDescription = label.takeIf { compact },
                 modifier = Modifier.size(24.dp),
-                tint = MaterialTheme.colorScheme.onSurface,
+                tint = ink,
             )
             if (!compact) {
-                Text(label, Modifier.padding(start = 8.dp), color = MaterialTheme.colorScheme.onSurface)
+                Text(label, Modifier.padding(start = 8.dp), color = ink)
             }
         }
     }
@@ -85,6 +99,7 @@ internal fun MoreShortcuts(items: List<MoreLink>) {
         return
     }
     val colors = MaterialTheme.colorScheme
+    val cinema = LocalCinemaGlass.current
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -94,15 +109,24 @@ internal fun MoreShortcuts(items: List<MoreLink>) {
                 onClick = shortcut.open,
                 modifier = Modifier.weight(1f),
                 shape = RoundedCornerShape(18.dp),
-                color = colors.surfaceContainerHigh,
-                border = BorderStroke(1.dp, colors.onSurface.copy(alpha = .07f)),
+                color = if (cinema) colors.cinemaPanel else colors.surfaceContainerHigh,
+                border = if (cinema) colors.cinemaHairline else BorderStroke(1.dp, colors.onSurface.copy(alpha = .07f)),
             ) {
                 Column(
                     Modifier.padding(horizontal = 4.dp, vertical = 16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Icon(shortcut.icon, null, Modifier.size(24.dp), tint = colors.primary)
+                    Icon(
+                        shortcut.icon,
+                        null,
+                        if (cinema) {
+                            Modifier.size(36.dp).background(colors.surfaceContainer, CircleShape).padding(7.dp)
+                        } else {
+                            Modifier.size(24.dp)
+                        },
+                        tint = if (cinema) colors.onSurface else colors.primary,
+                    )
                     Text(
                         shortcut.title,
                         style = MaterialTheme.typography.labelLarge,
@@ -121,10 +145,13 @@ internal fun MoreGroup(content: @Composable () -> Unit) {
         Column { content() }
         return
     }
+    val cinema = LocalCinemaGlass.current
+    val colors = MaterialTheme.colorScheme
     Surface(
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        color = if (cinema) colors.cinemaPanel else colors.surfaceContainer,
+        border = if (cinema) colors.cinemaHairline else null,
     ) { Column { content() } }
 }
 
@@ -133,11 +160,14 @@ internal fun MoreLinks(items: List<MoreLink>, title: String? = null) {
     val modern = LocalNyanimeStyle.current
     if (title != null) {
         if (modern) {
+            val cinema = LocalCinemaGlass.current
+            val inset = if (cinema) 16.dp else 28.dp
             Text(
                 title,
-                Modifier.padding(start = 28.dp, end = 28.dp, top = 14.dp, bottom = 2.dp).semantics { heading() },
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.titleSmall,
+                Modifier.padding(start = inset, end = inset, top = 14.dp, bottom = 2.dp).semantics { heading() },
+                color = if (cinema) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                style = if (cinema) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleSmall,
+                fontWeight = if (cinema) FontWeight.ExtraBold else null,
             )
         } else {
             PreferenceGroupHeader(title)

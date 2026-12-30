@@ -23,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -51,11 +52,17 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.relativeDateText
 import eu.kanade.presentation.entries.components.ItemCover
+import eu.kanade.presentation.theme.LocalCinemaGlass
+import eu.kanade.presentation.theme.cinemaHairline
+import eu.kanade.presentation.theme.cinemaPanel
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.releases.ReleaseAgendaItem
 import eu.kanade.tachiyomi.data.releases.ReleaseMedium
@@ -123,9 +130,23 @@ fun ReleaseCalendarContent(
     }, snackbarHost = { SnackbarHost(snackbarHostState) }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
             if (showMediaFilter) ReleaseMediaFilters(medium, allowAllMedia, onMedium)
+            val colors = MaterialTheme.colorScheme
+            val tabs = if (LocalCinemaGlass.current) {
+                SegmentedButtonDefaults.colors(
+                    activeContainerColor = colors.onSurface,
+                    activeContentColor = colors.surface,
+                    activeBorderColor = colors.onSurface,
+                    inactiveContainerColor = colors.cinemaPanel,
+                    inactiveContentColor = colors.onSurface,
+                    inactiveBorderColor = colors.outlineVariant,
+                )
+            } else {
+                SegmentedButtonDefaults.colors()
+            }
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                 SegmentedButton(
                     selected = !calendarVisible,
+                    colors = tabs,
                     onClick = {
                         if (calendarVisible && selectedDate == null) onDate(focusDate)
                         calendarVisible = false
@@ -134,6 +155,7 @@ fun ReleaseCalendarContent(
                 ) { Text(stringResource(R.string.release_agenda)) }
                 SegmentedButton(
                     selected = calendarVisible,
+                    colors = tabs,
                     onClick = { calendarVisible = true },
                     shape = SegmentedButtonDefaults.itemShape(1, 2),
                 ) { Text(stringResource(R.string.release_calendar_title)) }
@@ -253,12 +275,27 @@ fun ReleaseCalendarContent(
 
 @Composable
 private fun ReleaseDayHeading(date: LocalDate) {
-    Text(relativeDateText(date), Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.titleMedium)
+    val cinema = LocalCinemaGlass.current
+    Text(
+        relativeDateText(date),
+        Modifier.padding(horizontal = if (cinema) 16.dp else 20.dp).semantics { heading() },
+        style = if (cinema) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium,
+        fontWeight = if (cinema) FontWeight.ExtraBold else null,
+    )
 }
 
 @Composable
 private fun EmptyReleaseDay(emptyTimeline: Boolean) {
-    Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+    val cinema = LocalCinemaGlass.current
+    Card(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        colors = if (cinema) {
+            CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.cinemaPanel)
+        } else {
+            CardDefaults.cardColors()
+        },
+        border = if (cinema) MaterialTheme.colorScheme.cinemaHairline else null,
+    ) {
         Text(
             stringResource(if (emptyTimeline) R.string.release_timeline_empty else R.string.release_calendar_empty),
             Modifier.padding(20.dp),
@@ -309,10 +346,12 @@ private fun LazyItemScope.ReleaseCard(
     onItem: (ReleaseAgendaItem) -> Unit,
     onLongItem: (ReleaseAgendaItem) -> Unit,
 ) {
-    val cue = releaseColor(item.medium)
+    val cinema = LocalCinemaGlass.current
+    val colors = MaterialTheme.colorScheme
+    val cue = if (cinema) colors.onSurfaceVariant else releaseColor(item.medium)
     val haptics = LocalHapticFeedback.current
     val actionsLabel = stringResource(R.string.release_entry_actions)
-    val shape = RoundedCornerShape(16.dp)
+    val shape = RoundedCornerShape(if (cinema) 20.dp else 16.dp)
     Card(
         (if (motionEnabled) Modifier.animateItem() else Modifier).fillMaxWidth().padding(
             horizontal = 16.dp,
@@ -325,22 +364,33 @@ private fun LazyItemScope.ReleaseCard(
             },
         ),
         shape = shape,
-        border = BorderStroke(
-            1.dp,
-            Brush.linearGradient(
-                listOf(cue.copy(alpha = .65f), cue.copy(alpha = .18f), cue.copy(alpha = .4f)),
-            ),
-        ),
+        colors = if (cinema) {
+            CardDefaults.cardColors(
+                containerColor = colors.cinemaPanel,
+            )
+        } else {
+            CardDefaults.cardColors()
+        },
+        border = if (cinema) {
+            colors.cinemaHairline
+        } else {
+            BorderStroke(
+                1.dp,
+                Brush.linearGradient(
+                    listOf(cue.copy(alpha = .65f), cue.copy(alpha = .18f), cue.copy(alpha = .4f)),
+                ),
+            )
+        },
     ) {
         Row(
-            Modifier.padding(12.dp),
+            Modifier.padding(if (cinema) 10.dp else 12.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (cinema) 12.dp else 16.dp),
         ) {
             ItemCover.Book(
                 data = item.cover,
                 modifier = Modifier.width(64.dp).height(96.dp),
-                shape = RoundedCornerShape(8.dp),
+                shape = RoundedCornerShape(if (cinema) 12.dp else 8.dp),
                 crossfade = false,
             )
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -359,7 +409,8 @@ private fun LazyItemScope.ReleaseCard(
                 }
                 Text(
                     item.title,
-                    style = MaterialTheme.typography.titleSmall,
+                    style = if (cinema) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall,
+                    fontWeight = if (cinema) FontWeight.Bold else null,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -383,7 +434,8 @@ private fun LazyItemScope.ReleaseCard(
                         ZoneId.systemDefault(),
                     ).format(DateTimeFormatter.ofPattern("EEE d MMM · HH:mm", locale)),
                     style = MaterialTheme.typography.labelLarge,
-                    color = cue,
+                    fontWeight = if (cinema) FontWeight.Bold else null,
+                    color = if (cinema) colors.onSurface else cue,
                 )
             }
         }

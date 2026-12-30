@@ -89,6 +89,9 @@ import eu.kanade.presentation.motion.appMotionEnabled
 import eu.kanade.presentation.navigation.LocalNavigator
 import eu.kanade.presentation.navigation.currentOrThrow
 import eu.kanade.presentation.privacy.privacyRegion
+import eu.kanade.presentation.theme.LocalCinemaGlass
+import eu.kanade.presentation.theme.cinemaHairline
+import eu.kanade.presentation.theme.cinemaPanel
 import eu.kanade.presentation.util.animateItemFastScroll
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.library.anime.AnimeLibraryUpdateJob
@@ -586,11 +589,13 @@ private fun AllLibraryControls(
     var focusOnSearch by remember { mutableStateOf(false) }
     var displayMenu by remember { mutableStateOf(false) }
     var collectionMenu by remember { mutableStateOf(false) }
+    val cinema = LocalCinemaGlass.current
+    val colors = MaterialTheme.colorScheme
     Surface(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = if (cinema) 16.dp else 12.dp, vertical = 5.dp),
         shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        color = if (cinema) colors.cinemaPanel else colors.surfaceContainerLow,
+        border = if (cinema) colors.cinemaHairline else BorderStroke(1.dp, colors.outlineVariant),
     ) {
         if (query == null) {
             BoxWithConstraints(Modifier.fillMaxWidth()) {

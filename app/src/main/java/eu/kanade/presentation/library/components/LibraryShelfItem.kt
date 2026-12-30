@@ -77,6 +77,7 @@ import eu.kanade.presentation.motion.posterSource
 import eu.kanade.presentation.motion.posterSourcePlaceholder
 import eu.kanade.presentation.motion.rememberPosterSource
 import eu.kanade.presentation.privacy.nsfwPrivacy
+import eu.kanade.presentation.theme.LocalCinemaGlass
 import eu.kanade.presentation.theme.LocalNyanimeStyle
 import eu.kanade.presentation.util.formatChapterNumber
 import eu.kanade.presentation.util.formatEpisodeNumber
@@ -311,6 +312,8 @@ internal fun LibraryShelfSectionHeader(
     isNews: Boolean,
     modifier: Modifier = Modifier,
 ) {
+    val cinema = LocalCinemaGlass.current
+    val colors = MaterialTheme.colorScheme
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -320,18 +323,22 @@ internal fun LibraryShelfSectionHeader(
     ) {
         Text(
             text = title,
-            style = MaterialTheme.typography.titleMedium,
+            style = if (cinema) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.ExtraBold,
-            color = if (isNews) NewReleaseColor else MaterialTheme.colorScheme.onSurface,
+            color = if (isNews && !cinema) NewReleaseColor else colors.onSurface,
         )
         Surface(
             shape = RoundedCornerShape(999.dp),
-            color = if (isNews) {
-                NewReleaseColor.copy(alpha = .16f)
-            } else {
-                MaterialTheme.colorScheme.surfaceContainerHigh
+            color = when {
+                cinema && isNews -> colors.primary
+                isNews -> NewReleaseColor.copy(alpha = .16f)
+                else -> colors.surfaceContainerHigh
             },
-            contentColor = if (isNews) NewReleaseColor else MaterialTheme.colorScheme.onSurfaceVariant,
+            contentColor = when {
+                cinema && isNews -> colors.onPrimary
+                isNews -> NewReleaseColor
+                else -> colors.onSurfaceVariant
+            },
         ) {
             Text(
                 text = count.toString(),
@@ -342,7 +349,7 @@ internal fun LibraryShelfSectionHeader(
         }
         HorizontalDivider(
             modifier = Modifier.weight(1f),
-            color = if (isNews) {
+            color = if (isNews && !cinema) {
                 NewReleaseColor.copy(alpha = .28f)
             } else {
                 MaterialTheme.colorScheme.outlineVariant.copy(alpha = .55f)

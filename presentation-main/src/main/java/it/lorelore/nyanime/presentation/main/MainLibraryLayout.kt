@@ -12,12 +12,14 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import eu.kanade.presentation.theme.LocalCinemaGlass
 import it.lorelore.nyanime.navigation.FloatingNavigationItem
 
 enum class LibraryMedium { All, Anime, Manga, Novel }
@@ -43,15 +45,20 @@ fun MainLibraryLayout(
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             if (modern) {
+                val cinema = LocalCinemaGlass.current
                 val tabs = LibraryMedium.entries.map { option ->
                     FloatingNavigationItem(
                         label = labels.label(option),
                         testTag = "library_medium_\${option.name.lowercase()}",
-                        tint = when (option) {
-                            LibraryMedium.All -> MediaSelectorPalette.all
-                            LibraryMedium.Anime -> MediaSelectorPalette.anime
-                            LibraryMedium.Manga -> MediaSelectorPalette.manga
-                            LibraryMedium.Novel -> MediaSelectorPalette.novel
+                        tint = if (cinema) {
+                            Color.Unspecified
+                        } else {
+                            when (option) {
+                                LibraryMedium.All -> MediaSelectorPalette.all
+                                LibraryMedium.Anime -> MediaSelectorPalette.anime
+                                LibraryMedium.Manga -> MediaSelectorPalette.manga
+                                LibraryMedium.Novel -> MediaSelectorPalette.novel
+                            }
                         },
                         onClick = { onSelect(option) },
                     )

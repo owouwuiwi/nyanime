@@ -13,7 +13,10 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -58,7 +61,36 @@ fun UnifiedSearchBar(model: UnifiedSearchScreenModel, compact: Boolean, onClose:
         onBrowse,
         stringResource(R.string.unified_search_hint),
         takeInitialFocus = model::takeInitialFocus,
+        filters = { UnifiedSearchFilterButton(model) },
     )
+}
+
+@Composable
+internal fun UnifiedSearchFilterButton(model: UnifiedSearchScreenModel) {
+    val filters by model.searchFilters.collectAsState(initial = model.state.value.filterState())
+    val focus = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    val colors = MaterialTheme.colorScheme
+    IconButton(
+        modifier = Modifier.testTag("unified_search_filters"),
+        onClick = {
+            keyboard?.hide()
+            focus.clearFocus()
+            model.showPanel(UnifiedSearchPanel.FILTERS)
+        },
+    ) {
+        BadgedBox(
+            badge = {
+                if (filters.activeCount > 0) {
+                    Badge(containerColor = colors.primary, contentColor = colors.onPrimary) {
+                        Text(filters.activeCount.toString())
+                    }
+                }
+            },
+        ) {
+            Icon(Icons.Outlined.FilterList, stringResource(R.string.unified_search_filters))
+        }
+    }
 }
 
 @Composable
@@ -72,6 +104,7 @@ fun UnifiedSearchQueryBar(
     hint: String,
     onFocused: () -> Unit = {},
     takeInitialFocus: () -> Boolean = { true },
+    filters: (@Composable () -> Unit)? = null,
 ) {
     val focus = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
@@ -134,6 +167,7 @@ fun UnifiedSearchQueryBar(
                 Icon(Icons.Outlined.Close, stringResource(R.string.unified_search_clear))
             }
         }
+        filters?.invoke()
         Box(
             Modifier.size(48.dp).clip(CircleShape).combinedClickable(
                 role = Role.Button,

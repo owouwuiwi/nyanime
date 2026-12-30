@@ -1,6 +1,7 @@
 package it.lorelore.nyanime.settings
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -23,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.icerock.moko.resources.StringResource
 import eu.kanade.presentation.components.AppBar
@@ -30,6 +32,8 @@ import eu.kanade.presentation.more.settings.screen.SettingsSearchTarget
 import eu.kanade.presentation.navigation.LocalNavigator
 import eu.kanade.presentation.navigation.Screen
 import eu.kanade.presentation.navigation.currentOrThrow
+import eu.kanade.presentation.theme.LocalCinemaGlass
+import eu.kanade.presentation.theme.cinemaPanel
 import eu.kanade.presentation.util.LocalBackPress
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.Scaffold
@@ -51,6 +55,8 @@ internal fun SettingsDirectory(
     twoPane: Boolean,
     search: () -> Screen,
 ) {
+    val cinema = LocalCinemaGlass.current
+    val colors = MaterialTheme.colorScheme
     val navigator = LocalNavigator.currentOrThrow
     val back = checkNotNull(LocalBackPress.current)
     val selectedIndex = if (twoPane) {
@@ -101,20 +107,33 @@ internal fun SettingsDirectory(
                     if (first) {
                         Text(
                             androidStringResource(item.group),
-                            Modifier.padding(start = 12.dp, end = 12.dp, top = 18.dp, bottom = 8.dp)
-                                .semantics { heading() },
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            Modifier.padding(horizontal = if (cinema) 0.dp else 12.dp)
+                                .padding(top = 18.dp, bottom = 8.dp).semantics { heading() },
+                            style = if (cinema) {
+                                MaterialTheme.typography.titleLarge
+                            } else {
+                                MaterialTheme.typography.titleSmall
+                            },
+                            color = if (cinema) colors.onSurface else colors.onSurfaceVariant,
+                            fontWeight = if (cinema) FontWeight.ExtraBold else null,
                         )
                     }
                     val top = if (first) 20.dp else 0.dp
                     val bottom = if (last) 20.dp else 0.dp
+                    val shape = RoundedCornerShape(top, top, bottom, bottom)
                     Surface(
-                        shape = RoundedCornerShape(top, top, bottom, bottom),
-                        color = if (index == selectedIndex) {
-                            MaterialTheme.colorScheme.primaryContainer
+                        modifier = if (cinema) {
+                            // Draw the outer rim only, keeping each lazy row independently addressable.
+                            Modifier.background(colors.onSurface.copy(alpha = .085f), shape)
+                                .padding(1.dp, if (first) 1.dp else 0.dp, 1.dp, if (last) 1.dp else 0.dp)
                         } else {
-                            MaterialTheme.colorScheme.surfaceContainer
+                            Modifier
+                        },
+                        shape = shape,
+                        color = when {
+                            index == selectedIndex -> colors.primaryContainer
+                            cinema -> colors.cinemaPanel
+                            else -> colors.surfaceContainer
                         },
                     ) {
                         Column {

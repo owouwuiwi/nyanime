@@ -56,6 +56,8 @@ import eu.kanade.presentation.motion.rememberPosterSource
 import eu.kanade.presentation.privacy.nsfwPrivacy
 import eu.kanade.presentation.privacy.privacyRegion
 import eu.kanade.presentation.theme.LocalCinemaGlass
+import eu.kanade.presentation.theme.cinemaHairline
+import eu.kanade.presentation.theme.cinemaPanel
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.discovery.LocalHomeItem
 import eu.kanade.tachiyomi.ui.privacy.PrivacyArea
@@ -88,8 +90,8 @@ internal fun HomeResumeCard(
         onClick = onResume,
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
-        color = if (cinema) colors.homePanel else colors.surfaceContainerLow,
-        border = if (cinema) colors.homeHairline else null,
+        color = if (cinema) colors.cinemaPanel else colors.surfaceContainerLow,
+        border = if (cinema) colors.cinemaHairline else null,
     ) {
         Row(
             Modifier.heightIn(min = homeResumeCardHeight())
@@ -245,9 +247,9 @@ private fun CinemaUpdateCard(
     val action = androidStringResource(if (manga) R.string.home_featured_read else R.string.home_featured_play)
     Surface(
         modifier = modifier,
-        color = colors.homePanel,
+        color = colors.cinemaPanel,
         shape = RoundedCornerShape(18.dp),
-        border = colors.homeHairline,
+        border = colors.cinemaHairline,
     ) {
         Row(
             Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = action, onClick = onOpen)

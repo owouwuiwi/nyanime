@@ -60,6 +60,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import eu.kanade.presentation.theme.LocalCinemaGlass
+import eu.kanade.presentation.theme.cinemaHairline
+import eu.kanade.presentation.theme.cinemaPanel
 import kotlinx.coroutines.flow.collectLatest
 import kotlin.math.roundToInt
 
@@ -70,6 +73,7 @@ private const val SELECTION_DURATION_MILLIS = 180
 @Composable
 fun FlatNavigationSurface(content: @Composable (compact: Boolean) -> Unit) {
     val colors = MaterialTheme.colorScheme
+    val cinema = LocalCinemaGlass.current
     Surface(
         modifier = Modifier.fillMaxWidth()
             .navigationBarsPadding()
@@ -80,8 +84,8 @@ fun FlatNavigationSurface(content: @Composable (compact: Boolean) -> Unit) {
                 bottom = FloatingNavigationLayout.bottomMargin,
             ),
         shape = RoundedCornerShape(26.dp),
-        color = colors.surfaceContainerHigh,
-        border = BorderStroke(1.dp, colors.outlineVariant),
+        color = if (cinema) colors.cinemaPanel else colors.surfaceContainerHigh,
+        border = if (cinema) colors.cinemaHairline else BorderStroke(1.dp, colors.outlineVariant),
         shadowElevation = 6.dp,
     ) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -107,7 +111,12 @@ fun FlatNavigationItems(
     val colors = MaterialTheme.colorScheme
     val selection = items.getOrNull(selectedIndex)
     val tint = selection?.tint ?: Color.Unspecified
-    val indicatorColor = if (tint == Color.Unspecified) colors.primaryContainer else tint
+    val cinema = LocalCinemaGlass.current && tint == Color.Unspecified
+    val indicatorColor = when {
+        cinema -> colors.onSurface
+        tint == Color.Unspecified -> colors.primaryContainer
+        else -> tint
+    }
     var dragPosition by remember { mutableFloatStateOf(Float.NaN) }
     val destination by rememberUpdatedState(selectedIndex.coerceAtLeast(0).toFloat())
     val position = remember { Animatable(destination) }
@@ -190,6 +199,7 @@ fun FlatNavigationItems(
             val highlighted = selection != null && coveredIndex == index
             val contentColor = when {
                 !highlighted -> colors.onSurfaceVariant
+                cinema -> colors.surface
                 tint == Color.Unspecified -> colors.onPrimaryContainer
                 else -> Color.White
             }

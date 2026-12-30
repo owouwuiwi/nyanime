@@ -6,8 +6,12 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
@@ -27,6 +31,9 @@ import eu.kanade.presentation.more.settings.widget.TextPreferenceWidget
 import eu.kanade.presentation.more.settings.widget.TitleFontSize
 import eu.kanade.presentation.more.settings.widget.TrackingPreferenceWidget
 import eu.kanade.presentation.more.settings.widget.highlightBackground
+import eu.kanade.presentation.theme.LocalCinemaGlass
+import eu.kanade.presentation.theme.cinemaHairline
+import eu.kanade.presentation.theme.cinemaPanel
 import kotlinx.coroutines.launch
 import tachiyomi.presentation.core.components.BaseSliderItem
 import tachiyomi.presentation.core.util.collectAsState
@@ -39,14 +46,27 @@ fun StatusWrapper(
     highlighted: Boolean,
     content: @Composable () -> Unit,
 ) {
-    val enabled = item.enabled
+    val cinema = LocalCinemaGlass.current
     AnimatedVisibility(
-        visible = enabled,
-        modifier = Modifier.highlightBackground(highlighted),
+        visible = item.enabled,
+        modifier = if (cinema) Modifier else Modifier.highlightBackground(highlighted),
         enter = expandVertically() + fadeIn(),
         exit = shrinkVertically() + fadeOut(),
-        content = { content() },
-    )
+    ) {
+        if (cinema) {
+            val colors = MaterialTheme.colorScheme
+            Surface(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 3.dp),
+                color = colors.cinemaPanel,
+                border = colors.cinemaHairline,
+                shape = RoundedCornerShape(18.dp),
+            ) {
+                Box(Modifier.fillMaxWidth().highlightBackground(highlighted)) { content() }
+            }
+        } else {
+            content()
+        }
+    }
 }
 
 @Composable

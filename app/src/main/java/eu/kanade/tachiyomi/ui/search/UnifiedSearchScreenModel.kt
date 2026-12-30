@@ -186,17 +186,17 @@ internal data class SearchPaneState(
 )
 
 internal data class SearchFilterState(
-    val genres: List<UnifiedSearchGenre>,
-    val selectedGenres: Set<String>,
+    val genreCount: Int,
     val extensionCount: Int,
     val extensionName: String?,
-)
+) {
+    val activeCount: Int get() = genreCount + extensionCount
+}
 
 internal fun UnifiedSearchState.paneState() = SearchPaneState(scrollRevision, removedFilters, panel)
 
 internal fun UnifiedSearchState.filterState() = SearchFilterState(
-    genres,
-    selectedGenres,
+    selectedGenres.size,
     selectedExtensions.size,
     selectedExtensions.singleOrNull()?.let { key -> extensions.firstOrNull { it.key == key }?.name },
 )
@@ -715,21 +715,6 @@ class UnifiedSearchScreenModel : StateScreenModel<UnifiedSearchState>(UnifiedSea
                 genres = genres,
                 selectedGenres = kept,
                 removedFilters = it.removedFilters + (it.selectedGenres.size - kept.size),
-            )
-        }
-        submit()
-    }
-
-    fun toggleGenre(key: String) {
-        if (state.value.genres.none { it.key == key }) return
-        mutableState.update {
-            it.copy(
-                selectedGenres =
-                if (key in it.selectedGenres) {
-                    it.selectedGenres - key
-                } else {
-                    it.selectedGenres + key
-                },
             )
         }
         submit()

@@ -78,6 +78,15 @@ class SearchInteractionTest {
     }
 
     @Test
+    fun searchButtonCountsSelectedGenresAndExtensionsOnly() {
+        val empty = search.copy(selectedGenres = emptySet(), selectedExtensions = emptySet())
+        assertEquals(0, empty.filterState().activeCount)
+        val filtered = empty.copy(selectedGenres = setOf("drama", "fantasy"), selectedExtensions = setOf("private"))
+        assertEquals(3, filtered.filterState().activeCount)
+        assertEquals(1, filtered.copy(selectedGenres = emptySet()).filterState().activeCount)
+    }
+
+    @Test
     fun activeExtensionIsNamedOnlyWhenUnambiguous() {
         assertEquals(null, search.filterState().extensionName)
         val selected = search.copy(selectedExtensions = setOf("public"))

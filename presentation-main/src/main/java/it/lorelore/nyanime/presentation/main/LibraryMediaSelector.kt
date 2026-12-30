@@ -10,6 +10,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import eu.kanade.presentation.theme.LocalCinemaGlass
+import eu.kanade.presentation.theme.cinemaHairline
+import eu.kanade.presentation.theme.cinemaPanel
 import it.lorelore.nyanime.navigation.FlatNavigationItems
 import it.lorelore.nyanime.navigation.FloatingNavigationItem
 import it.lorelore.nyanime.navigation.FloatingNavigationItems
@@ -30,10 +33,13 @@ fun FlatMediaSelector(
     modifier: Modifier = Modifier,
     motionEnabled: Boolean,
 ) {
+    val cinema = LocalCinemaGlass.current
+    val colors = MaterialTheme.colorScheme
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(26.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        color = if (cinema) colors.cinemaPanel else colors.surfaceContainerHigh,
+        border = if (cinema) colors.cinemaHairline else null,
     ) {
         Box(Modifier.fillMaxWidth().padding(FloatingNavigationLayout.contentPadding)) {
             FlatNavigationItems(

@@ -33,10 +33,10 @@ import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.discovery.PosterCard
 import eu.kanade.presentation.discovery.RankedHomePoster
 import eu.kanade.presentation.discovery.TitleInformationSheet
-import eu.kanade.presentation.discovery.homeHairline
-import eu.kanade.presentation.discovery.homePanel
 import eu.kanade.presentation.privacy.nsfwPrivacy
 import eu.kanade.presentation.theme.LocalCinemaGlass
+import eu.kanade.presentation.theme.cinemaHairline
+import eu.kanade.presentation.theme.cinemaPanel
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.discovery.MangaHomeChapter
 import eu.kanade.tachiyomi.data.discovery.MangaHomeItem
@@ -81,8 +81,8 @@ internal fun MangaEditorialUpdateCard(
     Surface(
         modifier = modifier.fillMaxWidth().nsfwPrivacy(item.manga),
         shape = RoundedCornerShape(18.dp),
-        color = colors.homePanel,
-        border = colors.homeHairline,
+        color = colors.cinemaPanel,
+        border = colors.cinemaHairline,
     ) {
         Column(Modifier.padding(10.dp)) {
             val openTitle = { onTitle(item.manga) }
@@ -106,7 +106,7 @@ internal fun MangaEditorialUpdateCard(
                     onLongClickLabel = androidStringResource(R.string.home_title_information, item.manga.title),
                 ),
                 shape = RoundedCornerShape(12.dp),
-                color = colors.homePanel,
+                color = colors.cinemaPanel,
             ) {
                 Row(
                     Modifier.fillMaxWidth().padding(4.dp),

@@ -3,6 +3,7 @@ package eu.kanade.presentation.discovery
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
+import eu.kanade.presentation.theme.cinemaPanel
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -26,6 +27,21 @@ class HomeCinemaThemeTest {
             assertReadable(scheme.onPrimary, scheme.primary)
             assertReadable(scheme.onPrimaryContainer, scheme.primaryContainer)
             assertReadable(scheme.onSecondaryContainer, scheme.secondaryContainer)
+        }
+    }
+
+    @Test
+    fun navigationCardsKeepReadingAndSelectionContrastInBothModes() {
+        val light = homeCinemaColors(dark = false)
+        val dark = homeCinemaColors(dark = true)
+        assertEquals(Color.White, light.cinemaPanel)
+        assertEquals(dark.surfaceContainerLow, dark.cinemaPanel)
+        for (scheme in listOf(light, dark)) {
+            assertReadable(scheme.onSurface, scheme.cinemaPanel)
+            assertReadable(scheme.onSurfaceVariant, scheme.cinemaPanel)
+            assertReadable(scheme.onPrimaryContainer, scheme.cinemaPanel)
+            assertReadable(scheme.surface, scheme.onSurface)
+            assertReadable(scheme.onSurface, scheme.surfaceContainer)
         }
     }
 

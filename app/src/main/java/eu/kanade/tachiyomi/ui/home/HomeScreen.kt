@@ -137,7 +137,6 @@ import eu.kanade.tachiyomi.ui.more.ReadyAppUpdateSurface
 import eu.kanade.tachiyomi.ui.releases.ReleasesTab
 import eu.kanade.tachiyomi.ui.search.LocalUnifiedSearch
 import eu.kanade.tachiyomi.ui.search.UnifiedSearchBar
-import eu.kanade.tachiyomi.ui.search.UnifiedSearchGenreBar
 import eu.kanade.tachiyomi.ui.search.UnifiedSearchPanel
 import eu.kanade.tachiyomi.ui.search.UnifiedSearchScreenModel
 import eu.kanade.tachiyomi.ui.search.UnifiedSearchTab
@@ -275,9 +274,9 @@ object HomeScreen : Screen() {
                 val classicHomePreference = remember { uiPreferences.classicHomeLayout() }
                 val classicHome by classicHomePreference.collectAsState()
                 val cinema = modern && !classicHome
-                val cinemaVisible = cinema && discoverySelected
+                val cinemaVisible = cinema && tabNavigator.current.usesCinemaStyle()
                 val appGlass = LocalLiquidGlass.current
-                val useGlass = appGlass || cinemaVisible
+                val useGlass = appGlass || cinema && discoverySelected
                 val context = LocalContext.current
                 val activity = context.baseActivity()
                 val view = LocalView.current
@@ -414,6 +413,7 @@ object HomeScreen : Screen() {
                                 ) -> Unit = { tab, active, modifier ->
                                     tabNavigator.saveableState(key = "currentTab", tab) {
                                         val pinned = modern && tab == UnifiedSearchTab
+                                        val styled = cinema && tab.usesCinemaStyle()
                                         CompositionLocalProvider(
                                             LocalHomeContentActive provides active,
                                             LocalRetainedHomeContent provides retainTabContent,
@@ -437,7 +437,12 @@ object HomeScreen : Screen() {
                                                     )
                                                     .testTag("content_${navigationTag(tab)}"),
                                             ) {
-                                                tab.Content()
+                                                // Discovery provides its own theme. Retained tabs keep theirs when hidden.
+                                                if (styled && tab != DiscoveryTab) {
+                                                    HomeCinemaTheme(true) { tab.Content() }
+                                                } else {
+                                                    tab.Content()
+                                                }
                                             }
                                         }
                                     }
@@ -511,7 +516,7 @@ object HomeScreen : Screen() {
                                             Modifier.onSizeChanged {
                                                 measuredHeader = with(density) { it.height.toDp() }
                                             },
-                                            translucent = cinemaVisible && glassContinuity != null,
+                                            translucent = cinema && discoverySelected && glassContinuity != null,
                                         )
                                     }
                                 }
@@ -782,7 +787,7 @@ object HomeScreen : Screen() {
             if (searching || !imeVisible) retainSearchImePadding = searching
         }
         val padForIme = searching || (modern && retainSearchImePadding && imeVisible)
-        val unifiedSearch = LocalUnifiedSearch.current
+        val newsSearch = eu.kanade.tachiyomi.ui.news.LocalNewsSearch.current
         Column(
             modifier
                 .posterForeground(zIndex = 3f)
@@ -821,8 +826,8 @@ object HomeScreen : Screen() {
                 if (modern) {
                     Column {
                         AnimatedVisibility(
-                            visible = searching,
-                            // Keep the search viewport's footer height stable while the filters slide in.
+                            visible = searching && newsSearch,
+                            // Only the news feed has a dedicated filter row.
                             modifier = Modifier.clipToBounds(),
                             enter =
                             fadeIn(tween(if (motion) ModernMotion.PAGE_MILLIS else 0)) +
@@ -840,15 +845,9 @@ object HomeScreen : Screen() {
                             Box(
                                 Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background),
                             ) {
-                                if (eu.kanade.tachiyomi.ui.news.LocalNewsSearch.current) {
-                                    eu.kanade.tachiyomi.ui.news.NewsFilterBar(
-                                        requireNotNull(
-                                            eu.kanade.tachiyomi.ui.news.LocalNewsModel.current,
-                                        ),
-                                    )
-                                } else if (unifiedSearch != null) {
-                                    UnifiedSearchGenreBar(unifiedSearch)
-                                }
+                                eu.kanade.tachiyomi.ui.news.NewsFilterBar(
+                                    requireNotNull(eu.kanade.tachiyomi.ui.news.LocalNewsModel.current),
+                                )
                             }
                         }
                         if (LocalLiquidGlass.current) {
@@ -1161,6 +1160,11 @@ object HomeScreen : Screen() {
                 modifier = Modifier.semantics { contentDescription = description },
             )
         }
+    }
+
+    private fun eu.kanade.presentation.util.Tab.usesCinemaStyle() = when (this) {
+        DiscoveryTab, LibrariesTab, UnifiedSearchTab, ReleasesTab, MoreTab -> true
+        else -> false
     }
 
     private fun navigationTag(tab: eu.kanade.presentation.util.Tab) =

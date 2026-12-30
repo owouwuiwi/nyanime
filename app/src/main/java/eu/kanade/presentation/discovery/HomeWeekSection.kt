@@ -52,6 +52,8 @@ import eu.kanade.presentation.components.releases.ReleaseCalendarScreen
 import eu.kanade.presentation.navigation.LocalNavigator
 import eu.kanade.presentation.privacy.nsfwPrivacy
 import eu.kanade.presentation.theme.LocalCinemaGlass
+import eu.kanade.presentation.theme.cinemaHairline
+import eu.kanade.presentation.theme.cinemaPanel
 import eu.kanade.presentation.util.formatChapterNumber
 import eu.kanade.presentation.util.toDurationString
 import eu.kanade.tachiyomi.R
@@ -126,8 +128,8 @@ private fun HomeWeekSection(week: HomeWeek, rememberPosition: () -> Unit) {
         Surface(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             shape = if (cinema) RoundedCornerShape(20.dp) else MaterialTheme.shapes.large,
-            color = if (cinema) colors.homePanel else colors.surfaceContainer,
-            border = if (cinema) colors.homeHairline else null,
+            color = if (cinema) colors.cinemaPanel else colors.surfaceContainer,
+            border = if (cinema) colors.cinemaHairline else null,
         ) {
             Column(Modifier.padding(vertical = 8.dp)) {
                 if (week.upcoming.isNotEmpty()) {

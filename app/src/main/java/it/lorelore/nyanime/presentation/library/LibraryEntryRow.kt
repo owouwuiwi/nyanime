@@ -48,6 +48,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import eu.kanade.presentation.discovery.HomeMediaAction
 import eu.kanade.presentation.discovery.SourceHomeArtwork
 import eu.kanade.presentation.motion.ModernMotion
 import eu.kanade.presentation.motion.appMotionEnabled
@@ -56,6 +57,9 @@ import eu.kanade.presentation.motion.posterOpen
 import eu.kanade.presentation.motion.posterSource
 import eu.kanade.presentation.motion.rememberPosterSource
 import eu.kanade.presentation.privacy.nsfwPrivacy
+import eu.kanade.presentation.theme.LocalCinemaGlass
+import eu.kanade.presentation.theme.cinemaHairline
+import eu.kanade.presentation.theme.cinemaPanel
 import eu.kanade.tachiyomi.R
 import it.lorelore.nyanime.presentation.components.QuietActionIconButton
 import it.lorelore.nyanime.presentation.design.components.ActivityIndicator
@@ -83,6 +87,7 @@ internal fun LibraryEntryRow(
     mediumLabel: String? = null,
     posterTransition: Boolean = true,
 ) {
+    val cinema = LocalCinemaGlass.current
     val poster = rememberPosterSource(cover)
     val accent = MaterialTheme.colorScheme.primary
     val shape = RoundedCornerShape(18.dp)
@@ -90,6 +95,7 @@ internal fun LibraryEntryRow(
     val container by animateColorAsState(
         when {
             selected -> MaterialTheme.colorScheme.secondaryContainer
+            cinema -> MaterialTheme.colorScheme.cinemaPanel
             news -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = .22f)
             else -> MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = .7f)
         },
@@ -112,7 +118,11 @@ internal fun LibraryEntryRow(
         shape = shape,
         color = container,
         contentColor = if (selected) colors.onSecondaryContainer else colors.onSurface,
-        border = if (selected) BorderStroke(2.dp, accent) else null,
+        border = when {
+            selected -> BorderStroke(2.dp, accent)
+            cinema -> colors.cinemaHairline
+            else -> null
+        },
     ) {
         // Enlarging the text must not stretch a portrait into a strip along the entire row.
         Row(
@@ -164,7 +174,11 @@ internal fun LibraryEntryRow(
                 Text(
                     status,
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (news && !selected) accent else secondary,
+                    color = when {
+                        !news || selected -> secondary
+                        cinema -> colors.onPrimaryContainer
+                        else -> accent
+                    },
                     fontWeight = if (news) FontWeight.SemiBold else FontWeight.Normal,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -225,11 +239,18 @@ private fun LibraryRowActions(
 ) {
     if (onContinue != null) {
         val label = if (manga) R.string.library_shelf_continue_reading else R.string.library_shelf_continue_watching
-        QuietActionIconButton(
-            icon = if (manga) Icons.Outlined.AutoStories else Icons.Filled.PlayArrow,
-            contentDescription = stringResource(R.string.library_item_action, stringResource(label), title),
-            onClick = onContinue,
-        )
+        val description = stringResource(R.string.library_item_action, stringResource(label), title)
+        if (LocalCinemaGlass.current) {
+            IconButton(onClick = onContinue, modifier = Modifier.semantics { contentDescription = description }) {
+                HomeMediaAction(manga)
+            }
+        } else {
+            QuietActionIconButton(
+                icon = if (manga) Icons.Outlined.AutoStories else Icons.Filled.PlayArrow,
+                contentDescription = description,
+                onClick = onContinue,
+            )
+        }
     }
     if (onDownload != null) {
         val label = if (downloading) R.string.download_hub_in_progress else R.string.library_shelf_download_all
