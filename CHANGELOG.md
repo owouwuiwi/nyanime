@@ -9,6 +9,12 @@ Le vecchie revisioni `rNNNN` restano riconosciute dal sistema OTA. Gli hash qui 
 identificano modifiche nel repository, non garantiscono che ogni commit sia stato
 distribuito come APK.
 
+## 30 dicembre 2026 — 0.90.0.1
+
+### Correzioni
+
+- Corretto un arresto dell’app all’avvio dei video da estensioni anime che leggono le intestazioni HTTP sul loro server locale.
+
 ## 21 dicembre 2026 — 0.90.0.0
 
 ### Novità

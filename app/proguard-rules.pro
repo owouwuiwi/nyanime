@@ -14,6 +14,9 @@
 -keep,allowoptimization class mihon.**
 
 # Keep common dependencies used in extensions
+# Anime source APKs subclass HttpServer and call NanoHTTPD APIs such as IHTTPSession.getHeaders().
+-keep class fi.iki.elonen.NanoHTTPD { public protected *; }
+-keep class fi.iki.elonen.NanoHTTPD$* { public protected *; }
 -keep,allowoptimization class androidx.preference.** { public protected *; }
 -keep,allowoptimization class android.content.** { *; }
 -keep,allowoptimization class uy.kohesive.injekt.** { public protected *; }
