@@ -9,6 +9,12 @@ Le vecchie revisioni `rNNNN` restano riconosciute dal sistema OTA. Gli hash qui 
 identificano modifiche nel repository, non garantiscono che ogni commit sia stato
 distribuito come APK.
 
+## 30 dicembre 2026 — 0.90.0.2
+
+### Correzioni
+
+- Lo Store manga mostra le estensioni anche quando il catalogo pubblica l’elenco in un file separato dal suo indice.
+
 ## 30 dicembre 2026 — 0.90.0.1
 
 ### Correzioni

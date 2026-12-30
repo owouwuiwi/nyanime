@@ -17,8 +17,8 @@ data class NetworkMangaExtensionStore(
     @ProtoNumber(2) val badgeLabel: String,
     @ProtoNumber(3) val signingKey: String,
     @ProtoNumber(4) val contact: Contact,
-    @ProtoNumber(101) val extensionList: ExtensionList?,
-    @ProtoNumber(102) val extensionListUrl: String?,
+    @ProtoNumber(101) val extensionList: ExtensionList? = null,
+    @ProtoNumber(102) val extensionListUrl: String? = null,
 ) {
     @Serializable
     data class Contact(
